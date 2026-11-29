@@ -1,19 +1,21 @@
 --!strict
 -- Roblox-side world for the Gift Shop loop: one shop per player on its own plot, the character held at the
--- counter, owned fixtures shown, and the HUD's player attributes. Art comes only through AssetRegistry and
--- relies only on the Shop and Fixture contracts in docs/ASSETS.md.
+-- counter, owned fixtures and decor layers shown, and the HUD's player attributes. Art comes only through
+-- AssetRegistry and relies only on the Shop, Fixture and Decor contracts in docs/ASSETS.md.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local AssetRegistry = require(ReplicatedStorage.AssetRegistry)
+local Decor = require(ReplicatedStorage.Config.Decor)
 local Fixtures = require(ReplicatedStorage.Config.Fixtures)
 local Tuning = require(ReplicatedStorage.Config.Tuning)
 
 local PLOTS_FOLDER = "Plots"
 local SHOP_KEY = "GiftShop"
 local FIXTURES_FOLDER = "Fixtures"
+local DECOR_FOLDER = "Decor"
 local PLOT_ATTRIBUTE = "GiftShopPlot"
 
 type Mounted = {
@@ -100,6 +102,9 @@ function World.Mount(player: Player): string
 	local fixtures = Instance.new("Folder")
 	fixtures.Name = FIXTURES_FOLDER
 	fixtures.Parent = shop
+	local decor = Instance.new("Folder")
+	decor.Name = DECOR_FOLDER
+	decor.Parent = shop
 	shop.Parent = plotsFolder()
 
 	local entry: Mounted = { Shop = shop, Slot = slot, Connections = {} }
@@ -167,6 +172,33 @@ function World.ClearFixtures(player: Player)
 	if folder then
 		folder:ClearAllChildren()
 	end
+end
+
+-- Adds or removes a decor layer (a key of Config/Decor). Layers are authored in shop-local coordinates.
+function World.SetDecor(player: Player, layer: string, shown: boolean)
+	local entry = mounted[player]
+	local key = (Decor :: { [string]: string })[layer]
+	local folder = if entry then entry.Shop:FindFirstChild(DECOR_FOLDER) else nil
+	if not entry or not key or not folder then
+		return
+	end
+	local existing = folder:FindFirstChild(key)
+	if not shown then
+		if existing then
+			existing:Destroy()
+		end
+		return
+	end
+	if existing then
+		return
+	end
+	local model = AssetRegistry.Clone("Decor", key)
+	if not model then
+		return
+	end
+	model.Name = key
+	model:PivotTo(entry.Shop:GetPivot())
+	model.Parent = folder
 end
 
 function World.SetStatus(player: Player, status: { [string]: any })

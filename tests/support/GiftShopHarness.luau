@@ -59,6 +59,9 @@ function Harness.new(options: Options?)
 		Scheduled = {} :: { { At: number, Run: () -> () } },
 		Now = 1000,
 		FixturesCleared = 0,
+		Holiday = opts.Holiday == true, -- flip it to open or close the holiday window mid-session
+		Decor = {} :: { [string]: boolean }, -- decor layers currently in the shop
+		DecorChanges = 0,
 	}
 
 	local data: Runtime.DataService = {
@@ -113,6 +116,10 @@ function Harness.new(options: Options?)
 			ClearFixtures = function()
 				h.FixturesCleared += 1
 			end,
+			SetDecor = function(_player, layer, shown)
+				h.Decor[layer] = shown
+				h.DecorChanges += 1
+			end,
 			SetStatus = function(_player, values)
 				for key, value in values do
 					h.Status[key] = value
@@ -120,7 +127,7 @@ function Harness.new(options: Options?)
 			end,
 		},
 		IsHolidayOpen = function()
-			return opts.Holiday == true
+			return h.Holiday
 		end,
 		Now = function()
 			return h.Now

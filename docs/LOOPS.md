@@ -125,6 +125,7 @@ Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` play
 - **New Season** is the B6 prestige: it resets Coins and fixtures; keeps passes, charges, mastery, the showcase, Rush bests, cosmetics and first appearances; and grants the +10% manual bonus, Founder Plaque and Starlight once.
 - **Automation:** Auto-wrap (every 3 s while on) and the Apprentice (every 12 s once the player has made no request for 12 s) complete basic orders only, at base plus 2x Cash, with no Tips charge and no mastery. Both count toward the New Season bar and earn nothing offline; the Apprentice idles while Auto-wrap is on.
 - **Holiday:** the Sleigh Parcel appears only inside the window and after the Stock Rack; one delivery puts it on the shelf and earns the Holiday Bell, and both stay after the event.
+- **Holiday dressing:** the `Decor/HolidayLayer` asset goes into every shop while the window is open (checked each second, so it appears and disappears mid-session), or early with `FeatureFlags.HolidayDecor`, which shows the dressing only and never brings holiday orders. The snapshot republishes when the window changes.
 - **The HUD's player attributes** (`StoreUnlocked`, `StoreAllowed`, `RushActive`) are set by the loop: the store unlocks with the Rack (or after a New Season) and closes during Rush.
 - **Pass changes** (a purchase, or ownership confirmed late after join) republish the snapshot within a second.
 - The project sets `Players.CharacterAutoLoads = false` and scriptable movement, so the character only appears inside its shop and can't walk away.
@@ -166,4 +167,4 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "Rese
 game.Players.LocalPlayer:SetAttribute("ReplayTeddyReveal", true) -- replays the teddy wrap locally
 ```
 
-`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`), rebuild or re-sync, and set it back before publishing.
+`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`, `HolidayDecor`), rebuild or re-sync, and set it back before publishing.

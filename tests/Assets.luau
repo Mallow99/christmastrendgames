@@ -1,8 +1,8 @@
 --!strict
 -- Asset contracts from docs/ASSETS.md, checked on the built place so swapped-in art fails loudly:
 -- every key the config names exists, every model pivots correctly, fits its envelope, is anchored and
--- script-free, parcels expose Paper and Ribbon parts, and fixtures stay out of the shop's marker volumes
--- and camera sight lines.
+-- script-free, parcels expose Paper and Ribbon parts, and fixtures and decor stay out of the shop's marker
+-- volumes and camera sight lines.
 --
 --   lune run tests/Assets [place.rbxl] [--report]      (--report lists remaining placeholders)
 
@@ -12,6 +12,7 @@ local roblox = require("@lune/roblox") :: any
 
 local Fixtures = require("../src/shared/Config/Fixtures")
 local Recipes = require("../src/shared/Config/Recipes")
+local Decor = require("../src/shared/Config/Decor")
 
 local Vector3 = roblox.Vector3
 local EPS = 1e-3
@@ -247,28 +248,37 @@ local sightTargets = {
 	giftZone.CFrame * Vector3.new(0, -giftHalf.Y + 1.2, 0),
 	shop.Markers.CustomerSpot.CFrame * Vector3.new(0, 2, 0),
 }
-for _, fixture in Fixtures.Ladder do
-	local model = common("Fixtures", fixture.Asset, true)
-	if model then
-		local offset = shopPivotInv * pivotOf(model)
-		if offset.Position.Magnitude > EPS then
-			fail(`Fixtures/{fixture.Asset}: pivot must sit at the shop pivot (author it in shop coordinates)`)
-		end
-		local lo, hi = bounds(model, shopPivotInv)
-		if lo.X < -PLOT_HALF or hi.X > PLOT_HALF or lo.Z < -PLOT_HALF or hi.Z > PLOT_HALF or lo.Y < -1 then
-			fail(`Fixtures/{fixture.Asset}: leaves the 14 x 14 plot`)
-		end
-		for _, marker in { "GiftZone", "CustomerSpot", "PlayerSpot" } do
-			if overlapsBox(model, shop.Markers[marker]) then
-				fail(`Fixtures/{fixture.Asset}: intrudes into {marker}`)
-			end
-		end
-		for _, target in sightTargets do
-			if blocksSight(model, camera, target) then
-				fail(`Fixtures/{fixture.Asset}: blocks the camera's view of the gift or customer`)
-			end
+-- Fixtures and decor layers are both authored in shop-local coordinates and share these rules.
+local function checkShopLayer(kind: string, key: string, collidable: boolean)
+	local model = common(kind, key, collidable)
+	if not model then
+		return
+	end
+	local name = `{kind}/{key}`
+	local offset = shopPivotInv * pivotOf(model)
+	if offset.Position.Magnitude > EPS then
+		fail(`{name}: pivot must sit at the shop pivot (author it in shop coordinates)`)
+	end
+	local lo, hi = bounds(model, shopPivotInv)
+	if lo.X < -PLOT_HALF or hi.X > PLOT_HALF or lo.Z < -PLOT_HALF or hi.Z > PLOT_HALF or lo.Y < -1 then
+		fail(`{name}: leaves the 14 x 14 plot`)
+	end
+	for _, marker in { "GiftZone", "CustomerSpot", "PlayerSpot" } do
+		if overlapsBox(model, shop.Markers[marker]) then
+			fail(`{name}: intrudes into {marker}`)
 		end
 	end
+	for _, target in sightTargets do
+		if blocksSight(model, camera, target) then
+			fail(`{name}: blocks the camera's view of the gift or customer`)
+		end
+	end
+end
+for _, fixture in Fixtures.Ladder do
+	checkShopLayer("Fixtures", fixture.Asset, true)
+end
+for _, key in Decor do
+	checkShopLayer("Decor", key, false)
 end
 
 if report then
@@ -285,5 +295,5 @@ if #failures > 0 then
 	process.exit(1)
 end
 print(
-	`Asset contracts passed for every configured gift, parcel, customer and fixture ({#placeholders} placeholders)`
+	`Asset contracts passed for every configured gift, parcel, customer, fixture and decor layer ({#placeholders} placeholders)`
 )

@@ -108,6 +108,7 @@ local definition = Loop.Create({
 			shown[key] = (shown[key] or 0) + 1
 		end,
 		ClearFixtures = function() end,
+		SetDecor = function() end,
 		SetStatus = function(_player, values)
 			for key, value in values do
 				status[key] = value

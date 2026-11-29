@@ -21,6 +21,7 @@ If an art change forces a code change, the contract was too loose. Fix the contr
 | `assets/Parcels/<Key>` | `ReplicatedStorage.Assets.Parcels.<Key>` | The wrapped shape that replaces it |
 | `assets/Characters/<Key>` | `ReplicatedStorage.Assets.Characters.<Key>` | Customers and other non-player figures |
 | `assets/Fixtures/<Key>` | `ReplicatedStorage.Assets.Fixtures.<Key>` | Upgrades that appear in the shop (Stock Rack and so on) |
+| `assets/Decor/<Key>` | `ReplicatedStorage.Assets.Decor.<Key>` | Seasonal dressing layered onto every shop (`HolidayLayer`); keys listed in `src/shared/Config/Decor.luau` |
 
 `default.project.json` maps `assets/` to `ReplicatedStorage.Assets`, so both the server (which clones shops) and clients (which clone presentation models) can reach the templates. The file name is the key: `assets/Gifts/BoxedToy.model.json` and `assets/Gifts/BoxedToy.rbxm` both become `Assets.Gifts.BoxedToy`. Never keep both at once.
 
@@ -40,6 +41,7 @@ Every asset, whatever its kind:
 | Parcel | Bottom centre | Fits inside `GiftZone` | Front faces −Z | Every part that shows paper has `WrapRole = "Paper"`; every part that shows ribbon has `WrapRole = "Ribbon"`. Code recolours them from the chosen materials. Other parts are left alone. |
 | Character | Between the feet, on the ground | Within 4 × 6 × 2 (the body fills the `CustomerSpot` volume; arms may reach past it) | Faces −Z | `CanCollide` off. Optional `Pose` child models later. |
 | Fixture | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot and outside every marker volume | n/a | None yet |
+| Decor | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot, outside every marker volume, and clear of the camera's view of the gift and customer | n/a | `CanCollide` off. Decorates walls, ceiling, door and window only, so it never clashes with fixtures. |
 
 Shop markers in detail (from B9, positions relative to the shop pivot):
 

@@ -30,6 +30,8 @@ export type World = {
 	ShowFixture: (player: Player, fixtureKey: string) -> (),
 	-- Removes every fixture model (New Season reset).
 	ClearFixtures: (player: Player) -> (),
+	-- Adds or removes a decor layer (a key of Config/Decor, such as "Holiday") in the player's shop.
+	SetDecor: (player: Player, layer: string, shown: boolean) -> (),
 	-- Player attributes read by the HUD (StoreUnlocked, StoreAllowed, RushActive).
 	SetStatus: (player: Player, status: { [string]: any }) -> (),
 }
@@ -92,6 +94,9 @@ type State = {
 	PassSignature: string,
 	-- When the last hand wrap was accepted; another needs most of the wrap animation in between.
 	LastWrapAt: number,
+	-- The holiday window as last seen by the tick, and whether the holiday dressing is in the shop.
+	HolidayOpen: boolean,
+	DecorShown: boolean,
 }
 
 type PurchaseService = {
@@ -639,6 +644,15 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		return table.concat(parts)
 	end
 
+	-- The holiday dressing shows while the holiday window is open, or early with FeatureFlags.HolidayDecor.
+	local function syncDecor(session: Session, state: State)
+		local wanted = FeatureFlags.HolidayDecor == true or state.HolidayOpen
+		if wanted ~= state.DecorShown then
+			state.DecorShown = wanted
+			deps.World.SetDecor(session.Player, "Holiday", wanted)
+		end
+	end
+
 	local function tick(session: Session, state: State)
 		if not session:IsActive() then
 			return
@@ -649,6 +663,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			state.PassSignature = signature
 			session:Publish() -- the toggle, owned cosmetics and payouts shown depend on passes
 		end
+		local holidayOpen = deps.IsHolidayOpen()
+		if holidayOpen ~= state.HolidayOpen then
+			state.HolidayOpen = holidayOpen
+			session:Publish() -- the snapshot's Holiday block drives the client countdown
+		end
+		syncDecor(session, state)
 		local order = state.Order
 		local basic = order ~= nil
 			and Orders.IsBasic(order)
@@ -860,6 +880,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				NextApprenticeAt = deps.Now() + Tuning.Automation.ApprenticeSeconds,
 				PassSignature = "",
 				LastWrapAt = -math.huge,
+				HolidayOpen = deps.IsHolidayOpen(),
+				DecorShown = false,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -881,6 +903,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					deps.World.ShowFixture(player, fixture.Key)
 				end
 			end
+			syncDecor(session, state)
 			refreshOrder(session, state)
 			publishStatus(session, state)
 			state.PassSignature = passSignature(player)

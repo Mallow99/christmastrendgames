@@ -66,6 +66,7 @@ Each one is off in `src/shared/Config/FeatureFlags.luau`. To try one: set it to 
 - [ ] **Rush:** after the teddy a red **Rush · 60 s** button appears. Six tickets on a timer; the result card shows correct deliveries, best, and the first-clear bonus.
 - [ ] **NewSeason** (also needs **Apprentice**): paste the `FillSeasonBar` shortcut; the New Season screen should show what resets and what's kept. (This screen may not exist yet; ChatGPT is building it.)
 - [ ] **Apprentice:** own it (`FillSeasonBar` does), then don't touch anything for 12+ seconds: basic orders complete on their own about every 12 seconds.
+- [ ] **HolidayDecor:** the shop gets a garland with bulbs over the sign, a wreath on the door, lights around the window and snow on the sill. No Sleigh Parcel orders appear (that needs `Holiday`).
 
 Auto-wrap and the other passes can't be tested until the passes exist in Creator Hub (their IDs are still 0).
 
