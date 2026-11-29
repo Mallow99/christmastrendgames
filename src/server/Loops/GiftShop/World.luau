@@ -17,6 +17,7 @@ local SHOP_KEY = "GiftShop"
 local FIXTURES_FOLDER = "Fixtures"
 local DECOR_FOLDER = "Decor"
 local PLOT_ATTRIBUTE = "GiftShopPlot"
+local DECOR_KEYS: { [string]: string } = Decor :: any -- layer name -> asset key
 
 type Mounted = {
 	Shop: Model,
@@ -177,7 +178,7 @@ end
 -- Adds or removes a decor layer (a key of Config/Decor). Layers are authored in shop-local coordinates.
 function World.SetDecor(player: Player, layer: string, shown: boolean)
 	local entry = mounted[player]
-	local key = (Decor :: { [string]: string })[layer]
+	local key = DECOR_KEYS[layer]
 	local folder = if entry then entry.Shop:FindFirstChild(DECOR_FOLDER) else nil
 	if not entry or not key or not folder then
 		return
