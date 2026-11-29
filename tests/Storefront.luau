@@ -33,6 +33,13 @@ local STOREFRONT_MARKERS = {
 	"Computer",
 	"LoadingDock",
 }
+-- Customers queue at CustomerSpot, then Queue1, Queue2, ... (Config/Shop.Customers.QueueSpots in all).
+for index = 1, Shop.Customers.QueueSpots - 1 do
+	local name = `Queue{index}`
+	if not table.find(STOREFRONT_MARKERS, name) then
+		table.insert(STOREFRONT_MARKERS, name)
+	end
+end
 local STREET_MARKERS = { "CustomerSpawnWest", "CustomerSpawnEast" }
 
 local placePath = process.args[1] or "build/game.rbxl"

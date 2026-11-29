@@ -24,7 +24,7 @@ In Studio: **Test → Device** and pick a landscape phone (for example iPhone 14
 
 ## 2. The walkable shop, day 1 (Nov 29)
 
-The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1 is the street, your shop, walking, walk-up prompts, crates and shelves, and the wrapping wall. There are no customers or money yet (Dec 1). Prompts show as **E** on a keyboard and as a tap button on a phone.
+The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1 is the street, your shop, walking, walk-up prompts, crates and shelves, and the wrapping wall. Customers (Dec 1) are checked below. Prompts show as **E** on a keyboard and as a tap button on a phone.
 
 - [ ] You spawn on the sidewalk outside a shop with a **GIFT SHOP** sign. It's dusk and the street lamps are on.
 - [ ] You can walk, jump and turn the camera normally. On a keyboard, Shift lock works.
@@ -44,6 +44,23 @@ The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1
 - [ ] Two players: **Test → Clients and Servers**, 2 players, **Start**. Each gets their own shop on the street. In the other player's shop you see no prompts.
 
 Anything off with sizes (doors too narrow, shelves too tall, the street too long) is just numbers in `tools/greybox/`. Say what felt wrong and it gets regenerated.
+
+### Customers (Dec 1)
+
+Start from a fresh Play. A green banner at the top walks you through the first sale.
+
+- [ ] Right away, a customer walks from the door to the toy shelf, looks for a few seconds and takes a toy (one disappears from the shelf). The banner says a customer is shopping.
+- [ ] They walk down the middle aisle to the wrap counter, put the toy on it, and a bubble over them shows **Cranberry paper** and **Gold ribbon**, with a patience bar under it.
+- [ ] The banner says to grab those from the wrapping wall. Grab them.
+- [ ] Equip the paper from the hotbar, then click or tap near the counter (or use the counter's **Wrap** prompt). The toy turns into a cranberry parcel and the paper chip shows a ✓.
+- [ ] Equip the ribbon and use it. The bow turns gold, **+22 ★★★★★** pops over the customer, your Bucks go up, the banner goes away, and the customer walks out with the parcel and off down the sidewalk.
+- [ ] Use a wrong roll on a customer: their bubble shakes, a toast says what they asked for, and the roll's wraps don't go down.
+- [ ] The sign over the sidewalk outside your door shows **★ 4.0** and moves with reviews.
+- [ ] More customers come in about every 16 seconds. When several want wrapping, they line up behind the counter spot and step forward as each one leaves.
+- [ ] Leave one waiting about a minute: the bar goes red, then they walk out, a toast says so, and the rating dips.
+- [ ] Let a shelf run empty: the next customer who wants that gift walks out, and a toast says the shelf was empty.
+
+Known greybox gaps (no need to report): customers glide instead of walking, pass through each other and the player, and hold gifts floating in front of them.
 
 ## 3. Saves
 

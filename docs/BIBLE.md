@@ -105,7 +105,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
   1. The customer sets the gift down and the bubble shows the paper and ribbon they want.
   2. Equip the matching paper and click the gift; the paper folds on.
   3. Equip the ribbon and click; the bow snaps on.
-  4. Hand it over.
+  4. They pay as soon as the ribbon's on (Claude, Dec 1: a separate hand-over step added a press without adding a decision; easy to bring back).
 - **Wrong roll:** the bubble shakes, nothing is used, and patience drops a little.
 - **Big gifts take more paper.** The teddy uses three wraps' worth.
 - **Wrapper staff** in the back take queued gifts and wrap slowly, using the backroom's supplies.

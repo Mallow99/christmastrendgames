@@ -10,6 +10,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local AssetRegistry = require(ReplicatedStorage.AssetRegistry)
@@ -21,6 +22,41 @@ local Theme = require(ReplicatedStorage.Config.Theme)
 type Crate = { Line: string, Units: number }
 type Roll = { Kind: string, Material: string, Uses: number }
 type Handler = (action: string, payload: any) -> ()
+type CustomerView = {
+	Id: number,
+	Stage: string,
+	Seconds: number,
+	Wants: string,
+	Slot: number,
+	Spot: number?,
+	Paper: string,
+	Ribbon: string,
+	PaperOn: boolean,
+	RibbonOn: boolean,
+	Carry: string?,
+	Bubble: boolean,
+	Outcome: string?,
+}
+type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
+
+-- A customer on screen: where they are, the walk they're on, and their bubble.
+type Walker = {
+	Model: Model,
+	Position: Vector3,
+	Points: { Vector3 }?, -- the walk in progress (world positions), nil when standing
+	Started: number,
+	Duration: number,
+	Facing: Vector3?, -- direction to face once there
+	Key: string?, -- the last destination, so a redraw doesn't restart the walk
+	Side: number, -- -1 came from (and leaves to) the west, 1 the east
+	Carry: string?, -- what's drawn in their hands
+	CarryModel: Model?,
+	Bubble: BillboardGui,
+	PaperChip: TextLabel,
+	RibbonChip: TextLabel,
+	Patience: Frame,
+	PatienceFill: Frame,
+}
 
 type Mounted = {
 	Shop: Model,
@@ -35,6 +71,10 @@ type Mounted = {
 	CratePrompts: { ProximityPrompt },
 	ReturnPrompt: ProximityPrompt?,
 	NoticeCount: number,
+	Customers: { [number]: Walker },
+	CounterModel: Model?,
+	WrapPrompt: ProximityPrompt?,
+	RatingLabel: TextLabel?,
 }
 
 local CONFIG = Shop.World
@@ -214,6 +254,24 @@ local function label(parent: Instance, text: string)
 	gui.Parent = parent
 end
 
+local function nearCounter(player: Player, entry: Mounted): boolean
+	local spot = marker(entry.Shop, "WrapSpot")
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if not spot or not root or not root:IsA("BasePart") then
+		return false
+	end
+	return (root.Position - spot.Position).Magnitude <= CONFIG.PromptDistance
+end
+
+-- The roll the player has equipped, if it's one of theirs.
+local function equippedRoll(player: Player): number?
+	local character = player.Character
+	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
+	local id = if tool then tool:GetAttribute(ROLL_ATTRIBUTE) else nil
+	return if type(id) == "number" then id else nil
+end
+
 -- Characters ---------------------------------------------------------------------------------------------
 
 local function attachCarry(player: Player, entry: Mounted)
@@ -244,7 +302,7 @@ local function attachCarry(player: Player, entry: Mounted)
 	entry.CarryModel = model
 end
 
-local function makeTool(id: number, roll: Roll): Tool?
+local function makeTool(player: Player, entry: Mounted, id: number, roll: Roll): Tool?
 	local key: string? = (CONFIG.RollKeys :: any)[roll.Kind]
 	local model = if key then AssetRegistry.Clone("Props", key) else nil
 	local handle = if model then loosen(model) else nil
@@ -263,6 +321,12 @@ local function makeTool(id: number, roll: Roll): Tool?
 	end
 	handle.Name = "Handle"
 	model:Destroy()
+	-- Equip the roll and click (or tap) near the wrap counter to use it on the gift there.
+	tool.Activated:Connect(function()
+		if mounted[player] == entry and nearCounter(player, entry) then
+			raise(entry, "Wrap", id)
+		end
+	end)
 	return tool
 end
 
@@ -283,7 +347,7 @@ local function giveTool(player: Player, entry: Mounted, id: number)
 	if existing and existing.Parent then
 		return
 	end
-	local tool = makeTool(id, roll)
+	local tool = makeTool(player, entry, id, roll)
 	if not tool then
 		return
 	end
@@ -385,6 +449,21 @@ local function buildPrompts(player: Player, entry: Mounted)
 			raise(entry, "Computer")
 		end)
 	end
+	local wrapSpot = marker(shop, "WrapSpot")
+	if wrapSpot then
+		local wrapPrompt = ownerPrompt(
+			player,
+			entry,
+			wrapSpot,
+			"Wrap",
+			"Use the roll in your hand",
+			function()
+				raise(entry, "Wrap", equippedRoll(player))
+			end
+		)
+		wrapPrompt.Enabled = false
+		entry.WrapPrompt = wrapPrompt
+	end
 	local pile = marker(shop, "CratePile")
 	if pile then
 		entry.ReturnPrompt = ownerPrompt(player, entry, pile, "Put crate back", "Backroom", function()
@@ -423,6 +502,10 @@ function World.Mount(player: Player): string
 		CratePrompts = {},
 		ReturnPrompt = nil,
 		NoticeCount = 0,
+		Customers = {},
+		CounterModel = nil,
+		WrapPrompt = nil,
+		RatingLabel = nil,
 	}
 	mounted[player] = entry
 	buildPrompts(player, entry)
@@ -601,6 +684,525 @@ function World.Notify(player: Player, text: string)
 	entry.NoticeCount += 1
 	player:SetAttribute("ShopNotice", text)
 	player:SetAttribute("ShopNoticeCount", entry.NoticeCount)
+end
+
+-- Customers ----------------------------------------------------------------------------------------------
+
+local CUSTOMERS_FOLDER = "Customers"
+local COUNTER_MODEL = "OnCounter"
+local BUBBLE_SIZE = UDim2.fromOffset(210, 64) -- the wish bubble (pixels)
+local PAID_SIZE = UDim2.fromOffset(200, 40)
+local RATING_SIZE = UDim2.fromOffset(150, 44)
+local RATING_LIFT = 7 -- studs above the Outside marker's feet
+local HAND_HEIGHT = 3 -- studs above a customer's feet where they hold a gift, and how far in front
+local HAND_REACH = 1.3
+local STARS = "★★★★★"
+local NO_STARS = "☆☆☆☆☆"
+
+-- Where a marker's volume meets the floor.
+local function feet(part: BasePart): Vector3
+	return (part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)).Position
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function markerFeet(entry: Mounted, name: string): Vector3?
+	local found = marker(entry.Shop, name)
+	return if found then feet(found) else nil
+end
+
+local function streetPoint(entry: Mounted, side: number): Vector3?
+	local outside = markerFeet(entry, "Outside")
+	if not outside then
+		return nil
+	end
+	return outside + entry.Shop:GetPivot().RightVector * side * CONFIG.SidewalkApproach
+end
+
+local function spotPoint(entry: Mounted, spot: number): Vector3?
+	return markerFeet(entry, if spot <= 1 then "CustomerSpot" else `Queue{spot - 1}`)
+end
+
+-- Walks inside the shop go along the centre aisle (the line through the door), so customers never cut through
+-- the middle shelves or the counter.
+local function route(entry: Mounted, from: Vector3, to: Vector3): { Vector3 }
+	local pivot = entry.Shop:GetPivot()
+	local door = markerFeet(entry, "Entrance")
+	local aisle = if door then pivot:PointToObjectSpace(door).X else 0
+	local a, b = pivot:PointToObjectSpace(from), pivot:PointToObjectSpace(to)
+	local points = { from }
+	if math.abs(a.X - aisle) > 0.5 then
+		table.insert(points, pivot:PointToWorldSpace(Vector3.new(aisle, a.Y, a.Z)))
+	end
+	if math.abs(b.X - aisle) > 0.5 then
+		table.insert(points, pivot:PointToWorldSpace(Vector3.new(aisle, b.Y, b.Z)))
+	end
+	table.insert(points, to)
+	return points
+end
+
+local function place(walker: Walker, position: Vector3, direction: Vector3)
+	walker.Position = position
+	local look = flat(direction)
+	if look.Magnitude < 1e-3 then
+		walker.Model:PivotTo(CFrame.new(position) * walker.Model:GetPivot().Rotation)
+	else
+		walker.Model:PivotTo(CFrame.lookAt(position, position + look.Unit))
+	end
+end
+
+local function walk(walker: Walker, points: { Vector3 }, seconds: number, facing: Vector3?)
+	walker.Facing = facing
+	local length = 0
+	for index = 2, #points do
+		length += (points[index] - points[index - 1]).Magnitude
+	end
+	if seconds <= 0 or length < 0.1 then
+		walker.Points = nil
+		place(walker, points[#points], facing or Vector3.zero)
+		return
+	end
+	walker.Points = points
+	walker.Started = os.clock()
+	walker.Duration = seconds
+end
+
+-- Moves every walking customer along their path at an even pace, facing where they're going.
+local function advance(walker: Walker, clock: number)
+	local points = walker.Points
+	if not points then
+		return
+	end
+	local share = math.clamp((clock - walker.Started) / walker.Duration, 0, 1)
+	local total = 0
+	for index = 2, #points do
+		total += (points[index] - points[index - 1]).Magnitude
+	end
+	local travelled = total * share
+	for index = 2, #points do
+		local a, b = points[index - 1], points[index]
+		local segment = (b - a).Magnitude
+		if travelled <= segment or index == #points then
+			local t = if segment > 0 then math.clamp(travelled / segment, 0, 1) else 1
+			place(walker, a:Lerp(b, t), b - a)
+			break
+		end
+		travelled -= segment
+	end
+	if share >= 1 then
+		walker.Points = nil
+		place(walker, points[#points], walker.Facing or (points[#points] - points[#points - 1]))
+	end
+end
+
+local heartbeat: RBXScriptConnection? = nil
+local function ensureHeartbeat()
+	if heartbeat then
+		return
+	end
+	heartbeat = RunService.Heartbeat:Connect(function()
+		local clock = os.clock()
+		for _, entry in mounted do
+			for _, walker in entry.Customers do
+				advance(walker, clock)
+			end
+		end
+	end)
+end
+
+local function chip(parent: Instance, order: number): TextLabel
+	local text = Instance.new("TextLabel")
+	text.LayoutOrder = order
+	text.Size = UDim2.fromScale(0.5, 1)
+	text.BackgroundColor3 = Theme.Roles.Card
+	text.TextColor3 = Theme.Roles.Text
+	text.FontFace = Theme.Fonts.Bold
+	text.TextScaled = true
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, Theme.Shape.CornerRadius)
+	corner.Parent = text
+	local outline = Instance.new("UIStroke")
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Color = Theme.Roles.Outline
+	outline.Thickness = Theme.Shape.OutlineThickness
+	outline.Parent = text
+	text.Parent = parent
+	return text
+end
+
+local function makeBubble(model: Model): (BillboardGui, TextLabel, TextLabel, Frame, Frame)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Wish"
+	gui.Size = BUBBLE_SIZE
+	gui.MaxDistance = CONFIG.PromptDistance * LABEL_RANGE * 2
+	gui.LightInfluence = 0
+	gui.Enabled = false
+	local primary = model.PrimaryPart
+	local lift = if primary then CONFIG.BubbleLift - (primary.Position.Y - model:GetPivot().Position.Y) else 0
+	gui.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
+
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 0.72)
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = row
+	row.Parent = gui
+	local paper = chip(row, 1)
+	local ribbon = chip(row, 2)
+
+	local bar = Instance.new("Frame")
+	bar.Name = "Patience"
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.fromScale(0.5, 1)
+	bar.Size = UDim2.fromScale(0.8, 0.16)
+	bar.BackgroundColor3 = Theme.Roles.Outline
+	bar.Visible = false
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Theme.Roles.Confirm
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
+	bar.Parent = gui
+	if primary then
+		gui.Adornee = primary
+		gui.Parent = primary
+	else
+		gui.Parent = model
+	end
+	return gui, paper, ribbon, bar, fill
+end
+
+local function paintChip(target: TextLabel, key: string, kind: string, done: boolean)
+	local material = Materials.ByKey[key]
+	if not material then
+		return
+	end
+	target.BackgroundColor3 = Color3.fromHex(material.Color)
+	target.TextColor3 = Color3.fromHex(material.TextColor)
+	local word = if kind == "Paper" then `{material.Word} paper` else `{material.Word} ribbon`
+	target.Text = if done then `✓ {word}` else `{material.Symbol} {word}`
+end
+
+-- Scales a model to fit a box and stands it on `at` (feet), facing `look`.
+local function fit(model: Model, box: Vector3, at: Vector3, look: Vector3)
+	local extents = model:GetExtentsSize()
+	local scale = math.min(box.X / extents.X, box.Y / extents.Y, box.Z / extents.Z)
+	model:ScaleTo(model:GetScale() * scale)
+	local direction = flat(look)
+	model:PivotTo(
+		if direction.Magnitude > 1e-3 then CFrame.lookAt(at, at + direction.Unit) else CFrame.new(at)
+	)
+end
+
+-- The gift, or the parcel once the paper is on (ribbon parts show the paper until the ribbon goes on).
+local function giftModel(line: string, wrapped: boolean, paper: string?, ribbon: string?): Model?
+	local recipe = Recipes.ByKey[line]
+	if not recipe then
+		return nil
+	end
+	if not wrapped then
+		return AssetRegistry.Clone("Gifts", recipe.Gift)
+	end
+	local parcel = AssetRegistry.Clone("Parcels", recipe.Parcel)
+	if parcel and paper then
+		recolour(parcel, "Paper", paper)
+		recolour(parcel, "Ribbon", ribbon or paper) -- until the ribbon's on, its parts show the paper
+	end
+	return parcel
+end
+
+local function setCarry(walker: Walker, view: CustomerView)
+	local key = if view.Carry then `{view.Carry}:{view.Wants}` else nil
+	if key == walker.Carry then
+		return
+	end
+	walker.Carry = key
+	if walker.CarryModel then
+		walker.CarryModel:Destroy()
+		walker.CarryModel = nil
+	end
+	if not view.Carry then
+		return
+	end
+	local wrapped = view.Carry == "Parcel"
+	local model = giftModel(view.Wants, wrapped, if wrapped then view.Paper else nil, view.Ribbon)
+	if not model then
+		return
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+		end
+	end
+	local pivot = walker.Model:GetPivot()
+	local at = (pivot * CFrame.new(0, HAND_HEIGHT, -HAND_REACH)).Position
+	local size = CONFIG.HeldGiftSize
+	fit(model, Vector3.new(size, size, size), at, pivot.LookVector)
+	model.Name = "Holding"
+	model.Parent = walker.Model
+	walker.CarryModel = model
+end
+
+local function newWalker(entry: Mounted, view: CustomerView): Walker?
+	local model = AssetRegistry.Clone("Characters", CONFIG.CustomerKey)
+	if not model then
+		return nil
+	end
+	local side = if view.Id % 2 == 0 then 1 else -1
+	local start = if view.Stage == "Arriving" then streetPoint(entry, side) else markerFeet(entry, "Entrance")
+	model.Name = `Customer{view.Id}`
+	local bubble, paper, ribbon, bar, fill = makeBubble(model)
+	model.Parent = folderIn(entry.Shop, CUSTOMERS_FOLDER)
+	local walker: Walker = {
+		Model = model,
+		Position = start or entry.Shop:GetPivot().Position,
+		Points = nil,
+		Started = 0,
+		Duration = 0,
+		Facing = nil,
+		Key = nil,
+		Side = side,
+		Carry = nil,
+		CarryModel = nil,
+		Bubble = bubble,
+		PaperChip = paper,
+		RibbonChip = ribbon,
+		Patience = bar,
+		PatienceFill = fill,
+	}
+	place(walker, walker.Position, -entry.Shop:GetPivot().LookVector)
+	return walker
+end
+
+local function shelfPoints(entry: Mounted, slot: number): (Vector3?, Vector3?)
+	local shelf = shelfModel(entry.Shop, slot)
+	local front = if shelf then shelfPart(shelf, "Front") else nil
+	local display = if shelf then shelfPart(shelf, "Display") else nil
+	return if front then feet(front) else nil,
+		if front and display then display.Position - front.Position else nil
+end
+
+-- Where this stage sends the customer, and which way they face when they get there.
+local function destination(entry: Mounted, walker: Walker, view: CustomerView): ({ Vector3 }?, Vector3?)
+	local here = walker.Position
+	local stage = view.Stage
+	if stage == "Arriving" then
+		local outside, door = markerFeet(entry, "Outside"), markerFeet(entry, "Entrance")
+		if not outside or not door then
+			return nil, nil
+		end
+		return { here, outside, door }, nil
+	elseif stage == "ToShelf" or stage == "Browsing" then
+		local front, face = shelfPoints(entry, view.Slot)
+		return if front then route(entry, here, front) else nil, face
+	elseif (stage == "ToQueue" or stage == "Waiting") and view.Spot then
+		local spot = spotPoint(entry, view.Spot)
+		local counter = marker(entry.Shop, "WrapSpot")
+		local face = if spot and counter then counter.Position - spot else nil
+		return if spot then route(entry, here, spot) else nil, face
+	elseif stage == "Leaving" then
+		local door, outside = markerFeet(entry, "Entrance"), markerFeet(entry, "Outside")
+		local away = streetPoint(entry, walker.Side)
+		if not door or not outside or not away then
+			return nil, nil
+		end
+		local points = route(entry, here, door)
+		table.insert(points, outside)
+		table.insert(points, away)
+		return points, nil
+	end
+	return nil, nil
+end
+
+function World.ShowCustomer(player: Player, view: CustomerView)
+	local entry = mounted[player]
+	if not entry then
+		return
+	end
+	ensureHeartbeat()
+	local walker = entry.Customers[view.Id]
+	if not walker then
+		walker = newWalker(entry, view)
+		if not walker then
+			return
+		end
+		entry.Customers[view.Id] = walker
+	end
+	local key = `{view.Stage}:{view.Spot or 0}`
+	if key ~= walker.Key then
+		walker.Key = key
+		local points, face = destination(entry, walker, view)
+		if points then
+			walk(walker, points, view.Seconds, face)
+		end
+	end
+	setCarry(walker, view)
+	walker.Bubble.Enabled = view.Bubble
+	paintChip(walker.PaperChip, view.Paper, "Paper", view.PaperOn)
+	paintChip(walker.RibbonChip, view.Ribbon, "Ribbon", view.RibbonOn)
+	walker.Patience.Visible = view.Bubble and (view.Stage == "ToQueue" or view.Stage == "Waiting")
+end
+
+function World.RemoveCustomer(player: Player, id: number)
+	local entry = mounted[player]
+	local walker = if entry then entry.Customers[id] else nil
+	if entry and walker then
+		entry.Customers[id] = nil
+		walker.Model:Destroy()
+	end
+end
+
+function World.SetPatience(player: Player, id: number, share: number)
+	local entry = mounted[player]
+	local walker = if entry then entry.Customers[id] else nil
+	if not walker then
+		return
+	end
+	walker.PatienceFill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+	walker.PatienceFill.BackgroundColor3 = if share < CONFIG.LowPatience
+		then Theme.Roles.Wrong
+		else Theme.Roles.Confirm
+end
+
+function World.ShowCounter(player: Player, view: CounterView?)
+	local entry = mounted[player]
+	if not entry then
+		return
+	end
+	if entry.CounterModel then
+		entry.CounterModel:Destroy()
+		entry.CounterModel = nil
+	end
+	if entry.WrapPrompt then
+		entry.WrapPrompt.Enabled = view ~= nil
+		entry.WrapPrompt.ObjectText = if view
+			then `{if view.PaperOn then "Ribbon" else "Paper"} for {nameOf(view.Line)}`
+			else ""
+	end
+	local spot = marker(entry.Shop, "WrapSpot")
+	local customerSpot = markerFeet(entry, "CustomerSpot")
+	if not view or not spot then
+		return
+	end
+	local model = giftModel(
+		view.Line,
+		view.PaperOn,
+		if view.PaperOn then view.Paper else nil,
+		if view.RibbonOn then view.Ribbon else nil
+	)
+	if not model then
+		return
+	end
+	local fill = CONFIG.CounterFill
+	local look = if customerSpot then customerSpot - spot.Position else -spot.CFrame.LookVector
+	fit(model, spot.Size * fill, feet(spot), look)
+	model.Name = COUNTER_MODEL
+	model.Parent = entry.Shop
+	entry.CounterModel = model
+end
+
+function World.Wrong(player: Player, id: number)
+	local entry = mounted[player]
+	local walker = if entry then entry.Customers[id] else nil
+	if not walker then
+		return
+	end
+	local bubble = walker.Bubble
+	local before = bubble.StudsOffsetWorldSpace
+	bubble.StudsOffsetWorldSpace = before + Vector3.new(0, 0.4, 0)
+	walker.PaperChip.Rotation = -6
+	walker.RibbonChip.Rotation = 6
+	task.delay(CONFIG.WrongFlashSeconds, function()
+		if bubble.Parent then
+			bubble.StudsOffsetWorldSpace = before
+			walker.PaperChip.Rotation = 0
+			walker.RibbonChip.Rotation = 0
+		end
+	end)
+end
+
+function World.Paid(player: Player, id: number, amount: number, stars: number)
+	local entry = mounted[player]
+	local walker = if entry then entry.Customers[id] else nil
+	local primary = if walker then walker.Model.PrimaryPart else nil
+	if not walker or not primary then
+		return
+	end
+	walker.Bubble.Enabled = false
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Paid"
+	gui.Size = PAID_SIZE
+	gui.StudsOffsetWorldSpace = walker.Bubble.StudsOffsetWorldSpace
+	gui.LightInfluence = 0
+	gui.Adornee = primary
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.FontFace = Theme.Fonts.Bold
+	text.TextScaled = true
+	text.TextColor3 = Theme.Roles.Coin
+	text.TextStrokeColor3 = Theme.Roles.Outline
+	text.TextStrokeTransparency = 0.2
+	local whole = math.clamp(math.floor(stars), 0, 5)
+	text.Text = `+{amount}  {string.sub(STARS, 1, whole * 3)}{string.sub(NO_STARS, 1, (5 - whole) * 3)}`
+	text.Parent = gui
+	gui.Parent = primary
+	task.delay(CONFIG.PaidSeconds, function()
+		gui:Destroy()
+	end)
+end
+
+function World.ShowRating(player: Player, average: number)
+	local entry = mounted[player]
+	if not entry or player.Parent ~= Players then
+		return
+	end
+	player:SetAttribute("ShopRating", average)
+	local shown = entry.RatingLabel
+	if not shown then
+		local outside = marker(entry.Shop, "Outside")
+		if not outside then
+			return
+		end
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "Rating"
+		gui.Size = RATING_SIZE
+		gui.StudsOffsetWorldSpace = Vector3.new(0, RATING_LIFT - outside.Size.Y / 2, 0)
+		gui.LightInfluence = 0
+		gui.MaxDistance = CONFIG.SidewalkApproach * 3
+		gui.Adornee = outside
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundColor3 = Theme.Roles.Panel
+		text.TextColor3 = Theme.Roles.Text
+		text.FontFace = Theme.Fonts.Bold
+		text.TextScaled = true
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, Theme.Shape.CornerRadius)
+		corner.Parent = text
+		text.Parent = gui
+		gui.Parent = outside
+		entry.RatingLabel = text
+		shown = text
+	end
+	if shown then
+		shown.Text = string.format("★ %.1f", average)
+	end
+end
+
+-- ShopController shows it as a banner at the top of the screen.
+function World.Hint(player: Player, text: string?)
+	if mounted[player] and player.Parent == Players then
+		player:SetAttribute("ShopHint", text)
+	end
 end
 
 return table.freeze(World)

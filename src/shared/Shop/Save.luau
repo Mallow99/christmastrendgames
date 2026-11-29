@@ -1,9 +1,10 @@
 --!strict
--- What the walkable shop saves (Loops.Shop): stock, which line is on which shelf, and anything the player is
--- holding. Held things are saved as they change, and ReturnHands puts them back in the backroom when the
--- player rejoins, so leaving never loses stock. Pure.
+-- What the walkable shop saves (Loops.Shop): stock, which line is on which shelf, the star reviews, and anything
+-- the player or a customer is holding. Held things are saved as they change, and ReturnHands puts them back in
+-- the backroom when the player rejoins, so leaving never loses stock. Pure.
 
 local Floor = require("./Floor")
+local Rating = require("../GiftShop/Rating")
 local Shop = require("../Config/Shop")
 local Stock = require("../GiftShop/Stock")
 
@@ -13,6 +14,9 @@ export type Save = {
 	Shelves: Floor.Shelves,
 	Carrying: Floor.Crate?, -- a crate in hand
 	Rolls: { Floor.Roll }, -- paper and ribbon in hand
+	Held: { [string]: number }, -- gifts customers had taken off shelves, by line
+	Reviews: Rating.Reviews, -- the latest star reviews (Config/Store.Rating.Window)
+	Served: number, -- customers who paid, ever
 }
 
 local ShopSave = {}
@@ -33,6 +37,7 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 		raw.Opened = true
 		raw.Stock = Stock.Opening()
 		raw.Shelves = Floor.OpeningShelves()
+		raw.Reviews = Rating.Opening()
 	end
 	raw.Stock = Stock.Ensure(raw.Stock)
 	raw.Shelves = Floor.EnsureShelves(raw.Shelves, raw.Stock)
@@ -57,10 +62,21 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 		end
 	end
 	raw.Rolls = rolls
+	local held: { [string]: number } = {}
+	if type(raw.Held) == "table" then
+		for line, units in raw.Held do
+			if type(line) == "string" and raw.Stock[line] and count(units) > 0 then
+				held[line] = count(units)
+			end
+		end
+	end
+	raw.Held = held
+	raw.Reviews = if raw.Reviews == nil then Rating.Opening() else Rating.Ensure(raw.Reviews)
+	raw.Served = count(raw.Served)
 	return raw :: any
 end
 
--- On joining: a crate or rolls still in hand from last time go back to the backroom.
+-- On joining: a crate, rolls or customers' gifts still in hand from last time go back to the backroom.
 function ShopSave.ReturnHands(save: Save)
 	local carrying = save.Carrying
 	if carrying and save.Stock[carrying.Line] then
@@ -74,6 +90,12 @@ function ShopSave.ReturnHands(save: Save)
 		end
 	end
 	save.Rolls = {}
+	for line, units in save.Held do
+		if save.Stock[line] then
+			save.Stock[line].Backroom += units
+		end
+	end
+	save.Held = {}
 end
 
 return table.freeze(ShopSave)

@@ -6,12 +6,35 @@
 --
 -- Day 1: carry crates from the backroom, stock shelves (an empty shelf takes the crate's line), put crates back,
 -- and grab paper rolls and ribbon spools from the wrapping wall as tools with uses.
+-- Dec 1: customers walk in, take a gift off its shelf and queue at the wrap counter; the player wraps the one at
+-- the counter with the paper and then the ribbon on their bubble, using the rolls in hand; they pay (the gift's
+-- price plus a tip that grows with the rating) and leave a star review. Empty shelves and long waits send
+-- customers out with 1 star.
 
 local Runtime = require("../../Services/LoopService/Runtime")
 
 type Session = Runtime.Session
 type Crate = { Line: string, Units: number }
 type Roll = { Kind: string, Material: string, Uses: number }
+
+-- What the world draws for a customer. Seconds is how long the walk to this stage's spot has left.
+export type CustomerView = {
+	Id: number,
+	Stage: string,
+	Seconds: number,
+	Wants: string,
+	Slot: number,
+	Spot: number?,
+	Paper: string,
+	Ribbon: string,
+	PaperOn: boolean,
+	RibbonOn: boolean,
+	Carry: string?, -- "Gift" in hand, "Parcel" wrapped and paid for, nil empty-handed
+	Bubble: boolean, -- show what they want wrapped
+	Outcome: string?,
+}
+-- The gift on the wrap counter.
+export type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
 
 export type World = {
 	-- Gives the player a plot on the street, builds their shop and spawns them outside it. Returns the plot name.
@@ -25,6 +48,15 @@ export type World = {
 	GiveRoll: (player: Player, id: number, roll: Roll) -> (),
 	UpdateRoll: (player: Player, id: number, uses: number) -> (),
 	Notify: (player: Player, text: string) -> (),
+	ShowCustomer: (player: Player, customer: CustomerView) -> (),
+	RemoveCustomer: (player: Player, id: number) -> (),
+	SetPatience: (player: Player, id: number, share: number) -> (),
+	ShowCounter: (player: Player, counter: CounterView?) -> (),
+	Wrong: (player: Player, id: number) -> (),
+	Paid: (player: Player, id: number, amount: number, stars: number) -> (),
+	ShowRating: (player: Player, average: number) -> (),
+	-- The tutorial line at the top of the screen, until the shop's first sale (nil hides it).
+	Hint: (player: Player, text: string?) -> (),
 }
 
 export type Deps = {
@@ -36,9 +68,14 @@ export type Deps = {
 		Save: any,
 		Recipes: any,
 		Materials: any,
+		Customers: any,
+		Rating: any,
 	},
 	World: World,
 	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
+	Now: () -> number,
+	Schedule: (seconds: number, callback: () -> ()) -> (),
+	Random: () -> number, -- [0, 1)
 }
 
 type State = {
@@ -46,6 +83,11 @@ type State = {
 	Carrying: Crate?,
 	Rolls: { [number]: Roll },
 	NextRollId: number,
+	Crowd: any,
+	Counter: string?, -- what the counter shows, to redraw only on change
+	Rating: number?,
+	Hint: string?,
+	Stopped: boolean,
 }
 
 local LOOP_ID = "Shop"
@@ -60,7 +102,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local ShopSave = shared.Save
 	local Recipes = shared.Recipes
 	local Materials = shared.Materials
+	local Customers = shared.Customers
+	local Rating = shared.Rating
 	local world = deps.World
+	local customerConfig = Shop.Customers
 
 	local function readSave(session: Session): any
 		return ShopSave.Ensure(table.clone(session:GetSave() or {}))
@@ -69,6 +114,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function nameOf(line: string): string
 		local recipe = Recipes.ByKey[line]
 		return if recipe then recipe.Name else line
+	end
+
+	local function wordOf(material: string): string
+		local entry = Materials.ByKey[material]
+		return if entry then entry.Word else material
 	end
 
 	local function refreshShelves(session: Session)
@@ -90,7 +140,15 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		world.ShowBackroom(session.Player, crates)
 	end
 
-	-- Keeps what's in hand in the save, so leaving never loses it (Save.Ensure returns it next time).
+	local function refreshRating(session: Session, state: State)
+		local average = Rating.Average(readSave(session).Reviews)
+		if state.Rating ~= average then
+			state.Rating = average
+			world.ShowRating(session.Player, average)
+		end
+	end
+
+	-- Keeps what's in hand in the save, so leaving never loses it (Save.ReturnHands returns it next time).
 	local function persistHands(save: any, state: State)
 		local carrying = state.Carrying
 		save.Carrying = if carrying and carrying.Units > 0
@@ -103,6 +161,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		save.Rolls = rolls
+		save.Held = table.clone(state.Crowd.Held)
 	end
 
 	local function edit(
@@ -119,6 +178,230 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return ok, reason
 		end)
 	end
+
+	-- Customers ------------------------------------------------------------------------------------------
+
+	local function viewOf(customer: any, now: number): CustomerView
+		local atCounter = customer.Spot == 1 and customer.Stage == "Waiting" and customer.ReadyAt ~= nil
+		local carry = if customer.Outcome == "Paid"
+			then "Parcel"
+			elseif customer.Holding and not atCounter then "Gift"
+			else nil
+		return {
+			Id = customer.Id,
+			Stage = customer.Stage,
+			Seconds = math.max(0, customer.Since + customer.Seconds - now),
+			Wants = customer.Wants,
+			Slot = customer.Slot,
+			Spot = customer.Spot,
+			Paper = customer.Paper,
+			Ribbon = customer.Ribbon,
+			PaperOn = customer.PaperOn,
+			RibbonOn = customer.RibbonOn,
+			Carry = carry,
+			Bubble = customer.Holding and customer.Outcome == nil,
+			Outcome = customer.Outcome,
+		}
+	end
+
+	-- The gift on the counter belongs to the customer standing there (once they've reached it).
+	local function refreshCounter(session: Session, state: State, now: number)
+		local head = Customers.Head(state.Crowd)
+		local view: CounterView? = nil
+		if head and head.ReadyAt and now >= head.ReadyAt then
+			view = {
+				Line = head.Wants,
+				Paper = head.Paper,
+				Ribbon = head.Ribbon,
+				PaperOn = head.PaperOn,
+				RibbonOn = head.RibbonOn,
+			}
+		end
+		local key = if view then `{head and head.Id}:{view.Line}:{view.PaperOn}:{view.RibbonOn}` else nil
+		if key ~= state.Counter then
+			state.Counter = key
+			world.ShowCounter(session.Player, view)
+			if head and view then
+				world.ShowCustomer(session.Player, viewOf(head, now))
+			end
+		end
+	end
+
+	local function holding(state: State, kind: string, material: string): boolean
+		for _, roll in state.Rolls do
+			if roll.Kind == kind and roll.Material == material and roll.Uses > 0 then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- What the first-time player should do next, following the shop's first customer until the first sale.
+	local function hintFor(state: State, served: number, now: number): string?
+		if served > 0 then
+			return nil
+		end
+		local head = Customers.Head(state.Crowd)
+		if head and head.ReadyAt and now >= head.ReadyAt then
+			local paper, ribbon = wordOf(head.Paper), wordOf(head.Ribbon)
+			if not head.PaperOn then
+				if holding(state, "Paper", head.Paper) then
+					return `Hold the {paper} paper and use it on the gift at the counter`
+				end
+				return `They want {paper} paper and {ribbon} ribbon: grab them from the wrapping wall`
+			end
+			if holding(state, "Ribbon", head.Ribbon) then
+				return `Now hold the {ribbon} ribbon and use it on the gift`
+			end
+			return `Now grab the {ribbon} ribbon from the wrapping wall`
+		end
+		for _, customer in state.Crowd.Customers do
+			if customer.Holding and customer.Outcome == nil then
+				return "A customer is bringing a gift to the wrap counter: meet them there"
+			end
+		end
+		if #state.Crowd.Customers > 0 then
+			return "A customer is shopping! Meet them at the wrap counter"
+		end
+		return nil
+	end
+
+	local function refreshHint(session: Session, state: State, now: number)
+		local text = hintFor(state, readSave(session).Served, now)
+		if text ~= state.Hint then
+			state.Hint = text
+			world.Hint(session.Player, text)
+		end
+	end
+
+	local function tick(session: Session, state: State)
+		if state.Stopped or not session:IsActive() then
+			return
+		end
+		local now = deps.Now()
+		local view = readSave(session)
+		local changes = Customers.Step(state.Crowd, now, view, Rating.Stars(view.Reviews), deps.Random)
+		if changes.SaveChanged or #changes.WalkedOut > 0 then
+			edit(session, state, function(save)
+				save.Stock = view.Stock
+				for _ = 1, #changes.WalkedOut do
+					Rating.Add(save.Reviews, customerConfig.WalkOutStars)
+				end
+				return true, nil
+			end)
+		end
+		local player = session.Player
+		for _, customer in changes.Moved do
+			world.ShowCustomer(player, viewOf(customer, now))
+		end
+		for _, customer in changes.Gone do
+			world.RemoveCustomer(player, customer.Id)
+		end
+		for _, customer in changes.WalkedOut do
+			deps.Analytics:Event(player, "CustomerWalkedOut", customerConfig.WalkOutStars)
+			if customer.Outcome == "Empty" then
+				world.Notify(player, `A customer wanted {nameOf(customer.Wants)}, but the shelf was empty`)
+			else
+				world.Notify(player, "A customer got tired of waiting and left")
+			end
+		end
+		for _, customer in state.Crowd.Customers do
+			if customer.QueuedAt and customer.Outcome == nil then
+				world.SetPatience(player, customer.Id, Customers.Patience(customer, now))
+			end
+		end
+		if changes.SaveChanged then
+			refreshShelves(session)
+		end
+		if #changes.WalkedOut > 0 then
+			refreshRating(session, state)
+			session:Publish()
+		end
+		refreshCounter(session, state, now)
+		refreshHint(session, state, now)
+	end
+
+	local function startTicking(session: Session, state: State)
+		local function again()
+			if state.Stopped or not session:IsActive() then
+				return
+			end
+			tick(session, state)
+			deps.Schedule(customerConfig.TickSeconds, again)
+		end
+		deps.Schedule(customerConfig.TickSeconds, again)
+	end
+
+	local WRAP_NOTICES: { [string]: string } = {
+		NoCustomer = "Nobody's at the counter yet",
+		NotReady = "They're almost at the counter",
+		PaperDone = "The paper's on: now the ribbon",
+		PaperFirst = "Paper first, then the ribbon",
+	}
+
+	local function wrap(session: Session, state: State, id: any)
+		local player = session.Player
+		local roll = if type(id) == "number" then state.Rolls[id] else nil
+		if not roll then
+			world.Notify(
+				player,
+				"Hold a paper roll or ribbon spool from your hotbar, then use it on the gift"
+			)
+			return
+		end
+		local now = deps.Now()
+		local result, customer = Customers.Wrap(state.Crowd, now, roll)
+		if result == "WrongPaper" or result == "WrongRibbon" then
+			local want = if result == "WrongPaper"
+				then `{wordOf(customer.Paper)} paper`
+				else `{wordOf(customer.Ribbon)} ribbon`
+			world.Wrong(player, customer.Id)
+			world.Notify(player, `They asked for {want}`)
+			return
+		elseif result == "RollShort" then
+			local word = if roll.Kind == "Paper" then "paper" else "ribbon"
+			world.Notify(player, `Not enough {word} left on this one: grab a fresh one`)
+			return
+		elseif result ~= "Paper" and result ~= "Done" then
+			world.Notify(player, WRAP_NOTICES[result] or "That didn't work")
+			return
+		end
+
+		local paid, stars = 0, 0
+		if result == "Done" then
+			local price, review = Customers.Finish(state.Crowd, customer, now)
+			stars = review
+			edit(session, state, function(save)
+				Rating.Add(save.Reviews, review)
+				save.Served += 1
+				paid = price + Rating.Tip(price, save.Reviews)
+				return true, nil
+			end)
+			if paid > 0 then
+				session:AwardCoins(paid)
+			end
+		else
+			edit(session, state, function()
+				return true, nil
+			end)
+		end
+
+		world.UpdateRoll(player, id, roll.Uses)
+		if roll.Uses < 1 then
+			state.Rolls[id] = nil
+		end
+		world.ShowCustomer(player, viewOf(customer, now))
+		if result == "Done" then
+			world.Paid(player, customer.Id, paid, stars)
+			deps.Analytics:Event(player, "CustomerServed", stars)
+			refreshRating(session, state)
+		end
+		refreshCounter(session, state, now)
+		refreshHint(session, state, now)
+		session:Publish()
+	end
+
+	-- Stock and supplies ---------------------------------------------------------------------------------
 
 	local function takeCrate(session: Session, state: State, line: string)
 		if state.Carrying then
@@ -208,11 +491,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		world.GiveRoll(session.Player, state.NextRollId, grabbed)
+		refreshHint(session, state, deps.Now())
 		session:Publish()
 	end
 
 	local function interact(session: Session, state: State, action: string, payload: any)
-		if not session:IsActive() then
+		if not session:IsActive() or state.Stopped then
 			return
 		end
 		if action == "TakeCrate" and type(payload) == "string" and Stock.IsLine(payload) then
@@ -226,6 +510,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			if type(kind) == "string" and type(material) == "string" and Materials.ByKey[material] then
 				grabRoll(session, state, kind, material)
 			end
+		elseif action == "Wrap" then
+			wrap(session, state, payload)
 		elseif action == "Computer" then
 			world.Notify(session.Player, "Ordering from the supplier is coming next")
 		end
@@ -254,12 +540,20 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		for slot = 1, Shop.ShelfSlots do
 			shelves[slot] = save.Shelves[slot] or false
 		end
+		local now = deps.Now()
+		local customers = {}
+		for _, customer in state.Crowd.Customers do
+			table.insert(customers, viewOf(customer, now))
+		end
 		return {
 			Plot = state.Plot,
 			Lines = lines,
 			Shelves = shelves,
 			Carrying = state.Carrying,
 			Rolls = rolls,
+			Rating = Rating.Average(save.Reviews),
+			Served = save.Served,
+			Customers = customers,
 		}
 	end
 
@@ -268,20 +562,36 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		CreateState = function(session: Session)
 			local player = session.Player
 			local plot = world.Mount(player)
-			local state: State = { Plot = plot, Carrying = nil, Rolls = {}, NextRollId = 0 }
 			-- Opening store on the first visit; anything left in hand last time goes back to the backroom.
+			local served = 0
 			session:Update(function(_draft, rawSave)
-				ShopSave.ReturnHands(ShopSave.Ensure(rawSave))
+				local save = ShopSave.Ensure(rawSave)
+				ShopSave.ReturnHands(save)
+				served = save.Served
 				return true, nil
 			end)
+			local state: State = {
+				Plot = plot,
+				Carrying = nil,
+				Rolls = {},
+				NextRollId = 0,
+				Crowd = Customers.New(deps.Now(), served == 0),
+				Counter = nil,
+				Rating = nil,
+				Hint = nil,
+				Stopped = false,
+			}
 			refreshShelves(session)
 			refreshBackroom(session)
+			refreshRating(session, state)
 			world.Bind(player, function(action, payload)
 				interact(session, state, action, payload)
 			end)
+			startTicking(session, state)
 			return state
 		end,
-		DestroyState = function(session: Session, _state: State)
+		DestroyState = function(session: Session, state: State)
+			state.Stopped = true
 			world.Unmount(session.Player)
 		end,
 		GetSnapshot = snapshot,

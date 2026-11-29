@@ -1,8 +1,9 @@
 --!strict
 -- The walkable shop on this screen (docs/BIBLE.md, day 1). The server owns every prompt and checks who uses
 -- it; this controller only (1) hides walk-up prompts in shops that aren't this player's, so the street isn't
--- covered in other people's "Stock shelf" buttons, and (2) shows the server's notices ("This shelf is full")
--- as a short toast. Shops are Workspace.Shops.<model> with an OwnerUserId attribute (World.luau).
+-- covered in other people's "Stock shelf" buttons, (2) shows the server's notices ("This shelf is full") as a
+-- short toast, and (3) shows the first-sale tutorial hint (the ShopHint attribute) as a banner at the top.
+-- Shops are Workspace.Shops.<model> with an OwnerUserId attribute (World.luau).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,10 +21,13 @@ local SHOPS_FOLDER = "Shops"
 local TOAST_BOTTOM = 0.82 -- the toast's centre, as a share of the screen's height
 local TOAST_HEIGHT = 40
 local TOAST_PADDING = 18
+local HINT_TOP = 52 -- pixels below the top inset (under the HUD's top row)
+local HINT_HEIGHT = 44
 
 local connections: { RBXScriptConnection } = {}
 local gui: ScreenGui? = nil
 local toast: TextLabel? = nil
+local banner: TextLabel? = nil
 local shown = 0
 local destroyed = false
 
@@ -89,9 +93,40 @@ local function build(playerGui: Instance)
 	outline.Thickness = Theme.Shape.OutlineThickness
 	outline.Parent = label
 
+	local hint = Instance.new("TextLabel")
+	hint.Name = "Hint"
+	hint.AnchorPoint = Vector2.new(0.5, 0)
+	hint.Position = UDim2.new(0.5, 0, 0, HINT_TOP)
+	hint.AutomaticSize = Enum.AutomaticSize.X
+	hint.Size = UDim2.fromOffset(0, HINT_HEIGHT)
+	hint.BackgroundColor3 = Theme.Roles.Confirm
+	hint.TextColor3 = Theme.Roles.ConfirmText
+	hint.FontFace = Theme.Fonts.Bold
+	hint.TextSize = 20
+	hint.Text = ""
+	hint.Visible = false
+	hint.Parent = screen
+	local hintPadding = padding:Clone()
+	hintPadding.Parent = hint
+	local hintCorner = corner:Clone()
+	hintCorner.Parent = hint
+	local hintOutline = outline:Clone()
+	hintOutline.Parent = hint
+
 	screen.Parent = playerGui
 	gui = screen
 	toast = label
+	banner = hint
+end
+
+local function showHint(player: Player)
+	local label = banner
+	if not label then
+		return
+	end
+	local text = player:GetAttribute("ShopHint")
+	label.Visible = type(text) == "string" and #text > 0
+	label.Text = if type(text) == "string" then text else ""
 end
 
 local function showNotice(player: Player)
@@ -125,6 +160,13 @@ local function run()
 			showNotice(player)
 		end)
 	)
+	table.insert(
+		connections,
+		player:GetAttributeChangedSignal("ShopHint"):Connect(function()
+			showHint(player)
+		end)
+	)
+	showHint(player)
 	local shops = Workspace:WaitForChild(SHOPS_FOLDER)
 	if not destroyed then
 		watchShops(shops)
@@ -145,6 +187,7 @@ local function destroy(_self: any)
 		gui:Destroy()
 		gui = nil
 		toast = nil
+		banner = nil
 	end
 end
 

@@ -14,6 +14,35 @@ return table.freeze({
 	-- The colours on the wrapping wall (keys of Config/Materials).
 	Papers = table.freeze({ "Cranberry", "CreamSnow", "PinePlaid" }),
 	Ribbons = table.freeze({ "GoldStar", "RedBow", "WhiteLoop" }),
+	-- Customers (docs/BIBLE.md, Dec 1). They walk in from the street, browse the shelf with the gift they want,
+	-- take one, queue at the wrap counter and wait for it to be wrapped in the paper and ribbon on their bubble.
+	-- Walk and browse times are seconds; the world paces each walk to take exactly that long.
+	Customers = table.freeze({
+		TickSeconds = 0.25, -- how often the loop moves customers along
+		MaxInShop = 5, -- customers inside at once (not counting those walking out)
+		QueueSpots = 4, -- CustomerSpot at the counter, then Queue1..3
+		-- Seconds between arrivals by the rounded star rating (1 to 5): a better shop is busier. The first
+		-- customer of each visit is already inside when the player arrives.
+		ArrivalSeconds = table.freeze({ 40, 30, 22, 16, 12 }),
+		WalkInSeconds = 6, -- along the sidewalk and in through the door
+		ToShelfSeconds = 3,
+		BrowseSeconds = 4,
+		ToQueueSeconds = 3,
+		QueueStepSeconds = 1, -- shuffling forward one spot
+		LeaveSeconds = 6,
+		-- Patience runs from joining the queue; a wrong roll costs WrongRollSeconds of it. At zero they walk out.
+		PatienceSeconds = 60,
+		WrongRollSeconds = 6,
+		-- Reviews: 5 stars, one off for a wrap slower than FastSeconds (from reaching the counter), another
+		-- for slower than SlowSeconds, and one per wrong roll. Walking out leaves WalkOutStars.
+		WrapFastSeconds = 15,
+		WrapSlowSeconds = 35,
+		WalkOutStars = 1,
+		-- Wraps' worth of paper a gift uses (big gifts take more); anything not listed uses 1. Ribbon is always 1.
+		PaperUses = table.freeze({ OversizedTeddy = 3 } :: { [string]: number }),
+		-- The first customer of a brand-new shop wants this (if it's on a shelf), so the tutorial is predictable.
+		FirstWish = table.freeze({ Line = "BoxedToy", Paper = "Cranberry", Ribbon = "GoldStar" }),
+	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({
 		StreetKey = "HollyLane", -- assets/Street/<key>
@@ -31,5 +60,14 @@ return table.freeze({
 		-- Where a carried crate sits, relative to the character's root (forward is -Z).
 		CarryOffset = table.freeze({ 0, -0.4, -1.8 }),
 		NoticeSeconds = 2.5, -- how long a notice toast stays up
+		CustomerKey = "Customer", -- assets/Characters/<key>
+		-- Customers appear on the sidewalk this far to either side of the shop's door, and leave the same way.
+		SidewalkApproach = 40,
+		BubbleLift = 7.5, -- studs above a customer's feet for the wish bubble
+		HeldGiftSize = 1.6, -- a gift or parcel in a customer's hands fits a cube this big
+		CounterFill = 0.85, -- the gift on the wrap counter fills this share of the WrapSpot marker
+		PaidSeconds = 2, -- the "+20 ★★★★★" over a paying customer
+		WrongFlashSeconds = 0.5, -- the bubble shakes after a wrong roll
+		LowPatience = 0.3, -- the patience bar turns red below this share
 	}),
 })

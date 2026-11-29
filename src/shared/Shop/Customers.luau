@@ -1,0 +1,392 @@
+--!strict
+-- Customers in the walkable shop (docs/BIBLE.md, Dec 1). Pure: a Crowd is plain data the loop keeps in its
+-- state, and nothing here reads a clock or a random number on its own.
+--
+-- A customer walks in from the street (Arriving), goes to the shelf with the gift they want (ToShelf), looks
+-- (Browsing), takes one off the shelf, walks to the wrap counter's queue (ToQueue) and waits (Waiting). The one
+-- at the counter (Spot 1) gets wrapped: the paper they asked for, then the ribbon, from rolls the player holds.
+-- Then they pay and walk out (Leaving). An empty shelf, or patience running out, sends them out with a 1-star
+-- review, and a gift they were holding goes back on its shelf.
+--
+-- Step moves everyone along and takes gifts off (or puts them back on) the save's shelves it's given. Gifts in
+-- customers' hands are counted in Crowd.Held so the loop can save them: leaving never loses stock.
+
+local Shop = require("../Config/Shop")
+local Stock = require("../GiftShop/Stock")
+local Store = require("../Config/Store")
+
+export type Stage = "Arriving" | "ToShelf" | "Browsing" | "ToQueue" | "Waiting" | "Leaving"
+export type Outcome = "Paid" | "Empty" | "GaveUp"
+export type Customer = {
+	Id: number,
+	Stage: Stage,
+	Since: number, -- when this stage began
+	Seconds: number, -- how long its walk (or browse) takes; the world paces the walk to match
+	Wants: string, -- gift line
+	Slot: number, -- the shelf it's on
+	Paper: string, -- Config/Materials keys on the bubble
+	Ribbon: string,
+	Holding: boolean, -- took the gift off the shelf
+	Spot: number?, -- place in the queue; 1 is at the counter
+	QueuedAt: number?, -- patience runs from here
+	ReadyAt: number?, -- reached the counter; wrapping can start
+	PaperOn: boolean,
+	RibbonOn: boolean,
+	Wrong: number, -- wrong rolls tried on this customer
+	Penalty: number, -- patience seconds lost to wrong rolls
+	Outcome: Outcome?,
+}
+export type Crowd = {
+	Customers: { Customer },
+	NextId: number,
+	NextArrival: number,
+	Held: { [string]: number }, -- gifts in customers' hands, by line
+	Spawned: number,
+	FirstWish: boolean, -- the next customer gets Config/Shop.Customers.FirstWish
+}
+export type Changes = {
+	Moved: { Customer }, -- new or changed stage, spot or hands; the world redraws these
+	WalkedOut: { Customer }, -- each leaves a WalkOutStars review
+	Gone: { Customer }, -- out of the door and off the street; the world removes them
+	SaveChanged: boolean, -- a gift left or went back on a shelf
+}
+export type Roll = { Kind: string, Material: string, Uses: number }
+export type WrapResult =
+	"NoCustomer"
+	| "NotReady"
+	| "Paper"
+	| "Done"
+	| "PaperDone"
+	| "PaperFirst"
+	| "WrongPaper"
+	| "WrongRibbon"
+	| "RollShort"
+
+local config = Shop.Customers
+
+local Customers = {}
+
+-- A new crowd for a visit. firstWish: the shop has never served anyone, so the first customer wants the
+-- tutorial's gift. The first customer of every visit is already inside.
+function Customers.New(now: number, firstWish: boolean): Crowd
+	return {
+		Customers = {},
+		NextId = 0,
+		NextArrival = now,
+		Held = {},
+		Spawned = 0,
+		FirstWish = firstWish,
+	}
+end
+
+-- Seconds between arrivals for a rounded star rating.
+function Customers.Interval(stars: number): number
+	return config.ArrivalSeconds[math.clamp(math.floor(stars + 0.5), 1, #config.ArrivalSeconds)]
+end
+
+-- Wraps' worth of paper a gift line takes.
+function Customers.PaperUses(line: string): number
+	return config.PaperUses[line] or 1
+end
+
+-- Share of patience left, 1 (just queued) to 0 (walking out).
+function Customers.Patience(customer: Customer, now: number): number
+	local queued = customer.QueuedAt
+	if not queued then
+		return 1
+	end
+	return math.clamp(1 - (now - queued + customer.Penalty) / config.PatienceSeconds, 0, 1)
+end
+
+-- A wrapped gift's review: 5 stars, less one for a slow wrap, one more for a very slow one, one per wrong roll.
+function Customers.Review(seconds: number, wrong: number): number
+	local stars = 5 - wrong
+	if seconds > config.WrapFastSeconds then
+		stars -= 1
+	end
+	if seconds > config.WrapSlowSeconds then
+		stars -= 1
+	end
+	return math.clamp(stars, 1, 5)
+end
+
+-- The customer at the counter, if any.
+function Customers.Head(crowd: Crowd): Customer?
+	for _, customer in crowd.Customers do
+		if customer.Spot == 1 and customer.Stage == "Waiting" then
+			return customer
+		end
+	end
+	return nil
+end
+
+-- Customers inside and not leaving.
+function Customers.Active(crowd: Crowd): number
+	local active = 0
+	for _, customer in crowd.Customers do
+		if customer.Stage ~= "Leaving" then
+			active += 1
+		end
+	end
+	return active
+end
+
+local function pick(list: { string }, roll: number): string
+	return list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]
+end
+
+local function hold(crowd: Crowd, line: string, delta: number)
+	local held = (crowd.Held[line] or 0) + delta
+	crowd.Held[line] = if held > 0 then held else nil
+end
+
+-- A gift a customer put down goes back on its shelf, or to the backroom if the shelf has filled up since.
+local function putBack(stock: Stock.Stock, line: string)
+	local entry = stock[line]
+	if not entry then
+		return
+	end
+	if entry.Shelf < Store.ShelfCapacity then
+		entry.Shelf += 1
+	else
+		entry.Backroom += 1
+	end
+end
+
+local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): Customer?
+	local slots: { [string]: number } = {}
+	local onShelves: Stock.Stock = {}
+	for slot, line in save.Shelves do
+		if save.Stock[line] then
+			slots[line] = slot
+			onShelves[line] = save.Stock[line]
+		end
+	end
+	if next(onShelves) == nil then
+		return nil
+	end
+	local first = config.FirstWish
+	local line: string?, paper: string, ribbon: string
+	if crowd.FirstWish and slots[first.Line] then
+		line, paper, ribbon = first.Line, first.Paper, first.Ribbon
+	else
+		line = Stock.Want(onShelves, roll(), "Gift")
+		paper = pick(Shop.Papers, roll())
+		ribbon = pick(Shop.Ribbons, roll())
+	end
+	crowd.FirstWish = false
+	if not line then
+		return nil
+	end
+	local inside = crowd.Spawned == 0
+	crowd.NextId += 1
+	crowd.Spawned += 1
+	local customer: Customer = {
+		Id = crowd.NextId,
+		Stage = if inside then "ToShelf" else "Arriving",
+		Since = now,
+		Seconds = if inside then config.ToShelfSeconds else config.WalkInSeconds,
+		Wants = line,
+		Slot = slots[line],
+		Paper = paper,
+		Ribbon = ribbon,
+		Holding = false,
+		Spot = nil,
+		QueuedAt = nil,
+		ReadyAt = nil,
+		PaperOn = false,
+		RibbonOn = false,
+		Wrong = 0,
+		Penalty = 0,
+		Outcome = nil,
+	}
+	table.insert(crowd.Customers, customer)
+	return customer
+end
+
+-- Moves everyone along to `now`. `save` is the shop save (Stock and Shelves are changed in place when gifts
+-- leave or return to shelves); `stars` is the rounded rating; `roll` returns numbers in [0, 1).
+function Customers.Step(crowd: Crowd, now: number, save: any, stars: number, roll: () -> number): Changes
+	local changes: Changes = { Moved = {}, WalkedOut = {}, Gone = {}, SaveChanged = false }
+	local marked: { [Customer]: boolean } = {}
+	local function mark(customer: Customer)
+		if not marked[customer] then
+			marked[customer] = true
+			table.insert(changes.Moved, customer)
+		end
+	end
+	local function enter(customer: Customer, stage: Stage, seconds: number)
+		customer.Stage = stage
+		customer.Since = now
+		customer.Seconds = seconds
+		mark(customer)
+	end
+	local function leave(customer: Customer, outcome: Outcome)
+		if customer.Holding then
+			putBack(save.Stock, customer.Wants)
+			hold(crowd, customer.Wants, -1)
+			customer.Holding = false
+			changes.SaveChanged = true
+		end
+		customer.Outcome = outcome
+		customer.Spot = nil
+		enter(customer, "Leaving", config.LeaveSeconds)
+		table.insert(changes.WalkedOut, customer)
+	end
+
+	local queued = 0
+	for _, customer in crowd.Customers do
+		if customer.Spot then
+			queued += 1
+		end
+	end
+
+	local staying: { Customer } = {}
+	for _, customer in crowd.Customers do
+		local finished = now >= customer.Since + customer.Seconds
+		local stage = customer.Stage
+		if stage == "Arriving" and finished then
+			enter(customer, "ToShelf", config.ToShelfSeconds)
+		elseif stage == "ToShelf" and finished then
+			enter(customer, "Browsing", config.BrowseSeconds)
+		elseif stage == "Browsing" and finished then
+			if not customer.Holding then
+				local entry = save.Stock[customer.Wants]
+				if entry and entry.Shelf > 0 then
+					entry.Shelf -= 1
+					hold(crowd, customer.Wants, 1)
+					customer.Holding = true
+					changes.SaveChanged = true
+					mark(customer)
+				else
+					leave(customer, "Empty")
+				end
+			end
+			-- With the gift in hand, join the queue once there's room (otherwise wait by the shelf).
+			if customer.Holding and queued < config.QueueSpots then
+				queued += 1
+				customer.Spot = queued
+				customer.QueuedAt = now
+				enter(customer, "ToQueue", config.ToQueueSeconds)
+			end
+		elseif stage == "ToQueue" and finished then
+			enter(customer, "Waiting", 0)
+			if customer.Spot == 1 then
+				customer.ReadyAt = now
+			end
+		end
+
+		if
+			(customer.Stage == "ToQueue" or customer.Stage == "Waiting")
+			and Customers.Patience(customer, now) <= 0
+		then
+			queued -= 1
+			leave(customer, "GaveUp")
+		end
+
+		if customer.Stage == "Leaving" and now >= customer.Since + customer.Seconds then
+			table.insert(changes.Gone, customer)
+		else
+			table.insert(staying, customer)
+		end
+	end
+	crowd.Customers = staying
+
+	-- Close up the queue: everyone steps forward into the spots that freed up.
+	local line: { Customer } = {}
+	for _, customer in staying do
+		if customer.Spot then
+			table.insert(line, customer)
+		end
+	end
+	table.sort(line, function(a, b)
+		return (a.Spot :: number) < (b.Spot :: number)
+	end)
+	for index, customer in line do
+		if customer.Spot ~= index then
+			customer.Spot = index
+			if customer.Stage == "Waiting" then
+				enter(customer, "Waiting", config.QueueStepSeconds)
+				if index == 1 then
+					customer.ReadyAt = now + config.QueueStepSeconds
+				end
+			else
+				mark(customer)
+			end
+		end
+	end
+
+	-- Arrivals: the next customer comes in once it's time and there's room.
+	if now >= crowd.NextArrival and Customers.Active(crowd) < config.MaxInShop then
+		crowd.NextArrival = now + Customers.Interval(stars)
+		local customer = spawn(crowd, now, save, roll)
+		if customer then
+			mark(customer)
+		end
+	end
+	return changes
+end
+
+-- Uses a held roll on the customer at the counter: their paper first, then their ribbon. A wrong roll costs
+-- patience and uses nothing. "Done" means the ribbon is on and the customer can be charged (Finish).
+function Customers.Wrap(crowd: Crowd, now: number, roll: Roll): (WrapResult, Customer?)
+	local customer = Customers.Head(crowd)
+	if not customer then
+		return "NoCustomer", nil
+	end
+	local ready = customer.ReadyAt
+	if not ready or now < ready then
+		return "NotReady", customer
+	end
+	if roll.Kind == "Paper" then
+		if customer.PaperOn then
+			return "PaperDone", customer
+		end
+		if roll.Material ~= customer.Paper then
+			customer.Wrong += 1
+			customer.Penalty += config.WrongRollSeconds
+			return "WrongPaper", customer
+		end
+		local uses = Customers.PaperUses(customer.Wants)
+		if roll.Uses < uses then
+			return "RollShort", customer
+		end
+		roll.Uses -= uses
+		customer.PaperOn = true
+		return "Paper", customer
+	elseif roll.Kind == "Ribbon" then
+		if not customer.PaperOn then
+			return "PaperFirst", customer
+		end
+		if roll.Material ~= customer.Ribbon then
+			customer.Wrong += 1
+			customer.Penalty += config.WrongRollSeconds
+			return "WrongRibbon", customer
+		end
+		if roll.Uses < 1 then
+			return "RollShort", customer
+		end
+		roll.Uses -= 1
+		customer.RibbonOn = true
+		return "Done", customer
+	end
+	return "NoCustomer", nil
+end
+
+-- A wrapped customer pays and heads out. Returns what they pay for the gift and their review. The gift left the
+-- shelf when they took it, so only the hand count changes.
+function Customers.Finish(crowd: Crowd, customer: Customer, now: number): (number, number)
+	local stars = Customers.Review(now - (customer.ReadyAt or now), customer.Wrong)
+	if customer.Holding then
+		hold(crowd, customer.Wants, -1)
+		customer.Holding = false
+	end
+	customer.Outcome = "Paid"
+	customer.Spot = nil
+	customer.Stage = "Leaving"
+	customer.Since = now
+	customer.Seconds = config.LeaveSeconds
+	return Stock.Price(customer.Wants) or 0, stars
+end
+
+return table.freeze(Customers)

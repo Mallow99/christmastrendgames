@@ -1,0 +1,256 @@
+--!strict
+-- Customers (src/shared/Shop/Customers.luau): the first customer is already inside with the tutorial wish; the
+-- walk → browse → take → queue → wait timeline; wrapping paper then ribbon with held rolls (wrong rolls, a short
+-- roll, the teddy's three wraps of paper); paying and the review; walking out at an empty shelf or out of
+-- patience (the gift goes back); the queue shuffling forward; arrivals paced by the rating; the shop's limit.
+
+local Customers = require("../src/shared/Shop/Customers")
+local Shop = require("../src/shared/Config/Shop")
+local Stock = require("../src/shared/GiftShop/Stock")
+local Store = require("../src/shared/Config/Store")
+
+local config = Shop.Customers
+
+local function newSave(): any
+	return { Stock = Stock.Opening(), Shelves = { "BoxedToy", "CookieTin" } }
+end
+
+local function roller(values: { number }): () -> number
+	local index = 0
+	return function()
+		index = index % #values + 1
+		return values[index]
+	end
+end
+
+local function step(crowd: any, now: number, save: any, roll: (() -> number)?): any
+	return Customers.Step(crowd, now, save, 4, roll or roller({ 0.1 }))
+end
+
+-- Runs Step every tick from `from` to `to`, returning every customer that walked out.
+local function run(crowd: any, from: number, to: number, save: any, roll: (() -> number)?): { any }
+	local out = {}
+	local t = from
+	while t <= to + 1e-9 do
+		local changes = step(crowd, t, save, roll)
+		for _, customer in changes.WalkedOut do
+			table.insert(out, customer)
+		end
+		t += config.TickSeconds
+	end
+	return out
+end
+
+-- Pure helpers
+assert(
+	Customers.Interval(4) == config.ArrivalSeconds[4] and Customers.Interval(9) == config.ArrivalSeconds[5],
+	"pace"
+)
+assert(Customers.Interval(0) == config.ArrivalSeconds[1], "a terrible shop still gets someone")
+assert(
+	Customers.PaperUses("OversizedTeddy") == 3 and Customers.PaperUses("BoxedToy") == 1,
+	"big gifts, more paper"
+)
+assert(Customers.Review(1, 0) == 5, "quick and right")
+assert(Customers.Review(config.WrapFastSeconds + 1, 0) == 4, "a bit slow")
+assert(Customers.Review(config.WrapSlowSeconds + 1, 0) == 3, "slow")
+assert(Customers.Review(1, 9) == 1, "never below 1")
+
+-- The first customer: inside at once, with the tutorial's wish
+local save = newSave()
+local crowd = Customers.New(0, true)
+local changes = step(crowd, 0, save)
+local first = crowd.Customers[1]
+assert(first and #changes.Moved == 1 and changes.Moved[1] == first, "one customer, drawn")
+assert(
+	first.Stage == "ToShelf" and first.Seconds == config.ToShelfSeconds,
+	"already inside, heading to a shelf"
+)
+assert(first.Wants == "BoxedToy" and first.Slot == 1, "wants the toy on shelf 1")
+assert(first.Paper == "Cranberry" and first.Ribbon == "GoldStar", "the tutorial's paper and ribbon")
+assert(crowd.NextArrival == Customers.Interval(4), "the next one in a while")
+
+-- Walk, browse, take, queue
+run(crowd, config.TickSeconds, config.ToShelfSeconds, save)
+assert(first.Stage == "Browsing", "browsing")
+local shelfBefore = save.Stock.BoxedToy.Shelf
+local browseEnd = config.ToShelfSeconds + config.BrowseSeconds
+local taken = step(crowd, browseEnd, save)
+assert(taken.SaveChanged and save.Stock.BoxedToy.Shelf == shelfBefore - 1, "took one off the shelf")
+assert(first.Holding and crowd.Held.BoxedToy == 1, "in hand, counted")
+assert(first.Stage == "ToQueue" and first.Spot == 1 and first.QueuedAt == browseEnd, "first in line")
+assert(Customers.Head(crowd) == nil, "not at the counter yet")
+local reach = browseEnd + config.ToQueueSeconds
+run(crowd, browseEnd + config.TickSeconds, reach, save)
+assert(first.Stage == "Waiting" and first.ReadyAt and first.ReadyAt <= reach, "at the counter")
+assert(Customers.Head(crowd) == first, "the head of the line")
+
+-- Wrapping: paper first, wrong rolls cost patience, then the ribbon
+local cranberry = { Kind = "Paper", Material = "Cranberry", Uses = Shop.UsesPerRoll }
+local plaid = { Kind = "Paper", Material = "PinePlaid", Uses = Shop.UsesPerRoll }
+local gold = { Kind = "Ribbon", Material = "GoldStar", Uses = Shop.UsesPerRoll }
+local red = { Kind = "Ribbon", Material = "RedBow", Uses = Shop.UsesPerRoll }
+local now = reach + 1
+assert(Customers.Wrap(crowd, now, gold) == "PaperFirst" and gold.Uses == Shop.UsesPerRoll, "paper first")
+local patience = Customers.Patience(first, now)
+assert(
+	Customers.Wrap(crowd, now, plaid) == "WrongPaper" and plaid.Uses == Shop.UsesPerRoll,
+	"wrong paper, none used"
+)
+assert(first.Wrong == 1 and Customers.Patience(first, now) < patience, "and it costs patience")
+assert(Customers.Wrap(crowd, now, cranberry) == "Paper" and first.PaperOn, "paper on")
+assert(cranberry.Uses == Shop.UsesPerRoll - 1, "one wrap's worth used")
+assert(
+	Customers.Wrap(crowd, now, cranberry) == "PaperDone" and cranberry.Uses == Shop.UsesPerRoll - 1,
+	"once"
+)
+assert(Customers.Wrap(crowd, now, red) == "WrongRibbon" and first.Wrong == 2, "wrong ribbon")
+local result, who = Customers.Wrap(crowd, now, gold)
+assert(result == "Done" and who == first and gold.Uses == Shop.UsesPerRoll - 1, "ribbon on: done")
+local price, stars = Customers.Finish(crowd, first, now)
+assert(price == Stock.Price("BoxedToy") and stars == 3, `pays for the toy, 5 less two wrong rolls ({stars})`)
+assert(
+	first.Stage == "Leaving" and first.Outcome == "Paid" and crowd.Held.BoxedToy == nil,
+	"paid and heading out"
+)
+assert(save.Stock.BoxedToy.Shelf == shelfBefore - 1, "the sold toy doesn't come back")
+assert(Customers.Head(crowd) == nil, "the counter is free")
+crowd.NextArrival = math.huge -- hold the next arrival back for a moment
+local gone = step(crowd, now + config.LeaveSeconds, save)
+assert(#gone.Gone == 1 and gone.Gone[1] == first and #crowd.Customers == 0, "out of the door and gone")
+assert(#gone.WalkedOut == 0, "a paying customer isn't a walk-out")
+
+-- The next customer walks in from the street, wanting something on a shelf
+local arrival = now + config.LeaveSeconds + 1
+crowd.NextArrival = arrival
+local next = step(crowd, arrival, save, roller({ 0.9, 0.5, 0.0 }))
+local second = crowd.Customers[1]
+assert(
+	#next.Moved == 1 and second.Stage == "Arriving" and second.Seconds == config.WalkInSeconds,
+	"from the street"
+)
+assert(second.Wants == "CookieTin" and second.Slot == 2, "a high roll picks cookies")
+assert(second.Paper == "CreamSnow" and second.Ribbon == "GoldStar", "the rolled paper and ribbon")
+
+-- An empty shelf: they walk out with nothing and the shelf stays empty
+save.Stock.CookieTin.Shelf = 0
+local out = run(
+	crowd,
+	arrival + config.TickSeconds,
+	arrival + config.WalkInSeconds + config.ToShelfSeconds + config.BrowseSeconds,
+	save
+)
+assert(#out == 1 and out[1] == second and second.Outcome == "Empty", "walked out at the empty shelf")
+assert(
+	second.Stage == "Leaving" and save.Stock.CookieTin.Shelf == 0 and crowd.Held.CookieTin == nil,
+	"took nothing"
+)
+
+-- Out of patience: they walk out and the gift goes back on the shelf
+local p = newSave()
+local waiting = Customers.New(0, true)
+run(waiting, 0, config.ToShelfSeconds + config.BrowseSeconds + config.ToQueueSeconds, p)
+waiting.NextArrival = math.huge -- just this one customer
+local held = waiting.Customers[1]
+assert(held.Stage == "Waiting" and p.Stock.BoxedToy.Shelf == Store.ShelfCapacity - 1, "waiting with a toy")
+local queuedAt = held.QueuedAt :: number
+local quit = run(waiting, queuedAt + 1, queuedAt + config.PatienceSeconds, p)
+assert(#quit == 1 and quit[1] == held and held.Outcome == "GaveUp", "gave up")
+assert(p.Stock.BoxedToy.Shelf == Store.ShelfCapacity and waiting.Held.BoxedToy == nil, "put the toy back")
+
+-- A shelf that refilled meanwhile: the gift goes to the backroom instead
+local r = newSave()
+local back = Customers.New(0, true)
+run(back, 0, config.ToShelfSeconds + config.BrowseSeconds + config.ToQueueSeconds, r)
+back.NextArrival = math.huge
+r.Stock.BoxedToy.Shelf = Store.ShelfCapacity
+local backroom = r.Stock.BoxedToy.Backroom
+run(back, back.Customers[1].QueuedAt + 1, back.Customers[1].QueuedAt + config.PatienceSeconds, r)
+assert(
+	r.Stock.BoxedToy.Shelf == Store.ShelfCapacity and r.Stock.BoxedToy.Backroom == backroom + 1,
+	"to the back"
+)
+
+-- A busy shop: the queue fills, the next waits by the shelf, and everyone steps up when the counter frees
+local q = newSave()
+q.Stock.BoxedToy.Shelf = Store.ShelfCapacity
+local busy = Customers.New(0, false)
+local t = 0
+local function topUp()
+	q.Stock.BoxedToy.Shelf = Store.ShelfCapacity
+	q.Stock.CookieTin.Shelf = Store.ShelfCapacity
+end
+while Customers.Active(busy) < config.MaxInShop do
+	busy.NextArrival = t -- hurry them in, one per tick
+	step(busy, t, q)
+	topUp()
+	t += config.TickSeconds
+end
+assert(Customers.Active(busy) == config.MaxInShop, "the shop fills up")
+busy.NextArrival = math.huge -- no more arrivals
+local settle = t
+	+ config.WalkInSeconds
+	+ config.ToShelfSeconds
+	+ config.BrowseSeconds
+	+ config.ToQueueSeconds
+	+ 1
+while t <= settle do
+	step(busy, t, q)
+	topUp()
+	t += config.TickSeconds
+end
+local spots, browsing = {}, 0
+for _, customer in busy.Customers do
+	if customer.Spot then
+		spots[customer.Spot] = customer
+	elseif customer.Stage == "Browsing" and customer.Holding then
+		browsing += 1
+	end
+end
+assert(
+	#spots == config.QueueSpots and browsing == config.MaxInShop - config.QueueSpots,
+	"a full queue, one waits"
+)
+assert(Customers.Head(busy) == spots[1], "spot 1 is at the counter")
+local headCustomer = spots[1]
+local wrapNow = t
+local paperRoll = { Kind = "Paper", Material = headCustomer.Paper, Uses = 8 }
+local ribbonRoll = { Kind = "Ribbon", Material = headCustomer.Ribbon, Uses = 8 }
+assert(Customers.Wrap(busy, wrapNow, paperRoll) == "Paper", "wrap the head")
+assert(Customers.Wrap(busy, wrapNow, ribbonRoll) == "Done", "and finish")
+Customers.Finish(busy, headCustomer, wrapNow)
+local shuffle = step(busy, wrapNow, q)
+assert(spots[2].Spot == 1 and spots[3].Spot == 2 and spots[4].Spot == 3, "everyone steps forward")
+assert(table.find(shuffle.Moved, spots[2]) and spots[2].Seconds == config.QueueStepSeconds, "walking up")
+assert(Customers.Head(busy) == spots[2], "the new head")
+assert(Customers.Wrap(busy, wrapNow, paperRoll) == "NotReady", "not until they reach the counter")
+local joined = false
+for _, customer in busy.Customers do
+	if customer.Spot == 4 and customer.Stage == "ToQueue" then
+		joined = true
+	end
+end
+assert(joined, "the one by the shelf joins the back of the line")
+
+-- The teddy takes three wraps of paper
+local teddy = newSave()
+teddy.Stock.OversizedTeddy = { Shelf = 1, Backroom = 0 }
+teddy.Shelves = { "OversizedTeddy" }
+local bear = Customers.New(0, false)
+run(bear, 0, config.ToShelfSeconds + config.BrowseSeconds + config.ToQueueSeconds, teddy)
+bear.NextArrival = math.huge
+local bearCustomer = bear.Customers[1]
+assert(bearCustomer.Wants == "OversizedTeddy" and bearCustomer.Stage == "Waiting", "a teddy at the counter")
+local short = { Kind = "Paper", Material = bearCustomer.Paper, Uses = 2 }
+local t2 = (bearCustomer.ReadyAt :: number) + 0.5
+assert(Customers.Wrap(bear, t2, short) == "RollShort" and short.Uses == 2, "two wraps of paper isn't enough")
+local full = { Kind = "Paper", Material = bearCustomer.Paper, Uses = 8 }
+assert(Customers.Wrap(bear, t2, full) == "Paper" and full.Uses == 5, "it takes three")
+
+-- Nothing on any shelf: nobody comes
+local empty = { Stock = Stock.Opening(), Shelves = {} }
+local nobody = Customers.New(0, true)
+step(nobody, 0, empty)
+assert(#nobody.Customers == 0, "no shelves, no customers")
+
+print("Customers: first inside, walk/browse/take/queue, wrap paper then ribbon, pay, walk-outs, queue, teddy")

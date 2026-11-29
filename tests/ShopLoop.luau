@@ -3,6 +3,9 @@
 -- the shop opens pre-stocked and draws its shelves and backroom crates; carrying a crate and stocking a shelf;
 -- the walk-up refusals (hands full, wrong shelf, full shelf, no crate); claiming an empty shelf; putting a
 -- crate back; grabbing rolls as tools with uses; and leaving with things in hand loses nothing.
+-- Customers (Dec 1): the first one is already inside, takes a toy and comes to the counter; wrapping with the
+-- rolls in hand (paper first, wrong rolls, nothing in hand); paying the price plus tip and a review; the queue
+-- and the counter drawn; an empty shelf sends a customer out with 1 star; leaving mid-visit loses nothing.
 
 local Loop = require("../src/server/Loops/Shop/Loop")
 local Runtime = require("../src/server/Services/LoopService/Runtime")
@@ -30,6 +33,15 @@ local tools: { [number]: any } = {}
 local notices: { string } = {}
 local handler: ((string, any) -> ())? = nil
 local mounts, unmounts = 0, 0
+local shownCustomers: { [number]: any } = {}
+local removed: { number } = {}
+local counter: any = nil
+local wrongs: { number } = {}
+local paidShown: { { Id: number, Amount: number, Stars: number } } = {}
+local ratingShown: number? = nil
+local hint: string? = nil
+local events: { [string]: number } = {}
+local scheduled: { { At: number, Run: () -> () } } = {}
 
 local world: Loop.World = {
 	Mount = function()
@@ -69,6 +81,33 @@ local world: Loop.World = {
 	end,
 	Notify = function(_player, text)
 		table.insert(notices, text)
+	end,
+	ShowCustomer = function(_player, view)
+		shownCustomers[view.Id] = table.clone(view)
+	end,
+	RemoveCustomer = function(_player, id)
+		shownCustomers[id] = nil
+		table.insert(removed, id)
+	end,
+	SetPatience = function(_player, id, share)
+		if shownCustomers[id] then
+			shownCustomers[id].Patience = share
+		end
+	end,
+	ShowCounter = function(_player, view)
+		counter = if view then table.clone(view) else nil
+	end,
+	Wrong = function(_player, id)
+		table.insert(wrongs, id)
+	end,
+	Paid = function(_player, id, amount, stars)
+		table.insert(paidShown, { Id = id, Amount = amount, Stars = stars })
+	end,
+	ShowRating = function(_player, average)
+		ratingShown = average
+	end,
+	Hint = function(_player, text)
+		hint = text
 	end,
 }
 
@@ -112,13 +151,25 @@ local definition = Loop.Create({
 		Save = require("../src/shared/Shop/Save"),
 		Recipes = require("../src/shared/Config/Recipes"),
 		Materials = require("../src/shared/Config/Materials"),
+		Customers = require("../src/shared/Shop/Customers"),
+		Rating = require("../src/shared/GiftShop/Rating"),
 	},
 	World = world,
 	Analytics = {
-		Event = function()
+		Event = function(_self, _player, name)
+			events[name] = (events[name] or 0) + 1
 			return true
 		end,
 	},
+	Now = function()
+		return now
+	end,
+	Schedule = function(seconds, callback)
+		table.insert(scheduled, { At = now + seconds, Run = callback })
+	end,
+	Random = function()
+		return 0.1
+	end,
 })
 local snapshots: { [any]: any } = {}
 local runtime = Runtime.new(definition, data, function(who, snap)
@@ -143,6 +194,28 @@ local function press(action: string, payload: any?)
 end
 local function save(): any
 	return profiles[player].Data.Loops.Shop
+end
+-- Advances the clock, firing scheduled callbacks (the customer tick) as they come due.
+local function run(seconds: number)
+	local target = now + seconds
+	while true do
+		local soonest: number? = nil
+		for index, item in scheduled do
+			if item.At <= target and (soonest == nil or item.At < scheduled[soonest].At) then
+				soonest = index
+			end
+		end
+		if not soonest then
+			break
+		end
+		local item = table.remove(scheduled, soonest) :: any
+		now = math.max(now, item.At)
+		item.Run()
+	end
+	now = target
+end
+local function coins(): number
+	return profiles[player].Data.Coins
 end
 
 -- Opening: the shop is mounted, pre-stocked and drawn
@@ -225,6 +298,135 @@ local again = leave()
 join(again)
 assert(save().Stock.CookieTin.Backroom == cookies, "rejoining twice doesn't duplicate anything")
 
+-- Customers ------------------------------------------------------------------------------------------------
+local Customers = require("../src/shared/Shop/Customers")
+local Rating = require("../src/shared/GiftShop/Rating")
+local Stock = require("../src/shared/GiftShop/Stock")
+local customerConfig = Shop.Customers
+
+local function runUntil(check: () -> boolean, limit: number, what: string)
+	local waited = 0
+	while not check() do
+		assert(waited < limit, `timed out waiting: {what}`)
+		run(customerConfig.TickSeconds)
+		waited += customerConfig.TickSeconds
+	end
+end
+local function rollId(material: string): number
+	for id, tool in tools do
+		if tool.Material == material then
+			return id
+		end
+	end
+	error(`no {material} roll in hand`)
+end
+
+leave()
+table.clear(scheduled)
+table.clear(notices)
+join()
+assert(ratingShown == Rating.Average(Rating.Opening()), "the sign shows the opening rating")
+run(customerConfig.TickSeconds)
+local firstId = next(shownCustomers)
+local first = firstId and shownCustomers[firstId]
+assert(first and first.Stage == "ToShelf", "a customer is already inside")
+assert(
+	first.Wants == "BoxedToy" and first.Paper == "Cranberry" and first.Ribbon == "GoldStar",
+	"the tutorial wish"
+)
+assert(hint and hint:find("shopping"), "the first hint")
+
+runUntil(function()
+	return save().Held.BoxedToy == 1
+end, 20, "the customer takes a toy")
+assert(save().Stock.BoxedToy.Shelf == Store.ShelfCapacity - 1, "one toy off the shelf, saved")
+assert(shelvesShown[1].Units == Store.ShelfCapacity - 1, "the shelf shows it")
+assert(shownCustomers[firstId].Carry == "Gift" and shownCustomers[firstId].Bubble, "in hand, bubble up")
+
+runUntil(function()
+	return counter ~= nil
+end, 20, "the toy reaches the counter")
+assert(counter.Line == "BoxedToy" and not counter.PaperOn, "the toy is on the counter")
+assert(shownCustomers[firstId].Carry == nil and shownCustomers[firstId].Spot == 1, "set down at the counter")
+run(1)
+assert(shownCustomers[firstId].Patience < 1, "patience is running")
+
+-- Wrapping with what's in hand
+assert(hint and hint:find("Cranberry paper and Gold ribbon"), `what to grab ({hint})`)
+press("Wrap", nil)
+assert(notices[#notices]:find("Hold a paper roll"), "nothing in hand")
+press("GrabRoll", { Kind = "Paper", Material = "Cranberry" })
+press("GrabRoll", { Kind = "Ribbon", Material = "GoldStar" })
+press("GrabRoll", { Kind = "Paper", Material = "PinePlaid" })
+local paperId, ribbonId, plaidId = rollId("Cranberry"), rollId("GoldStar"), rollId("PinePlaid")
+assert(hint and hint:find("Hold the Cranberry paper"), "then how to use it")
+press("Wrap", ribbonId)
+assert(notices[#notices]:find("Paper first"), "paper first")
+press("Wrap", plaidId)
+assert(
+	wrongs[#wrongs] == firstId and notices[#notices]:find("Cranberry paper"),
+	"wrong paper: the bubble shakes"
+)
+assert(tools[plaidId].Uses == Shop.UsesPerRoll, "and nothing is used")
+press("Wrap", paperId)
+assert(counter.PaperOn and not counter.RibbonOn, "the paper's on")
+assert(hint and hint:find("Gold ribbon"), "now the ribbon")
+assert(tools[paperId].Uses == Shop.UsesPerRoll - 1, "one wrap of paper used")
+assert(
+	save().Rolls[1].Uses + save().Rolls[2].Uses + save().Rolls[3].Uses == 3 * Shop.UsesPerRoll - 1,
+	"saved"
+)
+local before = coins()
+press("Wrap", ribbonId)
+local price = Stock.Price("BoxedToy") :: number
+local expectedStars = Customers.Review(0, 1)
+local reviews = Rating.Opening()
+Rating.Add(reviews, expectedStars)
+local expectedPay = price + Rating.Tip(price, reviews)
+assert(coins() - before == expectedPay, `paid {coins() - before}, expected {expectedPay}`)
+local pop = paidShown[#paidShown]
+assert(
+	pop.Id == firstId and pop.Amount == expectedPay and pop.Stars == expectedStars,
+	"+Bucks and stars shown"
+)
+assert(save().Served == 1 and save().Reviews[#save().Reviews] == expectedStars, "served and reviewed, saved")
+assert(save().Held.BoxedToy == nil and counter == nil, "the counter is clear")
+assert(
+	shownCustomers[firstId].Stage == "Leaving" and shownCustomers[firstId].Carry == "Parcel",
+	"out with the parcel"
+)
+assert(tools[ribbonId].Uses == Shop.UsesPerRoll - 1, "one wrap of ribbon used")
+assert(events.CustomerServed == 1, "logged")
+assert(hint == nil, "the tutorial ends with the first sale")
+runUntil(function()
+	return table.find(removed, firstId) ~= nil
+end, 20, "the customer leaves")
+
+-- An empty shelf: the next customer walks out with 1 star
+save().Stock.BoxedToy.Shelf = 0
+save().Stock.CookieTin.Shelf = 0
+local served = save().Served
+runUntil(function()
+	return (events.CustomerWalkedOut or 0) >= 1
+end, 60, "a customer finds the shelf empty")
+assert(save().Reviews[#save().Reviews] == customerConfig.WalkOutStars, "a 1-star review")
+assert(notices[#notices]:find("shelf was empty"), "and the player hears about it")
+assert(save().Served == served, "nobody was served")
+
+-- Leaving while a customer holds a gift loses nothing
+save().Stock.BoxedToy.Shelf = Store.ShelfCapacity
+save().Stock.CookieTin.Shelf = Store.ShelfCapacity
+runUntil(function()
+	local held = save().Held
+	return (held.BoxedToy or 0) + (held.CookieTin or 0) > 0
+end, 60, "another customer takes a gift")
+local heldLine = if save().Held.BoxedToy then "BoxedToy" else "CookieTin"
+local total = save().Stock[heldLine].Shelf + save().Stock[heldLine].Backroom + save().Held[heldLine]
+local midVisit = leave()
+join(midVisit)
+assert(next(save().Held) == nil, "the customer's gift is back")
+assert(save().Stock[heldLine].Shelf + save().Stock[heldLine].Backroom == total, "in the backroom, none lost")
+
 print(
-	"Shop loop: opens stocked, carry and stock, refusals, claim a shelf, put back, rolls, leave loses nothing"
+	"Shop loop: stock and rolls; customers take, queue, get wrapped, pay and review; walk-outs; leaving loses nothing"
 )

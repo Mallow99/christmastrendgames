@@ -8,6 +8,8 @@ local Analytics = require(ServerScriptService.Services.AnalyticsService)
 local Loop = require(script.Loop)
 local World = require(script.World)
 
+local random = Random.new()
+
 return Loop.Create({
 	Shared = {
 		Floor = require(ReplicatedStorage.Shop.Floor),
@@ -17,7 +19,16 @@ return Loop.Create({
 		Save = require(ReplicatedStorage.Shop.Save),
 		Recipes = require(ReplicatedStorage.Config.Recipes),
 		Materials = require(ReplicatedStorage.Config.Materials),
+		Customers = require(ReplicatedStorage.Shop.Customers),
+		Rating = require(ReplicatedStorage.GiftShop.Rating),
 	},
 	World = World,
 	Analytics = Analytics,
+	Now = os.clock,
+	Schedule = function(seconds, callback)
+		task.delay(seconds, callback)
+	end,
+	Random = function()
+		return random:NextNumber()
+	end,
 })

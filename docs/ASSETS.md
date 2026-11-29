@@ -67,6 +67,8 @@ Three more kinds, used by `src/server/Loops/Shop/World.luau`. Keys are in `Confi
 
 Gifts on shelves are the same `Gifts/<key>` models as before, scaled down to fit a cell.
 
+Customers reuse `Characters/Customer` as it is (still anchored). The world moves the whole model along the markers (sidewalk → `Outside` → `Entrance` → a shelf's `Front` → `CustomerSpot` or `Queue<n>` → back out), turning it to face where it walks, so its front must be its LookVector. It adds a `Holding` child (a gift or a wrapped parcel, about 1.6 studs) in front of the chest and a wish bubble 7.5 studs above the feet (`Config/Shop.World`). The gift on the wrap counter fills the `WrapSpot` marker: the `Gifts/<key>` model until the paper goes on, then the recipe's `Parcels/<key>` recoloured.
+
 ## Materials (paper and ribbon)
 
 Paper and ribbon are **data**, not models: `src/shared/Config/Materials.luau` gives each one a stable key, a word, a symbol and a colour. Swatch buttons and parcel recolouring are drawn from that data. A future pattern (stripe, snowflake, plaid) is an optional extra field; if it needs an uploaded image, the owner uploads it and pastes the ID into that field.
