@@ -341,6 +341,7 @@ local function choose(kind: "Paper" | "Ribbon", key: string)
 	if s then
 		Stage.Preview(s, selection.Paper, selection.Ribbon)
 	end
+	request("Active") -- keeps the Apprentice from taking a ticket the player is working on
 	if order.Kind ~= "Rush" and not reportedSelection[order.Id] then
 		reportedSelection[order.Id] = true
 		request("Selected")

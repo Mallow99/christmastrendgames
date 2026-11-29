@@ -76,6 +76,11 @@ type State = {
 	-- Cosmetics unlocked by the latest transactions, for a toast.
 	UnlockSeq: number,
 	Unlocked: { string },
+	-- Automation (W8 Apprentice, C1 Auto-wrap): last player request, the toggle and the next due times.
+	LastActive: number,
+	AutoWrap: boolean,
+	NextAutoAt: number,
+	NextApprenticeAt: number,
 }
 
 type PurchaseService = {
@@ -85,6 +90,8 @@ type PurchaseService = {
 
 local LOOP_ID = "GiftShop"
 local TIP_CHARGE = "ExtraTips"
+local AUTO_WRAP_PASS = "AutoWrap"
+local TICK_SECONDS = 1
 
 local Loop = {}
 
@@ -274,6 +281,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Mastered = Cosmetics.Mastered(save),
 			Showcase = table.clone(save.Showcase),
 			Unlocked = if state.UnlockSeq > 0 then { Seq = state.UnlockSeq, Keys = state.Unlocked } else nil,
+			AutoWrap = { Owned = ownsPass(session.Player, AUTO_WRAP_PASS), On = state.AutoWrap },
+			Apprentice = {
+				Owned = save.Fixtures.Apprentice == true and FeatureFlags.Apprentice == true,
+				Seconds = Tuning.Automation.ApprenticeSeconds,
+			},
 		}
 	end
 
@@ -517,6 +529,98 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		session:Publish()
 	end
 
+	-- Completes the current basic order without the player: base plus 2x Cash only, no Tips charge, no
+	-- mastery, no funnel steps. `source` is "AutoWrap" or "Apprentice".
+	local function completeAutomatically(session: Session, state: State, source: string)
+		local order = state.Order
+		if not order or not Orders.IsBasic(order) then
+			return
+		end
+		local base = Tuning.RecipeValues[order.Recipe]
+		local result = Payout.Compute(base, "Auto", {
+			DoubleCash = ownsPass(session.Player, "DoubleCash"),
+			MasterWrapper = false,
+			NewSeason = false,
+			Tip = false,
+		})
+		local unlocked: { string } = {}
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			if save.Orders + 1 ~= order.Id then
+				return false, "StaleOrder"
+			end
+			draft.Coins += result.Total
+			Orders.Complete(save, order)
+			if save.Fixtures.Apprentice then
+				save.BaseSinceApprentice += base
+			end
+			unlocked = Cosmetics.Sync(save)
+			return true, nil
+		end)
+		if not ok then
+			return
+		end
+		noteUnlocks(state, unlocked)
+		state.PayoutSeq += 1
+		state.LastPayout = {
+			Seq = state.PayoutSeq,
+			OrderId = order.Id,
+			Recipe = order.Recipe,
+			Amount = result.Total,
+			Base = base,
+			Tip = 0,
+			Auto = source,
+		}
+		state.Feedback = nil
+		refreshOrder(session, state)
+		session:Publish()
+	end
+
+	-- Runs every second while the session lives. Auto-wrap (owned and on) handles basic orders at the
+	-- manual pace; otherwise the Apprentice handles them slowly once the player has been idle. Neither
+	-- works during Rush or on scripted, first-appearance or holiday tickets.
+	local function tick(session: Session, state: State)
+		if not session:IsActive() then
+			return
+		end
+		local now = deps.Now()
+		local order = state.Order
+		local basic = order ~= nil
+			and Orders.IsBasic(order)
+			and state.Rush == nil
+			and state.SeasonPreview == nil
+		local autoOn = state.AutoWrap and ownsPass(session.Player, AUTO_WRAP_PASS)
+		if not basic then
+			state.NextAutoAt = now + Tuning.Automation.AutoWrapSeconds
+		elseif autoOn then
+			if now >= state.NextAutoAt then
+				state.NextAutoAt = now + Tuning.Automation.AutoWrapSeconds
+				completeAutomatically(session, state, "AutoWrap")
+			end
+		elseif FeatureFlags.Apprentice == true and readSave(session).Fixtures.Apprentice then
+			local idle = now - state.LastActive >= Tuning.Automation.IdleSeconds
+			if idle and now >= state.NextApprenticeAt then
+				state.NextApprenticeAt = now + Tuning.Automation.ApprenticeSeconds
+				completeAutomatically(session, state, "Apprentice")
+			end
+		end
+		deps.Schedule(TICK_SECONDS, function()
+			tick(session, state)
+		end)
+	end
+
+	local function handleSetAutoWrap(session: Session, state: State, on: boolean)
+		if on and not ownsPass(session.Player, AUTO_WRAP_PASS) then
+			return
+		end
+		if state.AutoWrap ~= on then
+			state.AutoWrap = on
+			state.NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds
+			deps.Analytics:Event(session.Player, "AutoWrapToggled", if on then 1 else 0)
+		end
+		session:Publish()
+	end
+
 	local function handleStartRush(session: Session, state: State)
 		if FeatureFlags.Rush ~= true or state.Rush then
 			return
@@ -679,6 +783,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				SeasonView = nil,
 				UnlockSeq = 0,
 				Unlocked = {},
+				LastActive = deps.Now(),
+				AutoWrap = false,
+				NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds,
+				NextApprenticeAt = deps.Now() + Tuning.Automation.ApprenticeSeconds,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -702,6 +810,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			refreshOrder(session, state)
 			publishStatus(session, state)
+			deps.Schedule(TICK_SECONDS, function()
+				tick(session, state)
+			end)
 			return state
 		end,
 		DestroyState = function(session: Session, _state: State)
@@ -811,6 +922,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					session:Publish()
 				end,
 			},
+			-- Marks the player as active (swatch taps) so the Apprentice doesn't take a ticket they're on.
+			Active = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = function() end,
+			},
+			SetAutoWrap = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "boolean", payload
+				end,
+				Handle = handleSetAutoWrap,
+			},
 			Equip = {
 				Validate = function(payload: unknown): (boolean, any)
 					if type(payload) ~= "table" then
@@ -884,6 +1008,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			},
 		},
 	}
+	-- Any request from the player counts as activity (the Apprentice waits for idle players).
+	for _, request in definition.Requests :: { [string]: Runtime.Request } do
+		local handle = request.Handle
+		request.Handle = function(session: Session, state: State, payload: any)
+			state.LastActive = deps.Now()
+			state.NextApprenticeAt =
+				math.max(state.NextApprenticeAt, state.LastActive + Tuning.Automation.IdleSeconds)
+			handle(session, state, payload)
+		end
+	end
 	return definition
 end
 

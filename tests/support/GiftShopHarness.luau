@@ -177,6 +177,12 @@ function Harness.new(options: Options?)
 			item.Run()
 		end
 	end
+	-- Lets time pass one second at a time so per-second timers run as they would live.
+	function h.Run(seconds: number)
+		for _ = 1, seconds do
+			h.Advance(1)
+		end
+	end
 	function h.Send(action: string, payload: unknown?)
 		h.Advance(0.25) -- stays clear of the per-player request limit
 		runtime:Receive(h.Player, action, payload)
