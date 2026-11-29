@@ -2,6 +2,15 @@
 
 **Status:** draft. The direction is the owner's (Nov 29); the details marked *(proposal)* are Claude's and are open until the owner signs them off. Nothing here changes the beta build, the first minute, or the Dec 18 bar. Numbers are placeholders; the economy prototype (`prototypes/tycoon/`, results below) is where they get tested.
 
+## Owner decisions (Nov 29)
+
+- **Build phase 1 now, behind a switch that's off;** decide at the Dec 14 checkpoint whether it ships Dec 19.
+- **The money is called Bucks** on screen (`src/shared/Config/Currency.luau`). Internally it stays `Coins`, so saves don't change.
+- **Wrapping uses up supplies.** You start with plenty of boxes, paper and ribbon, but they run out, and it gets harder.
+- **Money carries over between years.** In the off-season it goes on the big buys you can't make mid-season (machines, warehouses), and on planning what your warehouses produce once you have them.
+- **Tax Day:** each year you must meet a quota or go bankrupt; anything above the quota is yours to keep.
+- **Goals fit the business:** something like weekly goals, but with stars earned in a more businesslike way (options below; not decided).
+
 ## The idea (owner)
 
 A big manager tycoon built on how a real seasonal Christmas business runs:
@@ -42,7 +51,7 @@ Year one has no warehouse, so it starts straight in the season with a pre-stocke
 ## What's for sale and how a sale works *(proposal)*
 
 - **Gifts** (Boxed Toy, Cookie Tin, Teddy, Sled Kit, Scarf Box, Ribbon Tower, Sleigh Parcel…) are what customers pick off your shelves. **The sale is the wrap:** the customer brings it to the counter with a ticket (paper + ribbon) and today's wrapping game is the checkout. Everything we've built for the counter stays the core.
-- **Supplies** (gift boxes, wrapping paper rolls, ribbon spools) are quick sales: a customer grabs them, one tap at the register, small fast profit. They mix up the rhythm between wraps.
+- **Supplies** (gift boxes, wrapping paper, ribbon) do two jobs. Customers buy them as quick sales: one tap at the register, small fast profit, a change of rhythm between wraps. **Every gift you wrap also uses one box, one sheet of paper and one length of ribbon from your backroom** (owner). The store opens with plenty, but they run out, so supplies on the shelf for customers compete with supplies kept back for wrapping.
 - Customers only want what you stock: an empty shelf means that customer leaves or picks something else. You never lose more than a sale.
 
 ## Stock flow *(proposal)*
@@ -77,11 +86,12 @@ Nothing in the season is only planning. Your hands are always doing one of these
 6. **Choices are picture cards, at most three, with a recommended one** (what each warehouse makes, for example). Ignoring them still works.
 7. The depth (which lines, how much stock, which warehouse, which temps) is there for older players who want to optimise.
 
-## Between years *(proposal)*
+## Between years
 
-- **Kept:** buildings, shelves, temps, warehouses, cosmetics, mastery, Rush bests, passes.
-- **Reset each year:** Coins left over become the next year's budget *(or are banked; owner decides)*, unsold stock is cleared in a Dec 26 clearance (a little bonus), and what's in demand changes so each Christmas plays a bit differently.
-- This replaces today's one-time New Season: every year end is the "rebirth", and buying warehouses is its second stage.
+- **Tax Day (owner):** the year ends with a quota. Meet it or go bankrupt; anything above it carries into next year.
+- **Off-season (owner):** carried-over Bucks buy the big upgrades you can't buy mid-season (machines, warehouses), and you plan what each warehouse produces.
+- **Bankruptcy *(proposal)*:** small kids are the most likely to quit after a wipe, so soften it. First years' quotas are generous, Tax Day is announced ahead ("Tax day in 2 weeks: 1,200 Bucks"), and bankruptcy restarts the business but keeps permanent unlocks (cosmetics, mastery, Rush bests). That makes going broke the "rebirth" instead of a total loss.
+- **Kept *(proposal)*:** buildings, shelves, temps, warehouses, cosmetics, mastery, Rush bests, passes. Unsold stock clears in a Dec 26 clearance, and what's in demand changes so each Christmas plays a bit differently.
 
 ## How today's build maps onto it
 
@@ -130,10 +140,16 @@ What it taught us:
 2. **Warehouses and the in-game year:** off-season production, year-end summary and purchases, product-line picks.
 3. **Temps and co-op.**
 
+## Goals with a business feel (options, owner to pick)
+
+1. **Store rating.** Every customer leaves a review: fast service and having their item on the shelf earn stars. Your rating (out of 5) shows on the sign, and a better rating brings more and bigger-spending customers. Stars come from how well you run the store, earned during play.
+2. **Weekly sales targets from head office.** Hit the week's number for a star; the season's stars give the year's grade.
+3. **Big client contracts.** A company orders 30 wrapped gifts by Friday; deliver for a star and a bonus.
+
+Claude's pick is **1** (with Tax Day as the hard goal). It reads like a real business, it rewards exactly what the season asks of you, and a kid understands five stars without reading anything.
+
 ## Open questions for the owner
 
-1. Does phase 1 aim for the Dec 19 update, or January after the Jan 4 keep/kill call?
-2. Year end: do leftover Coins carry into next year, or does each year start from a fixed budget?
-3. Should a season have goals (weekly sales targets with a grade), or is profit alone the score?
-4. Does wrapping use up your own paper and ribbon stock (more management), or are supplies only things you sell (simpler)? Claude leans simpler for kids.
-5. Name and look of the business (the store, the warehouses) — tied to the style call.
+1. Which goal style (above)?
+2. Bankruptcy: is the softened version above right?
+3. Name and look of the business (the store, the warehouses): tied to the style call.
