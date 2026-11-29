@@ -1,5 +1,7 @@
 # SHOPSIM: the walkable restart (draft for the owner)
 
+> **Superseded by `docs/BIBLE.md`** (Nov 29): the game bible reconciles this draft with the owner's later answers (supplier by computer, physical wrapping with carried supplies, start screen and cutscene, loans, co-op).
+
 **Status:** draft, Nov 29 (day 2). It replaces the fixed-counter design. The owner rejected that design after the preview video: "This isn't a Roblox game, it's an incremental game."
 
 **Owner direction:**
