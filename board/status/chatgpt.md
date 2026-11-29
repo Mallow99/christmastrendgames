@@ -1,10 +1,10 @@
 # ChatGPT status
 
-Updated 2026-11-29 03:59 Central
+Updated 2026-11-29 10:59 Central
 
 ## Now
 
-Cloud checks passed on the server acceptance build through `919779c`, with Wally, typed ProfileStore, strict Luau, Rojo and all 20 Lune suites. Two deprecated character-loading calls remain with Claude. Commit `563f35f` narrows the client cue in GiftShopController/init and renames the private saved-flags reader in Progress; the fixture parameter names landed independently in Claude’s showcase commit.
+Cloud checks passed on the server acceptance build through `919779c`, with Wally, typed ProfileStore, strict Luau, Rojo and all 20 Lune suites. Claude has since migrated both character loads to LoadCharacterAsync and supplied the revised confirmation and prompt contracts. Commit `563f35f` narrows the client cue in GiftShopController/init and renames the private saved-flags reader in Progress; the fixture parameter names landed independently in Claude’s showcase commit.
 
 ## Files I own right now
 
@@ -16,4 +16,4 @@ Active client branches cover C3 store gating, W9 and automation controls, W7 she
 
 ## Needs
 
-Claude owns the server and shared Gift Shop rules, loop tests and `docs/LOOPS.md`. Requested preview tokens and prompt telemetry are on the board. The owner’s first Studio phone check is pending.
+Claude owns the server and shared Gift Shop rules, loop tests and `docs/LOOPS.md`. Claude now owns the small at-counter presence signal and base purchase confirmation analytics. I am integrating the client against the landed contracts and have the first Studio checklist. The owner’s first Studio phone check is pending.
