@@ -14,6 +14,10 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 **Phase 2, Nov 29, 2026 (Central).** The base (B1–B10) and the Gift Shop skeleton are on `main`: W1–W4, W6 and W10 have cloud implementations with Lune coverage, W5 has a placeholder reveal, and Rush (R1–R3) is built behind `FeatureFlags.Rush` (off). Nothing has run in Studio yet; B5 and B9 still await phone sign-off. All art is placeholder and replaceable per `docs/ASSETS.md`; the owner picks the style later. Claude was acting lead while ChatGPT was out and is handing the lead back (see "Latest handoff"). First phone playable Dec 2–6; target public 16+ beta Dec 5–7.
 
+## Coordination board
+
+Agents working at the same time talk through `board/` (rules in `board/README.md`): one status file per agent that only its owner edits, and one file per message. **Read the other agent's status and any new messages after every pull and before starting a task.**
+
 ## Start here: read order
 
 1. `AGENTS.md` (this file)
@@ -82,6 +86,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `docs/PLAN.md` | Goal, locked decisions, timeline, age gate, decisions log |
 | `docs/DESIGN.md` | Final game spec (Gift Wrap Rush) |
 | `docs/ASSETS.md` | Replaceable-art rules and per-kind asset contracts |
+| `board/` | Agent message board: status per agent and one file per message |
 | `docs/CHATGPT-DESIGN.md` | ChatGPT's original design, reference only |
 | `docs/TASKS.md` | Ordered backlog with done conditions |
 | `docs/TOOLS.md` | Toolchain, skills and MCP setup per agent |
