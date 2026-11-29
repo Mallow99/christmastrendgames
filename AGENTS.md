@@ -38,6 +38,10 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 - One config file holds every game pass and developer product, with **placeholder IDs** (`0`). Code reads IDs from config only. Every pacing number lives in one `Tuning` config.
 - The server owns every order, payout, Rush result and purchase grant. The client only presents and sends choices.
 
+### Art and assets (style not decided yet)
+- **Every visual asset must stay replaceable without code changes.** Art lives in `assets/`, code reaches it only through `src/shared/AssetRegistry.luau` by kind and key, and code relies only on each kind's contract (pivot, size envelope, named markers, `WrapRole` attributes). UI colours and fonts come from `src/shared/Config/Theme.luau`. Full rules and contracts: `docs/ASSETS.md`.
+- The owner decides the visual style after the playable skeleton exists. Until then build **placeholders** marked `Placeholder = true`, use built-in Roblox materials and fonts, and don't spend effort on polish that a restyle would throw away.
+
 ### Money and policy
 - **Fixed-price items only.** No paid random items (loot boxes, rolls, packs, luck boosts) and no Coin packs anywhere in Gift Wrap Rush.
 - Anything random that can be bought with Robux, **or with an in-game currency that Robux can buy**, is a paid random item. If one is ever added (for example in a later game), it must show every outcome's odds as percentages summing to 100% before purchase, and check `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` and offer a direct-buy or free alternative where restricted.
@@ -77,6 +81,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `CLAUDE.md` | Points to this file |
 | `docs/PLAN.md` | Goal, locked decisions, timeline, age gate, decisions log |
 | `docs/DESIGN.md` | Final game spec (Gift Wrap Rush) |
+| `docs/ASSETS.md` | Replaceable-art rules and per-kind asset contracts |
 | `docs/CHATGPT-DESIGN.md` | ChatGPT's original design, reference only |
 | `docs/TASKS.md` | Ordered backlog with done conditions |
 | `docs/TOOLS.md` | Toolchain, skills and MCP setup per agent |
@@ -87,6 +92,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `prompts/chat2-shop-sim.md` | Split prompt: Gift Wrap Rush (W, R, C, M, then H) |
 | `prompts/chat3-card-packs.md` | Split prompt: optional card-packs game (Later) |
 | `scripts/setup-agent-env.sh` | Installs the toolchain and vendors skills into `.agents/vendor/` |
+| `assets/` | Art templates by kind (Shop, Gifts, Parcels, Characters, Fixtures), mapped to `ReplicatedStorage.Assets` |
 | `.agents/vendor/` | Vendored skill packs and docs (git-ignored, restored by the script) |
 
 ## Boilerplate rules

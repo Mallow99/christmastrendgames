@@ -1,0 +1,71 @@
+# ASSETS
+
+How art plugs into Gift Wrap Rush so it can be **replaced without touching code**. The visual style is not decided yet (see "Style status" below). Until it is, every model in the game is a placeholder that follows a contract, and the art pass swaps files, not code.
+
+## The rule
+
+1. Art lives in `assets/` and nowhere else. Code never builds art from scratch except throwaway debug visuals.
+2. Code reaches art only through `src/shared/AssetRegistry.luau`, by **kind and key** (for example `AssetRegistry.Clone("Gifts", "BoxedToy")`). Keys come from config data, so new art can be a new file plus a data change.
+3. Code depends only on the **contract** for that kind: the model's pivot, its size envelope, and a few named markers or attributes listed below. It never reads an art part's name, colour, material or position.
+4. UI colours, fonts, corner radii and strokes live in `src/shared/Config/Theme.luau`. UI code reads the theme; it never hard-codes a colour or font.
+5. Timings that shape the look (wrap animation length, pop durations) live in `Tuning`, like every other number.
+
+If an art change forces a code change, the contract was too loose. Fix the contract in this file first.
+
+## Layout and mapping
+
+| Source | Instance at runtime | What it holds |
+|---|---|---|
+| `assets/Shop/<Key>` | `ReplicatedStorage.Assets.Shop.<Key>` | Whole shop shells (one per property) |
+| `assets/Gifts/<Key>` | `ReplicatedStorage.Assets.Gifts.<Key>` | The unwrapped object a customer brings |
+| `assets/Parcels/<Key>` | `ReplicatedStorage.Assets.Parcels.<Key>` | The wrapped shape that replaces it |
+| `assets/Characters/<Key>` | `ReplicatedStorage.Assets.Characters.<Key>` | Customers and other non-player figures |
+| `assets/Fixtures/<Key>` | `ReplicatedStorage.Assets.Fixtures.<Key>` | Upgrades that appear in the shop (Stock Rack and so on) |
+
+`default.project.json` maps `assets/` to `ReplicatedStorage.Assets`, so both the server (which clones shops) and clients (which clone presentation models) can reach the templates. The file name is the key: `assets/Gifts/BoxedToy.model.json` and `assets/Gifts/BoxedToy.rbxm` both become `Assets.Gifts.BoxedToy`. Never keep both at once.
+
+## Contracts
+
+Every asset, whatever its kind:
+
+- Is a `Model` with `PrimaryPart` set. Code moves it with `PivotTo` only.
+- Has every `BasePart` anchored and contains no scripts, welds or constraints.
+- Carries the attribute `Placeholder = true` while it is a stand-in. Final art removes it (or sets `false`). `lune run tests/Assets --report` lists what is still placeholder.
+- Uses Roblox's built-in materials, fonts and shapes unless the owner has approved an upload (meshes, decals, textures and sounds all need the owner's Studio or account).
+
+| Kind | Pivot | Size envelope | Facing | Required markers or attributes |
+|---|---|---|---|---|
+| Shop | Floor's top surface, plot centre | Within 14 × 14 studs, Y −1 to 10.5 | Open front toward +Z | `Markers` folder with invisible, non-colliding Parts `GiftZone`, `CustomerSpot`, `PlayerSpot`, `DisplayArea`, `CameraAnchor`. `CameraAnchor` may carry a `FieldOfView` number. |
+| Gift | Bottom centre | Fits inside the shop's `GiftZone` (4.8 × 6 × 3) | Front faces the model's LookVector (−Z) | `CanCollide` off on every part |
+| Parcel | Bottom centre | Fits inside `GiftZone` | Front faces −Z | Every part that shows paper has `WrapRole = "Paper"`; every part that shows ribbon has `WrapRole = "Ribbon"`. Code recolours them from the chosen materials. Other parts are left alone. |
+| Character | Between the feet, on the ground | About 2 × 5 × 1 (the `CustomerSpot` volume) | Faces −Z | `CanCollide` off. Optional `Pose` child models later. |
+| Fixture | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot and outside every marker volume | n/a | None yet |
+
+Shop markers in detail (from B9, positions relative to the shop pivot):
+
+| Marker | Meaning | Default |
+|---|---|---|
+| `GiftZone` | Clear volume above the counter. Gifts rest on its bottom face, centred. The oversized teddy fills it. LookVector faces the camera. | Centre (−2, 6.2, −1.3), 4.8 × 6 × 3 |
+| `CustomerSpot` | Customer body volume, feet on its bottom face, LookVector is the facing | Centre (−5, 2.5, −1.4) |
+| `PlayerSpot` | Where the player's character is held | Centre (−0.4, 2.5, −3.6) |
+| `DisplayArea` | Showcase shelf volume for mastered miniatures | Centre (3.9, 4.95, −6.05) |
+| `CameraAnchor` | The fixed camera's CFrame | (−0.6, 9, 6.6), FieldOfView 54 |
+
+Reserved shop zones for later fixtures (keep art out of them until those tasks land): Stock Rack behind the player under the sign; Wrapping Bench at the counter's right end; Express Counter pickup lane on the open front floor; Apprentice table by the right wall (it may replace the crate).
+
+## Materials (paper and ribbon)
+
+Paper and ribbon are **data**, not models: `src/shared/Config/Materials.luau` gives each one a stable key, a word, a symbol and a colour. Swatch buttons and parcel recolouring are drawn from that data. A future pattern (stripe, snowflake, plaid) is an optional extra field; if it needs an uploaded image, the owner uploads it and pastes the ID into that field.
+
+## Swapping in final art
+
+1. Build the replacement in Studio (or any tool) so it meets the contract for its kind. Keep the same key.
+2. Export it as `<Key>.rbxm` into the same `assets/<Kind>/` folder and delete the old `<Key>.model.json`.
+3. Run `bash scripts/check.sh`. The asset tests fail with the exact contract that was broken.
+4. Nothing else changes. If something else has to change, update this file and the contract test first.
+
+To restyle the UI, edit `Theme.luau`. To retime animations, edit `Tuning`.
+
+## Style status
+
+Undecided, on purpose: the owner will choose the visual style after the playable skeleton exists. Placeholders use the `DESIGN.md` palette so screenshots stay readable, but they commit to nothing. Explored so far (not adopted): a stop-motion "holiday special" look (felt and wood materials, round puppet customers, stepped 12 fps animation, painted night window, felt garland). It needs no uploads, so it stays an easy option. Whatever is chosen, styles must stay **original**: no characters, designs or names from existing specials or films.
