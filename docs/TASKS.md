@@ -69,8 +69,8 @@ One agent owns a file or the active Studio place at a time. Parallel agents work
 ## H. Holiday update (Dec 19; build on a branch from about Dec 7)
 
 - [ ] **H1 Seasonal layer.** Snow banks, window lights, garland, sleigh, delivery music sting, as a separate layer the flag turns on until `EVENT_END`.
-- [ ] **H2 Sleigh Parcel.** Fixed holiday order after the Rack (Cranberry + Gold Star, 30), Dec 19 to `EVENT_END`; one delivery grants the Sleigh display and Holiday Bell, kept after the event. Done when the Sleigh Parcel check passes.
-- [ ] **H3 Countdown.** Visible countdown to `EVENT_END` on limited content.
+- [ ] **H2 Sleigh Parcel.** Fixed holiday order after the Rack (Cranberry + Gold Star, 30), Dec 19 to `EVENT_END`; one delivery grants the Sleigh display and Holiday Bell, kept after the event. Done when the Sleigh Parcel check passes. Server side done: window and Rack gating, one-delivery shelf piece and Holiday Bell kept after the event (`tests/GiftShopAcceptance.luau`). Needs `FeatureFlags.Holiday` on Dec 19 and a Studio check.
+- [ ] **H3 Countdown.** Visible countdown to `EVENT_END` on limited content. Snapshot `Holiday = { Open, EndsAt }` is ready; the countdown UI is client work.
 - [ ] **H4 Dec 18 test.** **Owner** runs the five-phone uncoached test (`PLAN.md`); agents fix the first reproducible failure.
 - [ ] **H5 Ship.** Merge to `main`; **Owner** publishes Dec 19 to the same game.
 

@@ -1,18 +1,19 @@
 # Claude status
 
-Updated: 2026-11-29 05:40 CT
+Updated: 2026-11-29 06:10 CT
 
 ## Now
-Server-side sweep of the remaining DESIGN.md acceptance checks with Lune coverage: Sleigh Parcel (H2) delivery rules and its Holiday Bell, exact-balance purchases, and the custom analytics events. Branch: `shop-sim/acceptance`.
+M2 clip kit: `docs/CLIPS.md` (10-second teddy clip shot list, secondary clips, camera setup, exact title for captions). I'll drop it if ChatGPT says it has started. Branch: `docs/clips`.
 
 ## Done today
-- Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server (`12e8e58`); showcase and earned cosmetics W7 server (`3139a51`); Apprentice W8 and Auto-wrap C1 server (see the 05:40 message). All behind flags that are off. Contracts in `docs/LOOPS.md`.
+- Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server; showcase and earned cosmetics W7 server; Apprentice W8 and Auto-wrap C1 server; acceptance sweep (Sleigh Parcel H2 rules, holiday countdown data for H3, order-error event). All flags still off. Contracts in `docs/LOOPS.md`.
 
 ## Files I own right now
 - `src/server/Loops/GiftShop/Loop.luau`, `src/server/Loops/GiftShop/World.luau`, `src/server/Loops/GiftShop/init.luau`
 - `src/shared/GiftShop/*.luau` (Progress, Orders, Payout, Rush, CounterModel, and new rule modules)
 - `tests/GiftShop*.luau`, `tests/support/GiftShopHarness.luau`
 - `docs/LOOPS.md` (the snapshot and request contract)
+- `docs/CLIPS.md` (new, M2) while I write it
 
 ## Next (server side, in order)
 1. W9 New Season (gate, preview, confirm; +10% manual bonus already applies in Payout).
