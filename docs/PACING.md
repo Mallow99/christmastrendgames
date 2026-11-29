@@ -39,4 +39,4 @@ Each wrap also waits for the wrap animation (0.9 s, 0.7 s with the Bench). The "
 
 ## Suggestion (owner decides, not applied)
 
-To land a typical player near 15 minutes, raise `Tuning.NewSeason.BaseCoinsRequired` from 2,000 to about **3,200**. That adds roughly 4 minutes for typical players (to about 15), 3 minutes for fast ones (to about 10) and 6 minutes for slow ones (to about 24). Alternatively keep 2,000 and accept a shorter first loop, which may suit a 16+ beta where returning matters more than session length. Change the value in `Tuning`, rerun the report, and update this table.
+To land a typical player near 15 minutes, raise `Tuning.NewSeason.BaseCoinsRequired` from 2,000 to about **3,200**. Simulated at 3,200: typical 14:43, fast 9:48, slow 25:06 (50 more orders each). Alternatively keep 2,000 and accept a shorter first loop, which may suit a 16+ beta where returning matters more than session length. Change the value in `Tuning`, rerun the report, and update this table.
