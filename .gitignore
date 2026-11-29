@@ -14,6 +14,7 @@ DevPackages/
 
 # Agent-only vendored skills and references (restored by scripts/setup-agent-env.sh)
 .agents/vendor/
+.agents/skills/
 
 # Local tools and secrets
 .env

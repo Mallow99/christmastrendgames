@@ -1,51 +1,66 @@
 #!/usr/bin/env bash
-# Sets up the Roblox toolchain and vendors agent skills/docs for this repo.
-# Safe to re-run. Written for Linux and macOS; not yet run end to end, so
-# fix and commit it if a step fails. See docs/TOOLS.md.
+# Restore the pinned toolchain, dependencies and project-local agent references.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VENDOR="$ROOT/.agents/vendor"
-mkdir -p "$VENDOR"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+source scripts/agent-env.sh
+vendor="$root/.agents/vendor"
+mkdir -p "$vendor"
 
-echo "== Rokit =="
-if ! command -v rokit >/dev/null 2>&1; then
-  # Official installer from github.com/rojo-rbx/rokit (read it first if unsure).
-  curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
-  export PATH="$HOME/.rokit/bin:$PATH"
+if ! command -v rokit >/dev/null; then
+  curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
 fi
 
-cd "$ROOT"
-if [ -f rokit.toml ]; then
+# Cloud images can already contain the official releases. Check every pin before reusing them.
+check_pins() {
+  local bin spec expected actual
+  while read -r bin _ spec; do
+    [[ "$spec" == *"@"* ]] || continue
+    expected="${spec##*@}"
+    expected="${expected%\"}"
+    actual="$("$bin" --version)" || return 1
+    [[ "${actual##* }" == "$expected" ]] || return 1
+  done < rokit.toml
+}
+if [[ ! -x "$vendor/toolchain/bin/rokit" ]] || ! check_pins; then
+  rokit trust rojo-rbx/rojo UpliftGames/wally Kampfkarren/selene JohnnyMorganz/StyLua JohnnyMorganz/luau-lsp lune-org/lune
   rokit install
-else
-  rokit init || true
-  for tool in rojo-rbx/rojo UpliftGames/wally Kampfkarren/selene JohnnyMorganz/StyLua JohnnyMorganz/luau-lsp lune-org/lune; do
-    rokit add "$tool" || echo "WARN: could not add $tool"
-  done
+  export PATH="${ROKIT_ROOT:-$HOME/.rokit}/bin:$PATH"
 fi
+check_pins
 
-echo "== Vendored skills and docs (git-ignored) =="
 clone() {
-  local repo="$1" dest="$VENDOR/$2"
-  if [ -d "$dest/.git" ]; then
-    git -C "$dest" pull --ff-only --depth 1 || true
+  local repo="$1" dest="$vendor/${1##*/}"
+  if [[ -e "$dest" ]]; then
+    local origin
+    origin="$(git -C "$dest" remote get-url origin)"
+    [[ "${origin%.git}" == "https://github.com/$repo" ]] || { echo "Unexpected origin for $dest" >&2; return 1; }
+    git -C "$dest" rev-parse --verify HEAD >/dev/null
   else
-    git clone --depth 1 "https://github.com/$repo" "$dest" || echo "WARN: could not clone $repo"
+    git clone --depth 1 "https://github.com/$repo.git" "$dest"
   fi
 }
-clone EL4CTEO/roblox-skills roblox-skills
-clone TabooHarmony/roblox-brain roblox-brain
-clone Frxctured/roblox-vfxmith roblox-vfxmith
-clone Roblox/creator-docs creator-docs
+clone EL4CTEO/roblox-skills
+clone TabooHarmony/roblox-brain
+clone Frxctured/roblox-vfxmith
+clone Roblox/creator-docs
 
-if [ -f wally.toml ]; then
-  echo "== Wally packages =="
-  wally install || echo "WARN: wally install failed"
-fi
-
-echo "== Versions =="
-for bin in rojo wally selene stylua luau-lsp lune; do
-  printf '%-9s ' "$bin"; ("$bin" --version 2>/dev/null || echo "missing") | head -1
+# The main pack owns shared names. The design pack's additional guidance stays available in vendor.
+mkdir -p .agents/skills
+for skill in "$vendor"/roblox-skills/skills/* "$vendor"/roblox-brain/skills/design/*; do
+  [[ -f "$skill/SKILL.md" ]] || continue
+  target=".agents/skills/${skill##*/}"
+  if [[ ! -e "$target" && ! -L "$target" ]]; then
+    ln -s "../vendor/${skill#"$vendor/"}" "$target"
+  fi
 done
-echo "Done. Agents without native skills: read SKILL.md files under .agents/vendor/."
+
+if [[ -f wally.toml ]]; then
+  wally install
+fi
+for bin in rokit rojo wally selene stylua luau-lsp lune; do
+  printf '%-10s' "$bin"
+  "$bin" --version
+done
+echo "Setup complete. In a new Bash shell, run: source scripts/agent-env.sh"
