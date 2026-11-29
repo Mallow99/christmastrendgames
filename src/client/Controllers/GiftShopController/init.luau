@@ -72,7 +72,7 @@ end
 
 local function tagFor(order: CounterModel.Order): string
 	if order.Kind == "Tutorial" then
-		return "Match the paper and the ribbon"
+		return "Match paper and ribbon"
 	elseif order.Kind == "Showpiece" then
 		return "A huge order!"
 	elseif order.Kind == "FirstAppearance" then

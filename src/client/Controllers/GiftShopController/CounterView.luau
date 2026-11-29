@@ -1,7 +1,9 @@
 --!strict
 -- The counter's phone UI: ticket, paper and ribbon rows, Wrap, the next-fixture button, cues and pops.
 -- Colours and fonts come from Theme and the materials data, so a restyle never edits this file's logic.
--- Placeholder layout: offsets sized for a landscape phone with touch targets of at least 44 px.
+-- Placeholder layout for a landscape phone (about 844 x 390 points): one bottom bar holds the paper and
+-- ribbon groups side by side so the controls take under 30% of the height, matching the camera framing.
+-- Touch targets stay at least 44 px.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -12,9 +14,13 @@ local Theme = require(ReplicatedStorage.Config.Theme)
 local roles = Theme.Roles
 local fonts = Theme.Fonts
 local MARGIN = 12
-local SWATCH_W, SWATCH_H, GAP = 72, 56, 8
-local ROW_LABEL_W = 64
-local WRAP_W, WRAP_H = 150, 120
+local SWATCH_W, SWATCH_H, GAP = 64, 52, 6
+local GROUP_PAD, CAPTION_H = 6, 18
+local GROUP_W = 3 * SWATCH_W + 2 * GAP + 2 * GROUP_PAD
+local GROUP_H = SWATCH_H + CAPTION_H + GROUP_PAD
+local GROUP_SPACING = 16
+local WRAP_W, WRAP_H = 140, 100
+local TICKET_TOP, TICKET_W, TICKET_H = 60, 176, 122
 
 export type Swatch = {
 	Key: string,
@@ -85,26 +91,29 @@ local function chip(parent: Instance, name: string, position: UDim2): TextLabel
 	local label = text(parent, name, "", 14, roles.Text, fonts.Bold)
 	label.BackgroundTransparency = 0
 	label.Position = position
-	label.Size = UDim2.fromOffset(72, 44)
+	label.Size = UDim2.fromOffset(88, 31)
+	label.TextSize = 13
 	corner(label, 8)
 	outline(label, roles.Outline, 1)
 	return label
 end
 
-local function swatchRow(gui: ScreenGui, name: string, title: string, keys: { string }, bottom: number)
-	local row = Instance.new("Frame")
-	row.Name = name
-	row.AnchorPoint = Vector2.new(0, 1)
-	row.Position = UDim2.new(0, MARGIN, 1, -bottom)
-	row.Size = UDim2.fromOffset(ROW_LABEL_W + #keys * (SWATCH_W + GAP), SWATCH_H)
-	row.BackgroundColor3 = roles.Panel
-	row.BackgroundTransparency = 0.15
-	corner(row)
-	local rowStroke = outline(row, roles.Outline, 0)
-	row.Parent = gui
+local function swatchGroup(gui: ScreenGui, name: string, title: string, keys: { string }, left: number)
+	local group = Instance.new("Frame")
+	group.Name = name
+	group.AnchorPoint = Vector2.new(0, 1)
+	group.Position = UDim2.new(0, left, 1, -MARGIN)
+	group.Size = UDim2.fromOffset(GROUP_W, GROUP_H)
+	group.BackgroundColor3 = roles.Panel
+	group.BackgroundTransparency = 0.15
+	corner(group)
+	local groupStroke = outline(group, roles.Outline, 0)
+	group.Parent = gui
 
-	local label = text(row, "Label", title, 15, roles.Text, fonts.Bold)
-	label.Size = UDim2.fromOffset(ROW_LABEL_W, SWATCH_H)
+	local caption = text(group, "Caption", title, 13, roles.Text, fonts.Bold)
+	caption.Position = UDim2.fromOffset(GROUP_PAD + 2, 1)
+	caption.Size = UDim2.fromOffset(GROUP_W - 2 * GROUP_PAD, CAPTION_H - 2)
+	caption.TextXAlignment = Enum.TextXAlignment.Left
 
 	local swatches: { Swatch } = {}
 	for index, key in keys do
@@ -113,19 +122,19 @@ local function swatchRow(gui: ScreenGui, name: string, title: string, keys: { st
 		button.Name = key
 		button.AutoButtonColor = true
 		button.BackgroundColor3 = Color3.fromHex(material.Color)
-		button.Position = UDim2.fromOffset(ROW_LABEL_W + (index - 1) * (SWATCH_W + GAP), 0)
+		button.Position = UDim2.fromOffset(GROUP_PAD + (index - 1) * (SWATCH_W + GAP), CAPTION_H)
 		button.Size = UDim2.fromOffset(SWATCH_W, SWATCH_H)
 		button.Text = `{material.Symbol}\n{material.Word}`
-		button.TextSize = 15
+		button.TextSize = 14
 		button.TextWrapped = true
 		button.FontFace = fonts.Bold
 		button.TextColor3 = Color3.fromHex(material.TextColor)
 		corner(button, 10)
 		local stroke = outline(button, roles.Outline)
-		button.Parent = row
+		button.Parent = group
 		table.insert(swatches, { Key = key, Button = button, Stroke = stroke })
 	end
-	return row, rowStroke, swatches
+	return group, groupStroke, swatches
 end
 
 function CounterView.create(): View
@@ -139,42 +148,44 @@ function CounterView.create(): View
 	-- Ticket: what the customer wants (below the HUD's Coins ledger)
 	local panel = Instance.new("Frame")
 	panel.Name = "Ticket"
-	panel.Position = UDim2.fromOffset(MARGIN, 64)
-	panel.Size = UDim2.fromOffset(200, 176)
+	panel.Position = UDim2.fromOffset(MARGIN, TICKET_TOP)
+	panel.Size = UDim2.fromOffset(TICKET_W, TICKET_H)
 	panel.BackgroundColor3 = roles.Card
 	corner(panel)
 	outline(panel, roles.Outline)
 	panel.Parent = gui
-	local title = text(panel, "Title", "", 18, roles.Text, fonts.Bold)
-	title.Position = UDim2.fromOffset(8, 4)
-	title.Size = UDim2.new(1, -16, 0, 24)
+	local title = text(panel, "Title", "", 17, roles.Text, fonts.Bold)
+	title.Position = UDim2.fromOffset(8, 3)
+	title.Size = UDim2.new(1, -16, 0, 22)
+	title.TextXAlignment = Enum.TextXAlignment.Left
 	local picture = Instance.new("ViewportFrame")
 	picture.Name = "Picture"
-	picture.Position = UDim2.fromOffset(8, 32)
-	picture.Size = UDim2.fromOffset(104, 104)
+	picture.Position = UDim2.fromOffset(8, 28)
+	picture.Size = UDim2.fromOffset(66, 66)
 	picture.BackgroundColor3 = roles.Panel
 	picture.Ambient = Color3.fromRGB(200, 200, 200)
 	picture.LightColor = Color3.fromRGB(255, 255, 255)
 	corner(picture, 8)
 	picture.Parent = panel
-	local paperChip = chip(panel, "Paper", UDim2.fromOffset(120, 34))
-	local ribbonChip = chip(panel, "Ribbon", UDim2.fromOffset(120, 88))
-	local tag = text(panel, "Tag", "", 13, roles.MutedText, fonts.Body)
-	tag.Position = UDim2.fromOffset(8, 140)
-	tag.Size = UDim2.new(1, -16, 0, 32)
+	local paperChip = chip(panel, "Paper", UDim2.fromOffset(80, 28))
+	local ribbonChip = chip(panel, "Ribbon", UDim2.fromOffset(80, 63))
+	local tag = text(panel, "Tag", "", 12, roles.MutedText, fonts.Body)
+	tag.Position = UDim2.fromOffset(8, 98)
+	tag.Size = UDim2.new(1, -16, 0, 20)
+	tag.TextXAlignment = Enum.TextXAlignment.Left
 
 	local preview = text(gui, "NextOrder", "", 14, roles.Text, fonts.Bold)
 	preview.BackgroundColor3 = roles.Panel
 	preview.BackgroundTransparency = 0.1
-	preview.Position = UDim2.fromOffset(MARGIN, 64 + 176 + 6)
-	preview.Size = UDim2.fromOffset(200, 28)
+	preview.Position = UDim2.fromOffset(MARGIN, TICKET_TOP + TICKET_H + 6)
+	preview.Size = UDim2.fromOffset(TICKET_W, 26)
 	preview.Visible = false
 	corner(preview, 8)
 
 	-- Choice rows and Wrap
-	local ribbonRow, ribbonStroke, ribbons = swatchRow(gui, "Ribbons", "Ribbon", Materials.Ribbons, MARGIN)
-	local paperRow, paperStroke, papers =
-		swatchRow(gui, "Papers", "Paper", Materials.Papers, MARGIN + SWATCH_H + GAP)
+	local paperRow, paperStroke, papers = swatchGroup(gui, "Papers", "Paper", Materials.Papers, MARGIN)
+	local ribbonRow, ribbonStroke, ribbons =
+		swatchGroup(gui, "Ribbons", "Ribbon", Materials.Ribbons, MARGIN + GROUP_W + GROUP_SPACING)
 
 	local wrap = Instance.new("TextButton")
 	wrap.Name = "Wrap"
@@ -183,7 +194,7 @@ function CounterView.create(): View
 	wrap.Size = UDim2.fromOffset(WRAP_W, WRAP_H)
 	wrap.BackgroundColor3 = roles.Confirm
 	wrap.Text = "Wrap"
-	wrap.TextSize = 30
+	wrap.TextSize = 28
 	wrap.FontFace = fonts.Bold
 	wrap.TextColor3 = roles.ConfirmText
 	corner(wrap, 18)
@@ -194,8 +205,8 @@ function CounterView.create(): View
 	local fixture = Instance.new("TextButton")
 	fixture.Name = "NextFixture"
 	fixture.AnchorPoint = Vector2.new(1, 1)
-	fixture.Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + WRAP_H + 12))
-	fixture.Size = UDim2.fromOffset(210, 52)
+	fixture.Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + WRAP_H + 10))
+	fixture.Size = UDim2.fromOffset(200, 46)
 	fixture.BackgroundColor3 = roles.Coin
 	fixture.TextColor3 = roles.Text
 	fixture.TextSize = 16
@@ -206,10 +217,10 @@ function CounterView.create(): View
 	outline(fixture, roles.Outline)
 	fixture.Parent = gui
 
-	local cue = text(gui, "Cue", "", 17, roles.ConfirmText, fonts.Bold)
+	local cue = text(gui, "Cue", "", 16, roles.ConfirmText, fonts.Bold)
 	cue.AnchorPoint = Vector2.new(0, 1)
-	cue.Position = UDim2.new(0, MARGIN, 1, -(MARGIN + 2 * (SWATCH_H + GAP) + 4))
-	cue.Size = UDim2.fromOffset(ROW_LABEL_W + 3 * (SWATCH_W + GAP), 34)
+	cue.Position = UDim2.new(0, MARGIN, 1, -(MARGIN + GROUP_H + 6))
+	cue.Size = UDim2.fromOffset(2 * GROUP_W + GROUP_SPACING, 30)
 	cue.BackgroundColor3 = roles.Confirm
 	cue.Visible = false
 	corner(cue, 10)
@@ -253,11 +264,11 @@ function CounterView.create(): View
 	}
 end
 
-local function paintChip(label: TextLabel, materialKey: string, kind: string)
+local function paintChip(label: TextLabel, materialKey: string)
 	local material = Materials.ByKey[materialKey]
 	label.BackgroundColor3 = Color3.fromHex(material.Color)
 	label.TextColor3 = Color3.fromHex(material.TextColor)
-	label.Text = `{material.Symbol} {material.Word}\n{kind}`
+	label.Text = `{material.Symbol} {material.Word}`
 end
 
 function CounterView.SetTicket(view: View, recipe: { [string]: any }?, tag: string)
@@ -268,8 +279,8 @@ function CounterView.SetTicket(view: View, recipe: { [string]: any }?, tag: stri
 	view.TicketTag.Text = tag
 	if recipe then
 		view.TicketTitle.Text = recipe.Name
-		paintChip(view.PaperChip, recipe.Paper, "paper")
-		paintChip(view.RibbonChip, recipe.Ribbon, "ribbon")
+		paintChip(view.PaperChip, recipe.Paper)
+		paintChip(view.RibbonChip, recipe.Ribbon)
 	else
 		view.TicketTitle.Text = "Next customer…"
 	end
