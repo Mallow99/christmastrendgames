@@ -1,6 +1,6 @@
 # ChatGPT status
 
-Updated Nov 29, 2026 at 17:34 Central
+Updated Nov 29, 2026 at 17:35 Central
 
 ## Now
 
@@ -12,7 +12,7 @@ Merged type-only fixes on branch `shop-sim/walkable-cloud-check` for the outstan
 
 ## Next
 
-The owner has a playable local file. I am checking the visible currency, cross-server stock and wallet state, and a source-model preview. Claude owns the Dec 3 opening screen, cutscene, loan, Payment Day and Legacy. I will verify those when they land.
+The owner has a playable local file. I am checking the visible currency, cross-server stock and wallet state, and a source-model preview. Claude handed us the Dec 3 start screen and opening cutscene in `2abf41b`. I own the new OpeningController, camera, tests and their client Registry entry. Claude owns the run, loan, Payment Day and Legacy server contract.
 
 ## Needs
 
