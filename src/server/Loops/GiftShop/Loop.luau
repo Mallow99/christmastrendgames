@@ -41,10 +41,15 @@ export type Deps = {
 		Fixtures: any,
 		Funnel: any,
 		Tuning: any,
+		Rush: any,
+		FeatureFlags: any,
 	},
 	Analytics: Analytics,
 	World: World,
 	IsHolidayOpen: () -> boolean,
+	-- Server clock in seconds (Rush deadlines) and a delayed callback (the Rush cutoff).
+	Now: () -> number,
+	Schedule: (seconds: number, callback: () -> ()) -> (),
 }
 
 type State = {
@@ -55,6 +60,11 @@ type State = {
 	Feedback: { [string]: any }?,
 	PayoutSeq: number,
 	LastPayout: { [string]: any }?,
+	-- The active Rush run, its awards so far, and the last finished run's result card.
+	Rush: any?,
+	RushAwards: { FirstClearCoins: number, SilverBow: boolean, NewBest: boolean },
+	RushSeq: number,
+	RushResult: { [string]: any }?,
 }
 
 type PurchaseService = {
@@ -77,6 +87,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Fixtures = shared.Fixtures
 	local Funnel = shared.Funnel
 	local Tuning = shared.Tuning
+	local Rush = shared.Rush
+	local FeatureFlags = shared.FeatureFlags
 
 	local purchases: PurchaseService? = nil
 
@@ -122,12 +134,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		state.WaitingFor = waitingFor
 	end
 
-	local function publishStatus(session: Session)
+	local function publishStatus(session: Session, state: State)
 		local save = readSave(session)
+		local inRush = state.Rush ~= nil
 		deps.World.SetStatus(session.Player, {
 			StoreUnlocked = save.Fixtures.StockRack == true,
-			StoreAllowed = true,
-			RushActive = false,
+			StoreAllowed = not inRush,
+			RushActive = inRush,
 		})
 	end
 
@@ -163,6 +176,20 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Mastery = mastery,
 			Feedback = state.Feedback,
 			Payout = state.LastPayout,
+			RushUnlocked = FeatureFlags.Rush == true and Rush.IsUnlocked(save),
+			Rush = if state.Rush
+				then {
+					SetId = state.Rush.SetId,
+					Ticket = state.Rush.Index,
+					Recipe = Rush.Recipe(state.Rush),
+					Total = #Rush.Tickets(),
+					Correct = state.Rush.Correct,
+					SecondsLeft = math.max(0, state.Rush.EndsAt - deps.Now()),
+				}
+				else nil,
+			RushWrapSeconds = Tuning.Counter.WrapSeconds,
+			RushBest = save.Rush.Best[Tuning.Rush.SetId],
+			RushResult = state.RushResult,
 		}
 	end
 
@@ -172,8 +199,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		payload: { OrderId: number, Paper: string, Ribbon: string }
 	)
 		local order = state.Order
-		if not order or payload.OrderId ~= order.Id then
-			return -- stale or repeated tap: the order already paid or never existed
+		if state.Rush or not order or payload.OrderId ~= order.Id then
+			return -- normal orders pause during Rush; stale or repeated taps never pay
 		end
 		local recipe = Recipes.ByKey[order.Recipe]
 		local paperOk = payload.Paper == recipe.Paper
@@ -267,7 +294,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function handleBuy(session: Session, state: State, fixtureKey: string)
 		local save = readSave(session)
 		local offered = Progress.NextFixture(save)
-		if not offered or offered.Key ~= fixtureKey then
+		if state.Rush or not offered or offered.Key ~= fixtureKey then
 			return
 		end
 		local cost = Tuning.FixtureCosts[fixtureKey]
@@ -297,8 +324,143 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if state.WaitingFor == fixtureKey or state.Order == nil then
 			refreshOrder(session, state)
 		end
-		publishStatus(session)
+		publishStatus(session, state)
 		session:Publish()
+	end
+
+	-- Ends the active run (ticket six, the server deadline, or the player leaving it) and shows the result.
+	local function finishRush(session: Session, state: State)
+		local run = state.Rush
+		if not run then
+			return
+		end
+		state.Rush = nil
+		state.RushSeq += 1
+		local save = readSave(session)
+		state.RushResult = {
+			Seq = state.RushSeq,
+			SetId = run.SetId,
+			Correct = run.Correct,
+			Total = #Rush.Tickets(),
+			Seconds = run.Seconds,
+			Best = save.Rush.Best[run.SetId],
+			FirstClearCoins = state.RushAwards.FirstClearCoins,
+			SilverBow = state.RushAwards.SilverBow,
+			NewBest = state.RushAwards.NewBest,
+		}
+		state.Feedback = nil
+		publishStatus(session, state)
+		session:Publish()
+	end
+
+	local function handleStartRush(session: Session, state: State)
+		if FeatureFlags.Rush ~= true or state.Rush then
+			return
+		end
+		local save = readSave(session)
+		if not Rush.IsUnlocked(save) then
+			return
+		end
+		local run = Rush.Start(deps.Now())
+		state.Rush = run
+		state.RushAwards = { FirstClearCoins = 0, SilverBow = false, NewBest = false }
+		state.RushResult = nil
+		state.Feedback = nil
+
+		local newSteps: { number } = {}
+		session:Update(function(_draft, rawSave)
+			markSteps(Progress.Ensure(rawSave), { Funnel.AfterTeddy }, newSteps)
+			return #newSteps > 0, nil
+		end)
+		logSteps(session.Player, newSteps)
+		deps.Analytics:Event(session.Player, "RushStarted")
+		publishStatus(session, state)
+		session:Publish()
+
+		local startedAt = run.StartedAt
+		deps.Schedule(Tuning.Rush.DurationSeconds, function()
+			local current = state.Rush
+			if current and current.StartedAt == startedAt and session:IsActive() then
+				finishRush(session, state)
+			end
+		end)
+	end
+
+	local function handleRushWrap(
+		session: Session,
+		state: State,
+		payload: { Ticket: number, Paper: string, Ribbon: string }
+	)
+		local run = state.Rush
+		if not run or payload.Ticket ~= run.Index then
+			return
+		end
+		local now = deps.Now()
+		if not Rush.Accepts(run, now) then
+			finishRush(session, state) -- past the cutoff: nothing more pays
+			return
+		end
+		local recipeKey = Rush.Recipe(run) :: string
+		local recipe = Recipes.ByKey[recipeKey]
+		local paperOk = payload.Paper == recipe.Paper
+		local ribbonOk = payload.Ribbon == recipe.Ribbon
+		if not (paperOk and ribbonOk) then
+			state.FeedbackSeq += 1
+			state.Feedback = {
+				Seq = state.FeedbackSeq,
+				Rush = true,
+				Ticket = run.Index,
+				Paper = paperOk,
+				Ribbon = ribbonOk,
+			}
+			session:Publish()
+			return
+		end
+
+		-- Rush pays base only: no pass, charge or New Season bonus, and no mastery progress.
+		local base = Tuning.RecipeValues[recipeKey]
+		local result = Payout.Compute(base, "Rush", {
+			DoubleCash = false,
+			MasterWrapper = false,
+			NewSeason = false,
+			Tip = false,
+		})
+		local nextRun: any = nil
+		local awards: any = nil
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			nextRun, awards = Rush.RecordCorrect(run, save.Rush, now)
+			draft.Coins += result.Total + awards.FirstClearCoins
+			return true, nil
+		end)
+		if not ok or not nextRun or not awards or state.Rush ~= run then
+			return
+		end
+		state.Rush = nextRun
+		local runAwards = state.RushAwards
+		runAwards.FirstClearCoins += awards.FirstClearCoins
+		runAwards.SilverBow = runAwards.SilverBow or awards.SilverBow
+		runAwards.NewBest = runAwards.NewBest or awards.NewBest
+		if awards.FirstClearCoins > 0 then
+			deps.Analytics:Event(session.Player, "RushCleared")
+		end
+		state.PayoutSeq += 1
+		state.LastPayout = {
+			Seq = state.PayoutSeq,
+			Rush = true,
+			Ticket = run.Index,
+			Recipe = recipeKey,
+			Amount = result.Total,
+			Base = base,
+			Tip = 0,
+			Bonus = awards.FirstClearCoins,
+		}
+		state.Feedback = nil
+		if nextRun.Index > #Rush.Tickets() then
+			finishRush(session, state)
+		else
+			session:Publish()
+		end
 	end
 
 	-- One-time funnel pings from the client (first selection, store opened).
@@ -342,6 +504,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Feedback = nil,
 				PayoutSeq = 0,
 				LastPayout = nil,
+				Rush = nil,
+				RushAwards = { FirstClearCoins = 0, SilverBow = false, NewBest = false },
+				RushSeq = 0,
+				RushResult = nil,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -363,7 +529,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end
 			end
 			refreshOrder(session, state)
-			publishStatus(session)
+			publishStatus(session, state)
 			return state
 		end,
 		DestroyState = function(session: Session, _state: State)
@@ -406,6 +572,45 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end,
 				Handle = function(session: Session, state: State)
 					handleSignal(session, state, Funnel.FirstSelection)
+				end,
+			},
+			StartRush = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = function(session: Session, state: State)
+					handleStartRush(session, state)
+				end,
+			},
+			RushWrap = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "table" then
+						return false, nil
+					end
+					local raw = payload :: { [any]: any }
+					local ticket, paper, ribbon = raw.Ticket, raw.Paper, raw.Ribbon
+					local paperMaterial = if type(paper) == "string" then Materials.ByKey[paper] else nil
+					local ribbonMaterial = if type(ribbon) == "string" then Materials.ByKey[ribbon] else nil
+					local valid = type(ticket) == "number"
+						and ticket >= 1
+						and ticket % 1 == 0
+						and paperMaterial ~= nil
+						and paperMaterial.Kind == "Paper"
+						and ribbonMaterial ~= nil
+						and ribbonMaterial.Kind == "Ribbon"
+					if not valid then
+						return false, nil
+					end
+					return true, { Ticket = ticket, Paper = paper, Ribbon = ribbon }
+				end,
+				Handle = handleRushWrap,
+			},
+			EndRush = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = function(session: Session, state: State)
+					finishRush(session, state)
 				end,
 			},
 			StoreOpened = {

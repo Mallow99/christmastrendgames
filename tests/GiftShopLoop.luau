@@ -15,6 +15,8 @@ local Shared = {
 	Fixtures = require("../src/shared/Config/Fixtures"),
 	Funnel = require("../src/shared/Config/Funnel"),
 	Tuning = require("../src/shared/Config/Tuning"),
+	Rush = require("../src/shared/GiftShop/Rush"),
+	FeatureFlags = require("../src/shared/Config/FeatureFlags"),
 }
 local Funnel = Shared.Funnel
 local Recipes = Shared.Recipes
@@ -111,6 +113,10 @@ local definition = Loop.Create({
 	IsHolidayOpen = function()
 		return false
 	end,
+	Now = function()
+		return now
+	end,
+	Schedule = function() end,
 })
 
 local runtime = Runtime.new(definition, data, function(player, snapshot)

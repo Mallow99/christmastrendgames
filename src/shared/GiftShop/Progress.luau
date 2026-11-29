@@ -4,6 +4,7 @@
 
 local FeatureFlags = require("../Config/FeatureFlags")
 local Fixtures = require("../Config/Fixtures")
+local Rush = require("./Rush")
 
 export type Save = {
 	Version: number,
@@ -25,6 +26,8 @@ export type Save = {
 	Funnel: { [string]: boolean },
 	-- Sessions started with this save, for the Rejoined funnel step.
 	Visits: number,
+	-- Rush personal bests per set, the one-time first clear and the Silver Bow.
+	Rush: Rush.Record,
 }
 
 local VERSION = 1
@@ -73,6 +76,7 @@ function Progress.Ensure(save: { [string]: any }): Save
 	save.NewSeason = save.NewSeason == true
 	save.Funnel = flags(save.Funnel)
 	save.Visits = count(save.Visits)
+	save.Rush = Rush.EnsureRecord(if type(save.Rush) == "table" then table.clone(save.Rush) else nil)
 	return save :: any
 end
 

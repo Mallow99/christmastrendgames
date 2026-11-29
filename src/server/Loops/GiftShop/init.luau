@@ -19,10 +19,16 @@ return Loop.Create({
 		Fixtures = require(ReplicatedStorage.Config.Fixtures),
 		Funnel = require(ReplicatedStorage.Config.Funnel),
 		Tuning = require(ReplicatedStorage.Config.Tuning),
+		Rush = require(ReplicatedStorage.GiftShop.Rush),
+		FeatureFlags = require(ReplicatedStorage.Config.FeatureFlags),
 	},
 	Analytics = Analytics,
 	World = World,
 	IsHolidayOpen = function()
 		return EventWindow.IsHolidayOpen()
+	end,
+	Now = os.clock,
+	Schedule = function(seconds, callback)
+		task.delay(seconds, callback)
 	end,
 })
