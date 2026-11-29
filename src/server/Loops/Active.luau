@@ -1,3 +1,3 @@
 --!strict
 
-return require("./Example")
+return require("./GiftShop")

@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 export type Kind = "Shop" | "Gifts" | "Parcels" | "Characters" | "Fixtures"
 
 local ROOT_NAME = "Assets"
-local DEFAULT_WAIT_SECONDS = 10
 
 local AssetRegistry = {}
 
@@ -44,8 +43,10 @@ function AssetRegistry.Find(kind: Kind, key: string, waitSeconds: number?): Mode
 end
 
 -- Returns a fresh copy, or nil with a warning naming the expected path so a missing file is easy to find.
+-- Without waitSeconds it never yields (server hooks must stay synchronous); clients pass a wait because
+-- templates replicate after join.
 function AssetRegistry.Clone(kind: Kind, key: string, waitSeconds: number?): Model?
-	local template = AssetRegistry.Find(kind, key, waitSeconds or DEFAULT_WAIT_SECONDS)
+	local template = AssetRegistry.Find(kind, key, waitSeconds)
 	if not template then
 		warn(`[AssetRegistry] Missing ReplicatedStorage.{ROOT_NAME}.{kind}.{key} (assets/{kind}/{key})`)
 		return nil

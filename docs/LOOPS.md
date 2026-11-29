@@ -7,7 +7,7 @@ Put the server loop in `src/server/Loops/`. Select exactly one loop by returning
 return require("./Example")
 ```
 
-`LoopService` is registered once after `DataService`. It discovers `ServerScriptService.Loops.Active` at startup. Switching to a new game requires editing the selection and adding the game's own modules. Removing `Active` disables the loop. The example is a development fixture and pays one Coin per loaded session.
+`LoopService` is registered once after `DataService`. It discovers `ServerScriptService.Loops.Active` at startup. Switching to a new game requires editing the selection and adding the game's own modules. Removing `Active` disables the loop. The example is a development fixture and pays one Coin per loaded session. The shipping selection is `GiftShop` (below).
 
 ## Server definition
 
@@ -61,3 +61,23 @@ end
 From the project root, run `source scripts/agent-env.sh` and `lune run tests/LoopRuntime.luau`. The test mounts the example through the production loop runtime with two player profiles and checks late data readiness, late UI sync, private snapshots, validated payouts, atomic updates and teardown.
 
 For a Studio smoke test, select `Example` in `Active`, start a local server with two clients and run the sample in the client command bar after `DataReady` becomes true. Each client should get its own `Claimed` snapshot and can earn one Coin with `Claim`. Repeated requests in the same session should leave the balance unchanged, and the other player's balance and `Claimed` state should stay the same. Studio data use the isolated B2 test store.
+
+## The Gift Shop loop
+
+`src/server/Loops/GiftShop/` is the shipping loop (W3, W4, W6, W10). `Loop.luau` holds the logic and takes its dependencies as arguments, so `tests/GiftShopLoop.luau` drives the real loop through `Runtime` with fakes; `init.luau` wires the live ones; `World.luau` is the Roblox-only part (one shop per player on a plot, the character held at `PlayerSpot`, fixture models, HUD attributes). The rules it applies are pure shared modules in `src/shared/GiftShop/` (`Orders`, `Payout`, `Progress`), checked by `tests/GiftShopRules.luau`. Saved progress lives at `profile.Loops.GiftShop` (fields in `Progress.luau`).
+
+Snapshot (private to each player):
+
+| Field | Meaning |
+|---|---|
+| `Plot` | Name of the player's shop under `Workspace.Plots` (also the `GiftShopPlot` player attribute) |
+| `Order` | `{ Id, Recipe, Kind, TutorialStep? }` or nil. `Kind` is `Tutorial`, `Showpiece`, `FirstAppearance` or `Rotation`. |
+| `WaitingFor` | Fixture key the counter waits for (the Stock Rack before the teddy), else nil |
+| `Preview` | Recipe of the following order once the Express Counter is owned |
+| `Fixtures`, `NextFixture` | Owned fixtures; the next one on the ladder with its `Cost` |
+| `WrapSeconds` | Animation length for the counter (0.9, or 0.7 with the Bench) |
+| `Mastery` | Correct manual deliveries per recipe |
+| `Feedback` | Last rejected wrap: `{ Seq, OrderId, Paper, Ribbon }` with false on the wrong field |
+| `Payout` | Last accepted wrap: `{ Seq, OrderId, Recipe, Amount, Base, Tip }` |
+
+Requests: `Wrap { OrderId, Paper, Ribbon }` (pays once per order ID, consumes one Extra Tips charge in the same save transaction), `BuyFixture "<Key>"` (only the next fixture on the ladder), `Selected` and `StoreOpened` (one-time funnel pings). The loop also sets the HUD's `StoreUnlocked`, `StoreAllowed` and `RushActive` player attributes. The project sets `Players.CharacterAutoLoads = false` and scriptable movement so the character only appears inside its shop and can't walk away.

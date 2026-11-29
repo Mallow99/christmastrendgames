@@ -15,8 +15,16 @@
       "$path": "src/server",
       "ServerPackages": { "$path": "ServerPackages" }
     },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
     "StarterPlayer": {
       "$ignoreUnknownInstances": true,
+      "$properties": {
+        "DevTouchMovementMode": "Scriptable",
+        "DevComputerMovementMode": "Scriptable",
+        "EnableMouseLockOption": false
+      },
       "StarterPlayerScripts": {
         "$ignoreUnknownInstances": true,
         "$path": "src/client"
