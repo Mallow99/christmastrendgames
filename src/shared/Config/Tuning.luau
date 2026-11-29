@@ -61,7 +61,7 @@ return table.freeze({
 		TipBonus = 15,
 	}),
 	World = table.freeze({
-		-- Distance between neighbouring shop plots along X (each plot is 14 studs wide).
+		-- Distance between neighbouring shop plots along Z (each plot is 14 studs deep).
 		PlotSpacing = 24,
 		-- Seconds before a fallen or reset character is placed back at the counter.
 		RespawnSeconds = 2,

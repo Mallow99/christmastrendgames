@@ -49,8 +49,11 @@ local function freeSlot(): number
 	return slot
 end
 
+-- Plots line up along +Z, behind each other. Each shop's fixed camera looks toward -Z and its window faces
+-- -X, so no player ever sees a neighbouring shop: not past the counter, and not through the window (which
+-- would look straight at the next shop's side wall if plots ran along X).
 local function plotPivot(slot: number): CFrame
-	return CFrame.new((slot - 1) * Tuning.World.PlotSpacing, 0, 0)
+	return CFrame.new(0, 0, (slot - 1) * Tuning.World.PlotSpacing)
 end
 
 -- Puts the character on PlayerSpot (feet on the spot's bottom face, facing its LookVector) and pins it there.
