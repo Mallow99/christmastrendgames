@@ -7,6 +7,7 @@ local controllers: { Lifecycle.System } = {
 	require(script.Parent.Controllers.UIController),
 	require(script.Parent.Controllers.GiftShopController),
 	require(script.Parent.Controllers.HolidayController),
+	require(script.Parent.Controllers.SoundController),
 }
 
 return controllers

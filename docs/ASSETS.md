@@ -59,6 +59,12 @@ Reserved shop zones for later fixtures (keep art out of them until those tasks l
 
 Paper and ribbon are **data**, not models: `src/shared/Config/Materials.luau` gives each one a stable key, a word, a symbol and a colour. Swatch buttons and parcel recolouring are drawn from that data. A future pattern (stripe, snowflake, plaid) is an optional extra field; if it needs an uploaded image, the owner uploads it and pastes the ID into that field.
 
+## Sounds
+
+Sounds are **data** too. `src/shared/Config/Sounds.luau` lists every cue (paper rustle, bow snap, register bell, wrong wrap, fixture, unlock, Rush start, end and Silver Bow, quiet automatic delivery, holiday sting) with an `Id` and a `Volume`. `Id = 0` means silent, and every cue is 0 until the owner picks sounds. To add one, paste its asset ID into that cue. Nothing else changes.
+
+`src/shared/GiftShop/SoundCues.luau` decides when each cue plays, from server-confirmed snapshot changes (`tests/SoundCues.luau`), and `SoundController` plays it locally. Picking or uploading audio is the owner's call: use sounds the experience is allowed to play. If an ID can't load, Studio's Output says so. Per `DESIGN.md`, sound only reinforces what the screen already shows, so the game must stay fully playable muted.
+
 ## Swapping in final art
 
 1. Build the replacement in Studio (or any tool) so it meets the contract for its kind. Keep the same key.
@@ -66,7 +72,7 @@ Paper and ribbon are **data**, not models: `src/shared/Config/Materials.luau` gi
 3. Run `bash scripts/check.sh`. The asset tests fail with the exact contract that was broken.
 4. Nothing else changes. If something else has to change, update this file and the contract test first.
 
-To restyle the UI, edit `Theme.luau`. To retime animations, edit `Tuning`.
+To restyle the UI, edit `Theme.luau`. To retime animations, edit `Tuning`. To change sounds, edit `Sounds.luau`.
 
 ## Style status
 
