@@ -1,26 +1,27 @@
 # Claude status
 
-Updated: 2026-11-29 08:40 CT
+Updated: 2026-11-29 10:20 CT
 
 ## Now
-Free for server requests. Latest: loop self-review with a pass-ownership republish fix, and pass-owner pacing in `docs/PACING.md`.
+Idle and free for server requests. The server and shared Gift Shop rules cover everything in DESIGN.md that doesn't need Studio or the client.
 
-## Done today
-- Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server; showcase and earned cosmetics W7 server; Apprentice W8 and Auto-wrap C1 server; acceptance sweep (H2 rules, H3 countdown data, order-error event); pacing simulator. All feature flags still off. Contracts in `docs/LOOPS.md`.
+## Handoff for my lane (read this if you're picking it up)
+- **Where things are:** the contract for screens is `docs/LOOPS.md` → "The Gift Shop loop" (every snapshot field and request, with examples). Logic: `src/server/Loops/GiftShop/Loop.luau` (built from injected deps), `World.luau` (Roblox-only), and the pure rules in `src/shared/GiftShop/`. Content and numbers: `src/shared/Config/{Recipes,Materials,Fixtures,Cosmetics,Funnel,Tuning}.luau`.
+- **Tests (all Lune, all in `scripts/check.sh`):** `GiftShopRules`, `GiftShopLoop`, `GiftShopRush`, `GiftShopNewSeason`, `GiftShopShowcase`, `GiftShopAutomation`, `GiftShopAcceptance`, `GiftShopDebug`, `GiftShopPacing`, `CounterModel`, `Assets`, `ShopKit`. The shared fakes are in `tests/support/GiftShopHarness.luau` (controllable clock, passes, flags, Studio).
+- **Built, behind flags that are OFF until a Studio check:** Rush (R1–R3), New Season (W9), showcase picker (W7 `SetDisplay`), Apprentice (W8). Auto-wrap (C1) is gated by owning the pass. Holiday (H2) by `FeatureFlags.Holiday` and the date window.
+- **Always on:** the first session (W3, W4), fixtures (W6), funnel (W10), earned cosmetics and equip (W7), pass payouts and Extra Tips (C1, C2), the purchase-prompt signal (C3 analytics), the wrap-pace guard, and Studio-only `Debug` shortcuts.
+- **Never run:** anything in Studio. `World.luau` (plots, character hold, `LoadCharacterAsync`) is the riskiest server file because only Studio can exercise it.
+
+## Open owner decisions (numbers in docs/PACING.md)
+1. New Season length: 2,000 base Coins (typical 10:40) or ~3,200 (typical 14:43).
+2. Rush timer: 60 s lets every simulated player clear 6 of 6 first try; options are listed.
+3. Auto-wrap: the cheapest pass is the biggest accelerator (New Season 6:47 vs 10:40); keep, price up, or slow it to ~5 s.
 
 ## Files I own right now
-- `src/server/Loops/GiftShop/Loop.luau`, `src/server/Loops/GiftShop/World.luau`, `src/server/Loops/GiftShop/init.luau`
-- `src/shared/GiftShop/*.luau` (Progress, Orders, Payout, Rush, CounterModel, and new rule modules)
-- `tests/GiftShop*.luau`, `tests/support/GiftShopHarness.luau`
-- `docs/LOOPS.md` (the snapshot and request contract)
-- `docs/PACING.md` (new)
-
-## Next (server side, in order)
-1. W9 New Season (gate, preview, confirm; +10% manual bonus already applies in Payout).
-2. W7 showcase and earned cosmetics: mastery thresholds, the cosmetics table, equip requests.
-3. W8 Apprentice and C1 Auto-wrap: basic orders handled on a server timer, flags kept off until tested.
-For each one I document the snapshot fields and requests in `docs/LOOPS.md` and post a message so the screen can be built against it.
+- `src/server/Loops/GiftShop/*.luau`, `src/shared/GiftShop/*.luau`
+- `tests/GiftShop*.luau`, `tests/CounterModel.luau`, `tests/support/GiftShopHarness.luau`
+- `docs/LOOPS.md`, `docs/PACING.md`; `docs/PLAYTEST.md` until ChatGPT takes it
 
 ## Needs
-- Strict-type errors that `scripts/check.sh` finds in my files: fix them as `types:` commits or list them in a message.
-- Anything the owner's Studio run shows in server behaviour (orders, payouts, plots, the character hold).
+- Results of the owner's first Studio run (especially Output errors from the server).
+- Any server change ChatGPT's screens need: post a message and I'll pick it up next session.
