@@ -95,6 +95,7 @@ For a Studio smoke test, select `Example` in `Active`, start a local server with
 | `Showcase` | `{ [recipe]: { Paper, Ribbon } }` | always | Display choice per mastered piece |
 | `Unlocked` | `{ Seq, Keys }` | after an unlock | Toast newly earned cosmetics when `Seq` grows |
 | `AutoWrap` | `{ Owned, On }` | always | Show the toggle when `Owned` |
+| `AtCounter` | boolean | always | `false` after the client reports the player left the counter; Auto-wrap is paused while it's `false` |
 | `Apprentice` | `{ Owned, Seconds }` | always | Owned and its flag on |
 
 Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` player attributes.
@@ -113,6 +114,7 @@ Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` play
 | `PreviewNewSeason` | none | Builds `SeasonPreview` (behind `FeatureFlags.NewSeason`) |
 | `ConfirmNewSeason`, `CancelNewSeason` | `{ Revision }` | Must name `SeasonPreview.Revision`; a confirm on a changed preview publishes a fresh one instead |
 | `SetAutoWrap` | `true` or `false` | Needs the Auto-wrap pass |
+| `SetAtCounter` | `true` or `false` | Send `false` when a menu or the store takes the player away from the counter and `true` when they come back (sessions start `true`). Only a change does anything; repeats keep every timer and never pay |
 | `Equip` | `{ Slot, Key }` | Starter, earned, or a pass the player owns |
 | `SetDisplay` | `{ Recipe, Paper, Ribbon }` | Mastered pieces only (behind `FeatureFlags.ShowcasePicker`) |
 | `PurchasePromptShown` | `"<OfferKey>"` | Analytics only: purchases on, store unlocked, outside Rush, once per offer per 10 s; value = the offer's position in `Config/Offers.luau` |
@@ -125,6 +127,7 @@ Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` play
 - **Rush** pays base only, ignores every boost, uses the fixed 0.9 s animation, and pauses normal orders, fixture purchases, Auto-wrap and the Apprentice.
 - **New Season** is the B6 prestige: it resets Coins and fixtures; keeps passes, charges, mastery, the showcase, Rush bests, cosmetics and first appearances; and grants the +10% manual bonus, Founder Plaque and Starlight once.
 - **Automation:** Auto-wrap (every 3 s while on) and the Apprentice (every 12 s once the player has made no request for 12 s) complete basic orders only, at base plus 2x Cash, with no Tips charge and no mastery. Both count toward the New Season bar and earn nothing offline; the Apprentice idles while Auto-wrap is on.
+- **Away from the counter** (`SetAtCounter false`): Auto-wrap pauses, and the Apprentice covers basic tickets every 12 s (store and menu requests made while away don't count as activity). Coming back counts as activity and restarts Auto-wrap's 3 s interval, so nothing completes the instant the player returns. Rush, an open New Season preview and leaving the game stop both, as before (`tests/GiftShopPresence.luau`).
 - **Holiday:** the Sleigh Parcel appears only inside the window and after the Stock Rack; one delivery puts it on the shelf and earns the Holiday Bell, and both stay after the event. A Sleigh ticket already on screen when the window closes stays deliverable: the server never pulls a ticket from under the player. (The Studio `CloseHoliday` shortcut does re-pick the ticket.)
 - **Holiday dressing:** the `Decor/HolidayLayer` asset goes into every shop while the window is open (checked each second, so it appears and disappears mid-session), or early with `FeatureFlags.HolidayDecor`, which shows the dressing only and never brings holiday orders. The snapshot republishes when the window changes.
 - **The HUD's player attributes** (`StoreUnlocked`, `StoreAllowed`, `RushActive`) are set by the loop: the store unlocks with the Rack (or after a New Season) and closes during Rush.
@@ -148,6 +151,7 @@ First join (abridged):
                 "Nameplate": "PlainWood", "Scissors": "SteelScissors", "WrapFinish": "PlainKraft" },
   "Owned": ["SteelScissors", "PineTrim", "EmptyStand", "ForestApron", "PlainWood", "PlainKraft"],
   "AutoWrap": { "On": false, "Owned": false },
+  "AtCounter": true,
   "Apprentice": { "Owned": false, "Seconds": 12 }
 }
 ```

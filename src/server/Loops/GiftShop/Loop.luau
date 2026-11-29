@@ -87,6 +87,9 @@ type State = {
 	Unlocked: { string },
 	-- Automation (W8 Apprentice, C1 Auto-wrap): last player request, the toggle and the next due times.
 	LastActive: number,
+	-- False while the player is in a menu or the store (SetAtCounter): Auto-wrap pauses and the Apprentice
+	-- covers basic tickets at its own cadence.
+	AtCounter: boolean,
 	AutoWrap: boolean,
 	NextAutoAt: number,
 	NextApprenticeAt: number,
@@ -346,6 +349,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Showcase = table.clone(save.Showcase),
 			Unlocked = if state.UnlockSeq > 0 then { Seq = state.UnlockSeq, Keys = state.Unlocked } else nil,
 			AutoWrap = { Owned = ownsPass(session.Player, AUTO_WRAP_PASS), On = state.AutoWrap },
+			AtCounter = state.AtCounter,
 			Apprentice = {
 				Owned = save.Fixtures.Apprentice == true and FeatureFlags.Apprentice == true,
 				Seconds = Tuning.Automation.ApprenticeSeconds,
@@ -703,7 +707,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			and Orders.IsBasic(order)
 			and state.Rush == nil
 			and state.SeasonPreview == nil
-		local autoOn = state.AutoWrap and ownsPass(session.Player, AUTO_WRAP_PASS)
+		local autoOn = state.AutoWrap and state.AtCounter and ownsPass(session.Player, AUTO_WRAP_PASS)
 		if not basic then
 			state.NextAutoAt = now + Tuning.Automation.AutoWrapSeconds
 		elseif autoOn then
@@ -712,7 +716,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				completeAutomatically(session, state, "AutoWrap")
 			end
 		elseif FeatureFlags.Apprentice == true and readSave(session).Fixtures.Apprentice then
-			local idle = now - state.LastActive >= Tuning.Automation.IdleSeconds
+			local idle = not state.AtCounter or now - state.LastActive >= Tuning.Automation.IdleSeconds
 			if idle and now >= state.NextApprenticeAt then
 				state.NextApprenticeAt = now + Tuning.Automation.ApprenticeSeconds
 				completeAutomatically(session, state, "Apprentice")
@@ -721,6 +725,27 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		deps.Schedule(TICK_SECONDS, function()
 			tick(session, state)
 		end)
+	end
+
+	-- The client reports when the player leaves the counter (menu, store) and comes back. Only a change does
+	-- anything: a repeated report keeps every timer and never pays. Coming back counts as activity and gives
+	-- Auto-wrap a fresh interval, so nothing completes the instant the player returns.
+	local function markActive(state: State)
+		state.LastActive = deps.Now()
+		state.NextApprenticeAt =
+			math.max(state.NextApprenticeAt, state.LastActive + Tuning.Automation.IdleSeconds)
+	end
+
+	local function handleSetAtCounter(session: Session, state: State, atCounter: boolean)
+		if state.AtCounter == atCounter then
+			return
+		end
+		state.AtCounter = atCounter
+		if atCounter then
+			markActive(state)
+			state.NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds
+		end
+		session:Publish()
 	end
 
 	local function handleSetAutoWrap(session: Session, state: State, on: boolean)
@@ -904,6 +929,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				UnlockSeq = 0,
 				Unlocked = {},
 				LastActive = deps.Now(),
+				AtCounter = true,
 				AutoWrap = false,
 				NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds,
 				NextApprenticeAt = deps.Now() + Tuning.Automation.ApprenticeSeconds,
@@ -1089,6 +1115,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end,
 				Handle = handleSetAutoWrap,
 			},
+			SetAtCounter = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "boolean", payload
+				end,
+				Handle = handleSetAtCounter,
+			},
 			Equip = {
 				Validate = function(payload: unknown): (boolean, any)
 					if type(payload) ~= "table" then
@@ -1239,14 +1271,18 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			},
 		},
 	}
-	-- Any request from the player counts as activity (the Apprentice waits for idle players).
-	for _, request in definition.Requests :: { [string]: Runtime.Request } do
-		local handle = request.Handle
-		request.Handle = function(session: Session, state: State, payload: any)
-			state.LastActive = deps.Now()
-			state.NextApprenticeAt =
-				math.max(state.NextApprenticeAt, state.LastActive + Tuning.Automation.IdleSeconds)
-			handle(session, state, payload)
+	-- A request made at the counter counts as activity (the Apprentice waits for idle players). Requests made
+	-- away from it (store, menus) don't, so the Apprentice keeps covering while the player shops. The presence
+	-- report marks activity itself, and only when the player actually comes back.
+	for action, request in definition.Requests :: { [string]: Runtime.Request } do
+		if action ~= "SetAtCounter" then
+			local handle = request.Handle
+			request.Handle = function(session: Session, state: State, payload: any)
+				if state.AtCounter then
+					markActive(state)
+				end
+				handle(session, state, payload)
+			end
 		end
 	end
 	return definition
