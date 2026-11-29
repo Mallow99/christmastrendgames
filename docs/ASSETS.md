@@ -38,7 +38,7 @@ Every asset, whatever its kind:
 | Shop | Floor's top surface, plot centre | Within 14 × 14 studs, Y −1 to 10.5 | Open front toward +Z | `Markers` folder with invisible, non-colliding Parts `GiftZone`, `CustomerSpot`, `PlayerSpot`, `DisplayArea`, `CameraAnchor`. `CameraAnchor` may carry a `FieldOfView` number. |
 | Gift | Bottom centre | Fits inside the shop's `GiftZone` (4.8 × 6 × 3) | Front faces the model's LookVector (−Z) | `CanCollide` off on every part |
 | Parcel | Bottom centre | Fits inside `GiftZone` | Front faces −Z | Every part that shows paper has `WrapRole = "Paper"`; every part that shows ribbon has `WrapRole = "Ribbon"`. Code recolours them from the chosen materials. Other parts are left alone. |
-| Character | Between the feet, on the ground | About 2 × 5 × 1 (the `CustomerSpot` volume) | Faces −Z | `CanCollide` off. Optional `Pose` child models later. |
+| Character | Between the feet, on the ground | Within 4 × 6 × 2 (the body fills the `CustomerSpot` volume; arms may reach past it) | Faces −Z | `CanCollide` off. Optional `Pose` child models later. |
 | Fixture | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot and outside every marker volume | n/a | None yet |
 
 Shop markers in detail (from B9, positions relative to the shop pivot):

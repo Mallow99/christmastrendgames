@@ -1,0 +1,229 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Gifts.OversizedTeddy.Root",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Body",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [3, 3, 3],
+        "CFrame": [0, 1.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "PivotOffset": [0, -1.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Gifts.OversizedTeddy.Root"
+      }
+    },
+    {
+      "name": "Head",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [2.4, 2.4, 2.4],
+        "CFrame": [0, 3.8, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "EarLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.8, 0.8, 0.8],
+        "CFrame": [-0.85, 4.95, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "EarRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.8, 0.8, 0.8],
+        "CFrame": [0.85, 4.95, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "ArmLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [1.1, 1.1, 1.1],
+        "CFrame": [-1.6, 2.1, -0.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "ArmRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [1.1, 1.1, 1.1],
+        "CFrame": [1.6, 2.1, -0.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "LegLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [1.2, 1.2, 1.2],
+        "CFrame": [-0.8, 0.6, -0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "LegRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [1.2, 1.2, 1.2],
+        "CFrame": [0.8, 0.6, -0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [176, 122, 79]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "Muzzle",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.9, 0.9, 0.9],
+        "CFrame": [0, 3.6, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [244, 231, 212]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "Nose",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.35, 0.35, 0.35],
+        "CFrame": [0, 3.75, -1.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "EyeLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.25, 0.25, 0.25],
+        "CFrame": [-0.45, 4.15, -1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    },
+    {
+      "name": "EyeRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.25, 0.25, 0.25],
+        "CFrame": [0.45, 4.15, -1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball"
+      }
+    }
+  ]
+}

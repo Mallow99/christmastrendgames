@@ -1,0 +1,98 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Gifts.SledKit.Root",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Deck",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [3.4, 0.25, 1.3],
+        "CFrame": [0, 0.55, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "PivotOffset": [0, -0.55, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Gifts.SledKit.Root"
+      }
+    },
+    {
+      "name": "RunnerLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [3.6, 0.15, 0.15],
+        "CFrame": [0, 0.2, -0.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "RunnerRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [3.6, 0.15, 0.15],
+        "CFrame": [0, 0.2, 0.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "StrutA",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.15, 0.35, 1.25],
+        "CFrame": [-1.2, 0.35, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "StrutB",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.15, 0.35, 1.25],
+        "CFrame": [1.2, 0.35, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Fixtures.ExpressCounter.Root",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Bell",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.6, 0.6, 0.6],
+        "CFrame": [2.35, 3.5, -0.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "PivotOffset": [-2.35, -3.5, 0.7, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Fixtures.ExpressCounter.Root"
+      }
+    },
+    {
+      "name": "BellBase",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.15, 0.8, 0.8],
+        "CFrame": [2.35, 3.27, -0.7, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "name": "PickupMat",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [2.6, 0.06, 2.4],
+        "CFrame": [-4.9, 0.03, 1.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}

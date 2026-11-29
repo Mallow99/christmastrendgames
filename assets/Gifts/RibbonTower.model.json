@@ -1,0 +1,64 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Gifts.RibbonTower.Root",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Low",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [2.2, 1, 2.2],
+        "CFrame": [0, 0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [196, 160, 112]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "PivotOffset": [0, -0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Gifts.RibbonTower.Root"
+      }
+    },
+    {
+      "name": "Mid",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [1.6, 0.9, 1.6],
+        "CFrame": [0, 1.45, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [196, 160, 112]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Top",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [1, 0.8, 1],
+        "CFrame": [0, 2.3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [196, 160, 112]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}

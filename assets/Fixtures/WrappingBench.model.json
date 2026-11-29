@@ -1,0 +1,65 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Fixtures.WrappingBench.Root",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Bench",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "Size": [1.6, 3, 2.2],
+        "CFrame": [3.65, 1.5, -1.45, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "WoodPlanks",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "PivotOffset": [-3.65, -1.5, 1.45, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Fixtures.WrappingBench.Root"
+      }
+    },
+    {
+      "name": "Top",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "Size": [1.7, 0.2, 2.3],
+        "CFrame": [3.65, 3.1, -1.45, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Roller",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [2, 0.5, 0.5],
+        "CFrame": [3.65, 3.45, -2.2, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+        "Color": {
+          "Color3uint8": [244, 231, 212]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder"
+      }
+    }
+  ]
+}

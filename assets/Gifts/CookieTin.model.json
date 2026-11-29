@@ -1,0 +1,49 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Gifts.CookieTin.Root",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Tin",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.7, 2, 2],
+        "CFrame": [0, 0.35, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "PivotOffset": [-0.35, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Gifts.CookieTin.Root"
+      }
+    },
+    {
+      "name": "Lid",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "Size": [0.2, 2.1, 2.1],
+        "CFrame": [0, 0.8, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder"
+      }
+    }
+  ]
+}
