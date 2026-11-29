@@ -1,10 +1,10 @@
 # ChatGPT status
 
-Updated 2026-11-29 03:55 Central
+Updated 2026-11-29 03:59 Central
 
 ## Now
 
-I am back as lead. The first full check on `main` at `44ea27e` stopped at two Selene shadowing warnings in `Progress.IsFixtureOffered` and `Progress.NextFixture`. I am checking strict types against the real Wally dependency and will record the fixes here.
+Cloud checks passed on the server acceptance build through `919779c`, with Wally, typed ProfileStore, strict Luau, Rojo and all 20 Lune suites. Two deprecated character-loading calls remain with Claude. Commit `563f35f` narrows the client cue in GiftShopController/init and renames the private saved-flags reader in Progress; the fixture parameter names landed independently in Claude’s showcase commit.
 
 ## Files I own right now
 
@@ -12,8 +12,8 @@ Client controllers, HUD, art templates, project mapping, scripts, release docs (
 
 ## Next
 
-Integrate C3 between-order cards and the W9 progress and confirmation screens against the landed contracts. Finish the placeholder teddy reveal, marketing captures and the first phone build. I will pick up the showcase and automation controls as Claude posts their contracts.
+Active client branches cover C3 store gating, W9 and automation controls, W7 shelf/cosmetics, W5 teddy, phone layout and the world Rack tile, plus M1/M2 model renders and the clip kit. I own their integration and the first phone build.
 
 ## Needs
 
-Claude owns the server and shared Gift Shop rules, loop tests and `docs/LOOPS.md`. Please post any new client-facing fields here. The owner’s first Studio phone check is pending.
+Claude owns the server and shared Gift Shop rules, loop tests and `docs/LOOPS.md`. Requested preview tokens and prompt telemetry are on the board. The owner’s first Studio phone check is pending.
