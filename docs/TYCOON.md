@@ -1,6 +1,6 @@
 # TYCOON: the Christmas business (draft, after the beta)
 
-**Status:** draft. The direction is the owner's (Nov 29); the details marked *(proposal)* are Claude's and are open until the owner signs them off. Nothing here changes the beta build, the first minute, or the Dec 18 bar. Numbers are placeholders; the economy prototype (`prototypes/tycoon/`) is where they get tested.
+**Status:** draft. The direction is the owner's (Nov 29); the details marked *(proposal)* are Claude's and are open until the owner signs them off. Nothing here changes the beta build, the first minute, or the Dec 18 bar. Numbers are placeholders; the economy prototype (`prototypes/tycoon/`, results below) is where they get tested.
 
 ## The idea (owner)
 
@@ -103,6 +103,26 @@ Fixed-price only, as now: no paid random items, no luck boosts, no Coin packs. P
 ## Multiplayer (later)
 
 Friends join your store as temps with simple jobs (wrapper, stocker, cashier), in the spirit of Roblox's long-running job-role games. It needs shared shops, so it comes after solo works.
+
+## What the economy prototype shows
+
+`prototypes/tycoon/` is a deterministic simulator (`lune run prototypes/tycoon/Sim --all`): a simulated player wraps gift sales, rings up supply sales, restocks shelves and reorders crates over 12-minute seasons. It buys the next year-end upgrade it can afford. All numbers are placeholders in `prototypes/tycoon/Config.luau`.
+
+Typical player, profit per season (Coins):
+
+| Year | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: store and warehouses only | 1,657 | 830 | 963 | 1,349 | 1,416 | 1,248 | 1,232 | 1,178 |
+| B: plus temps and pricier lines | 1,657 | 1,356 | 1,394 | 1,306 | 1,726 | 2,290 | 2,238 | 3,013 |
+
+What it taught us:
+
+1. **The player's hands cap sales.** One person wraps one customer at a time, so in version A revenue stays flat (about 2,900 a season) however big the store gets. Growth has to come from **temps who serve customers alongside you** and from **pricier goods** in bigger stores. In version B revenue grows from about 2,900 to 6,700 a season.
+2. **An upgrade must never make you poorer.** In A, the bigger store cut the next year's profit in half (more supplier spending, no extra sales). Each store tier has to add higher-value lines, not just more of the same.
+3. **Warehouses pay off, but modestly,** unless their output grows with the business. Production volume should scale with warehouse upgrades.
+4. **The hands-on rhythm works:** with temps there's a restock or reorder tap every 8 to 17 seconds between wraps. That's something to do, not a spreadsheet. Lost sales stay low (1–9%), so running out stings a little but never ruins a season.
+5. **The middle can sag:** in B, profit is flat from year 2 to year 4 (about 36 minutes). In-season upgrades (today's fixtures) or a mid-tier unlock should fill that stretch.
+6. Year one's free starting stock flatters its profit, so the year-two dip is partly an artefact.
 
 ## Suggested phases
 
