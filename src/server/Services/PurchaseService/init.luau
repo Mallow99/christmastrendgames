@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Offers = require(ReplicatedStorage.Config.Offers)
 local Tuning = require(ReplicatedStorage.Config.Tuning)
 
+local Analytics = require(script.Parent.AnalyticsService)
 local Charges = require(script.Charges)
 local PassOwnership = require(script.PassOwnership)
 local ReceiptProcessor = require(script.ReceiptProcessor)
@@ -21,6 +22,7 @@ local PurchaseService = {
 	_dataService = nil :: DataService?,
 	_passes = nil :: PassOwnership.Cache?,
 	_receipts = nil :: ReceiptProcessor.Processor?,
+	_offerIndex = {} :: { [number]: number },
 	_connections = {} :: { RBXScriptConnection },
 	_running = false,
 }
@@ -32,7 +34,11 @@ function PurchaseService.Init(self: Service, systems: { [string]: any })
 
 	local passIdsByKey: { [string]: number } = {}
 	local products: { [number]: ReceiptProcessor.ChargeGrant } = {}
-	for _, offer in Offers do
+	local offerIndex: { [number]: number } = {}
+	for index, offer in Offers do
+		if offer.Id > 0 and offer.Id % 1 == 0 then
+			offerIndex[offer.Id] = index
+		end
 		if offer.Kind == "Pass" then
 			passIdsByKey[offer.Key] = offer.Id
 		elseif offer.Id > 0 and offer.Id % 1 == 0 and offer.ChargeGrant then
@@ -40,10 +46,13 @@ function PurchaseService.Init(self: Service, systems: { [string]: any })
 		end
 	end
 
+	self._offerIndex = offerIndex
 	self._passes = PassOwnership.new(passIdsByKey, function(player, passId)
 		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
 	end, function(callback)
 		task.spawn(callback)
+	end, function(player, passId)
+		self:_confirmed(player, passId)
 	end)
 	self._receipts = ReceiptProcessor.new(
 		products,
@@ -54,6 +63,18 @@ function PurchaseService.Init(self: Service, systems: { [string]: any })
 			task.wait(seconds)
 		end
 	)
+end
+
+-- Analytics only: a pass the platform confirmed as newly bought, or a new product receipt that is durably
+-- saved. The value is the offer's position in Config/Offers, like PurchasePromptShown. It runs after the
+-- grant and can't affect it.
+function PurchaseService._confirmed(self: Service, player: Player, offerId: number)
+	local index = self._offerIndex[offerId]
+	if index then
+		pcall(function()
+			Analytics:Event(player, "PurchaseConfirmed", index)
+		end)
+	end
 end
 
 function PurchaseService.Start(self: Service)
@@ -72,7 +93,7 @@ function PurchaseService.Start(self: Service)
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 
-		local saved, addedCharges = receipts:Process({
+		local saved, addedCharges, confirmed = receipts:Process({
 			ProductId = receipt.ProductId,
 			PurchaseId = receipt.PurchaseId,
 		}, function()
@@ -83,6 +104,9 @@ function PurchaseService.Start(self: Service)
 		end)
 		if addedCharges then
 			dataService:Publish(player)
+		end
+		if confirmed then
+			self:_confirmed(player, receipt.ProductId)
 		end
 		return if saved
 			then Enum.ProductPurchaseDecision.PurchaseGranted
@@ -103,8 +127,8 @@ function PurchaseService.Start(self: Service)
 	)
 	table.insert(
 		self._connections,
-		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId)
-			passes:PromptFinished(player, passId)
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
+			passes:PromptFinished(player, passId, wasPurchased == true)
 		end)
 	)
 

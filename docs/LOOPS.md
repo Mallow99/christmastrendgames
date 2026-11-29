@@ -123,6 +123,12 @@ Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` play
 ### Rules worth knowing when building screens
 
 - **Funnel:** the 11 steps log once per player and are saved. Custom events: `Bought<Fixture>`, `RushStarted`, `RushCleared`, `NewSeasonTaken`, `AutoWrapToggled`, `PurchasePromptShown`, `OrderError`.
+- **`PurchaseConfirmed`** (from `PurchaseService`, value = the offer's position in `Config/Offers.luau`, the same as `PurchasePromptShown`):
+  - Logged once for a pass when its prompt closes as bought and the platform lookup confirms ownership the player didn't already have this session.
+  - Logged once for a product when a receipt granted on this server is durably saved, including a grant whose save only lands on a retry.
+  - Never logged for a cancelled prompt, an unconfirmed prompt claim, or a replayed receipt.
+  - It runs after the grant inside `pcall`, so analytics can never block or undo a purchase.
+  - Prompt shown ÷ confirmed gives each offer's conversion.
 - **Release-bar timings** (the Dec 18 bar in `docs/PLAN.md`): once per player, when the first payout and the Stock Rack are first recorded, the loop logs `FirstPayoutSeconds` and `StockRackSeconds`, with the value set to seconds since that session's shop opened (sum ÷ count gives the average). It also logs one of `FirstPayoutOnTime` or `FirstPayoutLate`, and one of `StockRackOnTime` or `StockRackLate`, against `Tuning.Targets.PhoneTestPayoutSeconds` (60) and `PhoneTestRackSeconds` (90). On time ÷ (on time + late) is the share meeting the bar, so the beta can be read without watching anyone play. The clock starts when the profile has loaded, a second or two after joining.
 - **Rush** pays base only, ignores every boost, uses the fixed 0.9 s animation, and pauses normal orders, fixture purchases, Auto-wrap and the Apprentice.
 - **New Season** is the B6 prestige: it resets Coins and fixtures; keeps passes, charges, mastery, the showcase, Rush bests, cosmetics and first appearances; and grants the +10% manual bonus, Founder Plaque and Starlight once.

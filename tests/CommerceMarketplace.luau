@@ -104,7 +104,32 @@ end
 assert(passOffer and productOffer, "Missing configured test offers")
 assert(not FeatureFlags.StorePurchases, "Storefront prompts are disabled for code-only B3")
 
+-- Analytics fake: records PurchaseConfirmed values and can be made to fail.
+local confirmations: { number } = {}
+local analyticsFails = false
+local analytics = {
+	Event = function(_self, subject, name: string, value: number?)
+		assert(subject == player, "Analytics reports the buying player")
+		if analyticsFails then
+			error("Simulated analytics failure")
+		end
+		if name == "PurchaseConfirmed" then
+			table.insert(confirmations, value or -1)
+		end
+		return true
+	end,
+}
+local function indexOf(key: string): number
+	for index, offer in Offers do
+		if offer.Key == key then
+			return index
+		end
+	end
+	error(`no offer {key}`)
+end
+
 local modules: { [string]: any } = {
+	AnalyticsService = analytics,
 	Charges = Charges,
 	PassOwnership = PassOwnership,
 	ReceiptProcessor = ReceiptProcessor,
@@ -147,7 +172,12 @@ end
 local service = loadModule("src/server/Services/PurchaseService/init.luau", {
 	game = game,
 	Enum = enum,
-	script = { Charges = "Charges", PassOwnership = "PassOwnership", ReceiptProcessor = "ReceiptProcessor" },
+	script = {
+		Charges = "Charges",
+		PassOwnership = "PassOwnership",
+		ReceiptProcessor = "ReceiptProcessor",
+		Parent = { AnalyticsService = "AnalyticsService" },
+	},
 	require = function(name)
 		return modules[name]
 	end,
@@ -193,12 +223,20 @@ assert(
 	not service:OwnsPass(player, passOffer.Key) and ownershipChecks == 2,
 	"A cancelled pass prompt rechecks"
 )
+passPromptFinished:Fire(player, passId, true)
+assert(#confirmations == 0, "A prompt that claims a purchase the platform doesn't confirm is not reported")
 platformOwns = true
 passPromptFinished:Fire(player, passId, true)
 assert(
-	service:OwnsPass(player, passOffer.Key) and ownershipChecks == 3,
+	service:OwnsPass(player, passOffer.Key) and ownershipChecks == 4,
 	"A bought pass requires a platform check"
 )
+assert(
+	#confirmations == 1 and confirmations[1] == indexOf("DoubleCash"),
+	"A verified pass purchase is reported once, valued by its offer position"
+)
+passPromptFinished:Fire(player, passId, true)
+assert(#confirmations == 1, "A repeated prompt for an owned pass is not reported again")
 
 productPromptFinished:Fire(userId, productId, false)
 productPromptFinished:Fire(userId, productId, true)
@@ -217,6 +255,10 @@ assert(
 local receipt = { PlayerId = userId, ProductId = productId, PurchaseId = "test-receipt" }
 assert(processReceipt(receipt) == "PurchaseGranted", "Only a durable known receipt grants the product")
 assert(
+	#confirmations == 2 and confirmations[2] == indexOf("ExtraTips"),
+	"A durable new receipt is reported once, valued by its offer position"
+)
+assert(
 	profile.LastSavedData.Receipts["test-receipt"] == true,
 	"Grant acknowledgement requires a saved marker"
 )
@@ -226,6 +268,18 @@ assert(
 )
 assert(processReceipt(receipt) == "PurchaseGranted", "A replay acknowledges the saved receipt")
 assert(saveRequests == 1 and publications == 1, "A replay cannot save or publish a second grant")
+assert(#confirmations == 2, "A replay is never reported")
+
+-- Analytics failing never touches the grant
+analyticsFails = true
+saveRequests = 0
+local second = { PlayerId = userId, ProductId = productId, PurchaseId = "test-receipt-2" }
+assert(processReceipt(second) == "PurchaseGranted", "The grant stands when analytics fails")
+assert(
+	service:GetCharges(player, productOffer.Key) == Tuning.Commerce.TipCharges * 2,
+	"and the charges are added"
+)
+analyticsFails = false
 
 service:Destroy()
 assert(processReceipt(receipt) == "NotProcessedYet", "The callback defers during shutdown")

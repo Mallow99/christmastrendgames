@@ -81,10 +81,10 @@ local function makeProcessor()
 	end
 end
 
-local function begin(handle: () -> (boolean, boolean))
-	local run = { Saved = nil :: boolean?, Changed = nil :: boolean? }
+local function begin(handle: () -> (boolean, boolean, boolean))
+	local run = { Saved = nil :: boolean?, Changed = nil :: boolean?, Confirmed = nil :: boolean? }
 	local thread = coroutine.create(function()
-		run.Saved, run.Changed = handle()
+		run.Saved, run.Changed, run.Confirmed = handle()
 	end)
 	function run:Step()
 		local ok, result = coroutine.resume(thread)
@@ -129,12 +129,14 @@ do
 		duplicate.Saved == true and duplicate.Changed == false,
 		"The duplicate can acknowledge the same grant"
 	)
+	assert(first.Confirmed == true and duplicate.Confirmed == false, "Only the original reports the purchase")
 
-	local replayed, changed = handle()
+	local replayed, changed, confirmed = handle()
 	assert(
 		replayed and not changed and profile.SaveRequests == 1,
 		"A durable replay should skip another save"
 	)
+	assert(confirmed == false, "A replay is never reported")
 end
 
 -- Distinct simultaneous purchases each add charges and await their own marker.
@@ -175,11 +177,13 @@ do
 	advance(4)
 	failed:Step()
 	assert(failed.Saved == false and failed.Changed == true, "A save timeout must leave the receipt pending")
+	assert(failed.Confirmed == false, "An unsaved grant is not reported yet")
 	assert(Charges.Get(profile.Data, chargeKey) == grantSize, "The pending receipt stages the grant")
 
 	profile.ThrowOnSave = true
-	local saved, changed = handle()
+	local saved, changed, confirmedEarly = handle()
 	assert(not saved and not changed, "A thrown save request must leave the receipt pending")
+	assert(confirmedEarly == false, "Still not reported while unsaved")
 	assert(profile.SaveRequests == 2, "The retry should attempt a new save")
 
 	profile.ThrowOnSave = false
@@ -190,6 +194,9 @@ do
 		recovered.Saved == true and recovered.Changed == false,
 		"Retry should save the previously staged grant"
 	)
+	assert(recovered.Confirmed == true, "A grant whose save lands on a retry is reported then, once")
+	local _, _, again = handle()
+	assert(again == false, "and never again")
 	assert(Charges.Get(profile.Data, chargeKey) == grantSize, "A failed save must not duplicate charges")
 end
 
@@ -208,10 +215,15 @@ do
 
 	local rejoined = makeProfile(profile:Commit())
 	assert(Charges.Consume(rejoined.Data, chargeKey), "An available charge can be used on a validated payout")
-	local saved, changed = processor:Process(receipt, function()
+	local saved, changed, confirmed = processor:Process(receipt, function()
 		return rejoined, true
 	end)
 	assert(saved and not changed and rejoined.SaveRequests == 0, "Rejoin acknowledges the persisted receipt")
+	assert(confirmed == true, "The grant this server staged is reported once its save is confirmed")
+	local _, _, replay = processor:Process(receipt, function()
+		return rejoined, true
+	end)
+	assert(replay == false, "and a later replay is not")
 	assert(Charges.Get(rejoined.Data, chargeKey) == grantSize - 1, "A replay must not restore spent charges")
 	assert(not Charges.Consume(rejoined.Data, "Missing"), "An empty charge bucket cannot be spent")
 
@@ -354,6 +366,69 @@ do
 	cache:Clear()
 	check(false, false)
 	assert(#pending == 0, "The cleared cache should not launch a lookup for an absent player")
+end
+
+-- Purchase reporting (analytics): only a prompt that closes as bought and that the platform confirms as new
+-- ownership is reported, once per player and pass; earlier ownership never is; a failing reporter is ignored.
+do
+	local alice, bob = {} :: any, {} :: any
+	local owns: { [any]: boolean } = { [alice] = true, [bob] = false }
+	local pending: { () -> () } = {}
+	local reported: { any } = {}
+	local reporterFails = false
+	local cache = PassOwnership.new({ [offerKey] = passId }, function(subject, _id)
+		return owns[subject]
+	end, function(callback)
+		table.insert(pending, callback)
+	end, function(subject, id)
+		assert(id == passId, "Reports carry the pass ID")
+		table.insert(reported, subject)
+		if reporterFails then
+			error("Simulated analytics failure")
+		end
+	end)
+	local function drain()
+		while #pending > 0 do
+			table.remove(pending, 1)()
+		end
+	end
+
+	cache:AddPlayer(alice) -- owned before joining
+	drain()
+	cache:PromptFinished(alice, passId, true)
+	drain()
+	assert(#reported == 0, "Ownership from before this session is never reported")
+
+	cache:AddPlayer(bob)
+	drain()
+	cache:PromptFinished(bob, passId, false)
+	drain()
+	cache:PromptFinished(bob, passId, true) -- claims a purchase the platform doesn't confirm
+	drain()
+	assert(#reported == 0, "Cancelled or unconfirmed prompts are not reported")
+	owns[bob] = true
+	reporterFails = true
+	cache:PromptFinished(bob, passId, true)
+	drain()
+	assert(#reported == 1 and reported[1] == bob, "A verified purchase is reported")
+	assert(cache:OwnsPass(bob, offerKey), "A failing reporter doesn't stop the cache recording ownership")
+	reporterFails = false
+	cache:PromptFinished(bob, passId, true)
+	drain()
+	assert(#reported == 1, "A pass is reported once per session")
+
+	-- Ownership found by an ordinary lookup (not a prompt) is not a purchase
+	local carol = {} :: any
+	owns[carol] = false
+	cache:AddPlayer(carol)
+	drain()
+	owns[carol] = true
+	cache:RemovePlayer(carol)
+	cache:AddPlayer(carol)
+	drain()
+	cache:PromptFinished(carol, passId, true)
+	drain()
+	assert(#reported == 1, "A pass already owned at join is not reported, even after a prompt")
 end
 
 print("Commerce checks passed")

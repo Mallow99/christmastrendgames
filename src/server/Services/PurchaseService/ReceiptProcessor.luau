@@ -42,6 +42,7 @@ function ReceiptProcessor.new(
 		_now = now,
 		_wait = wait,
 		_saving = {},
+		_unconfirmed = {},
 	}, ReceiptProcessor)
 end
 
@@ -73,18 +74,21 @@ function ReceiptProcessor._waitForSave(
 	return true
 end
 
+-- Results: whether the receipt is durably saved (grant it), whether this call added the charges, and whether
+-- this call is the first to see a grant made on this server become durable (true once per purchase, never
+-- for a replay of a receipt saved earlier). The third result is for analytics only.
 function ReceiptProcessor.Process(
 	self: Processor,
 	receipt: Receipt,
 	lookupProfile: LookupProfile
-): (boolean, boolean)
+): (boolean, boolean, boolean)
 	local productId, purchaseId = receipt.ProductId, receipt.PurchaseId
 	if productId <= 0 or productId % 1 ~= 0 or purchaseId == "" then
-		return false, false
+		return false, false, false
 	end
 	local grant = self._products[productId]
 	if not grant or grant.Key == "" or grant.Amount <= 0 or grant.Amount % 1 ~= 0 then
-		return false, false
+		return false, false, false
 	end
 
 	local deadline = self._now() + self._timeoutSeconds
@@ -93,18 +97,21 @@ function ReceiptProcessor.Process(
 		profile, canWait = lookupProfile()
 	end
 	if not profile then
-		return false, false
+		return false, false, false
 	end
 	if isSaved(profile, purchaseId) then
-		return true, false
+		-- A grant this server made earlier whose save confirmed late is confirmed now; anything else is a replay.
+		local confirmed = self._unconfirmed[purchaseId] == true
+		self._unconfirmed[purchaseId] = nil
+		return true, false, confirmed
 	end
 	if not profile:IsActive() then
-		return false, false
+		return false, false, false
 	end
 
 	local saving = self._saving[profile] or {}
 	if saving[purchaseId] then
-		return self:_waitForSave(profile, purchaseId, deadline), false
+		return self:_waitForSave(profile, purchaseId, deadline), false, false
 	end
 	self._saving[profile] = saving
 	saving[purchaseId] = true
@@ -126,7 +133,13 @@ function ReceiptProcessor.Process(
 	if next(saving) == nil then
 		self._saving[profile] = nil
 	end
-	return saved, addedCharges
+	local confirmed = saved and (addedCharges or self._unconfirmed[purchaseId] == true)
+	if saved then
+		self._unconfirmed[purchaseId] = nil
+	elseif addedCharges then
+		self._unconfirmed[purchaseId] = true
+	end
+	return saved, addedCharges, confirmed
 end
 
 type Fields = {
@@ -136,6 +149,8 @@ type Fields = {
 	_now: () -> number,
 	_wait: (number) -> (),
 	_saving: { [Profile]: SavingReceipts? },
+	-- Grants added on this server whose save hasn't been confirmed yet (by purchase ID).
+	_unconfirmed: { [string]: boolean? },
 }
 
 export type Processor = typeof(setmetatable({} :: Fields, ReceiptProcessor))
