@@ -5,7 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-export type Kind = "Shop" | "Gifts" | "Parcels" | "Characters" | "Fixtures" | "Decor"
+export type Kind = "Shop" | "Street" | "Props" | "Gifts" | "Parcels" | "Characters" | "Fixtures" | "Decor"
 
 local ROOT_NAME = "Assets"
 

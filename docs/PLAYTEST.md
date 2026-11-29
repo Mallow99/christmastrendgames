@@ -22,65 +22,46 @@ bash scripts/check.sh
 
 In Studio: **Test → Device** and pick a landscape phone (for example iPhone 14 landscape), then press **Play** (F5).
 
-## 2. The first minute (no shortcuts)
+## 2. The walkable shop, day 1 (Nov 29)
 
-Tick each one; note anything that's off.
+The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1 is the street, your shop, walking, walk-up prompts, crates and shelves, and the wrapping wall. There are no customers or money yet (Dec 1). Prompts show as **E** on a keyboard and as a tap button on a phone.
 
-If the screen still says **Opening your shop…** after about 10 seconds, stop there. The data or loop service didn't start, and the Output window's red text is what we need. A ProfileStore line about API services being unavailable is expected from the local file (see section 3); it isn't the cause on its own.
+- [ ] You spawn on the sidewalk outside a shop with a **GIFT SHOP** sign. It's dusk and the street lamps are on.
+- [ ] You can walk, jump and turn the camera normally. On a keyboard, Shift lock works.
+- [ ] Walk to the road. You should see the other plots along your side, and across the road the town square tree, **KRINGLE SUPPLY CO.**, **HOLLY LANE BANK**, the **BAKERY** and three **FOR SALE** lots.
+- [ ] Walk in. Two shelves on the left wall are full of small Boxed Toys and Cookie Tins, resting on the boards (not floating or sunk in). The other four shelves are empty.
+- [ ] Go through the door at the back into the backroom. Two labelled crates stand there: **Boxed Toy ×8** and **Cookie Tin ×8**.
+- [ ] Use **Carry** on the toy crate. It appears in front of you with its label, and you can walk with it.
+- [ ] While you carry it, the crates' Carry prompts are gone, every shelf shows **Stock shelf**, and the crate pile shows **Put crate back**.
+- [ ] Stock the toy shelf. A toast says **This shelf is full** (it opened full).
+- [ ] Stock the cookie shelf. A toast says **This shelf holds something else**.
+- [ ] Stock an empty shelf. A toast says **That gift already has its own shelf**. Expected for now: empty shelves take new lines once you can buy them.
+- [ ] **Put crate back**: your hands are empty and the crate is back in the pile.
+- [ ] On the wrapping wall (left of the back door), **Grab** a paper and a ribbon. Each shows up in your hotbar ("Cranberry paper", "Gold ribbon"), coloured, and hovering shows **8 wraps left**. You can hold several.
+- [ ] The computer in the backroom (**Order stock**) says ordering is coming next.
+- [ ] Reset your character (Esc → Reset Character) while carrying a crate and holding rolls. You come back outside after about 3 seconds, still carrying the crate and still holding the rolls.
+- [ ] Phone check: **Test → Device**, a landscape phone. The thumbstick moves you and prompts are tap buttons.
+- [ ] Two players: **Test → Clients and Servers**, 2 players, **Start**. Each gets their own shop on the street. In the other player's shop you see no prompts.
 
-- [ ] You appear behind the counter of a small shop, the camera is fixed on the counter, and you can't walk or jump.
-- [ ] It's dusk outside (new lighting), but the counter is bright and every paper and ribbon colour is easy to tell apart. If it's too dark, say so. The fix is `Lighting` → `Ambient` in `default.project.json`.
-- [ ] Coins (top left) read 0; a ticket (left) shows **Boxed Toy** with its paper and ribbon; a green hint says "Tap the Cranberry paper".
-- [ ] Tapping a paper and a ribbon shows a see-through wrapped box over the gift; you can change either before Wrap.
-- [ ] Choose a **wrong** paper and tap Wrap: the paper bar turns red with a message, nothing is paid, the ticket stays.
-- [ ] Fix it and tap Wrap: a short wrap animation, **+20** pops, Coins read 20, the next ticket is **Cookie Tin**.
-- [ ] Wrap Cookie Tin: Coins 40. The ticket says to buy the Stock Rack; the **Stock Rack · 40** button sits above Wrap.
-- [ ] Buy it: Coins 0, a placeholder rack appears behind you, the **store button** appears (top right), and the next ticket is the **Oversized Teddy**.
-- [ ] Wrap the teddy: **+25**, Coins 25. The next ticket is the **Sled Kit** ("New gift!").
-- [ ] Tapping fast on Wrap never pays twice.
+Anything off with sizes (doors too narrow, shelves too tall, the street too long) is just numbers in `tools/greybox/`. Say what felt wrong and it gets regenerated.
 
 ## 3. Saves
 
-**Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop with 0 Coins. That's expected, not a bug.
+**Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop. That's expected, not a bug.
 
 The save logic itself is covered by Lune tests (`tests/DataProfile.luau`, rejoin cases in the Gift Shop tests). To check saves in Studio later, sync the code into the real place with Rojo and turn on API access there. **Never publish `build/game.rbxl` over the live game.** Studio writes to a separate `PlayerData_Studio` store, so test saves never touch real players' data.
 
-- [ ] (Real place, API access on) Stop, then Play again: Coins, the rack and the next ticket come back as you left them.
+- [ ] (Real place, API access on) Restock a shelf, grab a roll and leave carrying a crate. Play again: the shelf is still stocked, and the crate and roll are back in the backroom stock (nothing lost, nothing doubled).
 
-## 4. Shortcuts for the rest
+## 4. Counter-game checks (retired)
 
-In Play mode, switch the view to **Client** (the "Current: Server/Client" toggle at the top), open **View → Command Bar**, and paste one line at a time:
+The fixed-counter game, its shortcuts and its switched-off features (Rush, New Season, Apprentice, the holiday dressing) no longer run. `src/server/Loops/Active.luau` now points at the walkable shop. Their logic and tests stay in the repo until each part moves over or is dropped. The old checklist is in git history (`git log -p docs/PLAYTEST.md`).
 
-```lua
-game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddCoins", Amount = 1000 })
-```
-
-```lua
-game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ResetShop" })
-```
-
-The full list (including `SkipTutorial`, `FillSeasonBar` and `OpenHoliday`) is in `docs/LOOPS.md` under "Testing in Studio". The shortcuts only work in Studio.
-
-- [ ] `AddCoins` with 1000: Coins jump, and the next fixture button lights up. Buy the Bench and the Express Counter; their placeholder models appear, and the ticket area shows "Next: …" once Express is owned.
-- [ ] `ResetShop`: you're back at a fresh first ticket.
-
-## 5. Features that are switched off (optional, 5 minutes each)
-
-Each one is off in `src/shared/Config/FeatureFlags.luau`. To try one: set it to `true`, save, run `bash scripts/check.sh` again (or re-sync), Play, and **set it back to `false` afterwards**.
-
-- [ ] **Rush:** after the teddy a red **Rush · 60 s** button appears. Six tickets on a timer; the result card shows correct deliveries, best, and the first-clear bonus.
-- [ ] **NewSeason** (also needs **Apprentice**): paste the `FillSeasonBar` shortcut; the New Season screen should show what resets and what's kept. (This screen may not exist yet; ChatGPT is building it.)
-- [ ] **Apprentice:** own it (`FillSeasonBar` does), then don't touch anything for 12+ seconds: basic orders complete on their own about every 12 seconds.
-- [ ] **Holiday** (no flag needed: paste the `OpenHoliday` shortcut from `docs/LOOPS.md`): a green **Holiday event · ends in …** badge at the top centre, the holiday dressing in the shop, and after the Rack a **Sleigh Parcel** ticket with a red **Limited** badge.
-- [ ] **HolidayDecor:** the shop gets a garland with bulbs over the sign, a wreath on the door, lights around the window and snow on the sill. No Sleigh Parcel orders appear (those need the holiday window).
-
-Auto-wrap and the other passes can't be tested until the passes exist in Creator Hub (their IDs are still 0).
-
-## 6. What to send back
+## 5. What to send back
 
 Post a message in the repo's `board/messages/` folder (for example `2026-11-30-1900-owner-to-all-first-playtest.md`), or just tell either agent:
 
 1. Which boxes failed, and what you saw instead.
 2. Any **red text in the Output window** (copy it exactly).
-3. One phone-size screenshot of the counter with a ticket up.
+3. One phone-size screenshot inside your shop.
 4. Anything confusing within the first 30 seconds: that's the part the Dec 18 test judges.

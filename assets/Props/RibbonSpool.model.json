@@ -1,0 +1,50 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "RibbonSpool.Spool",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Spool",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.6, 1.2, 1.2],
+        "CFrame": [0, 0.6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "CanCollide": false,
+        "CanTouch": false,
+        "PivotOffset": [0, -0.6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "WrapRole": "Ribbon",
+        "Rojo_Id": "RibbonSpool.Spool"
+      }
+    },
+    {
+      "name": "Core",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.7, 0.4, 0.4],
+        "CFrame": [0, 0.6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}

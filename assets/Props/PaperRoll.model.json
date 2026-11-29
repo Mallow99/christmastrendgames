@@ -1,0 +1,68 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "PaperRoll.Roll",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Roll",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [3, 0.7, 0.7],
+        "CFrame": [0, 0.35, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Fabric",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "CanCollide": false,
+        "CanTouch": false,
+        "PivotOffset": [0, -0.35, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "WrapRole": "Paper",
+        "Rojo_Id": "PaperRoll.Roll"
+      }
+    },
+    {
+      "name": "CoreLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.08, 0.32, 0.32],
+        "CFrame": [-1.53, 0.35, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "CoreRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.08, 0.32, 0.32],
+        "CFrame": [1.53, 0.35, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}

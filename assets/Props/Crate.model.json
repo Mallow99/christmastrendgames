@@ -1,0 +1,99 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Crate.Box",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Box",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.6, 1.8, 2.6],
+        "CFrame": [0, 0.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Cardboard",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "PivotOffset": [0, -0.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Crate.Box"
+      }
+    },
+    {
+      "name": "Rim",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.8, 0.25, 2.8],
+        "CFrame": [0, 1.72, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "SlatFront",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.7, 0.3, 0.1],
+        "CFrame": [0, 0.6, 1.33, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "SlatBack",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.7, 0.3, 0.1],
+        "CFrame": [0, 0.6, -1.33, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Label",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.4, 0.7, 0.05],
+        "CFrame": [0, 1.15, 1.32, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false
+      }
+    }
+  ]
+}

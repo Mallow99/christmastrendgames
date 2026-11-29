@@ -44,9 +44,9 @@
     "StarterPlayer": {
       "$ignoreUnknownInstances": true,
       "$properties": {
-        "DevTouchMovementMode": "Scriptable",
-        "DevComputerMovementMode": "Scriptable",
-        "EnableMouseLockOption": false
+        "DevTouchMovementMode": "UserChoice",
+        "DevComputerMovementMode": "UserChoice",
+        "EnableMouseLockOption": true
       },
       "StarterPlayerScripts": {
         "$ignoreUnknownInstances": true,

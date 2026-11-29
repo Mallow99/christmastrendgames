@@ -1,0 +1,2261 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Storefront.Floor",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Floor",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [40, 1, 30],
+        "CFrame": [0, -0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "WoodPlanks",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "PivotOffset": [0, 0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "Storefront.Floor"
+      }
+    },
+    {
+      "name": "BackroomFloor",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [40, 0.05, 10],
+        "CFrame": [0, 0.03, -10, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Concrete",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Structure",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "BackWallLeft",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [29, 12, 0.6],
+            "CFrame": [-5.5, 6, -14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BackWallRight",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [5, 12, 0.6],
+            "CFrame": [17.5, 6, -14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BackDoorLintel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 3, 0.6],
+            "CFrame": [12, 10.5, -14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "LeftWall",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.6, 12, 30],
+            "CFrame": [-19.7, 6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RightWall",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.6, 12, 30],
+            "CFrame": [19.7, 6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontLeftEnd",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 12, 0.6],
+            "CFrame": [-18, 6, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontRightEnd",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 12, 0.6],
+            "CFrame": [18, 6, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontLeftSill",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 2.5, 0.6],
+            "CFrame": [-11, 1.25, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontRightSill",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 2.5, 0.6],
+            "CFrame": [11, 1.25, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontLeftHead",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 3.5, 0.6],
+            "CFrame": [-11, 10.25, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontRightHead",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 3.5, 0.6],
+            "CFrame": [11, 10.25, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontLeftPier",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3, 12, 0.6],
+            "CFrame": [-4.5, 6, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "FrontRightPier",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3, 12, 0.6],
+            "CFrame": [4.5, 6, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "DoorLintel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 3.5, 0.6],
+            "CFrame": [0, 10.25, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "WindowLeft",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 6, 0.2],
+            "CFrame": [-11, 5.5, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [170, 205, 225]
+            },
+            "Material": "Glass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0.55
+          }
+        },
+        {
+          "name": "WindowRight",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 6, 0.2],
+            "CFrame": [11, 5.5, 14.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [170, 205, 225]
+            },
+            "Material": "Glass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Transparency": 0.55
+          }
+        },
+        {
+          "name": "PartitionLeft",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [16, 12, 0.6],
+            "CFrame": [-12, 6, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PartitionRight",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [16, 12, 0.6],
+            "CFrame": [12, 6, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "PartitionLintel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 3, 0.6],
+            "CFrame": [0, 10.5, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Ceiling",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 0.6, 30],
+            "CFrame": [0, 12.3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Plaster",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Wainscot",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [39, 3, 0.2],
+            "CFrame": [0, 1.5, 14.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "SignBoard",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [16, 2.4, 0.4],
+            "CFrame": [0, 10.4, 15.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [0.6745, 0.2314, 0.2784]
+                    },
+                    "TextColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "Text": "GIFT SHOP",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lights",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Lamp1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.4, 0.4, 2.4],
+            "CFrame": [-10, 11.75, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 1.4,
+                "Range": 26,
+                "Color": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Shadows": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lamp2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.4, 0.4, 2.4],
+            "CFrame": [10, 11.75, 8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 1.4,
+                "Range": 26,
+                "Color": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Shadows": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lamp3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.4, 0.4, 2.4],
+            "CFrame": [-10, 11.75, -0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 1.4,
+                "Range": 26,
+                "Color": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Shadows": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lamp4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.4, 0.4, 2.4],
+            "CFrame": [10, 11.75, -0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 1.4,
+                "Range": 26,
+                "Color": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Shadows": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lamp5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.4, 0.4, 2.4],
+            "CFrame": [0, 11.75, -10, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 1.4,
+                "Range": 26,
+                "Color": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Shadows": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shelves",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Shelf1",
+          "className": "Model",
+          "attributes": {
+            "Rojo_Target_PrimaryPart": "Storefront.Shelf1.Base",
+            "Slot": 1
+          },
+          "children": [
+            {
+              "name": "Base",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 0.6, 2],
+                "CFrame": [-18.6, 0.3, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              },
+              "attributes": {
+                "Rojo_Id": "Storefront.Shelf1.Base"
+              }
+            },
+            {
+              "name": "Back",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 6, 0.3],
+                "CFrame": [-19.45, 3, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [-18.6, 3, 12.85, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [-18.6, 3, 6.15, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-18.5, 1.9, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-18.5, 3.5, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-18.5, 5.1, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Label",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [3, 0.8, 0.1],
+                "CFrame": [-17.54, 0.85, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [255, 248, 236]
+                },
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "CanCollide": false,
+                "CanTouch": false
+              }
+            },
+            {
+              "name": "Display",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.2, 4.8, 1.4],
+                "CFrame": [-18.5, 4.4, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              },
+              "attributes": {
+                "Rows": 3,
+                "Columns": 2
+              }
+            },
+            {
+              "name": "Front",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [2, 5, 2],
+                "CFrame": [-15.4, 2.5, 9.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelf2",
+          "className": "Model",
+          "attributes": {
+            "Rojo_Target_PrimaryPart": "Storefront.Shelf2.Base",
+            "Slot": 2
+          },
+          "children": [
+            {
+              "name": "Base",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 0.6, 2],
+                "CFrame": [-18.6, 0.3, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              },
+              "attributes": {
+                "Rojo_Id": "Storefront.Shelf2.Base"
+              }
+            },
+            {
+              "name": "Back",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 6, 0.3],
+                "CFrame": [-19.45, 3, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [-18.6, 3, 4.85, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [-18.6, 3, -1.85, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-18.5, 1.9, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-18.5, 3.5, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-18.5, 5.1, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Label",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [3, 0.8, 0.1],
+                "CFrame": [-17.54, 0.85, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Color": {
+                  "Color3uint8": [255, 248, 236]
+                },
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "CanCollide": false,
+                "CanTouch": false
+              }
+            },
+            {
+              "name": "Display",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.2, 4.8, 1.4],
+                "CFrame": [-18.5, 4.4, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              },
+              "attributes": {
+                "Rows": 3,
+                "Columns": 2
+              }
+            },
+            {
+              "name": "Front",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [2, 5, 2],
+                "CFrame": [-15.4, 2.5, 1.5, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelf3",
+          "className": "Model",
+          "attributes": {
+            "Rojo_Target_PrimaryPart": "Storefront.Shelf3.Base",
+            "Slot": 3
+          },
+          "children": [
+            {
+              "name": "Base",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 0.6, 2],
+                "CFrame": [18.6, 0.3, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              },
+              "attributes": {
+                "Rojo_Id": "Storefront.Shelf3.Base"
+              }
+            },
+            {
+              "name": "Back",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 6, 0.3],
+                "CFrame": [19.45, 3, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [18.6, 3, 6.15, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [18.6, 3, 12.85, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [18.5, 1.9, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [18.5, 3.5, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [18.5, 5.1, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Label",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [3, 0.8, 0.1],
+                "CFrame": [17.54, 0.85, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [255, 248, 236]
+                },
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "CanCollide": false,
+                "CanTouch": false
+              }
+            },
+            {
+              "name": "Display",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.2, 4.8, 1.4],
+                "CFrame": [18.5, 4.4, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              },
+              "attributes": {
+                "Rows": 3,
+                "Columns": 2
+              }
+            },
+            {
+              "name": "Front",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [2, 5, 2],
+                "CFrame": [15.4, 2.5, 9.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelf4",
+          "className": "Model",
+          "attributes": {
+            "Rojo_Target_PrimaryPart": "Storefront.Shelf4.Base",
+            "Slot": 4
+          },
+          "children": [
+            {
+              "name": "Base",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 0.6, 2],
+                "CFrame": [18.6, 0.3, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              },
+              "attributes": {
+                "Rojo_Id": "Storefront.Shelf4.Base"
+              }
+            },
+            {
+              "name": "Back",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 6, 0.3],
+                "CFrame": [19.45, 3, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [18.6, 3, -1.85, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [18.6, 3, 4.85, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [18.5, 1.9, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [18.5, 3.5, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [18.5, 5.1, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Label",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [3, 0.8, 0.1],
+                "CFrame": [17.54, 0.85, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Color": {
+                  "Color3uint8": [255, 248, 236]
+                },
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "CanCollide": false,
+                "CanTouch": false
+              }
+            },
+            {
+              "name": "Display",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.2, 4.8, 1.4],
+                "CFrame": [18.5, 4.4, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              },
+              "attributes": {
+                "Rows": 3,
+                "Columns": 2
+              }
+            },
+            {
+              "name": "Front",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [2, 5, 2],
+                "CFrame": [15.4, 2.5, 1.5, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelf5",
+          "className": "Model",
+          "attributes": {
+            "Rojo_Target_PrimaryPart": "Storefront.Shelf5.Base",
+            "Slot": 5
+          },
+          "children": [
+            {
+              "name": "Base",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 0.6, 2],
+                "CFrame": [-8, 0.3, 7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              },
+              "attributes": {
+                "Rojo_Id": "Storefront.Shelf5.Base"
+              }
+            },
+            {
+              "name": "Back",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 6, 0.3],
+                "CFrame": [-8, 3, 6.15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [-11.35, 3, 7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [-4.65, 3, 7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-8, 1.9, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-8, 3.5, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [-8, 5.1, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Label",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [3, 0.8, 0.1],
+                "CFrame": [-8, 0.85, 8.06, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [255, 248, 236]
+                },
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "CanCollide": false,
+                "CanTouch": false
+              }
+            },
+            {
+              "name": "Display",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.2, 4.8, 1.4],
+                "CFrame": [-8, 4.4, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              },
+              "attributes": {
+                "Rows": 3,
+                "Columns": 2
+              }
+            },
+            {
+              "name": "Front",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [2, 5, 2],
+                "CFrame": [-8, 2.5, 10.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shelf6",
+          "className": "Model",
+          "attributes": {
+            "Rojo_Target_PrimaryPart": "Storefront.Shelf6.Base",
+            "Slot": 6
+          },
+          "children": [
+            {
+              "name": "Base",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 0.6, 2],
+                "CFrame": [8, 0.3, 7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              },
+              "attributes": {
+                "Rojo_Id": "Storefront.Shelf6.Base"
+              }
+            },
+            {
+              "name": "Back",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [7, 6, 0.3],
+                "CFrame": [8, 3, 6.15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [4.65, 3, 7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Side",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [0.3, 6, 2],
+                "CFrame": [11.35, 3, 7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [40, 83, 76]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [8, 1.9, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [8, 3.5, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Board3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.4, 0.2, 1.7],
+                "CFrame": [8, 5.1, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [107, 67, 56]
+                },
+                "Material": "Wood",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth"
+              }
+            },
+            {
+              "name": "Label",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [3, 0.8, 0.1],
+                "CFrame": [8, 0.85, 8.06, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Color": {
+                  "Color3uint8": [255, 248, 236]
+                },
+                "Material": "SmoothPlastic",
+                "TopSurface": "Smooth",
+                "BottomSurface": "Smooth",
+                "CanCollide": false,
+                "CanTouch": false
+              }
+            },
+            {
+              "name": "Display",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [6.2, 4.8, 1.4],
+                "CFrame": [8, 4.4, 7.1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              },
+              "attributes": {
+                "Rows": 3,
+                "Columns": 2
+              }
+            },
+            {
+              "name": "Front",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [2, 5, 2],
+                "CFrame": [8, 2.5, 10.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Counter",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "WrapCounter",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 3.4, 3],
+            "CFrame": [0, 1.7, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "WrapCounterTop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10.4, 0.3, 3.4],
+            "CFrame": [0, 3.55, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Register",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.8, 1.4, 1.4],
+            "CFrame": [4, 4.4, -1.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BoxStack",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.6, 1.2, 1.6],
+            "CFrame": [-4, 4.3, -1.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Cardboard",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    },
+    {
+      "name": "WrappingWall",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "WrapRack",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 6, 0.4],
+            "CFrame": [-11, 4.5, -4.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Paper_Cranberry",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3, 1.1, 1.1],
+            "CFrame": [-14, 6, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          },
+          "attributes": {
+            "Kind": "Paper",
+            "Material": "Cranberry"
+          }
+        },
+        {
+          "name": "Paper_CreamSnow",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3, 1.1, 1.1],
+            "CFrame": [-11, 6, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [244, 231, 212]
+            },
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          },
+          "attributes": {
+            "Kind": "Paper",
+            "Material": "CreamSnow"
+          }
+        },
+        {
+          "name": "Paper_PinePlaid",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3, 1.1, 1.1],
+            "CFrame": [-8, 6, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          },
+          "attributes": {
+            "Kind": "Paper",
+            "Material": "PinePlaid"
+          }
+        },
+        {
+          "name": "Ribbon_GoldStar",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.8, 1.6, 1.6],
+            "CFrame": [-14, 3.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          },
+          "attributes": {
+            "Kind": "Ribbon",
+            "Material": "GoldStar"
+          }
+        },
+        {
+          "name": "Ribbon_RedBow",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.8, 1.6, 1.6],
+            "CFrame": [-11, 3.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          },
+          "attributes": {
+            "Kind": "Ribbon",
+            "Material": "RedBow"
+          }
+        },
+        {
+          "name": "Ribbon_WhiteLoop",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.8, 1.6, 1.6],
+            "CFrame": [-8, 3.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Fabric",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          },
+          "attributes": {
+            "Kind": "Ribbon",
+            "Material": "WhiteLoop"
+          }
+        },
+        {
+          "name": "WallLabel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.9, 0.1],
+            "CFrame": [-11, 7.6, -4.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "TextColor3": {
+                      "Color3": [0.1882, 0.1529, 0.1294]
+                    },
+                    "Text": "WRAPPING",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Backroom",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Desk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [5, 2.8, 2.4],
+            "CFrame": [12, 1.4, -8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Monitor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.6, 1.8, 0.3],
+            "CFrame": [12, 3.8, -8.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [0.2902, 0.3216, 0.3765]
+                    },
+                    "TextColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "Text": "ORDERS",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CratePad",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 0.1, 6],
+            "CFrame": [-11, 0.08, -10, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "DockMat",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.1, 3],
+            "CFrame": [12, 0.08, -13, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "BackShelf",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 7, 1.6],
+            "CFrame": [0, 3.5, -14, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Markers",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "WrapSpot",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 5, 2.6],
+            "CFrame": [0, 6.2, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "CustomerSpot",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [0, 2.5, 1.6, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "ClerkSpot",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [0, 2.5, -3.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Queue1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [0, 2.5, 4.4, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Queue2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [0, 2.5, 7.2, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Queue3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [0, 2.5, 10, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Register",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 2, 2],
+            "CFrame": [4, 4.4, -1.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "CratePile",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [10, 4, 6],
+            "CFrame": [-11, 2, -10, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Computer",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3, 3, 2],
+            "CFrame": [12, 3.8, -8.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "LoadingDock",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 4, 3],
+            "CFrame": [12, 2, -13, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Entrance",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 5, 2],
+            "CFrame": [0, 2.5, 12.5, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "Outside",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 5, 2],
+            "CFrame": [0, 2.5, 19, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "PlayerSpawn",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 1, 2],
+            "CFrame": [7, 0.5, 19.5, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        }
+      ]
+    }
+  ]
+}

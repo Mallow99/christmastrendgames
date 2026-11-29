@@ -1,0 +1,23 @@
+--!strict
+-- Live wiring for the walkable shop loop. The logic lives in Loop.luau, which tests drive with a fake world.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Analytics = require(ServerScriptService.Services.AnalyticsService)
+local Loop = require(script.Loop)
+local World = require(script.World)
+
+return Loop.Create({
+	Shared = {
+		Floor = require(ReplicatedStorage.Shop.Floor),
+		Stock = require(ReplicatedStorage.GiftShop.Stock),
+		Store = require(ReplicatedStorage.Config.Store),
+		Shop = require(ReplicatedStorage.Config.Shop),
+		Save = require(ReplicatedStorage.Shop.Save),
+		Recipes = require(ReplicatedStorage.Config.Recipes),
+		Materials = require(ReplicatedStorage.Config.Materials),
+	},
+	World = World,
+	Analytics = Analytics,
+})

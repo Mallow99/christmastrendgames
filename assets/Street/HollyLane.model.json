@@ -1,0 +1,3473 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "HollyLane.Ground",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Ground",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [380, 1, 260],
+        "CFrame": [0, -0.75, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [242, 244, 248]
+        },
+        "Material": "Snow",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "PivotOffset": [0, 0.75, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+      },
+      "attributes": {
+        "Rojo_Id": "HollyLane.Ground"
+      }
+    },
+    {
+      "name": "Road",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "NorthSidewalk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [380, 0.5, 8],
+            "CFrame": [0, -0.25, 4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Road",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [380, 0.5, 24],
+            "CFrame": [0, -0.45, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [58, 60, 68]
+            },
+            "Material": "Asphalt",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SouthSidewalk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [380, 0.5, 8],
+            "CFrame": [0, -0.25, 36, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Dash1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-180, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-160, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-140, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-120, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-100, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-80, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-60, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-40, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash9",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [-20, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [0, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash11",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [20, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash12",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [40, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash13",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [60, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash14",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [80, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash15",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [100, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash16",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [120, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash17",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [140, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash18",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [160, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "Dash19",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [8, 0.05, 0.5],
+            "CFrame": [180, -0.18, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Plots",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Plot1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 1, 30],
+            "CFrame": [-125, 0, -15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 1
+          }
+        },
+        {
+          "name": "Plot2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 1, 30],
+            "CFrame": [-75, 0, -15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 2
+          }
+        },
+        {
+          "name": "Plot3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 1, 30],
+            "CFrame": [-25, 0, -15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 3
+          }
+        },
+        {
+          "name": "Plot4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 1, 30],
+            "CFrame": [25, 0, -15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 4
+          }
+        },
+        {
+          "name": "Plot5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 1, 30],
+            "CFrame": [75, 0, -15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 5
+          }
+        },
+        {
+          "name": "Plot6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 1, 30],
+            "CFrame": [125, 0, -15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alleys",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "AlleyBank1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 1.5, 26],
+            "CFrame": [-100, 0.4, -17, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [242, 244, 248]
+            },
+            "Material": "Snow",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyBank2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 1.5, 26],
+            "CFrame": [-50, 0.4, -17, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [242, 244, 248]
+            },
+            "Material": "Snow",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyBank3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 1.5, 26],
+            "CFrame": [0, 0.4, -17, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [242, 244, 248]
+            },
+            "Material": "Snow",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyBank4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 1.5, 26],
+            "CFrame": [50, 0.4, -17, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [242, 244, 248]
+            },
+            "Material": "Snow",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "AlleyBank5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 1.5, 26],
+            "CFrame": [100, 0.4, -17, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [242, 244, 248]
+            },
+            "Material": "Snow",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lamps",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "PostN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-175, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-175, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-175, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS0",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-175, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-150, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-150, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-150, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-150, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-125, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-125, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-125, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-125, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-100, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-100, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-100, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-100, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-75, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-75, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-75, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-75, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-50, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-50, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-50, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-50, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-25, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-25, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [-25, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [-25, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [0, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [0, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [0, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [0, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [25, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [25, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [25, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [25, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN9",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [50, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN9",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [50, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS9",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [50, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS9",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [50, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [75, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [75, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [75, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [75, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN11",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [100, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN11",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [100, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS11",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [100, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS11",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [100, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN12",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [125, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN12",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [125, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS12",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [125, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS12",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [125, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN13",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [150, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN13",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [150, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS13",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [150, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS13",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [150, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostN14",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [175, 5.5, 7.2, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadN14",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [175, 11.2, 7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "PostS14",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [11, 0.5, 0.5],
+            "CFrame": [175, 5.5, 32.8, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [48, 39, 33]
+            },
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "HeadS14",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [1.4, 1.4, 1.4],
+            "CFrame": [175, 11.2, 32.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 2,
+                "Range": 34,
+                "Color": {
+                  "Color3": [0.9098, 0.6784, 0.3294]
+                },
+                "Shadows": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SouthSide",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "Plaza",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [56, 0.4, 44],
+            "CFrame": [0, -0.3, 62, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Cobblestone",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "TreeTrunk",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 2.4, 2.4],
+            "CFrame": [0, 3, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [92, 64, 51]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeTier1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.2, 16, 16],
+            "CFrame": [0, 5.5, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeTier2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.2, 13.5, 13.5],
+            "CFrame": [0, 8.6, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeTier3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.2, 11, 11],
+            "CFrame": [0, 11.7, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeTier4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.2, 8.5, 8.5],
+            "CFrame": [0, 14.8, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeTier5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.2, 6, 6],
+            "CFrame": [0, 17.9, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeTier6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.2, 3.5, 3.5],
+            "CFrame": [0, 21, 62, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [40, 83, 76]
+            },
+            "Material": "Grass",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "TreeStar",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2.2, 2.2, 2.2],
+            "CFrame": [0, 25.2, 62, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false
+          },
+          "children": [
+            {
+              "name": "PointLight",
+              "className": "PointLight",
+              "properties": {
+                "Brightness": 3,
+                "Range": 40,
+                "Color": {
+                  "Color3": [0.9098, 0.7451, 0.3294]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ornament1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [7, 6, 62, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-4.4244, 7, 66.0528, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [0.4375, 8, 57.0192, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [2.4334, 6, 65.1747, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-2.9541, 7, 61.477, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [1.6877, 8, 60.9269, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament7",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-0.2598, 6, 62.9657, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament8",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-3.2248, 11.5, 55.787, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament9",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [5.6353, 12.5, 64.0599, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament10",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-4.6224, 10.5, 63.9063, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament11",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [1.6967, 11.5, 58.3777, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament12",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [0.8967, 12.5, 64.8629, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament13",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-1.73, 10.5, 60.9964, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament14",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [0.9768, 11.5, 61.7857, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament15",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-4.0289, 17, 67.7244, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament16",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-0.7678, 15, 56.0493, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament17",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [3.8213, 16, 65.2245, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament18",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-3.9967, 17, 62.1628, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament19",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [2.1279, 15, 59.8853, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament20",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-0.0938, 16, 63.9978, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament21",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-0.6401, 17, 61.2317, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament22",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [6.9368, 19.5, 62.9388, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament23",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-4.9279, 20.5, 65.4228, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament24",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [1.1015, 21.5, 57.1228, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament25",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [1.9857, 19.5, 65.4723, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament26",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-2.8572, 20.5, 61.0856, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 190, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament27",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [1.8164, 21.5, 61.1629, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 255, 255]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Ornament28",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.9, 0.9, 0.9],
+            "CFrame": [-0.387, 19.5, 62.9221, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "Neon",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Ball",
+            "CanCollide": false,
+            "CanTouch": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Bench1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [7, 1, 2],
+            "CFrame": [-16, 1.2, 50, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Bench2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [7, 1, 2],
+            "CFrame": [16, 1.2, 50, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SupplyBody",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [40, 16, 28],
+            "CFrame": [-150, 8, 54, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [132, 72, 58]
+            },
+            "Material": "Brick",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SupplyRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [42, 1, 30],
+            "CFrame": [-150, 16.5, 54, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Slate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "SupplyDoor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [5, 8, 0.4],
+            "CFrame": [-150, 4, 39.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "SupplySignBoard",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 3, 0.4],
+            "CFrame": [-150, 12, 39.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [0.6745, 0.2314, 0.2784]
+                    },
+                    "TextColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "Text": "KRINGLE SUPPLY CO.",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "BankBody",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [34, 16, 28],
+            "CFrame": [55, 8, 54, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Brick",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BankRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [36, 1, 30],
+            "CFrame": [55, 16.5, 54, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Slate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BankDoor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [5, 8, 0.4],
+            "CFrame": [55, 4, 39.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "BankSignBoard",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [20.4, 3, 0.4],
+            "CFrame": [55, 12, 39.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [0.2902, 0.3216, 0.3765]
+                    },
+                    "TextColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "Text": "HOLLY LANE BANK",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "BakeryBody",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [30, 16, 28],
+            "CFrame": [150, 8, 54, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [132, 72, 58]
+            },
+            "Material": "Brick",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BakeryRoof",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [32, 1, 30],
+            "CFrame": [150, 16.5, 54, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Slate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "BakeryDoor",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [5, 8, 0.4],
+            "CFrame": [150, 4, 39.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "BakerySignBoard",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [18, 3, 0.4],
+            "CFrame": [150, 12, 39.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [232, 173, 84]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [0.9098, 0.6784, 0.3294]
+                    },
+                    "TextColor3": {
+                      "Color3": [0.1882, 0.1529, 0.1294]
+                    },
+                    "Text": "BAKERY",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lots",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "WarehouseLot1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [36, 1, 30],
+            "CFrame": [-100, 0, 55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 1
+          }
+        },
+        {
+          "name": "LotSign1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 3, 0.4],
+            "CFrame": [-100, 3.5, 41, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "TextColor3": {
+                      "Color3": [0.6745, 0.2314, 0.2784]
+                    },
+                    "Text": "FOR SALE",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "LotPost1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 0.4, 0.4],
+            "CFrame": [-100, 1, 41, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "WarehouseLot2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [36, 1, 30],
+            "CFrame": [-55, 0, 55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 2
+          }
+        },
+        {
+          "name": "LotSign2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 3, 0.4],
+            "CFrame": [-55, 3.5, 41, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "TextColor3": {
+                      "Color3": [0.6745, 0.2314, 0.2784]
+                    },
+                    "Text": "FOR SALE",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "LotPost2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 0.4, 0.4],
+            "CFrame": [-55, 1, 41, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        },
+        {
+          "name": "WarehouseLot3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [36, 1, 30],
+            "CFrame": [100, 0, 55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          },
+          "attributes": {
+            "Slot": 3
+          }
+        },
+        {
+          "name": "LotSign3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 3, 0.4],
+            "CFrame": [100, 3.5, 41, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Front",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "TextColor3": {
+                      "Color3": [0.6745, 0.2314, 0.2784]
+                    },
+                    "Text": "FOR SALE",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "LotPost3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [4, 0.4, 0.4],
+            "CFrame": [100, 1, 41, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Shape": "Cylinder"
+          }
+        }
+      ]
+    },
+    {
+      "name": "StreetSign",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [10, 2.2, 0.3],
+        "CFrame": [-182, 9, 9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "children": [
+        {
+          "name": "Sign",
+          "className": "SurfaceGui",
+          "properties": {
+            "Face": "Front",
+            "SizingMode": "PixelsPerStud",
+            "PixelsPerStud": 40,
+            "LightInfluence": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "TextLabel",
+              "properties": {
+                "Size": {
+                  "UDim2": [
+                    [1, 0],
+                    [1, 0]
+                  ]
+                },
+                "BackgroundColor3": {
+                  "Color3": [0.1569, 0.3255, 0.298]
+                },
+                "TextColor3": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Text": "HOLLY LANE",
+                "TextScaled": true,
+                "Font": "GothamBold"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Markers",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "CustomerSpawnWest",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [-185, 2.5, 4, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "CustomerSpawnEast",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [185, 2.5, 4, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "SidewalkWest",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [-185, 2.5, 4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "SidewalkEast",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [185, 2.5, 4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        }
+      ]
+    }
+  ]
+}

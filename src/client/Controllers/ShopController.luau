@@ -1,0 +1,157 @@
+--!strict
+-- The walkable shop on this screen (docs/BIBLE.md, day 1). The server owns every prompt and checks who uses
+-- it; this controller only (1) hides walk-up prompts in shops that aren't this player's, so the street isn't
+-- covered in other people's "Stock shelf" buttons, and (2) shows the server's notices ("This shelf is full")
+-- as a short toast. Shops are Workspace.Shops.<model> with an OwnerUserId attribute (World.luau).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local config = ReplicatedStorage:WaitForChild("Config")
+config:WaitForChild("Shop")
+config:WaitForChild("Theme")
+
+local Lifecycle = require(ReplicatedStorage.Lifecycle)
+local Shop = require(ReplicatedStorage.Config.Shop)
+local Theme = require(ReplicatedStorage.Config.Theme)
+
+local SHOPS_FOLDER = "Shops"
+local TOAST_BOTTOM = 0.82 -- the toast's centre, as a share of the screen's height
+local TOAST_HEIGHT = 40
+local TOAST_PADDING = 18
+
+local connections: { RBXScriptConnection } = {}
+local gui: ScreenGui? = nil
+local toast: TextLabel? = nil
+local shown = 0
+local destroyed = false
+
+local function ownerOf(instance: Instance): number?
+	local shops = Workspace:FindFirstChild(SHOPS_FOLDER)
+	local node: Instance? = instance
+	while node and node.Parent ~= shops do
+		node = node.Parent
+	end
+	local owner = if node then node:GetAttribute("OwnerUserId") else nil
+	return if type(owner) == "number" then owner else nil
+end
+
+-- A local change: the server never changes MaxActivationDistance after creating a prompt, so this sticks.
+local function filter(instance: Instance)
+	if not instance:IsA("ProximityPrompt") then
+		return
+	end
+	local owner = ownerOf(instance)
+	if owner and owner ~= Players.LocalPlayer.UserId then
+		instance.MaxActivationDistance = 0
+	end
+end
+
+local function watchShops(shops: Instance)
+	for _, descendant in shops:GetDescendants() do
+		filter(descendant)
+	end
+	table.insert(connections, shops.DescendantAdded:Connect(filter))
+end
+
+local function build(playerGui: Instance)
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "ShopNotices"
+	screen.ResetOnSpawn = false
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Toast"
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, TOAST_BOTTOM)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, TOAST_HEIGHT)
+	label.BackgroundColor3 = Theme.Roles.Panel
+	label.TextColor3 = Theme.Roles.Text
+	label.FontFace = Theme.Fonts.Bold
+	label.TextSize = 18
+	label.Text = ""
+	label.Visible = false
+	label.Parent = screen
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, TOAST_PADDING)
+	padding.PaddingRight = UDim.new(0, TOAST_PADDING)
+	padding.Parent = label
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, Theme.Shape.CornerRadius)
+	corner.Parent = label
+	local outline = Instance.new("UIStroke")
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Color = Theme.Roles.Outline
+	outline.Thickness = Theme.Shape.OutlineThickness
+	outline.Parent = label
+
+	screen.Parent = playerGui
+	gui = screen
+	toast = label
+end
+
+local function showNotice(player: Player)
+	local label = toast
+	local text = player:GetAttribute("ShopNotice")
+	if not label or type(text) ~= "string" then
+		return
+	end
+	shown += 1
+	local mine = shown
+	label.Text = text
+	label.Visible = true
+	task.delay(Shop.World.NoticeSeconds, function()
+		if shown == mine and toast == label then
+			label.Visible = false
+		end
+	end)
+end
+
+-- Optional feature: runs on its own thread so an error shows in Output without stopping the Lifecycle.
+local function run()
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	if destroyed then
+		return
+	end
+	build(playerGui)
+	table.insert(
+		connections,
+		player:GetAttributeChangedSignal("ShopNoticeCount"):Connect(function()
+			showNotice(player)
+		end)
+	)
+	local shops = Workspace:WaitForChild(SHOPS_FOLDER)
+	if not destroyed then
+		watchShops(shops)
+	end
+end
+
+local function start(_self: any)
+	task.spawn(run)
+end
+
+local function destroy(_self: any)
+	destroyed = true
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	if gui then
+		gui:Destroy()
+		gui = nil
+		toast = nil
+	end
+end
+
+local ShopController: Lifecycle.System = {
+	Name = "ShopController",
+	Start = start,
+	Destroy = destroy,
+}
+
+return ShopController

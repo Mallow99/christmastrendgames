@@ -55,6 +55,18 @@ Shop markers in detail (from B9, positions relative to the shop pivot):
 
 Reserved shop zones for later fixtures (keep art out of them until those tasks land): Stock Rack behind the player under the sign; Wrapping Bench at the counter's right end; Express Counter pickup lane on the open front floor; Apprentice table by the right wall (it may replace the crate).
 
+## The walkable shop (Nov 29, `docs/BIBLE.md`)
+
+Three more kinds, used by `src/server/Loops/Shop/World.luau`. Keys are in `Config/Shop.World`. `tests/Storefront.luau` checks every name below on the built place, so a swap that drops one fails there.
+
+| Kind / key | Pivot | Envelope | Code finds |
+|---|---|---|---|
+| `Street/HollyLane` | Authored in world coordinates (placed as built) | Any | `Plots/Plot<n>`: invisible Parts with `Slot = n`, at least 6, not overlapping. Each is a shop's pivot (sidewalk height, front toward +Z). `Markers/CustomerSpawnWest` and `CustomerSpawnEast`. |
+| `Shop/Storefront` | Floor's top, plot centre, front toward +Z | Inside its plot (40 × 30). Signs and awnings may overhang the sidewalk by 1 stud. | `Markers/` (invisible, non-colliding): `PlayerSpawn` (outside the front wall), `Entrance`, `Outside`, `CustomerSpot`, `ClerkSpot`, `WrapSpot`, `Register`, `Queue1`–`3`, `CratePile` (crates stand on its bottom face), `Computer`, `LoadingDock`. `Shelves/Shelf1`–`6` models, each with a `Display` Part (attributes `Rows` and `Columns`; gifts fill it as a grid, bottom row first, resting on each row's bottom face) and a `Front` Part (where the Stock prompt sits and customers will stand). `WrappingWall/`: one Part per paper and ribbon in `Config/Shop`, with attributes `Kind` (`Paper` or `Ribbon`) and `Material` (a `Config/Materials` key). |
+| `Props/Crate`, `Props/PaperRoll`, `Props/RibbonSpool` | Bottom centre | Crate about 2.6 × 1.8 × 2.6. Rolls are hand-held. | Nothing inside but the PrimaryPart. Rolls mark the coloured parts with `WrapRole = "Paper"` or `"Ribbon"`. Every part is non-colliding; code unanchors and welds props when they are carried or held. |
+
+Gifts on shelves are the same `Gifts/<key>` models as before, scaled down to fit a cell.
+
 ## Materials (paper and ribbon)
 
 Paper and ribbon are **data**, not models: `src/shared/Config/Materials.luau` gives each one a stable key, a word, a symbol and a colour. Swatch buttons and parcel recolouring are drawn from that data. A future pattern (stripe, snowflake, plaid) is an optional extra field; if it needs an uploaded image, the owner uploads it and pastes the ID into that field.
