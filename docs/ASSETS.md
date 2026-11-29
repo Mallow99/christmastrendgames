@@ -41,7 +41,7 @@ Every asset, whatever its kind:
 | Parcel | Bottom centre | Fits inside `GiftZone` | Front faces −Z | Every part that shows paper has `WrapRole = "Paper"`; every part that shows ribbon has `WrapRole = "Ribbon"`. Code recolours them from the chosen materials. Other parts are left alone. |
 | Character | Between the feet, on the ground | Within 4 × 6 × 2 (the body fills the `CustomerSpot` volume; arms may reach past it) | Faces −Z | `CanCollide` off. Optional `Pose` child models later. |
 | Fixture | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot and outside every marker volume | n/a | None yet |
-| Decor | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot, outside every marker volume, and clear of the camera's view of the gift and customer | n/a | `CanCollide` off. Decorates walls, ceiling, door and window only, so it never clashes with fixtures. |
+| Decor | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot, or in the outdoor strip seen through the window (X −7 to −14.5, Z −12 to 12, down to 2.5 below the ground). Outside every marker volume and clear of the camera's view of the gift and customer. | n/a | `CanCollide` off. Indoors it decorates walls, ceiling, door and window only, so it never clashes with fixtures. Plots line up along Z, 24 studs apart, so the outdoor strip never overlaps a neighbour's. |
 
 Shop markers in detail (from B9, positions relative to the shop pivot):
 

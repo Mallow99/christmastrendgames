@@ -13,10 +13,13 @@ local roblox = require("@lune/roblox") :: any
 local Fixtures = require("../src/shared/Config/Fixtures")
 local Recipes = require("../src/shared/Config/Recipes")
 local Decor = require("../src/shared/Config/Decor")
+local Tuning = require("../src/shared/Config/Tuning")
 
 local Vector3 = roblox.Vector3
 local EPS = 1e-3
 local PLOT_HALF = 7
+local OUTDOOR_DEPTH = 7.5 -- how far decor may reach outside the window wall
+local OUTDOOR_SINK = 2.5 -- how far below ground outdoor decor may reach
 local CHARACTER_ENVELOPE = { X = 2, Y = 6, Z = 1 } -- half width, height, half depth
 
 local placePath = "build/game.rbxl"
@@ -249,7 +252,18 @@ local sightTargets = {
 	shop.Markers.CustomerSpot.CFrame * Vector3.new(0, 2, 0),
 }
 -- Fixtures and decor layers are both authored in shop-local coordinates and share these rules.
-local function checkShopLayer(kind: string, key: string, collidable: boolean)
+type Box = { MinX: number, MaxX: number, MinY: number, MinZ: number, MaxZ: number }
+local PLOT_BOX: Box = { MinX = -PLOT_HALF, MaxX = PLOT_HALF, MinY = -1, MinZ = -PLOT_HALF, MaxZ = PLOT_HALF }
+-- Decor may also dress the outdoor strip seen through the window (the -X side), within this plot's own band
+-- of the row (plots line up along Z, Tuning.World.PlotSpacing apart), so neighbouring layers never overlap.
+local DECOR_BOX: Box = {
+	MinX = -PLOT_HALF - OUTDOOR_DEPTH,
+	MaxX = PLOT_HALF,
+	MinY = -OUTDOOR_SINK, -- snow banks may sink into the outdoor ground
+	MinZ = -Tuning.World.PlotSpacing / 2,
+	MaxZ = Tuning.World.PlotSpacing / 2,
+}
+local function checkShopLayer(kind: string, key: string, collidable: boolean, box: Box)
 	local model = common(kind, key, collidable)
 	if not model then
 		return
@@ -260,8 +274,8 @@ local function checkShopLayer(kind: string, key: string, collidable: boolean)
 		fail(`{name}: pivot must sit at the shop pivot (author it in shop coordinates)`)
 	end
 	local lo, hi = bounds(model, shopPivotInv)
-	if lo.X < -PLOT_HALF or hi.X > PLOT_HALF or lo.Z < -PLOT_HALF or hi.Z > PLOT_HALF or lo.Y < -1 then
-		fail(`{name}: leaves the 14 x 14 plot`)
+	if lo.X < box.MinX or hi.X > box.MaxX or lo.Z < box.MinZ or hi.Z > box.MaxZ or lo.Y < box.MinY then
+		fail(`{name}: leaves its allowed area (X {box.MinX}..{box.MaxX}, Z {box.MinZ}..{box.MaxZ})`)
 	end
 	for _, marker in { "GiftZone", "CustomerSpot", "PlayerSpot" } do
 		if overlapsBox(model, shop.Markers[marker]) then
@@ -275,10 +289,10 @@ local function checkShopLayer(kind: string, key: string, collidable: boolean)
 	end
 end
 for _, fixture in Fixtures.Ladder do
-	checkShopLayer("Fixtures", fixture.Asset, true)
+	checkShopLayer("Fixtures", fixture.Asset, true, PLOT_BOX)
 end
 for _, key in Decor do
-	checkShopLayer("Decor", key, false)
+	checkShopLayer("Decor", key, false, DECOR_BOX)
 end
 
 if report then
