@@ -1,8 +1,19 @@
 # TASKS
 
-Ordered backlog. Pick the **first unticked task whose dependencies are done**. Tasks in the same section with no dependency on each other can run in parallel (separate branches or sub-chats). When done: tick it, add the commit hash, and update `AGENTS.md` "Current phase" if the phase changed.
+Ordered backlog for **Gift Wrap Rush** (spec: `docs/DESIGN.md`). Work the sections in this order: **S, B, W, R, C, M, H**, then **Later**. Pick the **first unticked task whose dependencies are done**. Tasks in one section with no dependency on each other can run in parallel (separate branches or sub-chats). When done: tick it, add the commit hash, and update `AGENTS.md` "Current phase" if the phase changed.
 
-Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud agents write the code and list the Studio steps), **Owner** = only the owner can do it.
+Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud agents write the code and list the Studio steps), **Owner** = only the owner can do it, **Beta** = part of the minimum public 16+ beta.
+
+## Agent lanes
+
+One agent owns a file or the active Studio place at a time. Parallel agents work against the agreed contracts (recipe table, order state, profile schema) on separate branches and merge into one playable build.
+
+| Lane | Sections | First output |
+|---|---|---|
+| Core and saves | B2–B4, W3, W8, W9 | One complete server-validated order, saved balance and Rack |
+| Client and art | B5, B9, W1, W2, W5 | Fixed camera, three-step interaction, readable ticket, teddy reveal, mobile screenshots |
+| Replay and showpieces | R, W7, H2 | Rush, showcase, Sleigh Parcel |
+| Commerce and QA | C | Store, five offers, receipt tests, known-good release version |
 
 ## S. Setup
 
@@ -11,51 +22,74 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## B. Shared base (genre-agnostic; depends on S2)
 
-- [ ] **B1 Config.** One module listing every pass and product with placeholder IDs (`0`), name, type, price note: 2x Cash, Auto-collect, VIP, Skip wait, Cash packs. Fixed-price only. Plus a tuning config (pacing numbers) and `EVENT_END`. Done when nothing else in the code hard-codes an ID or tuning number.
-- [ ] **B2 Cash + saving.** Cash currency with number formatting (1.2K, 3.4M), ProfileStore saving with session locking, rejoin restores everything. Done when a Lune or Studio test shows save → rejoin → same values.
-- [ ] **B3 Monetization service.** Pass ownership checks (cached, re-checked on prompt finish), developer product `ProcessReceipt` that is idempotent and saves before returning `PurchaseGranted`, consumable charges API. Done when duplicate receipts don't double-grant in a test.
-- [ ] **B4 Loop module interface.** A documented interface (start, stop, per-player state, earn hook, UI hooks) so a game loop plugs in without touching base files. Include a trivial example loop. Done when the example loop runs with zero base edits.
-- [ ] **B5 HUD + shop UI.** Mobile-first HUD (Cash, rebirths), shop UI listing config items, Christmas styling, large touch targets. Done when it reads well at phone resolution in Studio device emulation (**Studio**).
-- [ ] **B6 Rebirth system.** Generic rebirth with configurable requirement and multiplier rewards; shows what resets before confirm. Done when a test rebirth resets run state and keeps passes/cosmetics/charges.
-- [ ] **B7 Retention extras.** Daily reward streak, global + server leaderboards, limited-time event timer reading `EVENT_END`. Done when each works in a test server.
-- [ ] **B8 Analytics helper.** Thin wrapper over `AnalyticsService` onboarding funnel and custom events. Done when loop modules can log a step with one call.
-- [ ] **B9 Placeholder props.** Folder of simple Christmas props (counter, tree, wrapping table, presents) built from parts/meshes the agent can generate. Done when the example place looks Christmas-y, not empty.
-- [ ] **B10 README.** How to set up, build (`rojo build`), sync to Studio, add a loop, add a pass. Done when a fresh agent can follow it.
+- [ ] **B1 Config.** **Beta.** One offers module listing the five launch offers with placeholder IDs (`0`), name, type and price note: 2x Cash, Auto-wrap, Master Wrapper, Gold Scissors (passes), Extra Tips 20 (product). Fixed-price only. A `Tuning` module for every pacing number in `DESIGN.md`, an `EVENT_END` value (Jan 3, 2027 11:59 PM Central), and feature flags with safe defaults. Done when nothing else hard-codes an ID, price, cost or timing.
+- [ ] **B2 Coins + saving.** **Beta.** Coins currency with formatting (1.2K, 3.4M), ProfileStore with session locking, versioned profile schema. A failed load blocks spending and progress cleanly. Done when a Lune or Studio test shows save → rejoin → same values.
+- [ ] **B3 Monetization service.** **Beta** (code only). Pass ownership checks (cached, re-checked on prompt finish), idempotent `ProcessReceipt` that saves before returning `PurchaseGranted`, consumable charges API, price lookup from `MarketplaceService`. Done when duplicate receipts don't double-grant in a test.
+- [ ] **B4 Loop module interface.** **Beta.** Documented interface (start, stop, per-player state, payout hook, UI hooks) so a loop plugs in without touching base files, with a trivial example loop. Done when the example runs with zero base edits.
+- [ ] **B5 HUD + store shell.** **Beta.** Mobile-first HUD (Coins), a store tab that lists config offers with platform prices, palette from `DESIGN.md`, 44 px+ touch targets. Done when it reads well at phone resolution in Studio device emulation (**Studio**).
+- [ ] **B6 Prestige system.** Generic one-time prestige with a configurable gate, reset list, keep list and rewards; shows an exact preview before confirm. Done when a test prestige resets run state and keeps passes, cosmetics and charges.
+- [ ] **B7 Event timer + flags.** Reads `EVENT_END` and date windows; feature flags readable on server and client. Done when a flagged feature turns on and off from config and a dated item appears only inside its window.
+- [ ] **B8 Analytics helper.** Thin wrapper over the onboarding funnel and custom events, logs build version. Done when a loop can log a step with one call.
+- [ ] **B9 Modular kit.** **Beta.** Wall, door, window, counter, lamp, sign, shelf and crate in the `DESIGN.md` palette; a 14 × 14 stud plot with gift zone, customer spot, display area and camera anchor marked. Done when the example place looks like a warm little shop, not an empty baseplate.
+- [ ] **B10 README.** How to set up, build (`rojo build`), sync to Studio, add a loop, add an offer. Done when a fresh agent can follow it.
 
-## W. Wrap loop, phase 1 (beta build; depends on B1–B4)
+## W. Gift Shop loop to the Express Counter (depends on B1–B4)
 
-- [ ] **W1 Customers.** NPC walks in, queues, shows a ticket, waits, leaves. RQNPC (MIT, DevForum) is an option; or write a simple one. Done when customers arrive on a steady cadence and queue at a counter.
-- [ ] **W2 Wrap interaction.** Ticket shows paper + ribbon icons; player taps choices, can change them, taps Wrap; fold + bow animation; delivery pays. Done when one order can be completed by touch only.
-- [ ] **W3 First 60 seconds.** Spawn at the counter with a customer waiting; ticket 1 = red paper / gold ribbon, +20; ticket 2 different, +20; first two untimed. Done when a fresh player hits the first payout in under 20 seconds in testing.
-- [ ] **W4 Upgrades.** The five upgrades from `DESIGN.md` with costs and effects from the tuning config. Done when all five can be bought in order and change pay as specified.
-- [ ] **W5 Apprentice.** Handles basic orders automatically at one counter. Done when idle earning works without the player.
-- [ ] **W6 Rebirth hookup.** Requirement: Apprentice hired + 3,000 base manual coins. Reward: +10% manual bonus + Starlight wrap. Done when a playthrough hits rebirth in 12 to 18 minutes (tune).
-- [ ] **W7 Launch passes.** 2x Cash, Auto-wrap, Master Wrapper (passes) and Rush Shift 20 (product) wired to config. Done when each works with test IDs in Studio (**Studio**) and Rush charges are consumed only after successful deliveries.
-- [ ] **W8 Funnel events.** The 10 onboarding steps in `DESIGN.md`. Done when each fires once per new player in a test.
-- [ ] **W9 Teddy order.** Scripted first premium order: oversized teddy, +60, giant bow. Done when it can be triggered on demand for recording.
-- [ ] **W10 Beta readiness.** Mini mobile test passes (`PLAN.md`); custom thumbnail showing the wrap mechanic; icon; title. **Owner** publishes as public 16+ beta.
+- [ ] **W1 Counter station.** **Beta.** Fixed camera, avatar locked at the counter, stationary customer with fade between tickets, ticket panel. Done when a player can't walk away mid-order and the ticket, gift and controls all fit on a phone.
+- [ ] **W2 Recipes + swatches.** **Beta.** Recipe table (six Gift Shop recipes + Sleigh Parcel, flagged off), six materials with symbol, word and swatch, shared parcel meshes. Done when every recipe renders on a ticket and the preview.
+- [ ] **W3 Wrap interaction.** **Beta.** Pick paper, pick ribbon, preview, change either, Wrap; server validates; wrong wrap highlights the wrong field and keeps the ticket; one payout per order; 0.9 s animation. Done when an order completes by touch and rapid taps never pay twice.
+- [ ] **W4 First minute.** **Beta.** Spawn at the counter with a customer waiting; orders 1 and 2 scripted (20 each) with disappearing cues; in-world Stock Rack tile at 40; order 3 is the teddy. Done when the first-orders acceptance check passes and a fresh player gets paid within 20 s.
+- [ ] **W5 Teddy reveal.** **Beta.** Oversized teddy, sheet up and over, pause, giant bow snap, swap to the teddy-shaped parcel, +25, auto-mastered. Triggerable on demand for recording. Done when it plays cleanly in a muted phone recording.
+- [ ] **W6 Fixtures.** **Beta** (Rack); Bench and Express can follow. Stock Rack 40, Wrapping Bench 120 (0.7 s animation), Express Counter 250 (next-order preview), with model swaps and unlocks from `DESIGN.md`. Done when the skip-Rush and Express acceptance checks pass.
+- [ ] **W7 Showcase + earned cosmetics.** Mastery at 3 manual normal deliveries, shelf miniatures, preview picker, the earned cosmetics table. Done when each unlock fires exactly once and survives rejoin.
+- [ ] **W8 Apprentice.** About 600 Coins; basic orders only, ~12 s each, when the player is away or idle; stops during Rush; no offline earnings. Done when the Apprentice acceptance check passes.
+- [ ] **W9 New Season.** Uses B6. Gate: Apprentice + 2,000 base Coins after the Apprentice; progress bar; exact preview; resets and keeps per `DESIGN.md`; +10% manual bonus, Founder Plaque, Starlight. Done when both New Season acceptance checks pass and a playthrough reaches it in about 15 minutes (tune).
+- [ ] **W10 Funnel events.** **Beta.** The 11 funnel steps and custom events in `DESIGN.md`. Done when each fires once per new player in a test.
+- [ ] **W11 Beta readiness.** **Beta.** Mini mobile test (`PLAN.md`) passes, custom thumbnail and icon in, title set. **Owner** publishes as a public 16+ beta.
 
-## M. Marketing (parallel with W once W9 exists)
+## R. Rush mode (depends on W3, W4)
 
-- [ ] **M1 Thumbnail + icon.** Shows the actual wrap mechanic (teddy + giant bow). Roblox requires a custom thumbnail for Home recommendation impressions. Done when files are in `assets/marketing/`.
-- [ ] **M2 Clip kit.** Recording checklist for the teddy clip and the four follow-ups in `DESIGN.md`; caption with exact title. Done when `docs/CLIPS.md` exists.
+- [ ] **R1 Rush shift.** Fixed six-ticket set (20, 25, 20, 30, 25, 20), 60 s server timer from the first ticket, fixed 0.9 s animation, base payouts only, no boosts or charges. Done when the Rush-ignores-boosts check passes.
+- [ ] **R2 Result card.** Correct deliveries, time tie-break, personal best per set, one-time 30-Coin first-clear at 4 correct, Silver Bow at 6 of 6, Try again, Back to shop. Done when the four-correct Rush check passes.
+- [ ] **R3 Edge cases.** Cutoff, disconnect and rejoin mid-Rush. Done when the Rush cutoff check passes.
+
+## C. Store and receipts (depends on B3, B5, W3)
+
+- [ ] **C1 Pass effects.** 2x Cash, Auto-wrap (counter toggle, ~3 s per basic order, pauses on scripted tickets, off in Rush), Master Wrapper, Gold Scissors, using the additive rule in `DESIGN.md`. Done when the stacking and 2x Cash + Auto-wrap checks pass with test ownership.
+- [ ] **C2 Extra Tips 20.** 20 charges, +15 on the next correct manual normal order, stacking, survives rejoin and New Season, consumed only on a validated payout. Done when the Extra Tips retry check passes.
+- [ ] **C3 Offer placement.** Store opens after the Rack; between-order offer cards after the Rack and after a Rush result; never over the wrap controls or during Rush. Done when no prompt can appear during an order or a Rush.
+- [ ] **C4 Purchase tests.** Real test purchases with test IDs in Studio (**Studio**). **Owner** creates the five offers in Creator Hub and pastes the IDs into config. Done when every offer grants correctly and survives rejoin.
+
+## M. Marketing support (parallel once W5 exists)
+
+- [ ] **M1 Icon + thumbnail.** Per `DESIGN.md`, from the real teddy model. Done when files are in `assets/marketing/`.
+- [ ] **M2 Clip kit.** `docs/CLIPS.md` with the 10-second teddy clip shot list, the secondary clips, camera setup and the exact title for captions.
 - [ ] **M3 Share Links.** **Owner** makes one per recruiting channel; log them (names only) in `PLAN.md`.
 
-## H. Holiday update, phase 2 (Dec 19; can be built Dec 7 to 17 on a branch)
+## H. Holiday update (Dec 19; build on a branch from about Dec 7)
 
-- [ ] **H1 Limited items + countdown** driven by `EVENT_END`.
-- [ ] **H2 Santa rare customer** with a huge tip.
-- [ ] **H3 Location tiers** (3), each with higher-value orders.
-- [ ] **H4 Event schedule:** Christmas Eve rush (Dec 24), free limited present (Dec 25), Dec 26 to 28 offers.
-- [ ] **H5 Phase 2 offers** from `DESIGN.md` "Later" table, starting with VIP Customers and the limited cosmetic pass.
-- [ ] **H6 Dec 18 test.** **Owner** runs the 5-player uncoached mobile test; agents fix the first reproducible failure.
-- [ ] **H7 Ship.** Merge to `main`; **Owner** publishes Dec 19.
+- [ ] **H1 Seasonal layer.** Snow banks, window lights, garland, sleigh, delivery music sting, as a separate layer the flag turns on until `EVENT_END`.
+- [ ] **H2 Sleigh Parcel.** Fixed holiday order after the Rack (Cranberry + Gold Star, 30), Dec 19 to `EVENT_END`; one delivery grants the Sleigh display and Holiday Bell, kept after the event. Done when the Sleigh Parcel check passes.
+- [ ] **H3 Countdown.** Visible countdown to `EVENT_END` on limited content.
+- [ ] **H4 Dec 18 test.** **Owner** runs the five-phone uncoached test (`PLAN.md`); agents fix the first reproducible failure.
+- [ ] **H5 Ship.** Merge to `main`; **Owner** publishes Dec 19 to the same game.
 
-## C. Card packs (optional; only after W10)
+## Later (January backlog; designs in `docs/CHATGPT-DESIGN.md`)
 
-- [ ] **C1** Follow `prompts/chat3-card-packs.md` on branch `card-packs`. Odds shown as percentages summing to 100% before purchase; `ArePaidRandomItemsRestricted` direct-buy fallback.
+Don't start these before H5 ships unless the owner says so.
+
+- [ ] Neighborhood street (six plots), Shopping Stamps, Last-Minute List, Market Stall
+- [ ] Live commissions; Neighborhood Rush
+- [ ] Toy Workshop and Department Store properties, deed menu, their fixtures and recipes
+- [ ] More Rush sets on a published rotation; leaderboards once there's repeat play
+- [ ] Cosmetic passes: Candy Cane Counter 79, Signature Display Papers 129, Gallery Shelf 149, Gingerbread Workshop 249; Confetti Refills 19
+- [ ] Extra Tips 50 (59) and Extra Tips 120 (119), only if Extra Tips 20 sees repeat use
+- [ ] Optional holiday extras if ahead of schedule: Santa rare customer, Christmas Eve rush, a free (non-buyable) Dec 25 present
+- [ ] Daily reward streak
+- [ ] Repeatable prestige ladder
+- [ ] Card packs as a second game on the same base (`prompts/chat3-card-packs.md`), odds and `ArePaidRandomItemsRestricted` rules apply
 
 ## P. Post-launch
 
 - [ ] **P1** Add frrazer/roblox-analytics-mcp (needs an Open Cloud key the owner creates; never committed). Weekly funnel read.
-- [ ] **P2** Day-7 keep/kill call (`PLAN.md`), then January reskin plan.
+- [ ] **P2** Day-7 keep/kill call (`PLAN.md`), then the January plan.
