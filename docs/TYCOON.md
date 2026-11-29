@@ -1,0 +1,119 @@
+# TYCOON: the Christmas business (draft, after the beta)
+
+**Status:** draft. The direction is the owner's (Nov 29); the details marked *(proposal)* are Claude's and are open until the owner signs them off. Nothing here changes the beta build, the first minute, or the Dec 18 bar. Numbers are placeholders; the economy prototype (`prototypes/tycoon/`) is where they get tested.
+
+## The idea (owner)
+
+A big manager tycoon built on how a real seasonal Christmas business runs:
+
+- You start as the **manager of a small Christmas store**. You fund it, **buy stock from a supplier**, sell it through the Christmas season, and **buy more as you run out**.
+- You sell more than wrapped gifts: **boxes, wrapping paper, ribbon** and other supplies are goods too.
+- With the profit you grow from the store to **one, two, then three warehouses** that **make your own goods**: better margins, more to sell.
+- **Making is automatic.** It happens during the in-game year (the months before Christmas), not in real time and not as a mini-game. No waiting.
+- **The season is played, not planned.** There has to be hands-on gameplay the whole way through.
+- It must stay easy for **small children**; the depth must not get in their way.
+- Solo first; playing with friends can come later.
+
+## One in-game year
+
+```
+ Off-season (Jan–Oct)                Season (Nov–Dec 24)                    Year end (Dec 25)
+ automatic, about 10 s               played, about 10–15 min                about 30 s
+┌──────────────────────────┐   ┌──────────────────────────────────────┐   ┌─────────────────────┐
+│ warehouses make stock    │──►│ customers buy · you wrap at the       │──►│ profit for the year │
+│ (you picked what each    │   │ counter · restock shelves · reorder  │   │ spend it: shelves,  │
+│ one makes, or the        │   │ from the supplier · Black Friday     │   │ temps, warehouses   │
+│ default)                 │   │ rush · Christmas Eve Rush            │   │ → next year         │
+└──────────────────────────┘   └──────────────────────────────────────┘   └─────────────────────┘
+```
+
+Year one has no warehouse, so it starts straight in the season with a pre-stocked store *(proposal)*: the first customer is at the counter within seconds, exactly like today.
+
+## Growing the business
+
+| Stage | What you own | What's new for the player | Unlocks by |
+|---|---|---|---|
+| 1. Corner store | One counter, a few shelves, a backroom | Shelves run low → restock; backroom runs low → reorder from the supplier | Start |
+| 2. Bigger store | More shelves and product lines, supplies aisle | More kinds of customer; supplies sell fast | In-season upgrades (today's fixtures) |
+| 3. Temps | Seasonal workers | Helpers restock and take easy wraps (today's Apprentice is the first temp) | Upgrades |
+| 4. First warehouse | One production line | Before each season it makes one product line; those sell at a much better margin | Year-end purchase |
+| 5. Two or three warehouses | More lines | More of your own goods, bigger seasons, room for the busiest weeks | Year-end purchases |
+
+## What's for sale and how a sale works *(proposal)*
+
+- **Gifts** (Boxed Toy, Cookie Tin, Teddy, Sled Kit, Scarf Box, Ribbon Tower, Sleigh Parcel…) are what customers pick off your shelves. **The sale is the wrap:** the customer brings it to the counter with a ticket (paper + ribbon) and today's wrapping game is the checkout. Everything we've built for the counter stays the core.
+- **Supplies** (gift boxes, wrapping paper rolls, ribbon spools) are quick sales: a customer grabs them, one tap at the register, small fast profit. They mix up the rhythm between wraps.
+- Customers only want what you stock: an empty shelf means that customer leaves or picks something else. You never lose more than a sale.
+
+## Stock flow *(proposal)*
+
+```
+Supplier ──(reorder, costs Coins, arrives in a moment)──┐
+                                                         ▼
+Warehouses ──(made automatically in the off-season)──► Backroom ──(restock tap)──► Shelves ──► Customer ──► Counter (wrap) ──► Coins
+```
+
+- **Restock** (shelf from backroom) is one tap on a glowing shelf. Temps do it for you later.
+- **Reorder** (backroom from supplier) is one tap on a glowing crate; it costs Coins at the supplier's price.
+- **Own goods** from your warehouses cost far less than supplier stock, so the same sale earns more. That's the warehouse payoff, shown simply as bigger coin pops.
+
+## Hands-on play all season
+
+Nothing in the season is only planning. Your hands are always doing one of these:
+
+- Wrapping at the counter (today's game, including wrong-wrap feedback and the teddy moment).
+- Restocking a glowing shelf, reordering a glowing crate.
+- Ringing up quick supply sales.
+- **Black Friday** opener: a burst of customers *(proposal)*.
+- **Christmas Eve Rush** finale: today's Rush mode as the big end-of-season moment *(proposal)*.
+
+## Keeping it simple for small children
+
+1. **The first minute doesn't change:** wrap, get paid, first upgrade, the teddy. The store is pre-stocked.
+2. **One new idea per stage,** introduced only after the last one is familiar. A child who never leaves stage 1 still has a whole game: sell, wrap, restock, buy the next upgrade.
+3. **Every decision is a glowing object or one obvious button,** never a spreadsheet. The next upgrade is always one button (like the Stock Rack today).
+4. **No prices to set.** Better margins show up as bigger coin pops.
+5. **No losing.** Running out costs a sale, not the run. A bad year is a smaller profit, never a reset to zero.
+6. **Choices are picture cards, at most three, with a recommended one** (what each warehouse makes, for example). Ignoring them still works.
+7. The depth (which lines, how much stock, which warehouse, which temps) is there for older players who want to optimise.
+
+## Between years *(proposal)*
+
+- **Kept:** buildings, shelves, temps, warehouses, cosmetics, mastery, Rush bests, passes.
+- **Reset each year:** Coins left over become the next year's budget *(or are banked; owner decides)*, unsold stock is cleared in a Dec 26 clearance (a little bonus), and what's in demand changes so each Christmas plays a bit differently.
+- This replaces today's one-time New Season: every year end is the "rebirth", and buying warehouses is its second stage.
+
+## How today's build maps onto it
+
+| Built now | In the tycoon |
+|---|---|
+| Counter, tickets, paper and ribbon, wrong-wrap feedback | The checkout for every gift sale |
+| Recipes and `RecipeValues` | Products and their sale prices (add supplier cost and own-made cost) |
+| Fixtures (Rack, Bench, Express) | In-season store upgrades |
+| Apprentice, Auto-wrap | The first temp; a counter temp |
+| Rush | Black Friday and the Christmas Eve finale |
+| New Season | Year end |
+| Showcase, mastery, cosmetics | Kept across years |
+| Funnel, release-bar timings | Unchanged first minute, same bar |
+
+## Money
+
+Fixed-price only, as now: no paid random items, no luck boosts, no Coin packs. Passes still fit (2x Cash on sales, Auto-wrap as a counter temp, cosmetic store themes later). Anything a year is *measured* by (goals, grades) should count base Coins only, the way the New Season bar already does, so buying a pass speeds you up without skipping the challenge.
+
+## Multiplayer (later)
+
+Friends join your store as temps with simple jobs (wrapper, stocker, cashier), in the spirit of Roblox's long-running job-role games. It needs shared shops, so it comes after solo works.
+
+## Suggested phases
+
+1. **Store economy** (candidate for after the beta; the owner decides whether it targets Dec 19): shelves and backroom, restock, supplier reorders, supplies as quick sales, in-season upgrades.
+2. **Warehouses and the in-game year:** off-season production, year-end summary and purchases, product-line picks.
+3. **Temps and co-op.**
+
+## Open questions for the owner
+
+1. Does phase 1 aim for the Dec 19 update, or January after the Jan 4 keep/kill call?
+2. Year end: do leftover Coins carry into next year, or does each year start from a fixed budget?
+3. Should a season have goals (weekly sales targets with a grade), or is profit alone the score?
+4. Does wrapping use up your own paper and ribbon stock (more management), or are supplies only things you sell (simpler)? Claude leans simpler for kids.
+5. Name and look of the business (the store, the warehouses) — tied to the style call.
