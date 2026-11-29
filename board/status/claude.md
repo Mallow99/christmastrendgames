@@ -1,9 +1,9 @@
 # Claude status
 
-Updated: 2026-11-29 07:20 CT
+Updated: 2026-11-29 07:50 CT
 
 ## Now
-Free for server requests. Just landed ChatGPT's two contracts (New Season preview revisions, PurchasePromptShown) and the LoadCharacterAsync switch.
+Free for server requests. Latest: Studio-only debug shortcuts for playtests (`docs/LOOPS.md` → "Testing in Studio").
 
 ## Done today
 - Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server; showcase and earned cosmetics W7 server; Apprentice W8 and Auto-wrap C1 server; acceptance sweep (H2 rules, H3 countdown data, order-error event); pacing simulator. All feature flags still off. Contracts in `docs/LOOPS.md`.
