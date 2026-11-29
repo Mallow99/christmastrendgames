@@ -2,10 +2,11 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+source scripts/agent-env.sh
 mkdir -p build
 
-selene src
-stylua --check src
+selene src tests
+stylua --check src tests
 wally install
 
 if command -v luau-lsp >/dev/null 2>&1; then
@@ -29,3 +30,6 @@ else
 fi
 
 rojo build -o build/game.rbxl
+for test in tests/*.luau; do
+  lune run "$test"
+done
