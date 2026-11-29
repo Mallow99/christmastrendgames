@@ -65,17 +65,30 @@ local function start(_self: any)
 	local view = HudView.create(Offers, FeatureFlags.StorePurchases, Tuning.Counter.MinTouchPixels)
 	mounted = view
 
+	local watchedAttributes = {
+		DataReady = true,
+		Coins = true,
+		StoreUnlocked = true,
+		StoreAllowed = true,
+		RushActive = true,
+	}
+	for _, card in view.Cards do
+		if card.Charges then
+			watchedAttributes[card.Charges.AttributeName] = true
+		end
+	end
+
 	local function refresh()
 		local dataReady = player:GetAttribute("DataReady") == true
 		local coins = player:GetAttribute("Coins")
 		view.Balance.Text = if dataReady and type(coins) == "number" then formatCoins(coins) else "—"
 
-		local charges = player:GetAttribute("ExtraTipsCharges")
 		for _, card in view.Cards do
-			local chargeCount = card.Charges
-			if chargeCount then
-				chargeCount.Text = if dataReady and type(charges) == "number"
-					then `Charges left: {charges}`
+			local display = card.Charges
+			if display then
+				local count = player:GetAttribute(display.AttributeName)
+				display.Label.Text = if dataReady and type(count) == "number"
+					then string.format("Charges left: %.0f", count)
 					else "Charges left: —"
 			end
 		end
@@ -84,9 +97,7 @@ local function start(_self: any)
 		applyStoreState(view, available, available and view.StorePanel.Visible)
 	end
 
-	for _, attribute in
-		{ "DataReady", "Coins", "ExtraTipsCharges", "StoreUnlocked", "StoreAllowed", "RushActive" }
-	do
+	for attribute in watchedAttributes do
 		table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(refresh))
 	end
 	table.insert(

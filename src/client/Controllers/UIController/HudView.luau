@@ -2,10 +2,15 @@
 
 type Offer = typeof(require(game:GetService("ReplicatedStorage").Config.Offers)[1])
 
+type ChargeDisplay = {
+	AttributeName: string,
+	Label: TextLabel,
+}
+
 export type OfferCard = {
 	Offer: Offer,
 	Price: TextLabel,
-	Charges: TextLabel?,
+	Charges: ChargeDisplay?,
 	PriceLoaded: boolean,
 }
 
@@ -174,12 +179,18 @@ local function buildOffer(offer: Offer, order: number, parent: Frame): OfferCard
 	price.Size = UDim2.new(1, 0, 0, 18)
 	price.LayoutOrder = 3
 
-	local charges: TextLabel? = nil
-	if offer.ChargeGrant and offer.ChargeGrant.Key == "ExtraTips" then
+	local charges: ChargeDisplay? = nil
+	local grant = offer.ChargeGrant
+	if grant then
 		local chargeCount = label(card, "ChargesLeft", "Charges left: —", 14, palette.Walnut, bodyFont)
 		chargeCount.Size = UDim2.new(1, 0, 0, 18)
+		chargeCount.AutomaticSize = Enum.AutomaticSize.Y
+		chargeCount.TextWrapped = true
 		chargeCount.LayoutOrder = 4
-		charges = chargeCount
+		charges = {
+			AttributeName = grant.Key .. "Charges",
+			Label = chargeCount,
+		}
 	end
 
 	return {
