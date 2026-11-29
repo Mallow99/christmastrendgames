@@ -74,6 +74,58 @@ broken.Profiles[broken.Player].Data.Loops.GiftShop = "corrupt" :: any
 broken.Send("Wrap", { OrderId = order.Id, Paper = "Cranberry", Ribbon = "GoldStar" })
 assert(broken.Events.OrderError == 1 and broken.Coins() == 0, "a failed save pays nothing and is reported")
 
+-- New Season confirmations name the preview revision they were shown
+local season = Harness.new({ Flags = { Apprentice = true, NewSeason = true } })
+season.Join()
+season.PlayFirstSession()
+season.Profiles[season.Player].Data.Coins = 2000
+for _, key in { "WrappingBench", "ExpressCounter", "Apprentice" } do
+	season.Send("BuyFixture", key)
+end
+season.Save().BaseSinceApprentice = Tuning.NewSeason.BaseCoinsRequired
+season.Send("PreviewNewSeason")
+local firstRevision = season.View().SeasonPreview.Revision
+season.Send("PreviewNewSeason")
+local secondRevision = season.View().SeasonPreview.Revision
+assert(secondRevision == firstRevision + 1, "each preview gets a new revision")
+season.Send("ConfirmNewSeason", { Revision = firstRevision })
+season.Send("CancelNewSeason", { Revision = firstRevision })
+assert(
+	season.Save().NewSeason == false and season.View().SeasonPreview ~= nil,
+	"an old revision does nothing"
+)
+season.Send("ConfirmNewSeason", { Revision = 1.5 })
+season.Send("ConfirmNewSeason")
+assert(season.Save().NewSeason == false, "malformed confirmations are dropped")
+season.Send("ConfirmNewSeason", { Revision = secondRevision })
+assert(season.Save().NewSeason == true, "the current revision confirms")
+
+-- PurchasePromptShown: analytics only, known offers, purchases on, store unlocked, outside Rush, throttled
+local prompts = Harness.new({ Flags = { StorePurchases = true, Rush = true } })
+prompts.Join()
+prompts.Send("PurchasePromptShown", "DoubleCash")
+assert(prompts.Events.PurchasePromptShown == nil, "not before the store unlocks")
+prompts.PlayFirstSession()
+local coinsBefore = prompts.Coins()
+prompts.Send("PurchasePromptShown", "DoubleCash")
+prompts.Send("PurchasePromptShown", "DoubleCash")
+assert(prompts.Events.PurchasePromptShown == 1, "logged once inside the throttle window")
+prompts.Send("PurchasePromptShown", "MysteryBox")
+prompts.Send("PurchasePromptShown", 4)
+assert(prompts.Events.PurchasePromptShown == 1, "unknown offers are ignored")
+prompts.Send("StartRush")
+prompts.Send("PurchasePromptShown", "ExtraTips")
+assert(prompts.Events.PurchasePromptShown == 1, "never during Rush")
+prompts.Send("EndRush")
+prompts.Send("PurchasePromptShown", "ExtraTips")
+assert(prompts.Events.PurchasePromptShown == 2, "logged for another offer after Rush")
+assert(prompts.Coins() == coinsBefore, "the signal never grants anything")
+local offPurchases = Harness.new()
+offPurchases.Join()
+offPurchases.PlayFirstSession()
+offPurchases.Send("PurchasePromptShown", "DoubleCash")
+assert(offPurchases.Events.PurchasePromptShown == nil, "ignored while purchases are flagged off")
+
 print(
-	"Acceptance: Sleigh window, display and bell kept, Express preview, exact balance, countdown, order errors passed"
+	"Acceptance: Sleigh, Express preview, exact balance, countdown, order errors, revisions, prompt signal passed"
 )

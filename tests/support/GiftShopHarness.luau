@@ -43,6 +43,7 @@ function Harness.new(options: Options?)
 		FeatureFlags = flags,
 		Cosmetics = require("../../src/shared/GiftShop/Cosmetics"),
 		CosmeticsConfig = require("../../src/shared/Config/Cosmetics"),
+		Offers = require("../../src/shared/Config/Offers"),
 	}
 
 	local h: { [string]: any } = {

@@ -79,7 +79,7 @@ local function holdCharacter(player: Player, entry: Mounted, character: Model)
 		humanoid.Died:Connect(function()
 			task.delay(Tuning.World.RespawnSeconds, function()
 				if mounted[player] == entry and player.Parent == Players then
-					player:LoadCharacter()
+					player:LoadCharacterAsync()
 				end
 			end)
 		end)
@@ -118,7 +118,7 @@ function World.Mount(player: Player): string
 	else
 		task.spawn(function()
 			if mounted[player] == entry and player.Parent == Players then
-				player:LoadCharacter()
+				player:LoadCharacterAsync()
 			end
 		end)
 	end

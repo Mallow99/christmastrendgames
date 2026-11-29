@@ -48,6 +48,7 @@ export type Deps = {
 		FeatureFlags: any,
 		Cosmetics: any,
 		CosmeticsConfig: any,
+		Offers: any,
 	},
 	Analytics: Analytics,
 	World: World,
@@ -73,6 +74,10 @@ type State = {
 	-- New Season: the server-held prestige preview (raw fields stay here) and what the player sees.
 	SeasonPreview: any?,
 	SeasonView: { [string]: any }?,
+	-- Bumped for every new preview; Confirm and Cancel must name the revision the player saw.
+	SeasonRevision: number,
+	-- Last PurchasePromptShown log time per offer (analytics throttle).
+	PromptLogged: { [string]: number },
 	-- Cosmetics unlocked by the latest transactions, for a toast.
 	UnlockSeq: number,
 	Unlocked: { string },
@@ -91,6 +96,7 @@ type PurchaseService = {
 local LOOP_ID = "GiftShop"
 local TIP_CHARGE = "ExtraTips"
 local AUTO_WRAP_PASS = "AutoWrap"
+local PROMPT_LOG_SECONDS = 10
 local TICK_SECONDS = 1
 
 local Loop = {}
@@ -109,6 +115,18 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local FeatureFlags = shared.FeatureFlags
 	local Cosmetics = shared.Cosmetics
 	local CosmeticsConfig = shared.CosmeticsConfig
+	local Offers = shared.Offers
+
+	local function validRevision(payload: unknown): (boolean, any)
+		if type(payload) ~= "table" then
+			return false, nil
+		end
+		local revision = (payload :: { [any]: any }).Revision
+		if type(revision) ~= "number" or revision < 1 or revision % 1 ~= 0 then
+			return false, nil
+		end
+		return true, { Revision = revision }
+	end
 
 	local purchases: PurchaseService? = nil
 
@@ -486,8 +504,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		table.sort(lost)
 		local charges = field(preview.Keep, "Charges") or {}
+		state.SeasonRevision += 1
 		state.SeasonPreview = preview
 		state.SeasonView = {
+			Revision = state.SeasonRevision,
 			Eligible = preview.Eligible,
 			Completed = preview.Completed,
 			Earned = if preview.Progress then preview.Progress.Earned else 0,
@@ -510,10 +530,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		session:Publish()
 	end
 
-	local function handleConfirmSeason(session: Session, state: State)
+	local function handleConfirmSeason(session: Session, state: State, revision: number)
 		local expected = state.SeasonPreview
-		if FeatureFlags.NewSeason ~= true or state.Rush or not expected or not expected.Eligible then
-			return
+		if
+			FeatureFlags.NewSeason ~= true
+			or state.Rush
+			or not expected
+			or not expected.Eligible
+			or revision ~= state.SeasonRevision
+		then
+			return -- a late tap on an older confirmation never acts on a newer preview
 		end
 		local ok, reason = session:Update(function(draft, rawSave)
 			Progress.Ensure(rawSave)
@@ -787,6 +813,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				RushResult = nil,
 				SeasonPreview = nil,
 				SeasonView = nil,
+				SeasonRevision = 0,
+				PromptLogged = {},
 				UnlockSeq = 0,
 				Unlocked = {},
 				LastActive = deps.Now(),
@@ -911,21 +939,47 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end,
 			},
 			ConfirmNewSeason = {
-				Validate = function(payload: unknown): (boolean, any)
-					return payload == nil, nil
-				end,
-				Handle = function(session: Session, state: State)
-					handleConfirmSeason(session, state)
+				Validate = validRevision,
+				Handle = function(session: Session, state: State, payload: { Revision: number })
+					handleConfirmSeason(session, state, payload.Revision)
 				end,
 			},
 			CancelNewSeason = {
-				Validate = function(payload: unknown): (boolean, any)
-					return payload == nil, nil
+				Validate = validRevision,
+				Handle = function(session: Session, state: State, payload: { Revision: number })
+					if state.SeasonPreview and payload.Revision == state.SeasonRevision then
+						state.SeasonPreview = nil
+						state.SeasonView = nil
+						session:Publish()
+					end
 				end,
-				Handle = function(session: Session, state: State)
-					state.SeasonPreview = nil
-					state.SeasonView = nil
-					session:Publish()
+			},
+			-- Analytics only (C3): the client showed a purchase prompt for a known offer.
+			PurchasePromptShown = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "string" then
+						return false, nil
+					end
+					for index, offer in Offers do
+						if offer.Key == payload then
+							return true, { Key = payload, Index = index }
+						end
+					end
+					return false, nil
+				end,
+				Handle = function(session: Session, state: State, payload: { Key: string, Index: number })
+					local save = readSave(session)
+					local storeOpen = save.Fixtures.StockRack == true or save.NewSeason
+					if FeatureFlags.StorePurchases ~= true or not storeOpen or state.Rush then
+						return
+					end
+					local now = deps.Now()
+					local last = state.PromptLogged[payload.Key]
+					if last and now - last < PROMPT_LOG_SECONDS then
+						return
+					end
+					state.PromptLogged[payload.Key] = now
+					deps.Analytics:Event(session.Player, "PurchasePromptShown", payload.Index)
 				end,
 			},
 			-- Marks the player as active (swatch taps) so the Apprentice doesn't take a ticket they're on.

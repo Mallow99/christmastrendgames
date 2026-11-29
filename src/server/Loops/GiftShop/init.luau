@@ -23,6 +23,7 @@ return Loop.Create({
 		FeatureFlags = require(ReplicatedStorage.Config.FeatureFlags),
 		Cosmetics = require(ReplicatedStorage.GiftShop.Cosmetics),
 		CosmeticsConfig = require(ReplicatedStorage.Config.Cosmetics),
+		Offers = require(ReplicatedStorage.Config.Offers),
 	},
 	Analytics = Analytics,
 	World = World,

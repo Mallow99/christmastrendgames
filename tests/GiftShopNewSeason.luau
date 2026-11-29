@@ -33,9 +33,9 @@ assert(season.ShowProgress and season.Earned == 0 and season.Required == require
 h.Send("PreviewNewSeason")
 assert(h.View().SeasonPreview.Eligible == false, "not eligible before the target")
 local coinsBefore = h.Coins()
-h.Send("ConfirmNewSeason")
+h.Send("ConfirmNewSeason", { Revision = h.View().SeasonPreview.Revision })
 assert(h.Coins() == coinsBefore and h.Save().NewSeason == false, "an ineligible confirm changes nothing")
-h.Send("CancelNewSeason")
+h.Send("CancelNewSeason", { Revision = h.View().SeasonPreview.Revision })
 assert(h.View().SeasonPreview == nil, "cancel closes the preview")
 
 -- 2x Cash doubles the payout but not the bar: the bar counts base Coins only
@@ -67,7 +67,7 @@ assert(preview.TipCharges == 4 and #preview.Rewards == 3, "kept charges and the 
 -- A preview that no longer matches is refused and refreshed
 h.WrapCurrent() -- earns Coins and uses a Tips charge after the preview
 local changedCoins = h.Coins()
-h.Send("ConfirmNewSeason")
+h.Send("ConfirmNewSeason", { Revision = h.View().SeasonPreview.Revision })
 assert(h.Save().NewSeason == false and h.Coins() == changedCoins, "a stale preview can't confirm")
 local fresh = h.View().SeasonPreview
 assert(
@@ -76,7 +76,7 @@ assert(
 )
 
 -- Confirm: reset Coins and fixtures; keep charges, mastery, Rush bests; grant the bonus and two rewards
-h.Send("ConfirmNewSeason")
+h.Send("ConfirmNewSeason", { Revision = h.View().SeasonPreview.Revision })
 local save = h.Save()
 assert(
 	h.Coins() == 0 and next(save.Fixtures) == nil and save.BaseSinceApprentice == 0,
@@ -116,7 +116,7 @@ assert(h.Coins() - before == expected, `New Season bonus: expected {expected}, g
 -- One New Season only, and it survives a rejoin
 h.Send("PreviewNewSeason")
 assert(h.View().SeasonPreview.Eligible == false and h.View().SeasonPreview.Completed == true, "already taken")
-h.Send("ConfirmNewSeason")
+h.Send("ConfirmNewSeason", { Revision = h.View().SeasonPreview.Revision })
 assert(h.Events.NewSeasonTaken == 1, "it can't be taken twice")
 local saved = h.Leave()
 h.Join(saved)
