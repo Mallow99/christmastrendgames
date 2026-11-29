@@ -1,6 +1,6 @@
 # christmastrendgames
 
-Fast, AI-built Roblox trend games. Current game: a Christmas gift-wrapping shop sim.
+Fast, AI-built Roblox trend games. Current game: **Gift Wrap Rush** (working title), a Christmas wrapping game inside a small shop tycoon. Spec: [docs/DESIGN.md](docs/DESIGN.md).
 
 **Agents:** start with [AGENTS.md](AGENTS.md). **One-chat kickoff:** [prompts/START-HERE.md](prompts/START-HERE.md).
 
