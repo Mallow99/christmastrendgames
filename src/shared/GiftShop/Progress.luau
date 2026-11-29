@@ -1,0 +1,104 @@
+--!strict
+-- The Gift Shop's saved progress (profile.Loops.GiftShop) and the fixture ladder rules. Pure: no Roblox
+-- services, so tests can run it in Lune.
+
+local FeatureFlags = require("../Config/FeatureFlags")
+local Fixtures = require("../Config/Fixtures")
+
+export type Save = {
+	Version: number,
+	-- Normal orders completed; the next order's ID is Orders + 1.
+	Orders: number,
+	-- Tutorial orders completed (0 to #Recipes.Tutorial).
+	Tutorial: number,
+	Fixtures: { [string]: boolean },
+	-- Recipes that have had their scripted first appearance.
+	Seen: { [string]: boolean },
+	RotationTier: string,
+	RotationIndex: number,
+	-- Correct manual normal deliveries per recipe (mastery, W7).
+	Mastery: { [string]: number },
+	-- Base Coins earned since the Apprentice was bought (New Season gate, W9).
+	BaseSinceApprentice: number,
+	NewSeason: boolean,
+	-- Onboarding funnel steps already logged, keyed by the step number as a string.
+	Funnel: { [string]: boolean },
+	-- Sessions started with this save, for the Rejoined funnel step.
+	Visits: number,
+}
+
+local VERSION = 1
+
+local Progress = {}
+
+local function count(value: any): number
+	return if type(value) == "number" and value >= 0 and value % 1 == 0 then value else 0
+end
+
+local function flags(value: any): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	if type(value) == "table" then
+		for key, entry in value do
+			if type(key) == "string" and entry == true then
+				out[key] = true
+			end
+		end
+	end
+	return out
+end
+
+local function counts(value: any): { [string]: number }
+	local out: { [string]: number } = {}
+	if type(value) == "table" then
+		for key, entry in value do
+			if type(key) == "string" then
+				out[key] = count(entry)
+			end
+		end
+	end
+	return out
+end
+
+-- Fills every field in place with a valid value and returns the same table typed as a Save.
+function Progress.Ensure(save: { [string]: any }): Save
+	save.Version = VERSION
+	save.Orders = count(save.Orders)
+	save.Tutorial = count(save.Tutorial)
+	save.Fixtures = flags(save.Fixtures)
+	save.Seen = flags(save.Seen)
+	save.RotationTier = if type(save.RotationTier) == "string" then save.RotationTier else "Start"
+	save.RotationIndex = count(save.RotationIndex)
+	save.Mastery = counts(save.Mastery)
+	save.BaseSinceApprentice = count(save.BaseSinceApprentice)
+	save.NewSeason = save.NewSeason == true
+	save.Funnel = flags(save.Funnel)
+	save.Visits = count(save.Visits)
+	return save :: any
+end
+
+-- A normalized copy for read-only decisions; nil or damaged saves read as a fresh shop.
+function Progress.Read(raw: any): Save
+	local copy: { [string]: any } = if type(raw) == "table" then table.clone(raw) else {}
+	return Progress.Ensure(copy)
+end
+
+function Progress.IsFixtureOffered(key: string): boolean
+	local fixture = Fixtures.ByKey[key]
+	if not fixture then
+		return false
+	end
+	local flag = fixture.Flag
+	return flag == nil or (FeatureFlags :: any)[flag] == true
+end
+
+-- The next fixture on the ladder, or nil when everything offered is owned.
+function Progress.NextFixture(save: Save): Fixtures.Fixture?
+	for _, fixture in Fixtures.Ladder do
+		if not save.Fixtures[fixture.Key] then
+			return if Progress.IsFixtureOffered(fixture.Key) then fixture else nil
+		end
+	end
+	return nil
+end
+
+return table.freeze(Progress)
