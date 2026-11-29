@@ -90,7 +90,7 @@ Nothing in the season is only planning. Your hands are always doing one of these
 
 - **Tax Day (owner):** the year ends with a quota. Meet it or go bankrupt; anything above it carries into next year.
 - **Off-season (owner):** carried-over Bucks buy the big upgrades you can't buy mid-season (machines, warehouses), and you plan what each warehouse produces.
-- **Bankruptcy *(proposal)*:** small kids are the most likely to quit after a wipe, so soften it. First years' quotas are generous, Tax Day is announced ahead ("Tax day in 2 weeks: 1,200 Bucks"), and bankruptcy restarts the business but keeps permanent unlocks (cosmetics, mastery, Rush bests). That makes going broke the "rebirth" instead of a total loss.
+- **Bankruptcy (owner approved the softening):** early quotas are generous (200 Bucks in year one), Tax Day is announced three weeks ahead, and upgrades can't spend the quota during the warning. Bankruptcy restarts the business but keeps permanent unlocks (cosmetics, mastery, Rush bests), so going broke is the "rebirth" rather than a total loss.
 - **Kept *(proposal)*:** buildings, shelves, temps, warehouses, cosmetics, mastery, Rush bests, passes. Unsold stock clears in a Dec 26 clearance, and what's in demand changes so each Christmas plays a bit differently.
 
 ## How today's build maps onto it
@@ -138,6 +138,10 @@ What it taught us:
 
 Built behind `FeatureFlags.StoreEconomy` (off): the star rating (reviews, tips, a register that gets busier with more stars), shelves and backroom, the pre-stocked opening, upgrades that arrive stocked, demand-weighted customers who walk away from empty shelves, restocking, supplier crates, supplies as register sales, and wraps using a box, paper and ribbon. The contract is in `docs/LOOPS.md` → "Store economy". Pacing with it on (`docs/PACING.md`): the first minutes are unchanged, and a typical player reaches New Season at 15:43 with the rating's tips (10:40 without the economy). Still to come: the client screens (ChatGPT), tuning, and phase 2 (the in-game year, off-season buys, Tax Day).
 
+## Phase 2 status (server)
+
+Built behind `FeatureFlags.TycoonYear` (off; needs the economy): the Nov 1 to Dec 24 season over 15 minutes of play, Tax Day (quota paid or bankruptcy with the soft reset), the off-season with big buys in order and production picks, and automatic production when the season opens. The contract is in `docs/LOOPS.md` → "In-game year". Simulated players of every speed pay Tax Day in years one to three after the softening (`docs/PACING.md`). Not built yet: Black Friday and Christmas Eve Rush as season events, temps beyond the Apprentice, and the client screens.
+
 ## Suggested phases
 
 1. **Store economy** (candidate for after the beta; the owner decides whether it targets Dec 19): shelves and backroom, restock, supplier reorders, supplies as quick sales, in-season upgrades.
@@ -154,5 +158,4 @@ Built behind `FeatureFlags.StoreEconomy` (off): the star rating (reviews, tips, 
 
 ## Open questions for the owner
 
-1. Bankruptcy: is the softened version above right?
-2. Name and look of the business (the store, the warehouses): tied to the style call.
+1. Name and look of the business (the store, the warehouses): tied to the style call.

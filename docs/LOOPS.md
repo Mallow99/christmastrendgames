@@ -207,6 +207,30 @@ Behind a flag that's off; the owner decides at the Dec 14 checkpoint whether it 
 
 Analytics: `Reordered` (value = crate cost) and `SupplySale` (value = price). Tests: `tests/GiftShopEconomy.luau`, `tests/GiftShopRating.luau`, the economy seeds in `tests/GiftShopFuzz.luau`, `tests/Stock.luau`, `tests/Rating.luau`. Numbers live in `src/shared/Config/Store.luau` (`Rating` for the star rating).
 
+### In-game year (tycoon phase 2, `FeatureFlags.TycoonYear`, off; needs `StoreEconomy`)
+
+Off by default; with it off nothing below exists. With it on, the one-time New Season steps aside (`NewSeason.Enabled` is false) and the business runs in years:
+
+**Rules**
+- **Season:** the calendar runs Nov 1 to Dec 24 over 15 minutes of play. It starts after the teddy, so the first minute is unchanged, and it only runs while the player is in the game. A new in-game day republishes the snapshot.
+- **Tax Day (Dec 24):** with Bucks at or above the year's quota (200 in year one, ×1.5 a year), the quota is paid and the rest kept. Otherwise the business is bankrupt: Bucks, fixtures, stock, warehouses, machines and the rating restart, but cosmetics, mastery, the showcase, Rush bests, passes and charges stay. A Rush in progress finishes first.
+- **Warning:** from three in-game weeks out (`TaxWarning`), an in-season upgrade can't take the player below the quota. Restocks and reorders are never blocked.
+- **Off-season:** the counter closes (`WaitingFor = "OffSeason"`; no orders, register customers, Rush or helpers). The player buys the next big upgrade, picks what each warehouse makes, then opens the season.
+- **Opening the season:** each warehouse makes 40 of its gift at 20% of the sale price (as much as the Bucks allow), and the supply machine makes 60 of each wrap supply. The calendar restarts at Nov 1 of the next year.
+- **Big upgrades,** in order: first warehouse 1,500, bulk supplier deal 900 (crates 25% off), wrapping supply machine 2,000, second warehouse 4,000, third warehouse 9,000.
+
+**Snapshot field `Year`** (nil when off): `{ Number, Phase ("Season" or "OffSeason"), Running, Month, Day, DaysLeft, Quota, TaxWarning, Summary = { Year, Quota, Paid, Before, After }, NextUpgrade = { Key, Name, Cost, Kind }, Owned, Warehouses = { { Key, Line } }, Bankruptcies }`.
+
+**Requests**
+
+| Action | Payload | Effect |
+|---|---|---|
+| `BuyUpgrade` | `"<UpgradeKey>"` | Off-season only, the next upgrade only, for its cost |
+| `SetProduction` | `{ Warehouse, Line }` | Off-season: what an owned warehouse makes (any gift line). Default: last season's best seller |
+| `OpenSeason` | none | Ends the off-season: production happens and the counter reopens |
+
+Analytics: `TaxPaid` and `Bankrupt` (value = quota), `SeasonOpened` (value = year), `Bought<UpgradeKey>`. Tests: `tests/Year.luau`, `tests/GiftShopYear.luau`, and the year seed in `tests/GiftShopFuzz.luau`. Numbers: `src/shared/Config/Store.luau` → `Year`.
+
 ## Testing in Studio
 
 Studio-only shortcuts so a playtest doesn't need ten minutes of wrapping. The server ignores them outside Studio (`RunService:IsStudio()`), and `tests/GiftShopDebug.luau` checks that. In Play mode, switch Studio's view to **Client**, then paste a line into the command bar:
@@ -221,4 +245,4 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "Clos
 game.Players.LocalPlayer:SetAttribute("ReplayTeddyReveal", true) -- replays the teddy wrap locally
 ```
 
-`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`, `HolidayDecor`, `StoreEconomy`), rebuild or re-sync, and set it back before publishing.
+`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`, `HolidayDecor`, `StoreEconomy`, `TycoonYear`), rebuild or re-sync, and set it back before publishing.

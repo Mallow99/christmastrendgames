@@ -27,6 +27,7 @@ type Profile = {
 	Passes: { [string]: boolean }?, -- owned from the start
 	Tips: number?, -- Extra Tips charges owned from the start
 	Economy: boolean?, -- plays with the tycoon store economy on (restocks, reorders, rings up)
+	Years: boolean?, -- and the in-game year (Tax Days, off-seasons); each Tax Day is logged in TaxDays
 }
 
 local profiles: { Profile } = {
@@ -93,9 +94,18 @@ local MILESTONES =
 	{ "FirstPayout", "StockRack", "Teddy", "WrappingBench", "ExpressCounter", "Apprentice", "NewSeason" }
 local LIMIT_SECONDS = 60 * 60
 
+local TaxDays: { { Profile: string, At: number, Year: number, Before: number, Quota: number, Paid: boolean } } =
+	{}
+
 local function simulate(profile: Profile): (Result, number)
 	local h = Harness.new({
-		Flags = { Rush = true, Apprentice = true, NewSeason = true, StoreEconomy = profile.Economy == true },
+		Flags = {
+			Rush = true,
+			Apprentice = true,
+			NewSeason = true,
+			StoreEconomy = profile.Economy == true,
+			TycoonYear = profile.Years == true,
+		},
 	})
 	h.Join()
 	for key, owned in profile.Passes or {} do
@@ -169,7 +179,7 @@ local function simulate(profile: Profile): (Result, number)
 	while h.Now - start < LIMIT_SECONDS do
 		local view = h.View()
 		local season = view.NewSeason
-		if season.ShowProgress and season.Earned >= season.Required then
+		if season.Enabled and season.ShowProgress and season.Earned >= season.Required then
 			wait(profile.React)
 			send("PreviewNewSeason")
 			wait(profile.React)
@@ -178,6 +188,26 @@ local function simulate(profile: Profile): (Result, number)
 			break
 		end
 		local order = view.Order
+		if not order and view.WaitingFor == "OffSeason" then
+			-- Tax Day happened: log it, buy the next big upgrade if it leaves next year's quota covered, reopen
+			local yearView = view.Year
+			table.insert(TaxDays, {
+				Profile = profile.Name,
+				At = h.Now - start,
+				Year = yearView.Summary.Year,
+				Before = yearView.Summary.Before,
+				Quota = yearView.Summary.Quota,
+				Paid = yearView.Summary.Paid,
+			})
+			local nextUpgrade = yearView.NextUpgrade
+			if nextUpgrade and h.Coins() - nextUpgrade.Cost >= yearView.Quota then
+				wait(profile.React)
+				send("BuyUpgrade", nextUpgrade.Key)
+			end
+			wait(profile.React)
+			send("OpenSeason")
+			continue
+		end
 		if not order then
 			buyIfAffordable()
 			tendStore()
@@ -360,6 +390,24 @@ if report then
 				result.WrappingBench
 			)} | `
 				.. `{clock(result.ExpressCounter)} | {clock(result.Apprentice)} | {clock(result.NewSeason)} | {orders} |`
+		)
+	end
+	print("")
+	print(
+		"| In-game year (tycoon phase 2), Tax Days in the first hour | Year | At | Bucks on hand | Quota | Result |"
+	)
+	print("|---|---:|---:|---:|---:|---|")
+	for index = 1, 3 do
+		local copy = table.clone(profiles[index])
+		copy.Name ..= " + year"
+		copy.Economy = true
+		copy.Years = true
+		simulate(copy)
+	end
+	for _, day in TaxDays do
+		print(
+			`| {day.Profile} | {day.Year} | {clock(day.At)} | {day.Before} | {day.Quota} | `
+				.. `{if day.Paid then "paid" else "bankrupt"} |`
 		)
 	end
 	print("")

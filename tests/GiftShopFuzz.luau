@@ -17,6 +17,7 @@ local Offers = require("../src/shared/Config/Offers")
 
 local SEEDS = { 11, 23, 37, 41, 59 }
 local ECONOMY_SEEDS = { 71, 83 } -- the same game with the store economy on (docs/TYCOON.md)
+local YEAR_SEEDS = { 97 } -- with the in-game year on too: Tax Days, off-seasons, bankruptcies
 local STEPS = 2500
 
 -- Stable text for any value (sorted keys), to compare saves
@@ -85,7 +86,7 @@ local garbage: { any } = {
 local rejoins = 0
 local events: { [string]: number } = {}
 
-local function run(seed: number, economy: boolean?)
+local function run(seed: number, economy: boolean?, inYears: boolean?)
 	local state = seed
 	local function random(): number
 		state = (state * 1103515245 + 12345) % 2147483648
@@ -103,6 +104,7 @@ local function run(seed: number, economy: boolean?)
 			ShowcasePicker = true,
 			StorePurchases = true,
 			StoreEconomy = economy == true,
+			TycoonYear = inYears == true,
 		},
 	})
 	h.Join()
@@ -273,6 +275,20 @@ local function run(seed: number, economy: boolean?)
 					fail("a rejoin changed the saved data")
 				end
 				lastPayoutSeq = 0 -- a new session starts its own payout sequence
+			elseif inYears and roll < 0.74 and h.View().Year.Phase == "OffSeason" then
+				-- The off-season: sometimes buy the next big upgrade or plan production, then open
+				local plan = h.View().Year
+				if plan.NextUpgrade and random() < 0.4 then
+					h.Profiles[h.Player].Data.Coins += plan.NextUpgrade.Cost
+					h.Send("BuyUpgrade", plan.NextUpgrade.Key)
+				end
+				if #plan.Warehouses > 0 and random() < 0.5 then
+					h.Send("SetProduction", { Warehouse = plan.Warehouses[1].Key, Line = pick(recipeKeys) })
+				end
+				h.Send(
+					if random() < 0.9 then "OpenSeason" else "BuyUpgrade",
+					if random() < 0.1 then pick(garbage) else nil
+				)
 			elseif economy and roll < 0.80 then
 				-- Store economy: restock, reorder and ring up, mostly sensibly, sometimes not
 				local store = h.View().Store
@@ -311,15 +327,18 @@ local function run(seed: number, economy: boolean?)
 end
 
 local totals = { Orders = 0, Coins = 0 }
-local runs: { { Seed: number, Economy: boolean } } = {}
+local runs: { { Seed: number, Economy: boolean, Years: boolean? } } = {}
 for _, seed in SEEDS do
 	table.insert(runs, { Seed = seed, Economy = false })
+end
+for _, seed in YEAR_SEEDS do
+	table.insert(runs, { Seed = seed, Economy = true, Years = true })
 end
 for _, seed in ECONOMY_SEEDS do
 	table.insert(runs, { Seed = seed, Economy = true })
 end
 for _, entry in runs do
-	local h = run(entry.Seed, entry.Economy)
+	local h = run(entry.Seed, entry.Economy, entry.Years)
 	totals.Orders += h.Save().Orders
 	totals.Coins += h.Coins()
 	for name, count in h.Events do
@@ -337,12 +356,17 @@ for _, name in
 		"RushStarted",
 		"Reordered",
 		"SupplySale",
+		"SeasonOpened",
 		"NewSeasonTaken",
 	}
 do
 	assert((events[name] or 0) > 0, `the fuzz never reached {name}`)
 end
 assert(rejoins >= 10, `the fuzz should rejoin often, got {rejoins}`)
+assert(
+	(events.TaxPaid or 0) + (events.Bankrupt or 0) >= 2,
+	"the year mode should reach Tax Day more than once"
+)
 print(
-	`Fuzz: {#runs} seeds ({#ECONOMY_SEEDS} with the store economy) x {STEPS} steps, {totals.Orders} orders, no throws, invariants and rejoins held`
+	`Fuzz: {#runs} seeds ({#ECONOMY_SEEDS} economy, {#YEAR_SEEDS} economy + year) x {STEPS} steps, {totals.Orders} orders, no throws, invariants and rejoins held`
 )

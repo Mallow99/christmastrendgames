@@ -7,6 +7,7 @@ local Fixtures = require("../Config/Fixtures")
 local Rush = require("./Rush")
 local Stock = require("./Stock")
 local Rating = require("./Rating")
+local Year = require("./Year")
 
 export type Save = {
 	Version: number,
@@ -40,6 +41,8 @@ export type Save = {
 	Stock: Stock.Stock,
 	-- Store economy: the most recent customer reviews (1 to 5 stars), newest last.
 	Reviews: Rating.Reviews,
+	-- Tycoon phase 2 (FeatureFlags.TycoonYear): the in-game year.
+	Year: Year.State,
 }
 
 local VERSION = 1
@@ -113,6 +116,7 @@ function Progress.Ensure(save: { [string]: any }): Save
 	save.Showcase = showcase
 	save.Stock = Stock.Ensure(save.Stock)
 	save.Reviews = Rating.Ensure(save.Reviews)
+	save.Year = Year.Ensure(save.Year)
 	return save :: any
 end
 

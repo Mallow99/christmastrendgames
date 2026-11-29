@@ -78,8 +78,10 @@ return table.freeze({
 	Year = table.freeze({
 		SeasonSeconds = 15 * 60,
 		SeasonDays = 54, -- Nov 1 to Dec 24
-		TaxWarningDays = 14, -- "Tax Day in 2 weeks" from Dec 10
-		QuotaBase = 300, -- year one's quota in Bucks: generous on purpose
+		-- "Tax Day in 3 weeks" from Dec 3. While it shows, in-season upgrades can't take the player below the quota
+		-- (restocks and reorders still can), so a kid can't spend their way into bankruptcy at the last minute.
+		TaxWarningDays = 21,
+		QuotaBase = 200, -- year one's quota in Bucks: generous on purpose (prototypes and docs/PACING.md)
 		QuotaGrowth = 1.5, -- each year's quota is this times the last, rounded to 10
 		-- Big buys, only in the off-season, in this order. Warehouses each make WarehouseUnits of a chosen
 		-- gift at OwnCostShare of its sale price; the supply machine makes SupplyMachineUnits of each wrap supply;

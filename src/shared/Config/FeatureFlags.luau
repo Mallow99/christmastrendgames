@@ -11,4 +11,6 @@ return table.freeze({
 	HolidayDecor = false,
 	-- Tycoon phase 1 (docs/TYCOON.md): shelves, restocking, supplier crates, supply sales, wraps use supplies.
 	StoreEconomy = false,
+	-- Tycoon phase 2 (docs/TYCOON.md): the in-game year, Tax Day and the off-season. Needs StoreEconomy.
+	TycoonYear = false,
 })

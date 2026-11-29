@@ -28,6 +28,7 @@ return Loop.Create({
 		Stock = require(ReplicatedStorage.GiftShop.Stock),
 		Store = require(ReplicatedStorage.Config.Store),
 		Rating = require(ReplicatedStorage.GiftShop.Rating),
+		Year = require(ReplicatedStorage.GiftShop.Year),
 	},
 	Analytics = Analytics,
 	World = World,

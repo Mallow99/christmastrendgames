@@ -54,6 +54,7 @@ export type Deps = {
 		Stock: any,
 		Store: any,
 		Rating: any,
+		Year: any,
 	},
 	Analytics: Analytics,
 	World: World,
@@ -156,8 +157,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Stock = shared.Stock
 	local Store = shared.Store
 	local Rating = shared.Rating
+	local Year = shared.Year
 	-- Tycoon phase 1 (docs/TYCOON.md): customers buy what's on the shelves and wrapping uses supplies.
 	local economy = FeatureFlags.StoreEconomy == true
+	-- Tycoon phase 2: the in-game year (season calendar, Tax Day, off-season). Needs the store economy.
+	local tycoonYear = economy and FeatureFlags.TycoonYear == true
+	-- The one-time New Season steps aside when the yearly cycle is on.
+	local newSeasonOn = FeatureFlags.NewSeason == true and not tycoonYear
 
 	local function validRevision(payload: unknown): (boolean, any)
 		if type(payload) ~= "table" then
@@ -182,9 +188,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local earned = save.BaseSinceApprentice or 0
 			local progress: Prestige.Progress = { Earned = math.min(earned, required), Required = required }
 			return {
-				Eligible = FeatureFlags.NewSeason == true
-					and save.Fixtures.Apprentice == true
-					and earned >= required,
+				Eligible = newSeasonOn and save.Fixtures.Apprentice == true and earned >= required,
 				Progress = progress,
 			}
 		end,
@@ -314,6 +318,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local function refreshOrder(session: Session, state: State)
 		local save = readSave(session)
+		if tycoonYear and save.Year.Phase == "OffSeason" then
+			state.Order = nil
+			state.WaitingFor = "OffSeason" -- the counter is closed until the player opens the season
+			return
+		end
 		local order, waitingFor = Orders.Next(save, context(state))
 		state.Order = order
 		state.WaitingFor = waitingFor
@@ -399,7 +408,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			RushBest = save.Rush.Best[Tuning.Rush.SetId],
 			RushResult = state.RushResult,
 			NewSeason = {
-				Enabled = FeatureFlags.NewSeason == true,
+				Enabled = newSeasonOn,
 				Done = save.NewSeason,
 				-- The bar counts base Coins only after the Apprentice, so show it from then on.
 				ShowProgress = save.Fixtures.Apprentice == true and not save.NewSeason,
@@ -427,6 +436,48 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Unlocked = if state.UnlockSeq > 0 then { Seq = state.UnlockSeq, Keys = state.Unlocked } else nil,
 			AutoWrap = { Owned = ownsPass(session.Player, AUTO_WRAP_PASS), On = state.AutoWrap },
 			AtCounter = state.AtCounter,
+			-- Tycoon phase 2 (FeatureFlags.TycoonYear); nil while it's off.
+			Year = if tycoonYear
+				then (function()
+					local year = save.Year
+					local month, day = Year.Date(year.Elapsed)
+					local nextUpgrade = Year.NextUpgrade(year)
+					local warehouses = {}
+					for _, key in Year.Warehouses(year) do
+						table.insert(
+							warehouses,
+							{ Key = key, Line = Year.PlannedLine(year, save.Stock, key) }
+						)
+					end
+					local owned = {}
+					for key in year.Owned do
+						table.insert(owned, key)
+					end
+					table.sort(owned)
+					return {
+						Number = year.Number,
+						Phase = year.Phase,
+						Running = year.Phase == "Season" and ratingActive(save),
+						Month = month,
+						Day = day,
+						DaysLeft = Year.DaysLeft(year.Elapsed),
+						Quota = Year.Quota(year.Number),
+						TaxWarning = year.Phase == "Season" and Year.TaxWarning(year.Elapsed),
+						Summary = year.Summary,
+						NextUpgrade = if nextUpgrade
+							then {
+								Key = nextUpgrade.Key,
+								Name = nextUpgrade.Name,
+								Cost = nextUpgrade.Cost,
+								Kind = nextUpgrade.Kind,
+							}
+							else nil,
+						Owned = owned,
+						Warehouses = warehouses,
+						Bankruptcies = year.Bankruptcies,
+					}
+				end)()
+				else nil,
 			-- Store economy (FeatureFlags.StoreEconomy); nil while it's off.
 			Store = if economy
 				then (function()
@@ -546,6 +597,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end
 			end
 			draft.Coins += result.Total + ratingTip
+			if tycoonYear then
+				Year.NoteSale(save.Year, order.Recipe, base)
+			end
 
 			Orders.Complete(save, order, economy)
 			local mastery = save.Mastery[order.Recipe] or 0
@@ -631,6 +685,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			if draft.Coins < cost then
 				return false, "InsufficientCoins"
+			end
+			-- In the last weeks before Tax Day, an upgrade can't spend the Bucks the quota needs.
+			if tycoonYear and current.Year.Phase == "Season" and Year.TaxWarning(current.Year.Elapsed) then
+				if draft.Coins - cost < Year.Quota(current.Year.Number) then
+					return false, "SaveForTaxDay"
+				end
 			end
 			draft.Coins -= cost
 			current.Fixtures[fixtureKey] = true
@@ -726,7 +786,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	local function handlePreviewSeason(session: Session, state: State)
-		if FeatureFlags.NewSeason ~= true or state.Rush then
+		if not newSeasonOn or state.Rush then
 			return
 		end
 		previewSeason(session, state)
@@ -736,7 +796,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function handleConfirmSeason(session: Session, state: State, revision: number)
 		local expected = state.SeasonPreview
 		if
-			FeatureFlags.NewSeason ~= true
+			not newSeasonOn
 			or state.Rush
 			or not expected
 			or not expected.Eligible
@@ -875,7 +935,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		local save = readSave(session)
-		if not ratingActive(save) then
+		if not ratingActive(save) or (tycoonYear and save.Year.Phase ~= "Season") then
 			return
 		end
 		state.NextSupplyAt = now + Rating.SupplyInterval(save.Reviews)
@@ -887,6 +947,136 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			state.SupplyCustomer = { Seq = state.SupplySeq, Line = want, Since = now }
 			session:Publish()
 		end
+	end
+
+	-- Tax Day: pay the quota and keep the rest, or go bankrupt. Bankruptcy restarts the business (Bucks, fixtures,
+	-- stock, warehouses, machines, rating) but keeps cosmetics, mastery, the showcase, Rush bests, passes and
+	-- charges. Either way the off-season begins and the counter closes.
+	local function taxDay(session: Session, state: State)
+		local outcome: { Paid: boolean, Quota: number }? = nil
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			if save.Year.Phase ~= "Season" then
+				return false, "NotInSeason"
+			end
+			local quota = Year.Quota(save.Year.Number)
+			local paid, after = Year.Settle(save.Year, draft.Coins)
+			draft.Coins = after
+			if not paid then
+				Year.Restart(save.Year)
+				save.Fixtures = {}
+				save.Stock = Stock.Opening()
+				save.Reviews = Rating.Opening()
+				save.RotationTier = "Start"
+				save.RotationIndex = 0
+				save.BaseSinceApprentice = 0
+			end
+			outcome = { Paid = paid, Quota = quota }
+			return true, nil
+		end)
+		local result = outcome
+		if not ok or not result then
+			return
+		end
+		state.SupplyCustomer = nil
+		if result.Paid then
+			deps.Analytics:Event(session.Player, "TaxPaid", result.Quota)
+		else
+			deps.World.ClearFixtures(session.Player)
+			deps.Analytics:Event(session.Player, "Bankrupt", result.Quota)
+		end
+		refreshOrder(session, state)
+		publishStatus(session, state)
+		session:Publish()
+	end
+
+	-- The season's calendar runs while the player is in the game, from the teddy on. A new day republishes the
+	-- snapshot; reaching Dec 24 brings Tax Day (after any Rush in progress ends).
+	local function runCalendar(session: Session, state: State)
+		local save = readSave(session)
+		if save.Year.Phase ~= "Season" or not ratingActive(save) then
+			return
+		end
+		local daysBefore = Year.DaysLeft(save.Year.Elapsed)
+		local reached = false
+		session:Update(function(_draft, rawSave)
+			reached = Year.Advance(Progress.Ensure(rawSave).Year, TICK_SECONDS)
+			return true, nil
+		end)
+		if reached then
+			if state.Rush == nil then
+				taxDay(session, state)
+			end
+			return
+		end
+		if Year.DaysLeft(readSave(session).Year.Elapsed) ~= daysBefore then
+			session:Publish()
+		end
+	end
+
+	-- Off-season requests: buy the next big upgrade, choose what a warehouse makes, open the season.
+	local function handleBuyUpgrade(session: Session, _state: State, key: string)
+		if not tycoonYear then
+			return
+		end
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			local upgrade = Year.NextUpgrade(save.Year)
+			if save.Year.Phase ~= "OffSeason" or not upgrade or upgrade.Key ~= key then
+				return false, "NotOffered"
+			end
+			if draft.Coins < upgrade.Cost then
+				return false, "InsufficientCoins"
+			end
+			draft.Coins -= upgrade.Cost
+			Year.Buy(save.Year, key)
+			return true, nil
+		end)
+		if ok then
+			deps.Analytics:Event(session.Player, `Bought{key}`)
+			session:Publish()
+		end
+	end
+
+	local function handleSetProduction(
+		session: Session,
+		_state: State,
+		payload: { Warehouse: string, Line: string }
+	)
+		if not tycoonYear then
+			return
+		end
+		local ok = session:Update(function(_draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			return Year.SetProduction(save.Year, payload.Warehouse, payload.Line), nil
+		end)
+		if ok then
+			session:Publish()
+		end
+	end
+
+	local function handleOpenSeason(session: Session, state: State)
+		if not tycoonYear then
+			return
+		end
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			if save.Year.Phase ~= "OffSeason" then
+				return false, "NotOffSeason"
+			end
+			local spent = Year.OpenSeason(save.Year, save.Stock, draft.Coins)
+			draft.Coins -= spent
+			return true, nil
+		end)
+		if not ok then
+			return
+		end
+		local save = readSave(session)
+		state.NextSupplyAt = deps.Now() + Rating.SupplyInterval(save.Reviews)
+		deps.Analytics:Event(session.Player, "SeasonOpened", save.Year.Number)
+		refreshOrder(session, state)
+		publishStatus(session, state)
+		session:Publish()
 	end
 
 	local function tick(session: Session, state: State)
@@ -906,6 +1096,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		syncDecor(session, state)
 		spawnSupplyCustomer(session, state, now)
+		if tycoonYear then
+			runCalendar(session, state)
+		end
 		local order = state.Order
 		local basic = order ~= nil
 			and Orders.IsBasic(order)
@@ -979,6 +1172,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		local cost = Stock.CrateCost(line)
+		if tycoonYear then
+			cost = Year.CrateCost(readSave(session).Year, cost)
+		end
 		local ok = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
 			if not save.Stock[line] then
@@ -1044,7 +1240,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		local save = readSave(session)
-		if not Rush.IsUnlocked(save) then
+		if not Rush.IsUnlocked(save) or (tycoonYear and save.Year.Phase ~= "Season") then
 			return
 		end
 		local run = Rush.Start(deps.Now())
@@ -1422,6 +1618,40 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return type(payload) == "string" and Stock.IsLine(payload), payload
 				end,
 				Handle = handleReorder,
+			},
+			BuyUpgrade = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "string" then
+						return false, nil
+					end
+					for _, upgrade in Store.Year.Upgrades do
+						if upgrade.Key == payload then
+							return true, payload
+						end
+					end
+					return false, nil
+				end,
+				Handle = handleBuyUpgrade,
+			},
+			SetProduction = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "table" then
+						return false, nil
+					end
+					local raw = payload :: { [any]: any }
+					local warehouse, line = raw.Warehouse, raw.Line
+					local valid = type(warehouse) == "string"
+						and type(line) == "string"
+						and Stock.IsLine(line)
+					return valid, if valid then { Warehouse = warehouse, Line = line } else nil
+				end,
+				Handle = handleSetProduction,
+			},
+			OpenSeason = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = handleOpenSeason,
 			},
 			RingUp = {
 				Validate = function(payload: unknown): (boolean, any)

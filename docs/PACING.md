@@ -90,3 +90,16 @@ To land a typical player near 15 minutes, raise `Tuning.NewSeason.BaseCoinsRequi
 - **New Season moves from 10:40 to 15:43** for a typical player, on the design's 15-minute target. With the economy, the 2,000-Coin bar may already be right and needs no raise.
 - The slow player's 30 minutes is the number to watch. Lowering supplier costs in `src/shared/Config/Store.luau` is the lever.
 
+## With the in-game year on (tycoon phase 2)
+
+The report also plays each profile with `TycoonYear` on for an hour. At each Tax Day the simulated player buys the next big upgrade if that still leaves next year's quota covered, then opens the season.
+
+| Player | Year | Tax Day at | Bucks on hand | Quota | Result |
+|---|---:|---:|---:|---:|---|
+| Fast | 1 / 2 / 3 | 18:28 / 36:42 / 55:02 | 2,631 / 4,536 / 7,809 | 200 / 300 / 450 | paid |
+| Typical | 1 / 2 / 3 | 18:54 / 37:29 / 55:56 | 1,560 / 3,371 / 3,696 | 200 / 300 / 450 | paid |
+| Slow | 1 / 2 / 3 | 16:20 / 32:17 / 48:19 | 612 / 452 / 1,141 | 200 / 300 / 450 | paid |
+
+- **First tuning went bankrupt every year for the slow player.** With a 300 quota and a two-week warning, they bought every glowing upgrade (the 600-Buck Apprentice minutes before Tax Day) and reached it with 150–260 Bucks. They went bankrupt and repeated year one forever: the young-player trap.
+- **Fix (the owner's softening):** year one's quota went to 200, the warning to three weeks, and an upgrade can't take the player below the quota while the warning shows. Restocks and reorders stay open. Now everyone pays years one to three, and the quota only starts to bite later.
+
