@@ -51,6 +51,12 @@ return table.freeze({
 		MaxPending = 4, -- orders on the way at once
 		DockSlots = 4, -- crates waiting at the loading door; the truck waits for room
 		SupplyUnits = 24, -- wraps' worth in one box of paper or ribbon (or 24 gift boxes)
+		-- Names on the computer screen for lines that aren't gifts (gifts use Config/Recipes).
+		Names = table.freeze({
+			PaperRoll = "Wrapping paper",
+			RibbonSpool = "Ribbon",
+			GiftBoxes = "Gift boxes",
+		} :: { [string]: string }),
 	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({

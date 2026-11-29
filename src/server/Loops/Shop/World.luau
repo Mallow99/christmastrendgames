@@ -69,6 +69,7 @@ type Mounted = {
 	Tools: { [number]: Tool },
 	ShelfPrompts: { ProximityPrompt },
 	CratePrompts: { ProximityPrompt },
+	DockPrompts: { ProximityPrompt },
 	ReturnPrompt: ProximityPrompt?,
 	NoticeCount: number,
 	Customers: { [number]: Walker },
@@ -81,6 +82,7 @@ local CONFIG = Shop.World
 local SHOPS_FOLDER = "Shops"
 local SHELF_ITEMS = "Items"
 local BACKROOM_CRATES = "BackroomCrates"
+local DOCK_CRATES = "DockCrates"
 local CARRIED_NAME = "CarriedCrate"
 local ROLL_ATTRIBUTE = "ShopRollId"
 local LABEL_SIZE = UDim2.fromOffset(160, 36) -- crate labels (pixels)
@@ -397,6 +399,7 @@ local function refreshPrompts(entry: Mounted)
 	local carrying = entry.Carry ~= nil
 	setEnabled(entry.ShelfPrompts, carrying)
 	setEnabled(entry.CratePrompts, not carrying)
+	setEnabled(entry.DockPrompts, not carrying)
 	if entry.ReturnPrompt then
 		entry.ReturnPrompt.Enabled = carrying
 	end
@@ -500,6 +503,7 @@ function World.Mount(player: Player): string
 		Tools = {},
 		ShelfPrompts = {},
 		CratePrompts = {},
+		DockPrompts = {},
 		ReturnPrompt = nil,
 		NoticeCount = 0,
 		Customers = {},
@@ -1195,6 +1199,50 @@ function World.ShowRating(player: Player, average: number)
 	end
 	if shown then
 		shown.Text = string.format("★ %.1f", average)
+	end
+end
+
+-- Delivered crates in a row inside the LoadingDock marker, each with a Carry prompt.
+function World.ShowDock(player: Player, crates: { Crate })
+	local entry = mounted[player]
+	local dock = if entry then marker(entry.Shop, "LoadingDock") else nil
+	if not entry or not dock then
+		return
+	end
+	local old = entry.Shop:FindFirstChild(DOCK_CRATES)
+	if old then
+		old:Destroy()
+	end
+	table.clear(entry.DockPrompts)
+	local holder = Instance.new("Folder")
+	holder.Name = DOCK_CRATES
+	holder.Parent = entry.Shop
+	local spacing = CONFIG.CrateSpacing
+	local start = -(#crates - 1) * spacing / 2
+	for index, crate in crates do
+		local model = AssetRegistry.Clone("Props", CONFIG.CrateKey)
+		local primary = if model then model.PrimaryPart else nil
+		if model and primary then
+			model.Name = `Dock{index}`
+			model:PivotTo(dock.CFrame * CFrame.new(start + (index - 1) * spacing, -dock.Size.Y / 2, 0))
+			label(primary, `{nameOf(crate.Line)} ×{crate.Units}`)
+			table.insert(
+				entry.DockPrompts,
+				ownerPrompt(player, entry, primary, "Carry", `Delivery: {nameOf(crate.Line)}`, function()
+					raise(entry, "TakeDock", index)
+				end)
+			)
+			model.Parent = holder
+		end
+	end
+	refreshPrompts(entry)
+end
+
+-- ShopController opens the computer screen when ShopComputer changes.
+function World.OpenComputer(player: Player)
+	local entry = mounted[player]
+	if entry and player.Parent == Players then
+		player:SetAttribute("ShopComputer", (tonumber(player:GetAttribute("ShopComputer")) or 0) + 1)
 	end
 end
 

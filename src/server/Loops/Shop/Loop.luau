@@ -57,6 +57,10 @@ export type World = {
 	ShowRating: (player: Player, average: number) -> (),
 	-- The tutorial line at the top of the screen, until the shop's first sale (nil hides it).
 	Hint: (player: Player, text: string?) -> (),
+	-- Crates the truck left at the loading door, each with a Carry prompt ("TakeDock", slot).
+	ShowDock: (player: Player, crates: { Crate }) -> (),
+	-- Opens the computer screen on the player's device (the Shop snapshot's Catalog and Pending fill it).
+	OpenComputer: (player: Player) -> (),
 }
 
 export type Deps = {
@@ -70,6 +74,7 @@ export type Deps = {
 		Materials: any,
 		Customers: any,
 		Rating: any,
+		Orders: any,
 	},
 	World: World,
 	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
@@ -87,6 +92,7 @@ type State = {
 	Counter: string?, -- what the counter shows, to redraw only on change
 	Rating: number?,
 	Hint: string?,
+	Pending: { any }, -- orders on the truck, with Due times on deps.Now's clock
 	Stopped: boolean,
 }
 
@@ -104,6 +110,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Materials = shared.Materials
 	local Customers = shared.Customers
 	local Rating = shared.Rating
+	local Orders = shared.Orders
 	local world = deps.World
 	local customerConfig = Shop.Customers
 
@@ -113,7 +120,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local function nameOf(line: string): string
 		local recipe = Recipes.ByKey[line]
-		return if recipe then recipe.Name else line
+		return if recipe then recipe.Name else Shop.Orders.Names[line] or line
 	end
 
 	local function wordOf(material: string): string
@@ -140,6 +147,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		world.ShowBackroom(session.Player, crates)
 	end
 
+	local function refreshDock(session: Session)
+		local crates = {}
+		for _, crate in readSave(session).Dock do
+			table.insert(crates, { Line = crate.Line, Units = crate.Units })
+		end
+		world.ShowDock(session.Player, crates)
+	end
+
 	local function refreshRating(session: Session, state: State)
 		local average = Rating.Average(readSave(session).Reviews)
 		if state.Rating ~= average then
@@ -162,6 +177,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		save.Rolls = rolls
 		save.Held = table.clone(state.Crowd.Held)
+		local pending = {}
+		for _, order in state.Pending do
+			table.insert(pending, { Line = order.Line, Units = order.Units })
+		end
+		save.Pending = pending
 	end
 
 	local function edit(
@@ -279,6 +299,28 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		local now = deps.Now()
+		local due = false
+		for _, order in state.Pending do
+			if order.Due <= now then
+				due = true
+			end
+		end
+		if due then
+			local arrived = {}
+			edit(session, state, function(save)
+				arrived = Orders.Arrive(state.Pending, save.Dock, save.Stock, now)
+				return #arrived > 0, nil
+			end)
+			if #arrived > 0 then
+				local names = {}
+				for _, order in arrived do
+					table.insert(names, nameOf(order.Line))
+				end
+				world.Notify(session.Player, `Delivery! {table.concat(names, ", ")} at the loading door`)
+				refreshDock(session)
+				session:Publish()
+			end
+		end
 		local view = readSave(session)
 		local changes = Customers.Step(state.Crowd, now, view, Rating.Stars(view.Reviews), deps.Random)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
@@ -495,6 +537,62 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		session:Publish()
 	end
 
+	local ORDER_NOTICES: { [string]: string } = {
+		TooMany = "The truck's full: wait for a delivery first",
+		Unknown = "The supplier doesn't sell that",
+	}
+
+	local function placeOrder(session: Session, state: State, line: string)
+		local player = session.Player
+		local save = readSave(session)
+		local cost = Orders.Cost(line)
+		if not save.Stock[line] or not cost then
+			world.Notify(player, ORDER_NOTICES.Unknown)
+			return
+		end
+		if #state.Pending >= Shop.Orders.MaxPending then
+			world.Notify(player, ORDER_NOTICES.TooMany)
+			return
+		end
+		local paid = session:TrySpendCoins(cost)
+		if not paid then
+			world.Notify(player, `Not enough Bucks: that costs {cost}`)
+			return
+		end
+		local placed, why = Orders.Place(state.Pending, line, deps.Now())
+		if not placed then
+			session:AwardCoins(cost) -- refund: nothing was ordered
+			world.Notify(player, ORDER_NOTICES[why or ""] or "That didn't work")
+			return
+		end
+		edit(session, state, function()
+			return true, nil
+		end)
+		deps.Analytics:Event(player, "SupplyOrdered", cost)
+		world.Notify(player, `Ordered {nameOf(line)}: the truck's on its way`)
+		session:Publish()
+	end
+
+	local function takeDock(session: Session, state: State, slot: number)
+		if state.Carrying then
+			world.Notify(session.Player, "Your hands are full: stock a shelf or put the crate back first")
+			return
+		end
+		local ok = edit(session, state, function(save)
+			local crate = Orders.TakeFromDock(save.Dock, slot)
+			if not crate then
+				return false, "NoCrate"
+			end
+			state.Carrying = crate
+			return true, nil
+		end)
+		if ok then
+			world.ShowCarry(session.Player, state.Carrying)
+			refreshDock(session)
+			session:Publish()
+		end
+	end
+
 	local function interact(session: Session, state: State, action: string, payload: any)
 		if not session:IsActive() or state.Stopped then
 			return
@@ -512,8 +610,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		elseif action == "Wrap" then
 			wrap(session, state, payload)
+		elseif action == "TakeDock" and type(payload) == "number" then
+			takeDock(session, state, payload)
 		elseif action == "Computer" then
-			world.Notify(session.Player, "Ordering from the supplier is coming next")
+			world.OpenComputer(session.Player)
 		end
 	end
 
@@ -540,7 +640,26 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		for slot = 1, Shop.ShelfSlots do
 			shelves[slot] = save.Shelves[slot] or false
 		end
+		local catalog = {}
+		for _, item in Orders.Catalog(save.Stock) do
+			local entry = save.Stock[item.Line]
+			table.insert(catalog, {
+				Line = item.Line,
+				Name = nameOf(item.Line),
+				Kind = item.Kind,
+				Units = item.Units,
+				Cost = item.Cost,
+				InStock = entry.Shelf + entry.Backroom,
+			})
+		end
 		local now = deps.Now()
+		local pending = {}
+		for _, order in state.Pending do
+			table.insert(
+				pending,
+				{ Line = order.Line, Name = nameOf(order.Line), Seconds = math.max(0, order.Due - now) }
+			)
+		end
 		local customers = {}
 		for _, customer in state.Crowd.Customers do
 			table.insert(customers, viewOf(customer, now))
@@ -554,6 +673,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Rating = Rating.Average(save.Reviews),
 			Served = save.Served,
 			Customers = customers,
+			Catalog = catalog,
+			Pending = pending,
+			Dock = #save.Dock,
+			MaxPending = Shop.Orders.MaxPending,
 		}
 	end
 
@@ -564,10 +687,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local plot = world.Mount(player)
 			-- Opening store on the first visit; anything left in hand last time goes back to the backroom.
 			local served = 0
+			local pending = {}
+			local now = deps.Now()
 			session:Update(function(_draft, rawSave)
 				local save = ShopSave.Ensure(rawSave)
 				ShopSave.ReturnHands(save)
 				served = save.Served
+				-- Orders still on the truck from last time arrive on the first tick.
+				for _, saved in save.Pending do
+					table.insert(pending, { Line = saved.Line, Units = saved.Units, Due = now })
+				end
 				return true, nil
 			end)
 			local state: State = {
@@ -575,14 +704,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Carrying = nil,
 				Rolls = {},
 				NextRollId = 0,
-				Crowd = Customers.New(deps.Now(), served == 0),
+				Crowd = Customers.New(now, served == 0),
 				Counter = nil,
 				Rating = nil,
 				Hint = nil,
+				Pending = pending,
 				Stopped = false,
 			}
 			refreshShelves(session)
 			refreshBackroom(session)
+			refreshDock(session)
 			refreshRating(session, state)
 			world.Bind(player, function(action, payload)
 				interact(session, state, action, payload)
@@ -595,7 +726,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			world.Unmount(session.Player)
 		end,
 		GetSnapshot = snapshot,
-		Requests = {},
+		-- The computer screen (ShopController) orders through the loop's request channel.
+		Requests = {
+			Order = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "string" and Stock.IsLine(payload), payload
+				end,
+				Handle = function(session: Session, state: State, line: string)
+					if not state.Stopped then
+						placeOrder(session, state, line)
+					end
+				end,
+			},
+		},
 	}
 	return definition
 end

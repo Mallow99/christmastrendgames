@@ -40,6 +40,8 @@ local wrongs: { number } = {}
 local paidShown: { { Id: number, Amount: number, Stars: number } } = {}
 local ratingShown: number? = nil
 local hint: string? = nil
+local dockShown: { any } = {}
+local computerOpened = 0
 local events: { [string]: number } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
@@ -109,6 +111,15 @@ local world: Loop.World = {
 	Hint = function(_player, text)
 		hint = text
 	end,
+	ShowDock = function(_player, crates)
+		dockShown = {}
+		for _, crate in crates do
+			table.insert(dockShown, table.clone(crate))
+		end
+	end,
+	OpenComputer = function()
+		computerOpened += 1
+	end,
 }
 
 local data: Runtime.DataService = {
@@ -153,6 +164,7 @@ local definition = Loop.Create({
 		Materials = require("../src/shared/Config/Materials"),
 		Customers = require("../src/shared/Shop/Customers"),
 		Rating = require("../src/shared/GiftShop/Rating"),
+		Orders = require("../src/shared/Shop/Orders"),
 	},
 	World = world,
 	Analytics = {
@@ -281,7 +293,7 @@ save().Stock.RibbonSpool.Backroom = 0
 press("GrabRoll", { Kind = "Ribbon", Material = "RedBow" })
 assert(notices[#notices]:find("Out of ribbon"), "out of ribbon says so")
 press("Computer")
-assert(notices[#notices]:find("supplier"), "the computer is a placeholder today")
+assert(computerOpened == 1, "the computer opens its screen")
 press("Nonsense", { 1, 2 })
 
 -- Leave holding a crate and two rolls: nothing is lost
@@ -427,6 +439,46 @@ join(midVisit)
 assert(next(save().Held) == nil, "the customer's gift is back")
 assert(save().Stock[heldLine].Shelf + save().Stock[heldLine].Backroom == total, "in the backroom, none lost")
 
+-- Ordering at the computer: pay, the truck comes, the crate waits at the loading door
+local Orders = require("../src/shared/Shop/Orders")
+local orderConfig = Shop.Orders
+local toyCost = Orders.Cost("BoxedToy") :: number
+profiles[player].Data.Coins = toyCost - 1
+runtime:Receive(player, "Order", "BoxedToy")
+assert(notices[#notices]:find("Not enough Bucks") and coins() == toyCost - 1, "can't afford it")
+profiles[player].Data.Coins = toyCost * 10
+runtime:Receive(player, "Order", "Nope")
+assert(coins() == toyCost * 10, "junk orders are refused before paying")
+runtime:Receive(player, "Order", "BoxedToy")
+assert(coins() == toyCost * 9 and #save().Pending == 1, "paid, on the truck, saved")
+assert(snapshots[player].Pending[1].Line == "BoxedToy", "the screen shows it coming")
+local paperBefore = save().Stock.PaperRoll.Backroom
+runtime:Receive(player, "Order", "PaperRoll")
+run(orderConfig.DeliverySeconds + customerConfig.TickSeconds)
+assert(
+	#dockShown == 1 and dockShown[1].Line == "BoxedToy" and #save().Dock == 1,
+	"a crate at the loading door"
+)
+assert(save().Stock.PaperRoll.Backroom == paperBefore + orderConfig.SupplyUnits, "paper straight to the back")
+assert(#save().Pending == 0 and notices[#notices]:find("Delivery"), "delivered, and the player hears")
+if carrying then
+	press("ReturnCrate")
+end
+press("TakeDock", 1)
+assert(carrying and carrying.Line == "BoxedToy" and carrying.Units == Store.CrateSize, "carrying it in")
+assert(#dockShown == 0 and #save().Dock == 0, "the dock is clear")
+local backroomToys = save().Stock.BoxedToy.Backroom
+press("ReturnCrate")
+assert(save().Stock.BoxedToy.Backroom == backroomToys + Store.CrateSize, "stored in the backroom")
+
+-- An order still on the truck when the player leaves arrives on the next visit
+runtime:Receive(player, "Order", "CookieTin")
+local away = leave()
+assert(#away.Loops.Shop.Pending == 1, "saved on the way")
+join(away)
+run(customerConfig.TickSeconds)
+assert(#save().Dock >= 1 and save().Dock[#save().Dock].Line == "CookieTin", "it came while they were out")
+
 print(
-	"Shop loop: stock and rolls; customers take, queue, get wrapped, pay and review; walk-outs; leaving loses nothing"
+	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"
 )

@@ -4,6 +4,7 @@
 -- the backroom when the player rejoins, so leaving never loses stock. Pure.
 
 local Floor = require("./Floor")
+local Orders = require("./Orders")
 local Rating = require("../GiftShop/Rating")
 local Shop = require("../Config/Shop")
 local Stock = require("../GiftShop/Stock")
@@ -17,6 +18,8 @@ export type Save = {
 	Held: { [string]: number }, -- gifts customers had taken off shelves, by line
 	Reviews: Rating.Reviews, -- the latest star reviews (Config/Store.Rating.Window)
 	Served: number, -- customers who paid, ever
+	Dock: { Floor.Crate }, -- delivered crates waiting at the loading door
+	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
 }
 
 local ShopSave = {}
@@ -73,6 +76,7 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 	raw.Held = held
 	raw.Reviews = if raw.Reviews == nil then Rating.Opening() else Rating.Ensure(raw.Reviews)
 	raw.Served = count(raw.Served)
+	raw.Pending, raw.Dock = Orders.Ensure(raw.Pending, raw.Dock, raw.Stock, 0)
 	return raw :: any
 end
 

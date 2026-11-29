@@ -38,7 +38,6 @@ The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1
 - [ ] Stock an empty shelf. A toast says **That gift already has its own shelf**. Expected for now: empty shelves take new lines once you can buy them.
 - [ ] **Put crate back**: your hands are empty and the crate is back in the pile.
 - [ ] On the wrapping wall (left of the back door), **Grab** a paper and a ribbon. Each shows up in your hotbar ("Cranberry paper", "Gold ribbon"), coloured, and hovering shows **8 wraps left**. You can hold several.
-- [ ] The computer in the backroom (**Order stock**) says ordering is coming next.
 - [ ] Reset your character (Esc → Reset Character) while carrying a crate and holding rolls. You come back outside after about 3 seconds, still carrying the crate and still holding the rolls.
 - [ ] Phone check: **Test → Device**, a landscape phone. The thumbstick moves you and prompts are tap buttons.
 - [ ] Two players: **Test → Clients and Servers**, 2 players, **Start**. Each gets their own shop on the street. In the other player's shop you see no prompts.
@@ -61,6 +60,14 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 - [ ] Let a shelf run empty: the next customer who wants that gift walks out, and a toast says the shelf was empty.
 
 Known greybox gaps (no need to report): customers glide instead of walking, pass through each other and the player, and hold gifts floating in front of them.
+
+### The computer and deliveries (Dec 2)
+
+- [ ] In the backroom, use **Order stock** at the computer. A **Supplier** screen opens: each gift and supply with how many you have and an **Order · price** button, and "Nothing on the truck".
+- [ ] Order a Boxed Toy crate. Your Bucks drop by the price, a toast says the truck's on its way, and the screen shows it on the truck. With too few Bucks, a toast says what it costs and nothing is charged.
+- [ ] About 20 seconds later a toast says **Delivery!** and a labelled crate waits at the loading door (the back wall, right side). **Carry** it in like any crate: stock a shelf with it or put it back in the pile.
+- [ ] Order paper: when it arrives it goes straight onto the backroom stock (the screen's "have" count goes up), with no crate to carry.
+- [ ] Order something, then stop Play before it arrives. Next Play, it's waiting at the loading door.
 
 ## 3. Saves
 

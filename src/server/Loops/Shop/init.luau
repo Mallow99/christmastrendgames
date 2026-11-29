@@ -21,6 +21,7 @@ return Loop.Create({
 		Materials = require(ReplicatedStorage.Config.Materials),
 		Customers = require(ReplicatedStorage.Shop.Customers),
 		Rating = require(ReplicatedStorage.GiftShop.Rating),
+		Orders = require(ReplicatedStorage.Shop.Orders),
 	},
 	World = World,
 	Analytics = Analytics,

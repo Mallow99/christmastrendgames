@@ -74,17 +74,12 @@ Orders.Arrive(pending, dock, stock, 1000)
 assert(#dock == config.DockSlots and #pending == 0, "room again: the truck unloads")
 
 -- Saved orders arrive on the next visit; junk is dropped
-local savedPending, savedDock = Orders.Ensure(
-	{
-		{ Line = "BoxedToy", Units = 8 },
-		{ Line = "Nope", Units = 8 },
-		{ Line = "CookieTin", Units = -1 },
-		"junk",
-	},
-	{ { Line = "CookieTin", Units = 8.7 }, { Units = 3 } },
-	stock,
-	500
-)
+local savedPending, savedDock = Orders.Ensure({
+	{ Line = "BoxedToy", Units = 8 },
+	{ Line = "Nope", Units = 8 },
+	{ Line = "CookieTin", Units = -1 },
+	"junk",
+}, { { Line = "CookieTin", Units = 8.7 }, { Units = 3 } }, stock, 500)
 assert(#savedPending == 1 and savedPending[1].Due == 500, "due now")
 assert(#savedDock == 1 and savedDock[1].Units == 8, "whole units")
 assert(
