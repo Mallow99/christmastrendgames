@@ -13,7 +13,7 @@ bash scripts/setup-agent-env.sh
 source scripts/agent-env.sh
 ```
 
-Setup installs the versions in `rokit.toml` or reuses the matching binaries on a provisioned cloud machine. It shallow-clones the listed reference repos into `.agents/vendor/` and installs project-local skill links in `.agents/skills/`. The main Roblox pack supplies the monetization skill. The design pack’s monetization reference is also available under `.agents/vendor/roblox-brain/skills/design/`. Source the environment script in each new Bash shell to use the cloud tools and Wally registry cache. Agents without a native skills system: **read the relevant `SKILL.md` files in `.agents/vendor/` before working in that area** (monetization, data stores, UI, game design).
+Setup installs the versions in `rokit.toml` or reuses the matching binaries on a provisioned cloud machine. It shallow-clones the listed reference repos into `.agents/vendor/` and installs project-local skill links in `.agents/skills/`. The main Roblox pack supplies the monetization skill. The design pack’s monetization reference is also available under `.agents/vendor/roblox-brain/skills/design/`. The boilerplate also uses `wally-package-types` to expose ProfileStore types to strict Luau. Source the environment script in each new Bash shell to use the cloud tools and Wally registry cache. Agents without a native skills system: **read the relevant `SKILL.md` files in `.agents/vendor/` before working in that area** (monetization, data stores, UI, game design).
 
 ## The seven
 
