@@ -51,11 +51,25 @@ local lastFeedbackSeq = 0
 local pictureRecipe: string? = nil
 local reportedSelection: { [number]: boolean } = {}
 local storeReported = false
+local lastResultSeq = 0
+local rushEndsAt: number? = nil -- os.clock() time the active Rush ends, from the snapshot's SecondsLeft
 local destroyed = false
 
+-- During Rush the counter serves Rush tickets; their IDs are negative so a selection never carries
+-- between a Rush ticket and a normal order.
+local function orderFrom(snapshot: Snapshot?): CounterModel.Order?
+	if not snapshot then
+		return nil
+	end
+	local rush = snapshot.Rush
+	if rush then
+		return { Id = -rush.Ticket, Recipe = rush.Recipe, Kind = "Rush" }
+	end
+	return snapshot.Order
+end
+
 local function currentOrder(): CounterModel.Order?
-	local snapshot = latest
-	return if snapshot then snapshot.Order else nil
+	return orderFrom(latest)
 end
 
 local function coins(): number
@@ -77,6 +91,8 @@ local function tagFor(order: CounterModel.Order): string
 		return "A huge order!"
 	elseif order.Kind == "FirstAppearance" then
 		return "New gift!"
+	elseif order.Kind == "Rush" then
+		return "Rush! Wrap fast"
 	end
 	return ""
 end
@@ -103,7 +119,7 @@ local function refreshFixture()
 	if not v then
 		return
 	end
-	local nextFixture = if snapshot then snapshot.NextFixture else nil
+	local nextFixture = if snapshot and not snapshot.Rush then snapshot.NextFixture else nil
 	if nextFixture then
 		local fixture = Fixtures.ByKey[nextFixture.Key]
 		local waiting = snapshot ~= nil and snapshot.WaitingFor == nextFixture.Key
@@ -143,7 +159,7 @@ local function applySnapshot(snapshot: Snapshot)
 		return
 	end
 	CounterView.SetMessage(v, nil)
-	local order: CounterModel.Order? = snapshot.Order
+	local order: CounterModel.Order? = orderFrom(snapshot)
 	if order then
 		if selection.OrderId ~= order.Id then
 			selection = CounterModel.NewSelection(order.Id)
@@ -175,6 +191,38 @@ local function applySnapshot(snapshot: Snapshot)
 	refreshCue()
 	CounterView.SetInputEnabled(v, order ~= nil)
 
+	-- Rush: start button, live status and the result card
+	local rush = snapshot.Rush
+	rushEndsAt = if rush then os.clock() + rush.SecondsLeft else nil
+	CounterView.SetRush(
+		v,
+		snapshot.RushUnlocked == true,
+		if rush then `Ticket {rush.Ticket} of {rush.Total} · {rush.Correct} correct` else nil
+	)
+	local result = snapshot.RushResult
+	if result and result.Seq > lastResultSeq then
+		lastResultSeq = result.Seq
+		local lines =
+			{ `{result.Correct} of {result.Total} correct in {string.format("%.1f", result.Seconds)} s` }
+		local best = result.Best
+		if best then
+			table.insert(
+				lines,
+				`Best: {best.Correct} of {result.Total} in {string.format("%.1f", best.Seconds)} s`
+					.. (if result.NewBest then " (new best!)" else "")
+			)
+		end
+		if result.FirstClearCoins > 0 then
+			table.insert(lines, `First clear: +{result.FirstClearCoins} Coins`)
+		end
+		if result.SilverBow then
+			table.insert(lines, "Six of six! Silver Bow nameplate unlocked")
+		end
+		CounterView.ShowResult(v, "Rush over", table.concat(lines, "\n"))
+	elseif rush then
+		CounterView.ShowResult(v, nil)
+	end
+
 	local s = stage
 	if s then
 		Stage.ShowOrder(s, if order then order.Recipe else nil)
@@ -185,7 +233,8 @@ local function applySnapshot(snapshot: Snapshot)
 	if feedback and feedback.Seq > lastFeedbackSeq then
 		lastFeedbackSeq = feedback.Seq
 		pendingWrapOrder = nil
-		if order and feedback.OrderId == order.Id then
+		local feedbackId = if feedback.Rush then -feedback.Ticket else feedback.OrderId
+		if order and feedbackId == order.Id then
 			showWrong(feedback)
 		end
 	end
@@ -266,7 +315,8 @@ local function onSnapshot(snapshot: Snapshot?)
 		if v then
 			CounterView.Pop(v, `+{payout.Amount}`, 1.2)
 		end
-		playWrap(payout.Recipe, snapshot.WrapSeconds or Tuning.Counter.WrapSeconds)
+		local seconds = if payout.Rush then snapshot.RushWrapSeconds else snapshot.WrapSeconds
+		playWrap(payout.Recipe, seconds or Tuning.Counter.WrapSeconds)
 		return
 	end
 	if not animating then
@@ -291,7 +341,7 @@ local function choose(kind: "Paper" | "Ribbon", key: string)
 	if s then
 		Stage.Preview(s, selection.Paper, selection.Ribbon)
 	end
-	if not reportedSelection[order.Id] then
+	if order.Kind ~= "Rush" and not reportedSelection[order.Id] then
 		reportedSelection[order.Id] = true
 		request("Selected")
 	end
@@ -307,7 +357,11 @@ local function wrap()
 	local action = CounterModel.OnWrap(order, selection)
 	if action == "Send" and order then
 		pendingWrapOrder = order.Id
-		request("Wrap", { OrderId = order.Id, Paper = selection.Paper, Ribbon = selection.Ribbon })
+		if order.Kind == "Rush" then
+			request("RushWrap", { Ticket = -order.Id, Paper = selection.Paper, Ribbon = selection.Ribbon })
+		else
+			request("Wrap", { OrderId = order.Id, Paper = selection.Paper, Ribbon = selection.Ribbon })
+		end
 	elseif action == "Paper" or action == "Ribbon" then
 		CounterView.SetCue(v, if action == "Paper" then "Pick a paper first" else "Pick a ribbon first")
 		CounterView.HighlightRow(v, action :: any, Theme.Roles.Confirm)
@@ -355,6 +409,48 @@ local function start(_self: any)
 	end
 	table.insert(connections, v.WrapButton.Activated:Connect(wrap))
 	table.insert(connections, v.FixtureButton.Activated:Connect(buyFixture))
+	table.insert(
+		connections,
+		v.RushButton.Activated:Connect(function()
+			if not animating then
+				CounterView.ShowResult(v, nil)
+				request("StartRush")
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		v.EndRushButton.Activated:Connect(function()
+			request("EndRush")
+		end)
+	)
+	table.insert(
+		connections,
+		v.TryAgainButton.Activated:Connect(function()
+			CounterView.ShowResult(v, nil)
+			request("StartRush")
+		end)
+	)
+	table.insert(
+		connections,
+		v.BackButton.Activated:Connect(function()
+			CounterView.ShowResult(v, nil)
+		end)
+	)
+	-- Local countdown between snapshots; the server's deadline is what counts.
+	task.spawn(function()
+		while not destroyed do
+			local endsAt = rushEndsAt
+			local snapshot = latest
+			local rush = if snapshot then snapshot.Rush else nil
+			if endsAt and rush and view then
+				local left = math.max(0, endsAt - os.clock())
+				view.RushStatus.Text =
+					`Ticket {rush.Ticket} of {rush.Total} · {rush.Correct} correct · {math.ceil(left)} s`
+			end
+			task.wait(0.2)
+		end
+	end)
 	table.insert(connections, player:GetAttributeChangedSignal("Coins"):Connect(refreshFixture))
 	table.insert(
 		connections,

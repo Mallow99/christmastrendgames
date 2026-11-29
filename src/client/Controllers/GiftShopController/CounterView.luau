@@ -48,6 +48,14 @@ export type View = {
 	CueLabel: TextLabel,
 	CoinPop: TextLabel,
 	Message: TextLabel,
+	RushButton: TextButton,
+	EndRushButton: TextButton,
+	RushStatus: TextLabel,
+	ResultCard: Frame,
+	ResultTitle: TextLabel,
+	ResultBody: TextLabel,
+	TryAgainButton: TextButton,
+	BackButton: TextButton,
 }
 
 local CounterView = {}
@@ -241,6 +249,78 @@ function CounterView.create(): View
 	message.Visible = false
 	corner(message)
 
+	-- Rush: start button above the fixture button, an end button where the (closed) store button sits,
+	-- a status line under the ticket, and the result card.
+	local function button(name: string, label: string, color: Color3, textColor: Color3): TextButton
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.Text = label
+		b.TextSize = 17
+		b.FontFace = fonts.Bold
+		b.BackgroundColor3 = color
+		b.TextColor3 = textColor
+		b.Visible = false
+		corner(b, 12)
+		outline(b, roles.Outline)
+		b.Parent = gui
+		return b
+	end
+	local rushButton = button("Rush", "Rush · 60 s", roles.Wrong, roles.ConfirmText)
+	rushButton.AnchorPoint = Vector2.new(1, 1)
+	rushButton.Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + WRAP_H + 10 + 46 + 8))
+	rushButton.Size = UDim2.fromOffset(200, 46)
+	local endRush = button("EndRush", "End Rush", roles.Panel, roles.Text)
+	endRush.AnchorPoint = Vector2.new(1, 0)
+	endRush.Position = UDim2.new(1, -MARGIN, 0, 8)
+	endRush.Size = UDim2.fromOffset(120, 44)
+	local rushStatus = text(gui, "RushStatus", "", 18, roles.ConfirmText, fonts.Bold)
+	rushStatus.BackgroundColor3 = roles.Wrong
+	rushStatus.Position = UDim2.fromOffset(MARGIN, TICKET_TOP + TICKET_H + 6)
+	rushStatus.Size = UDim2.fromOffset(TICKET_W, 30)
+	rushStatus.Visible = false
+	corner(rushStatus, 8)
+
+	local card = Instance.new("Frame")
+	card.Name = "RushResult"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.42)
+	card.Size = UDim2.fromOffset(320, 196)
+	card.BackgroundColor3 = roles.Card
+	card.Visible = false
+	corner(card)
+	outline(card, roles.Outline)
+	card.Parent = gui
+	local resultTitle = text(card, "Title", "", 22, roles.Text, fonts.Bold)
+	resultTitle.Position = UDim2.fromOffset(12, 8)
+	resultTitle.Size = UDim2.new(1, -24, 0, 28)
+	local resultBody = text(card, "Body", "", 15, roles.Text, fonts.Body)
+	resultBody.Position = UDim2.fromOffset(12, 40)
+	resultBody.Size = UDim2.new(1, -24, 0, 90)
+	resultBody.TextYAlignment = Enum.TextYAlignment.Top
+	local tryAgain = Instance.new("TextButton")
+	tryAgain.Name = "TryAgain"
+	tryAgain.Text = "Try again"
+	tryAgain.TextSize = 17
+	tryAgain.FontFace = fonts.Bold
+	tryAgain.BackgroundColor3 = roles.Confirm
+	tryAgain.TextColor3 = roles.ConfirmText
+	tryAgain.Position = UDim2.fromOffset(12, 138)
+	tryAgain.Size = UDim2.fromOffset(140, 46)
+	corner(tryAgain, 12)
+	tryAgain.Parent = card
+	local back = Instance.new("TextButton")
+	back.Name = "BackToShop"
+	back.Text = "Back to shop"
+	back.TextSize = 17
+	back.FontFace = fonts.Bold
+	back.BackgroundColor3 = roles.Panel
+	back.TextColor3 = roles.Text
+	back.Position = UDim2.fromOffset(168, 138)
+	back.Size = UDim2.fromOffset(140, 46)
+	corner(back, 12)
+	outline(back, roles.Outline)
+	back.Parent = card
+
 	return {
 		Gui = gui,
 		TicketPanel = panel,
@@ -261,6 +341,14 @@ function CounterView.create(): View
 		CueLabel = cue,
 		CoinPop = pop,
 		Message = message,
+		RushButton = rushButton,
+		EndRushButton = endRush,
+		RushStatus = rushStatus,
+		ResultCard = card,
+		ResultTitle = resultTitle,
+		ResultBody = resultBody,
+		TryAgainButton = tryAgain,
+		BackButton = back,
 	}
 end
 
@@ -374,6 +462,22 @@ end
 function CounterView.SetInputEnabled(view: View, enabled: boolean)
 	view.WrapButton.AutoButtonColor = enabled
 	view.WrapButton.BackgroundTransparency = if enabled then 0 else 0.35
+end
+
+-- Rush HUD: start button, end button and the "ticket 2 of 6 · 0:41" line.
+function CounterView.SetRush(view: View, canStart: boolean, status: string?)
+	view.RushButton.Visible = canStart and status == nil
+	view.EndRushButton.Visible = status ~= nil
+	view.RushStatus.Visible = status ~= nil
+	view.RushStatus.Text = status or ""
+	view.FixtureButton.Visible = view.FixtureButton.Visible and status == nil
+	view.PreviewLabel.Visible = view.PreviewLabel.Visible and status == nil
+end
+
+function CounterView.ShowResult(view: View, title: string?, body: string?)
+	view.ResultCard.Visible = title ~= nil
+	view.ResultTitle.Text = title or ""
+	view.ResultBody.Text = body or ""
 end
 
 return table.freeze(CounterView)
