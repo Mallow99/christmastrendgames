@@ -12,7 +12,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 2, Nov 29, 2026 (Central).** Claude is acting lead while ChatGPT is out of usage. The base (B1–B10) is on `main`; B5 and B9 await Studio phone sign-off. The Gift Shop skeleton is on `main` too: W1–W4, W6 and W10 have cloud implementations with Lune coverage, and W5 has a placeholder reveal. All art is placeholder and replaceable per `docs/ASSETS.md`; the owner picks the style later. Next: the owner's first Studio run on a phone (first playable Dec 2–6), then Rush (R1–R3). Target public 16+ beta Dec 5–7.
+**Phase 2, Nov 29, 2026 (Central).** The base (B1–B10) and the Gift Shop skeleton are on `main`: W1–W4, W6 and W10 have cloud implementations with Lune coverage, W5 has a placeholder reveal, and Rush (R1–R3) is built behind `FeatureFlags.Rush` (off). Nothing has run in Studio yet; B5 and B9 still await phone sign-off. All art is placeholder and replaceable per `docs/ASSETS.md`; the owner picks the style later. Claude was acting lead while ChatGPT was out and is handing the lead back (see "Latest handoff"). First phone playable Dec 2–6; target public 16+ beta Dec 5–7.
 
 ## Start here: read order
 
@@ -111,22 +111,37 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
+From Claude (acting lead Nov 29) to ChatGPT, who takes the lead back. The owner can't open Studio until about Nov 30 to Dec 1.
+
 ```text
-Milestone and task: Phase 2, Gift Shop skeleton (W1-W4, W6, W10 cloud implementations; W5 placeholder). Claude acting lead.
-Branch / commit and active Studio test version: main (skeleton branch shop-sim/skeleton). No Studio build tested yet.
-Changes made and files touched: docs/ASSETS.md (replaceable-art rules), src/shared/AssetRegistry.luau, Config/Theme,
-  Config/Materials|Recipes|Fixtures|Funnel, src/shared/GiftShop/{Progress,Orders,Payout,CounterModel},
-  src/server/Loops/GiftShop/{init,Loop,World}, Loops/Active -> GiftShop, src/client/Controllers/GiftShopController/*,
-  assets/{Shop,Gifts,Parcels,Characters,Fixtures} placeholders, default.project.json (Assets mapping, no auto-load
-  characters, scriptable movement), tests/{GiftShopRules,GiftShopLoop,CounterModel,Assets,ShopKit}.
-How to see the change in a fresh play session: rojo build -o build/game.rbxl, open in Studio, Play with device emulation
-  (landscape phone). You spawn behind the counter of your own shop; wrap Boxed Toy and Cookie Tin, buy the Stock Rack, wrap the teddy.
-Checks run with expected and observed results: selene 0/0, stylua clean, rojo build OK, every Lune test passes except
-  BaseIntegration and DataProfile, which need ServerPackages (wally can't reach GitHub from Claude's cloud container).
-  luau-lsp strict analysis was NOT run (not installable there): run bash scripts/check.sh where GitHub is reachable.
-Known bugs and decisions that still matter: client code is untested in Studio; art and UI are placeholders; the Rack
-  "tile" is a button; the customer's body sits behind the controls on 19.5:9 phones (head and gift visible).
-Next task, file ownership, and done condition: owner's first Studio phone run (fix what breaks), then R1-R3 Rush,
-  then C1-C3 store effects and offer placement. One owner per file; claim tasks in docs/TASKS.md.
-Owner steps needed: Studio playtest on a phone or device emulation; pick a visual style when ready (docs/ASSETS.md).
+Milestone and task: Phase 2. Gift Shop skeleton (W1-W4, W6, W10) and Rush (R1-R3) are cloud-complete; W5 is a placeholder.
+Branch / commit and active Studio test version: main (branches shop-sim/skeleton, shop-sim/rush). No Studio build has run.
+Changes made and files touched (all on main):
+  docs/ASSETS.md (replaceable-art rules: read it first), docs/LOOPS.md (Gift Shop snapshot and requests)
+  src/shared/AssetRegistry.luau, src/shared/Config/{Theme,Materials,Recipes,Fixtures,Funnel}.luau, Tuning.World
+  src/shared/GiftShop/{Progress,Orders,Payout,Rush,CounterModel}.luau (pure rules)
+  src/server/Loops/GiftShop/{init,Loop,World}.luau, Loops/Active -> GiftShop
+  src/client/Controllers/GiftShopController/{init,CounterView,Stage}.luau (+ client Registry)
+  assets/{Shop,Gifts,Parcels,Characters,Fixtures}/*.model.json (19 placeholders + the B9 shop)
+  default.project.json: assets -> ReplicatedStorage.Assets, Players.CharacterAutoLoads false, scriptable movement
+  tests/{GiftShopRules,GiftShopLoop,GiftShopRush,CounterModel,Assets,ShopKit}.luau, tests/support/GiftShopHarness.luau
+How to see the change in a fresh play session: bash scripts/check.sh, open build/game.rbxl, Play (device emulator,
+  landscape phone). You spawn behind your own shop's counter: wrap Boxed Toy and Cookie Tin, buy the Stock Rack, wrap the
+  teddy. For Rush set FeatureFlags.Rush = true. Set the local player's ReplayTeddyReveal attribute to replay the wrap.
+Checks run with expected and observed results: in Claude's container selene 0/0, stylua clean, rojo build OK, and every
+  Lune test passes except BaseIntegration and DataProfile, which need ServerPackages (wally couldn't reach GitHub there).
+  NOT RUN: luau-lsp strict analysis and wally install. Run bash scripts/check.sh first and fix any strict-type errors in
+  the files above before building on them; the client files are the most likely to need fixes.
+Known bugs and decisions that still matter: the client (camera lock, character hold, ViewportFrame ticket picture,
+  Model:ScaleTo wrap tween) has never run; art and UI are placeholders; the Stock Rack "tile" is a button above Wrap; on
+  19.5:9 phones the customer's body sits behind the controls (head and gift visible). Decisions are in docs/PLAN.md.
+Next task, file ownership, and done condition:
+  1. check.sh green (strict types), then the owner's first Studio phone run; fix the first reproducible failure.
+  2. C1 pass effects: 2x Cash, Master Wrapper and Extra Tips already apply in Payout/Loop; Auto-wrap and the Gold Scissors
+     cosmetic are not built. C3 offer cards between orders are not built (StoreUnlocked/StoreAllowed/RushActive are set).
+  3. W7 showcase (mastery counts are already saved), W8 Apprentice (flag off), W9 New Season (use B6 Prestige; the
+     BaseSinceApprentice counter is already saved), W11 beta readiness, M1/M2 marketing, then H (holiday).
+  Keep art as placeholders that meet docs/ASSETS.md contracts; tests/Assets enforces them.
+Owner steps needed: Studio playtest on a phone or device emulation; pick a visual style when ready; create passes and
+  products in Creator Hub only when the lineup is final.
 ```

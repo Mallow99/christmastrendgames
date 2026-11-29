@@ -49,9 +49,9 @@ One agent owns a file or the active Studio place at a time. Parallel agents work
 
 ## R. Rush mode (depends on W3, W4)
 
-- [ ] **R1 Rush shift.** Fixed six-ticket set (20, 25, 20, 30, 25, 20), 60 s server timer from the first ticket, fixed 0.9 s animation, base payouts only, no boosts or charges. Done when the Rush-ignores-boosts check passes.
-- [ ] **R2 Result card.** Correct deliveries, time tie-break, personal best per set, one-time 30-Coin first-clear at 4 correct, Silver Bow at 6 of 6, Try again, Back to shop. Done when the four-correct Rush check passes.
-- [ ] **R3 Edge cases.** Cutoff, disconnect and rejoin mid-Rush. Done when the Rush cutoff check passes.
+- [ ] **R1 Rush shift.** Fixed six-ticket set (20, 25, 20, 30, 25, 20), 60 s server timer from the first ticket, fixed 0.9 s animation, base payouts only, no boosts or charges. Done when the Rush-ignores-boosts check passes. Cloud implementation: server `5dc367c`, client `7cba070`, behind `FeatureFlags.Rush` (still off). The Rush-ignores-boosts check passes in Lune (`tests/GiftShopRush.luau`). Turn the flag on after a Studio check.
+- [ ] **R2 Result card.** Correct deliveries, time tie-break, personal best per set, one-time 30-Coin first-clear at 4 correct, Silver Bow at 6 of 6, Try again, Back to shop. Done when the four-correct Rush check passes. Cloud implementation: `7cba070` (result card with Try again and Back to shop; first clear and Silver Bow saved with the handoff that earns them). The four-correct Rush check (25 → 150, Bench keeps 30) passes in Lune.
+- [ ] **R3 Edge cases.** Cutoff, disconnect and rejoin mid-Rush. Done when the Rush cutoff check passes. Cloud implementation: `5dc367c` (server timer cutoff, late handoffs pay nothing, confirmed pay survives a disconnect, first clear never repeats). Passes in Lune; Studio disconnect check pending.
 
 ## C. Store and receipts (depends on B3, B5, W3)
 
