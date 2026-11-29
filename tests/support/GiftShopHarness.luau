@@ -54,6 +54,7 @@ function Harness.new(options: Options?)
 		Snapshots = {} :: { [any]: any },
 		Steps = {} :: { [number]: number },
 		Events = {} :: { [string]: number },
+		EventValues = {} :: { [string]: number? }, -- the last value logged with each event
 		Status = {} :: { [string]: any },
 		Passes = {} :: { [string]: boolean },
 		Scheduled = {} :: { { At: number, Run: () -> () } },
@@ -102,8 +103,9 @@ function Harness.new(options: Options?)
 				h.Steps[index] = (h.Steps[index] or 0) + 1
 				return true
 			end,
-			Event = function(_, _player, name)
+			Event = function(_, _player, name, value)
 				h.Events[name] = (h.Events[name] or 0) + 1
+				h.EventValues[name] = value
 				return true
 			end,
 		},

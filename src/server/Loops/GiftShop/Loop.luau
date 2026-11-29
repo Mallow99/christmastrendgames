@@ -99,6 +99,8 @@ type State = {
 	-- Studio playtests only (Debug OpenHoliday / CloseHoliday): forces the window for this session.
 	HolidayOverride: boolean?,
 	DecorShown: boolean,
+	-- When this session's shop opened, for the release-bar timings.
+	OpenedAt: number,
 }
 
 type PurchaseService = {
@@ -210,10 +212,26 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		return owns
 	end
 
-	-- Logs funnel steps that this transaction newly recorded.
-	local function logSteps(player: Player, steps: { number })
+	-- The Dec 18 release bar (docs/PLAN.md): paid within Targets.PhoneTestPayoutSeconds of joining and the
+	-- Rack within Targets.PhoneTestRackSeconds. Each logs once per player, when the funnel step is first
+	-- recorded: the seconds since this session's shop opened (average = sum / count) and an on-time or late
+	-- count, so the dashboard shows the share that meets the bar.
+	local TIMED_STEPS: { [number]: { Name: string, Target: number } } = {
+		[Funnel.FirstPayout] = { Name = "FirstPayout", Target = Tuning.Targets.PhoneTestPayoutSeconds },
+		[Funnel.StockRack] = { Name = "StockRack", Target = Tuning.Targets.PhoneTestRackSeconds },
+	}
+
+	-- Logs funnel steps that this transaction newly recorded, with release-bar timings when state is given.
+	local function logSteps(player: Player, steps: { number }, state: State?)
 		for _, step in steps do
 			deps.Analytics:Step(player, step, Funnel.Names[step])
+			local timed = TIMED_STEPS[step]
+			if timed and state then
+				local seconds = math.floor((deps.Now() - state.OpenedAt) * 10 + 0.5) / 10
+				deps.Analytics:Event(player, `{timed.Name}Seconds`, seconds)
+				local verdict = if seconds <= timed.Target then "OnTime" else "Late"
+				deps.Analytics:Event(player, `{timed.Name}{verdict}`)
+			end
 		end
 	end
 
@@ -436,7 +454,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 
-		logSteps(player, newSteps)
+		logSteps(player, newSteps, state)
 		noteUnlocks(state, unlockedKeys)
 		state.LastWrapAt = deps.Now()
 		state.PayoutSeq += 1
@@ -477,7 +495,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if not ok then
 			return
 		end
-		logSteps(session.Player, newSteps)
+		logSteps(session.Player, newSteps, state)
 		noteUnlocks(state, buyUnlocks)
 		deps.Analytics:Event(session.Player, `Bought{fixtureKey}`)
 		deps.World.ShowFixture(session.Player, fixtureKey)
@@ -894,6 +912,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				HolidayOpen = deps.IsHolidayOpen(),
 				HolidayOverride = nil,
 				DecorShown = false,
+				OpenedAt = deps.Now(),
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
