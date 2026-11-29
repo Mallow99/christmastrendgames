@@ -1,8 +1,8 @@
 --!strict
 -- The backroom computer's screen (docs/BIBLE.md, Dec 2): the supplier's catalog with an Order button per line,
--- and what's on the truck. The server opens it (the ShopComputer attribute changes when the player uses the
+-- what's on the truck, and staff to hire. The server opens it (the ShopComputer attribute changes when the player uses the
 -- computer's prompt), fills it from the Shop snapshot (Catalog, Pending) and does every check and charge; the
--- screen only sends Order requests.
+-- screen only sends Order and Hire requests.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,6 +101,35 @@ local function render()
 		end)
 		row.Parent = rows
 	end
+	local staff = if type(snapshot.Staff) == "table" then snapshot.Staff else {}
+	for index, member in staff do
+		local row = Instance.new("Frame")
+		row.LayoutOrder = #catalog + index
+		row.Size = UDim2.new(1, -PADDING, 0, ROW_HEIGHT)
+		row.BackgroundColor3 = Theme.Roles.Card
+		corner(row)
+		text(row, `Hire a {string.lower(member.Name)}`, UDim2.fromScale(0.6, 0.6), UDim2.fromScale(0.04, 0.2))
+		local button = Instance.new("TextButton")
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -6, 0.5, 0)
+		button.Size = UDim2.new(0.26, 0, 1, -8)
+		button.BackgroundColor3 = if member.Hired then Theme.Roles.MutedText else Theme.Roles.Confirm
+		button.TextColor3 = Theme.Roles.ConfirmText
+		button.FontFace = Theme.Fonts.Bold
+		button.TextScaled = true
+		button.Text = if member.Hired then "Hired" else `Hire · {member.Cost}`
+		button.AutoButtonColor = not member.Hired
+		corner(button)
+		button.Parent = row
+		local role = member.Role
+		button.Activated:Connect(function()
+			local joined = connection
+			if joined and not member.Hired then
+				joined:Request("Hire", role)
+			end
+		end)
+		row.Parent = rows
+	end
 	local pending = if type(snapshot.Pending) == "table" then snapshot.Pending else {}
 	if #pending == 0 then
 		truckLabel.Text = "Nothing on the truck"
@@ -135,7 +164,7 @@ local function build(playerGui: Instance)
 
 	local title = text(
 		frame,
-		"Supplier · delivered to the loading door",
+		"Computer · order stock, hire staff",
 		UDim2.new(1, -60, 0, 28),
 		UDim2.fromOffset(PADDING, 8)
 	)

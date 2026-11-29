@@ -68,6 +68,8 @@ Known greybox gaps (no need to report): customers glide instead of walking, pass
 - [ ] About 20 seconds later a toast says **Delivery!** and a labelled crate waits at the loading door (the back wall, right side). **Carry** it in like any crate: stock a shelf with it or put it back in the pile.
 - [ ] Order paper: when it arrives it goes straight onto the backroom stock (the screen's "have" count goes up), with no crate to carry.
 - [ ] Order something, then stop Play before it arrives. Next Play, it's waiting at the loading door.
+- [ ] Hire a **stocker** at the computer (150 Bucks): every few seconds the emptiest shelf refills from the backroom by itself.
+- [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom. (Staff don't appear as characters yet.)
 
 ## 3. Saves
 

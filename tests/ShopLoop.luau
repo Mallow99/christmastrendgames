@@ -165,6 +165,7 @@ local definition = Loop.Create({
 		Customers = require("../src/shared/Shop/Customers"),
 		Rating = require("../src/shared/GiftShop/Rating"),
 		Orders = require("../src/shared/Shop/Orders"),
+		Staff = require("../src/shared/Shop/Staff"),
 	},
 	World = world,
 	Analytics = {
@@ -478,6 +479,36 @@ assert(#away.Loops.Shop.Pending == 1, "saved on the way")
 join(away)
 run(customerConfig.TickSeconds)
 assert(#save().Dock >= 1 and save().Dock[#save().Dock].Line == "CookieTin", "it came while they were out")
+
+-- Staff: hiring at the computer, the stocker refilling, the wrapper serving a customer left at the counter
+local staffConfig = Shop.Staff
+profiles[player].Data.Coins = staffConfig.Stocker.Cost - 1
+runtime:Receive(player, "Hire", "Stocker")
+assert(notices[#notices]:find("Not enough Bucks") and not save().Staff.Stocker, "can't afford a stocker")
+profiles[player].Data.Coins = staffConfig.Stocker.Cost + staffConfig.Wrapper.Cost
+runtime:Receive(player, "Hire", "Stocker")
+assert(save().Staff.Stocker and coins() == staffConfig.Wrapper.Cost, "stocker hired")
+runtime:Receive(player, "Hire", "Stocker")
+assert(coins() == staffConfig.Wrapper.Cost and notices[#notices]:find("already"), "only once")
+save().Stock.CookieTin.Shelf = 1
+save().Stock.CookieTin.Backroom = Store.CrateSize
+run(staffConfig.Stocker.Seconds + customerConfig.TickSeconds)
+assert(save().Stock.CookieTin.Shelf > 1, "the stocker refilled the cookie shelf")
+runtime:Receive(player, "Hire", "Wrapper")
+assert(save().Staff.Wrapper and coins() == 0, "wrapper hired")
+local staffRow = snapshots[player].Staff
+assert(
+	staffRow[1].Role == "Stocker" and staffRow[1].Hired and staffRow[2].Hired,
+	"the screen shows who's hired"
+)
+save().Stock.BoxedToy.Shelf = Store.ShelfCapacity
+save().Stock.CookieTin.Shelf = Store.ShelfCapacity
+local servedBefore = save().Served
+runUntil(function()
+	return save().Served > servedBefore
+end, 120, "the wrapper serves a customer")
+assert(save().Reviews[#save().Reviews] == staffConfig.Wrapper.Stars, "the wrapper's review")
+assert(coins() > 0 and events.CustomerServedByStaff == 1, "paid, logged")
 
 print(
 	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"

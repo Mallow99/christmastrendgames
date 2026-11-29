@@ -5,6 +5,7 @@
 
 local Floor = require("./Floor")
 local Orders = require("./Orders")
+local Staff = require("./Staff")
 local Rating = require("../GiftShop/Rating")
 local Shop = require("../Config/Shop")
 local Stock = require("../GiftShop/Stock")
@@ -20,6 +21,7 @@ export type Save = {
 	Served: number, -- customers who paid, ever
 	Dock: { Floor.Crate }, -- delivered crates waiting at the loading door
 	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
+	Staff: Staff.Hired, -- who's hired
 }
 
 local ShopSave = {}
@@ -77,6 +79,7 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 	raw.Reviews = if raw.Reviews == nil then Rating.Opening() else Rating.Ensure(raw.Reviews)
 	raw.Served = count(raw.Served)
 	raw.Pending, raw.Dock = Orders.Ensure(raw.Pending, raw.Dock, raw.Stock, 0)
+	raw.Staff = Staff.Ensure(raw.Staff)
 	return raw :: any
 end
 

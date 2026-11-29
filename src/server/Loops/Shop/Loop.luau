@@ -75,6 +75,7 @@ export type Deps = {
 		Customers: any,
 		Rating: any,
 		Orders: any,
+		Staff: any,
 	},
 	World: World,
 	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
@@ -93,6 +94,7 @@ type State = {
 	Rating: number?,
 	Hint: string?,
 	Pending: { any }, -- orders on the truck, with Due times on deps.Now's clock
+	NextStock: number, -- when the stocker moves next
 	Stopped: boolean,
 }
 
@@ -111,6 +113,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Customers = shared.Customers
 	local Rating = shared.Rating
 	local Orders = shared.Orders
+	local Staff = shared.Staff
+	local staffConfig = Shop.Staff
 	local world = deps.World
 	local customerConfig = Shop.Customers
 
@@ -294,6 +298,51 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
+	-- Hired staff: the stocker fills a shelf now and then; the wrapper serves a customer left at the counter.
+	local function workStaff(session: Session, state: State, now: number)
+		local hired = readSave(session).Staff
+		local player = session.Player
+		if hired.Stocker and now >= state.NextStock then
+			state.NextStock = now + staffConfig.Stocker.Seconds
+			local moved = 0
+			edit(session, state, function(save)
+				local _, units = Staff.Restock(save.Stock, save.Shelves)
+				moved = units
+				return units > 0, nil
+			end)
+			if moved > 0 then
+				refreshShelves(session)
+				refreshBackroom(session)
+				session:Publish()
+			end
+		end
+		local head = Customers.Head(state.Crowd)
+		if hired.Wrapper and head and head.ReadyAt and now - head.ReadyAt >= staffConfig.Wrapper.Seconds then
+			local paid = 0
+			local ok = edit(session, state, function(save)
+				if not Staff.TryWrap(save.Stock, head, now) then
+					return false, "CantWrap"
+				end
+				local price = Customers.Finish(state.Crowd, head, now)
+				Rating.Add(save.Reviews, staffConfig.Wrapper.Stars)
+				save.Served += 1
+				paid = price + Rating.Tip(price, save.Reviews)
+				return true, nil
+			end)
+			if ok then
+				if paid > 0 then
+					session:AwardCoins(paid)
+				end
+				world.ShowCustomer(player, viewOf(head, now))
+				world.Paid(player, head.Id, paid, staffConfig.Wrapper.Stars)
+				deps.Analytics:Event(player, "CustomerServedByStaff", staffConfig.Wrapper.Stars)
+				refreshCounter(session, state, now)
+				refreshRating(session, state)
+				session:Publish()
+			end
+		end
+	end
+
 	local function tick(session: Session, state: State)
 		if state.Stopped or not session:IsActive() then
 			return
@@ -361,6 +410,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		refreshCounter(session, state, now)
 		refreshHint(session, state, now)
+		workStaff(session, state, now)
 	end
 
 	local function startTicking(session: Session, state: State)
@@ -573,6 +623,33 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		session:Publish()
 	end
 
+	local function hire(session: Session, state: State, role: string)
+		local player = session.Player
+		local cost = Staff.Cost(role)
+		local entry = (staffConfig :: any)[role]
+		if not cost or not entry then
+			return
+		end
+		if readSave(session).Staff[role] then
+			world.Notify(player, `You already have a {string.lower(entry.Name)}`)
+			return
+		end
+		if not session:TrySpendCoins(cost) then
+			world.Notify(player, `Not enough Bucks: hiring costs {cost}`)
+			return
+		end
+		local ok = edit(session, state, function(save)
+			return Staff.Hire(save.Staff, role)
+		end)
+		if not ok then
+			session:AwardCoins(cost)
+			return
+		end
+		deps.Analytics:Event(player, "StaffHired", cost)
+		world.Notify(player, `Hired a {string.lower(entry.Name)}!`)
+		session:Publish()
+	end
+
 	local function takeDock(session: Session, state: State, slot: number)
 		if state.Carrying then
 			world.Notify(session.Player, "Your hands are full: stock a shelf or put the crate back first")
@@ -640,6 +717,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		for slot = 1, Shop.ShelfSlots do
 			shelves[slot] = save.Shelves[slot] or false
 		end
+		local staff = {}
+		for _, role in staffConfig.Roles do
+			local entry = (staffConfig :: any)[role]
+			table.insert(
+				staff,
+				{ Role = role, Name = entry.Name, Cost = entry.Cost, Hired = save.Staff[role] == true }
+			)
+		end
 		local catalog = {}
 		for _, item in Orders.Catalog(save.Stock) do
 			local entry = save.Stock[item.Line]
@@ -677,6 +762,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Pending = pending,
 			Dock = #save.Dock,
 			MaxPending = Shop.Orders.MaxPending,
+			Staff = staff,
 		}
 	end
 
@@ -709,6 +795,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Rating = nil,
 				Hint = nil,
 				Pending = pending,
+				NextStock = now + staffConfig.Stocker.Seconds,
 				Stopped = false,
 			}
 			refreshShelves(session)
@@ -735,6 +822,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Handle = function(session: Session, state: State, line: string)
 					if not state.Stopped then
 						placeOrder(session, state, line)
+					end
+				end,
+			},
+			Hire = {
+				Validate = function(payload: unknown): (boolean, any)
+					return Staff.IsRole(payload), payload
+				end,
+				Handle = function(session: Session, state: State, role: string)
+					if not state.Stopped then
+						hire(session, state, role)
 					end
 				end,
 			},
