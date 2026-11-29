@@ -1,8 +1,9 @@
 --!strict
--- Store stock rules for the tycoon direction (docs/TYCOON.md, phase 1). Pure: the loop will own the saved table
--- and call these inside its save transactions. Shelves sell to customers; the backroom refills shelves; the
+-- Store stock rules for the tycoon direction (docs/TYCOON.md, phase 1, behind FeatureFlags.StoreEconomy). Pure:
+-- the loop owns the saved table and calls these inside its save transactions. Shelves sell to customers; the
+-- backroom refills shelves and feeds wrapping (one box, sheet of paper and length of ribbon per gift); the
 -- supplier refills the backroom one crate at a time. A customer wants one of the lines the store carries,
--- weighted by demand; an empty shelf costs that sale and nothing more. Not used by the game yet.
+-- weighted by demand; an empty shelf costs that sale and nothing more.
 
 local Store = require("../Config/Store")
 local Tuning = require("../Config/Tuning")
@@ -66,11 +67,15 @@ function Stock.Ensure(raw: any): Stock
 	return stock
 end
 
--- The pre-stocked store a new player opens with.
+-- The pre-stocked store a new player opens with: full shelves, a crate of each gift, plenty of supplies.
 function Stock.Opening(): Stock
 	local stock: Stock = {}
 	for _, key in Store.OpeningLines do
-		stock[key] = { Shelf = Store.ShelfCapacity, Backroom = Store.CrateSize * Store.OpeningCrates }
+		local supply = byKey[key].Kind == "Supply"
+		stock[key] = {
+			Shelf = Store.ShelfCapacity,
+			Backroom = if supply then Store.OpeningSupplyUnits else Store.CrateSize * Store.OpeningCrates,
+		}
 	end
 	return stock
 end
@@ -86,13 +91,48 @@ function Stock.Carried(stock: Stock): { string }
 	return carried
 end
 
--- Starts carrying a line (an upgrade or a new product); its shelf and backroom start empty.
-function Stock.Carry(stock: Stock, key: string): boolean
+-- Starts carrying a line (an upgrade or a new product). It starts empty, or, with starter, arrives stocked:
+-- a full shelf plus Store.StarterCrates crates in the backroom.
+function Stock.Carry(stock: Stock, key: string, starter: boolean?): boolean
 	if not byKey[key] or stock[key] then
 		return false
 	end
-	stock[key] = { Shelf = 0, Backroom = 0 }
+	stock[key] = if starter
+		then { Shelf = Store.ShelfCapacity, Backroom = Store.CrateSize * Store.StarterCrates }
+		else { Shelf = 0, Backroom = 0 }
 	return true
+end
+
+-- Wraps the backroom's supplies still cover (the scarcest of box, paper and ribbon).
+function Stock.WrapsLeft(stock: Stock): number
+	local least = math.huge
+	for _, key in Store.WrapSupplies do
+		local line = stock[key]
+		least = math.min(least, if line then line.Backroom else 0)
+	end
+	return if least == math.huge then 0 else least
+end
+
+-- Uses one of each wrap supply from the backroom. False, with the first one that ran out, when any is missing
+-- (nothing is used then).
+function Stock.UseWrapSupplies(stock: Stock): (boolean, string?)
+	for _, key in Store.WrapSupplies do
+		local line = stock[key]
+		if not line or line.Backroom < 1 then
+			return false, key
+		end
+	end
+	for _, key in Store.WrapSupplies do
+		stock[key].Backroom -= 1
+	end
+	return true, nil
+end
+
+-- A repeatable roll in [0, 1) for customer n's k-th try, so the same save always shows the same customer.
+function Stock.Roll(n: number, k: number): number
+	local mixed = (n * 1103515245 + k * 2654435761 + 12345) % 2147483648
+	mixed = (mixed * 1103515245 + 12345) % 2147483648
+	return mixed / 2147483648
 end
 
 -- Sells one unit off the shelf. False when the shelf is empty or the line isn't carried.
@@ -153,10 +193,15 @@ function Stock.NeedsReorder(stock: Stock): { string }
 	return keys
 end
 
--- The line the next customer wants, from roll in [0, 1), weighted by demand among carried lines. It may be
--- out of stock; the caller decides what an empty shelf costs. Nil when the store carries nothing.
-function Stock.Want(stock: Stock, roll: number): string?
-	local carried = Stock.Carried(stock)
+-- The line the next customer wants, from roll in [0, 1), weighted by demand among carried lines (of one kind,
+-- when given). It may be out of stock; the caller decides what an empty shelf costs. Nil when nothing fits.
+function Stock.Want(stock: Stock, roll: number, kind: Store.Kind?): string?
+	local carried = {}
+	for _, key in Stock.Carried(stock) do
+		if kind == nil or byKey[key].Kind == kind then
+			table.insert(carried, key)
+		end
+	end
 	local total = 0
 	for _, key in carried do
 		total += byKey[key].Demand
