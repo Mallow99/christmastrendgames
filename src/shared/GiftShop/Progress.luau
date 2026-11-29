@@ -44,7 +44,7 @@ local function count(value: any): number
 	return if type(value) == "number" and value >= 0 and value % 1 == 0 then value else 0
 end
 
-local function flags(value: any): { [string]: boolean }
+local function readFlags(value: any): { [string]: boolean }
 	local out: { [string]: boolean } = {}
 	if type(value) == "table" then
 		for key, entry in value do
@@ -73,17 +73,17 @@ function Progress.Ensure(save: { [string]: any }): Save
 	save.Version = VERSION
 	save.Orders = count(save.Orders)
 	save.Tutorial = count(save.Tutorial)
-	save.Fixtures = flags(save.Fixtures)
-	save.Seen = flags(save.Seen)
+	save.Fixtures = readFlags(save.Fixtures)
+	save.Seen = readFlags(save.Seen)
 	save.RotationTier = if type(save.RotationTier) == "string" then save.RotationTier else "Start"
 	save.RotationIndex = count(save.RotationIndex)
 	save.Mastery = counts(save.Mastery)
 	save.BaseSinceApprentice = count(save.BaseSinceApprentice)
 	save.NewSeason = save.NewSeason == true
-	save.Funnel = flags(save.Funnel)
+	save.Funnel = readFlags(save.Funnel)
 	save.Visits = count(save.Visits)
 	save.Rush = Rush.EnsureRecord(if type(save.Rush) == "table" then table.clone(save.Rush) else nil)
-	save.Cosmetics = flags(save.Cosmetics)
+	save.Cosmetics = readFlags(save.Cosmetics)
 	local equipped: { [string]: string } = {}
 	if type(save.Equipped) == "table" then
 		for slot, key in save.Equipped do

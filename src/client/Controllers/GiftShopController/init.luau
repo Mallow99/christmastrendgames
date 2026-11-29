@@ -103,7 +103,7 @@ local function refreshCue()
 		return
 	end
 	local order = currentOrder()
-	local cue = CounterModel.Cue(order, selection)
+	local cue: CounterModel.Cue? = CounterModel.Cue(order, selection)
 	if cue and order then
 		CounterView.SetCue(v, CounterModel.CueText(order, cue))
 		CounterView.HighlightRow(v, (if cue == "Wrap" then nil else cue) :: any, Theme.Roles.Confirm)
