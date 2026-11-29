@@ -58,6 +58,15 @@ return table.freeze({
 			GiftBoxes = "Gift boxes",
 		} :: { [string]: string }),
 	}),
+	-- Staff hired at the computer (docs/BIBLE.md, Dec 2). A hire fee for now; pay per season comes with the run
+	-- calendar (Dec 3). The stocker fills the emptiest shelf from the backroom every few seconds; the wrapper
+	-- takes over a customer left at the counter too long, using the backroom's paper and ribbon, and earns a
+	-- fixed review.
+	Staff = table.freeze({
+		Roles = table.freeze({ "Stocker", "Wrapper" }),
+		Stocker = table.freeze({ Name = "Stocker", Cost = 150, Seconds = 8 }),
+		Wrapper = table.freeze({ Name = "Wrapper", Cost = 250, Seconds = 20, Stars = 4 }),
+	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({
 		StreetKey = "HollyLane", -- assets/Street/<key>
