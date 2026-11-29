@@ -1,12 +1,11 @@
 --!strict
--- B9 shop kit inspection (Lune): checks Workspace.GiftShop built from assets/shop/ShopKit.model.json.
+-- B9 shop kit inspection (Lune): checks the shop template built from assets/Shop/GiftShop.model.json
+-- against the Shop contract in docs/ASSETS.md.
 --
 --   lune run tests/ShopKit [place.rbxl] [--report]
 --
--- With no place argument it reads build/game.rbxl (what scripts/check.sh builds). If that place has no
--- Workspace.GiftShop yet, it builds a throwaway overlay in build/shopkit/ that maps the asset to
--- Workspace.GiftShop the same way default.project.json will. --report prints every marker's position
--- and facing relative to the shop pivot.
+-- With no place argument it reads build/game.rbxl, which scripts/check.sh builds first. --report prints
+-- every marker's position and facing relative to the shop pivot.
 --
 -- Everything is measured relative to the pivot (Floor.CFrame * Floor.PivotOffset), so the checks
 -- still hold after the shop is moved with PivotTo.
@@ -40,9 +39,7 @@ local PALETTE: { [string]: { number } } = {
 	amber = { 232, 173, 84 },
 }
 
-local ASSET = "assets/shop/ShopKit.model.json"
-local INTEGRATED_PLACE = "build/game.rbxl"
-local OVERLAY_DIR = "build/shopkit"
+local DEFAULT_PLACE = "build/game.rbxl"
 
 local placePath: string? = nil
 local report = false
@@ -71,39 +68,17 @@ local function fmt(v: any): string
 	return string.format("(%.2f, %.2f, %.2f)", v.X, v.Y, v.Z)
 end
 
-local function loadShop(path: string): any
-	local place = roblox.deserializePlace(fs.readFile(path))
-	return place:GetService("Workspace"):FindFirstChild("GiftShop")
-end
+local path = placePath or DEFAULT_PLACE
+assert(fs.isFile(path), "place file not found: " .. path .. " (run rojo build -o build/game.rbxl first)")
+local place = roblox.deserializePlace(fs.readFile(path))
+local assets = place:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+local shopFolder = if assets then assets:FindFirstChild("Shop") else nil
+local shop: any = if shopFolder then shopFolder:FindFirstChild("GiftShop") else nil
 
-local shop: any = nil
-if placePath then
-	assert(fs.isFile(placePath), "place file not found: " .. placePath)
-	shop = loadShop(placePath)
-	print("Reading " .. placePath)
-elseif fs.isFile(INTEGRATED_PLACE) and loadShop(INTEGRATED_PLACE) ~= nil then
-	shop = loadShop(INTEGRATED_PLACE)
-	print("Reading the integrated build " .. INTEGRATED_PLACE)
-else
-	-- Not mapped into default.project.json yet: build the same Workspace.GiftShop mapping on its own.
-	fs.writeDir(OVERLAY_DIR)
-	local project = OVERLAY_DIR .. "/overlay.project.json"
-	local placeOut = OVERLAY_DIR .. "/overlay.rbxl"
-	fs.writeFile(project, [[{
-  "name": "ShopKitOverlay",
-  "tree": {
-    "$className": "DataModel",
-    "Workspace": { "$className": "Workspace", "GiftShop": { "$path": "../../]] .. ASSET .. [[" } }
-  }
-}
-]])
-	local result = process.exec("rojo", { "build", project, "--output", placeOut })
-	assert(result.ok, "rojo build of the overlay failed: " .. result.stderr .. result.stdout)
-	shop = loadShop(placeOut)
-	print("No GiftShop in " .. INTEGRATED_PLACE .. " yet; reading the overlay build " .. placeOut)
-end
-
-check("Workspace.GiftShop exists and is a Model", shop ~= nil and shop.ClassName == "Model")
+check(
+	"ReplicatedStorage.Assets.Shop.GiftShop exists and is a Model",
+	shop ~= nil and shop.ClassName == "Model"
+)
 if shop == nil or shop.ClassName ~= "Model" then
 	process.exit(1)
 end

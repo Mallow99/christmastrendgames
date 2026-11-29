@@ -5,7 +5,8 @@
     "PlotSize": {
       "Vector3": [14, 10.5, 14]
     },
-    "KitVersion": 1
+    "KitVersion": 1,
+    "Placeholder": true
   },
   "children": [
     {

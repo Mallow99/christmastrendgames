@@ -23,20 +23,12 @@ export type View = {
 	Cards: { OfferCard },
 }
 
-local palette = {
-	Ivory = Color3.fromRGB(244, 231, 212),
-	Ink = Color3.fromRGB(48, 39, 33),
-	Walnut = Color3.fromRGB(107, 67, 56),
-	Pine = Color3.fromRGB(40, 83, 76),
-	Cranberry = Color3.fromRGB(172, 59, 71),
-	Amber = Color3.fromRGB(232, 173, 84),
-	Paper = Color3.fromRGB(255, 248, 236),
-}
-
-local fontFamily = "rbxasset://fonts/families/GothamSSm.json"
-local bodyFont = Font.new(fontFamily, Enum.FontWeight.Medium)
-local boldFont = Font.new(fontFamily, Enum.FontWeight.Bold)
-local titleFont = Font.fromEnum(Enum.Font.Garamond)
+-- Colours and fonts come from the shared theme so a restyle never touches this view (docs/ASSETS.md).
+local Theme = require(game:GetService("ReplicatedStorage").Config.Theme)
+local palette = Theme.Palette
+local bodyFont = Theme.Fonts.Body
+local boldFont = Theme.Fonts.Bold
+local titleFont = Theme.Fonts.Title
 
 local margin = 12
 local headerTop = 8

@@ -8,6 +8,7 @@ local utils = ReplicatedStorage:WaitForChild("Utils")
 config:WaitForChild("FeatureFlags")
 config:WaitForChild("Offers")
 config:WaitForChild("Tuning")
+config:WaitForChild("Theme")
 utils:WaitForChild("FormatCoins")
 utils:WaitForChild("OfferPrice")
 
