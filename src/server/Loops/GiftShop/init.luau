@@ -21,6 +21,8 @@ return Loop.Create({
 		Tuning = require(ReplicatedStorage.Config.Tuning),
 		Rush = require(ReplicatedStorage.GiftShop.Rush),
 		FeatureFlags = require(ReplicatedStorage.Config.FeatureFlags),
+		Cosmetics = require(ReplicatedStorage.GiftShop.Cosmetics),
+		CosmeticsConfig = require(ReplicatedStorage.Config.Cosmetics),
 	},
 	Analytics = Analytics,
 	World = World,

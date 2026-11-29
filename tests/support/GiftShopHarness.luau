@@ -41,6 +41,8 @@ function Harness.new(options: Options?)
 		Tuning = require("../../src/shared/Config/Tuning"),
 		Rush = require("../../src/shared/GiftShop/Rush"),
 		FeatureFlags = flags,
+		Cosmetics = require("../../src/shared/GiftShop/Cosmetics"),
+		CosmeticsConfig = require("../../src/shared/Config/Cosmetics"),
 	}
 
 	local h: { [string]: any } = {

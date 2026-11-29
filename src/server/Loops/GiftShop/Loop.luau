@@ -46,6 +46,8 @@ export type Deps = {
 		Tuning: any,
 		Rush: any,
 		FeatureFlags: any,
+		Cosmetics: any,
+		CosmeticsConfig: any,
 	},
 	Analytics: Analytics,
 	World: World,
@@ -71,6 +73,9 @@ type State = {
 	-- New Season: the server-held prestige preview (raw fields stay here) and what the player sees.
 	SeasonPreview: any?,
 	SeasonView: { [string]: any }?,
+	-- Cosmetics unlocked by the latest transactions, for a toast.
+	UnlockSeq: number,
+	Unlocked: { string },
 }
 
 type PurchaseService = {
@@ -95,6 +100,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Tuning = shared.Tuning
 	local Rush = shared.Rush
 	local FeatureFlags = shared.FeatureFlags
+	local Cosmetics = shared.Cosmetics
+	local CosmeticsConfig = shared.CosmeticsConfig
 
 	local purchases: PurchaseService? = nil
 
@@ -167,6 +174,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				save.Funnel[key] = true
 				table.insert(into, step)
 			end
+		end
+	end
+
+	local function noteUnlocks(state: State, keys: { string })
+		if #keys > 0 then
+			state.UnlockSeq += 1
+			state.Unlocked = keys
 		end
 	end
 
@@ -243,6 +257,23 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			},
 			SeasonPreview = state.SeasonView,
 			Cosmetics = table.clone(save.Cosmetics),
+			Equipped = Cosmetics.Equipped(save),
+			Owned = (function()
+				local owned = {}
+				for _, item in CosmeticsConfig.Items do
+					if
+						Cosmetics.CanEquip(save, item.Key, function(offer)
+							return ownsPass(session.Player, offer)
+						end)
+					then
+						table.insert(owned, item.Key)
+					end
+				end
+				return owned
+			end)(),
+			Mastered = Cosmetics.Mastered(save),
+			Showcase = table.clone(save.Showcase),
+			Unlocked = if state.UnlockSeq > 0 then { Seq = state.UnlockSeq, Keys = state.Unlocked } else nil,
 		}
 	end
 
@@ -272,6 +303,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local master = ownsPass(player, "MasterWrapper")
 		local newSteps: { number } = {}
 		local paid: { [string]: any }? = nil
+		local unlockedKeys: { string } = {}
 
 		local ok = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
@@ -309,6 +341,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			if save.Fixtures.Apprentice then
 				save.BaseSinceApprentice += base
 			end
+			unlockedKeys = Cosmetics.Sync(save)
 
 			local steps = { Funnel.FirstWrap, Funnel.FirstPayout }
 			if save.Orders >= 2 then
@@ -335,6 +368,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 
 		logSteps(player, newSteps)
+		noteUnlocks(state, unlockedKeys)
 		state.PayoutSeq += 1
 		local payout = paid :: { [string]: any }
 		payout.Seq = state.PayoutSeq
@@ -352,6 +386,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		local cost = Tuning.FixtureCosts[fixtureKey]
 		local newSteps: { number } = {}
+		local buyUnlocks: { string } = {}
 		local ok = session:Update(function(draft, rawSave)
 			local current = Progress.Ensure(rawSave)
 			local stillNext = Progress.NextFixture(current, FeatureFlags)
@@ -363,6 +398,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			draft.Coins -= cost
 			current.Fixtures[fixtureKey] = true
+			buyUnlocks = Cosmetics.Sync(current)
 			if fixtureKey == "StockRack" then
 				markSteps(current, { Funnel.StockRack }, newSteps)
 			end
@@ -372,6 +408,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		logSteps(session.Player, newSteps)
+		noteUnlocks(state, buyUnlocks)
 		deps.Analytics:Event(session.Player, `Bought{fixtureKey}`)
 		deps.World.ShowFixture(session.Player, fixtureKey)
 		if state.WaitingFor == fixtureKey or state.Order == nil then
@@ -554,16 +591,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		})
 		local nextRun: any = nil
 		local awards: any = nil
+		local rushUnlocks: { string } = {}
 		local ok = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
 			nextRun, awards = Rush.RecordCorrect(run, save.Rush, now)
 			draft.Coins += result.Total + awards.FirstClearCoins
+			rushUnlocks = Cosmetics.Sync(save)
 			return true, nil
 		end)
 		if not ok or not nextRun or not awards or state.Rush ~= run then
 			return
 		end
 		state.Rush = nextRun
+		noteUnlocks(state, rushUnlocks)
 		local runAwards = state.RushAwards
 		runAwards.FirstClearCoins += awards.FirstClearCoins
 		runAwards.SilverBow = runAwards.SilverBow or awards.SilverBow
@@ -637,6 +677,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				RushResult = nil,
 				SeasonPreview = nil,
 				SeasonView = nil,
+				UnlockSeq = 0,
+				Unlocked = {},
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -647,6 +689,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end
 				save.Visits += 1
 				markSteps(save, steps, newSteps)
+				Cosmetics.Sync(save) -- earn anything an older save already qualifies for
 				return true, nil
 			end)
 			logSteps(player, newSteps)
@@ -766,6 +809,69 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					state.SeasonPreview = nil
 					state.SeasonView = nil
 					session:Publish()
+				end,
+			},
+			Equip = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "table" then
+						return false, nil
+					end
+					local raw = payload :: { [any]: any }
+					local item = if type(raw.Key) == "string" then CosmeticsConfig.ByKey[raw.Key] else nil
+					if not item or raw.Slot ~= item.Slot then
+						return false, nil
+					end
+					return true, { Slot = item.Slot, Key = item.Key }
+				end,
+				Handle = function(session: Session, _state: State, payload: { Slot: string, Key: string })
+					local player = session.Player
+					local ok = session:Update(function(_draft, rawSave)
+						local save = Progress.Ensure(rawSave)
+						local allowed = Cosmetics.CanEquip(save, payload.Key, function(offer)
+							return ownsPass(player, offer)
+						end)
+						if not allowed then
+							return false, "NotOwned"
+						end
+						save.Equipped[payload.Slot] = payload.Key
+						return true, nil
+					end)
+					if ok then
+						session:Publish()
+					end
+				end,
+			},
+			SetDisplay = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "table" then
+						return false, nil
+					end
+					local raw = payload :: { [any]: any }
+					local recipe, paper, ribbon = raw.Recipe, raw.Paper, raw.Ribbon
+					if type(recipe) ~= "string" or type(paper) ~= "string" or type(ribbon) ~= "string" then
+						return false, nil
+					end
+					return true, { Recipe = recipe, Paper = paper, Ribbon = ribbon }
+				end,
+				Handle = function(
+					session: Session,
+					_state: State,
+					payload: { Recipe: string, Paper: string, Ribbon: string }
+				)
+					if FeatureFlags.ShowcasePicker ~= true then
+						return
+					end
+					local ok = session:Update(function(_draft, rawSave)
+						local save = Progress.Ensure(rawSave)
+						if not Cosmetics.CanDisplay(save, payload.Recipe, payload.Paper, payload.Ribbon) then
+							return false, "NotMastered"
+						end
+						save.Showcase[payload.Recipe] = { Paper = payload.Paper, Ribbon = payload.Ribbon }
+						return true, nil
+					end)
+					if ok then
+						session:Publish()
+					end
 				end,
 			},
 			StoreOpened = {

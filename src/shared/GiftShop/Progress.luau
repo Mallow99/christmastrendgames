@@ -30,6 +30,10 @@ export type Save = {
 	Rush: Rush.Record,
 	-- Earned cosmetics by key (Founder Plaque, Starlight, ...); kept through a New Season.
 	Cosmetics: { [string]: boolean },
+	-- Equipped cosmetic key per slot (missing means the starter).
+	Equipped: { [string]: string },
+	-- Showcase display choice per mastered recipe.
+	Showcase: { [string]: { Paper: string, Ribbon: string } },
 }
 
 local VERSION = 1
@@ -80,6 +84,27 @@ function Progress.Ensure(save: { [string]: any }): Save
 	save.Visits = count(save.Visits)
 	save.Rush = Rush.EnsureRecord(if type(save.Rush) == "table" then table.clone(save.Rush) else nil)
 	save.Cosmetics = flags(save.Cosmetics)
+	local equipped: { [string]: string } = {}
+	if type(save.Equipped) == "table" then
+		for slot, key in save.Equipped do
+			if type(slot) == "string" and type(key) == "string" then
+				equipped[slot] = key
+			end
+		end
+	end
+	save.Equipped = equipped
+	local showcase: { [string]: { Paper: string, Ribbon: string } } = {}
+	if type(save.Showcase) == "table" then
+		for recipe, choice in save.Showcase do
+			if type(recipe) == "string" and type(choice) == "table" then
+				local paper, ribbon = choice.Paper, choice.Ribbon
+				if type(paper) == "string" and type(ribbon) == "string" then
+					showcase[recipe] = { Paper = paper, Ribbon = ribbon }
+				end
+			end
+		end
+	end
+	save.Showcase = showcase
 	return save :: any
 end
 
@@ -89,22 +114,22 @@ function Progress.Read(raw: any): Save
 	return Progress.Ensure(copy)
 end
 
--- `flags` defaults to the shipping FeatureFlags; the loop passes the set it was built with.
-function Progress.IsFixtureOffered(key: string, flags: { [string]: boolean }?): boolean
+-- `featureFlags` defaults to the shipping FeatureFlags; the loop passes the set it was built with.
+function Progress.IsFixtureOffered(key: string, featureFlags: { [string]: boolean }?): boolean
 	local fixture = Fixtures.ByKey[key]
 	if not fixture then
 		return false
 	end
 	local flag = fixture.Flag
-	local current: any = flags or FeatureFlags
+	local current: any = featureFlags or FeatureFlags
 	return flag == nil or current[flag] == true
 end
 
 -- The next fixture on the ladder, or nil when everything offered is owned.
-function Progress.NextFixture(save: Save, flags: { [string]: boolean }?): Fixtures.Fixture?
+function Progress.NextFixture(save: Save, featureFlags: { [string]: boolean }?): Fixtures.Fixture?
 	for _, fixture in Fixtures.Ladder do
 		if not save.Fixtures[fixture.Key] then
-			return if Progress.IsFixtureOffered(fixture.Key, flags) then fixture else nil
+			return if Progress.IsFixtureOffered(fixture.Key, featureFlags) then fixture else nil
 		end
 	end
 	return nil

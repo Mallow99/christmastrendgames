@@ -17,6 +17,8 @@ local Shared = {
 	Tuning = require("../src/shared/Config/Tuning"),
 	Rush = require("../src/shared/GiftShop/Rush"),
 	FeatureFlags = require("../src/shared/Config/FeatureFlags"),
+	Cosmetics = require("../src/shared/GiftShop/Cosmetics"),
+	CosmeticsConfig = require("../src/shared/Config/Cosmetics"),
 }
 local Funnel = Shared.Funnel
 local Recipes = Shared.Recipes
