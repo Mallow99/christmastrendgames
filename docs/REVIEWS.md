@@ -108,3 +108,13 @@ Two outside AIs reviewed the plan on Nov 28, 2026 (evening, US Central), working
 - **Beta earlier:** target Dec 5 to 7 with just the base loop, not Dec 10 to 12; every day counts toward the 60-day window, and ChatGPT's own ad example (~3 qualifying from ~270 plays, ~1%) implies thousands of joins.
 - **Monetization less cosmetic:** 7 of its 10 offers were skins. Sims earn most from convenience passes, so launch with **Auto-wrap, 2x Cash, Master Wrapper** and the **Rush Shift** product; cosmetics follow in phase 2.
 - **Not verified by Claude:** the 1,000 Robux fee, the Manage Audience counter details, the 48-hour clock and 90-day refund details, Managed Pricing advice, and the TikTok/Shorts view numbers.
+
+## ChatGPT's full design: "Gift Wrap Rush" (Nov 28, 2026)
+
+The owner had ChatGPT map out the game it would make. Saved verbatim as `docs/CHATGPT-DESIGN.md` (reference only). Claude merged it into the final spec in `docs/DESIGN.md`; the full list is in the `PLAN.md` decisions log (Nov 28).
+
+**Taken:** the name, the first-session ledger with the teddy as scripted order 3, Bench and Express Counter, six recipes and the Sleigh Parcel, symbol-and-word swatches, no-penalty wrong wraps, the 60-second personal Rush, showcase and mastery, earned cosmetics, palette, interface map, state ownership, acceptance checks, funnel, marketing assets, the handoff note and the usage-limit workflow.
+
+**Changed by Claude:** kept the Apprentice idle loop and a one-time New Season at the end of the Gift Shop (ChatGPT put prestige after a Department Store and 8,000 Coins); kept the convenience passes (2x Cash, Auto-wrap) next to its Master Wrapper, Gold Scissors and Extra Tips; one end date (`EVENT_END`, Jan 3) instead of a separate Dec 31 Sleigh window; cut the street, Stamps, properties and extra offers to January to fit finals week and the owner's time.
+
+**Not verified by Claude:** its revenue planning math and the OpenAI/Claude usage-limit and reset details it linked.
