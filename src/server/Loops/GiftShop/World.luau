@@ -161,6 +161,14 @@ function World.ShowFixture(player: Player, fixtureKey: string)
 	model.Parent = folder
 end
 
+function World.ClearFixtures(player: Player)
+	local entry = mounted[player]
+	local folder = if entry then entry.Shop:FindFirstChild(FIXTURES_FOLDER) else nil
+	if folder then
+		folder:ClearAllChildren()
+	end
+end
+
 function World.SetStatus(player: Player, status: { [string]: any })
 	if player.Parent ~= Players then
 		return

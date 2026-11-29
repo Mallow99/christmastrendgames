@@ -28,6 +28,8 @@ export type Save = {
 	Visits: number,
 	-- Rush personal bests per set, the one-time first clear and the Silver Bow.
 	Rush: Rush.Record,
+	-- Earned cosmetics by key (Founder Plaque, Starlight, ...); kept through a New Season.
+	Cosmetics: { [string]: boolean },
 }
 
 local VERSION = 1
@@ -77,6 +79,7 @@ function Progress.Ensure(save: { [string]: any }): Save
 	save.Funnel = flags(save.Funnel)
 	save.Visits = count(save.Visits)
 	save.Rush = Rush.EnsureRecord(if type(save.Rush) == "table" then table.clone(save.Rush) else nil)
+	save.Cosmetics = flags(save.Cosmetics)
 	return save :: any
 end
 
@@ -86,20 +89,22 @@ function Progress.Read(raw: any): Save
 	return Progress.Ensure(copy)
 end
 
-function Progress.IsFixtureOffered(key: string): boolean
+-- `flags` defaults to the shipping FeatureFlags; the loop passes the set it was built with.
+function Progress.IsFixtureOffered(key: string, flags: { [string]: boolean }?): boolean
 	local fixture = Fixtures.ByKey[key]
 	if not fixture then
 		return false
 	end
 	local flag = fixture.Flag
-	return flag == nil or (FeatureFlags :: any)[flag] == true
+	local current: any = flags or FeatureFlags
+	return flag == nil or current[flag] == true
 end
 
 -- The next fixture on the ladder, or nil when everything offered is owned.
-function Progress.NextFixture(save: Save): Fixtures.Fixture?
+function Progress.NextFixture(save: Save, flags: { [string]: boolean }?): Fixtures.Fixture?
 	for _, fixture in Fixtures.Ladder do
 		if not save.Fixtures[fixture.Key] then
-			return if Progress.IsFixtureOffered(fixture.Key) then fixture else nil
+			return if Progress.IsFixtureOffered(fixture.Key, flags) then fixture else nil
 		end
 	end
 	return nil

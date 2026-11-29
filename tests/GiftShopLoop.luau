@@ -104,6 +104,7 @@ local definition = Loop.Create({
 		ShowFixture = function(_player, key)
 			shown[key] = (shown[key] or 0) + 1
 		end,
+		ClearFixtures = function() end,
 		SetStatus = function(_player, values)
 			for key, value in values do
 				status[key] = value

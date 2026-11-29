@@ -3,6 +3,7 @@
 -- dependencies so tests can run the real loop through the production Runtime without Roblox services.
 -- init.luau wires the live dependencies. Presentation (camera, ticket, animation) is the client's job.
 
+local Prestige = require("../../Progression/Prestige")
 local Runtime = require("../../Services/LoopService/Runtime")
 
 type Session = Runtime.Session
@@ -27,6 +28,8 @@ export type World = {
 	Unmount: (player: Player) -> (),
 	-- Shows an owned fixture's model in the player's shop.
 	ShowFixture: (player: Player, fixtureKey: string) -> (),
+	-- Removes every fixture model (New Season reset).
+	ClearFixtures: (player: Player) -> (),
 	-- Player attributes read by the HUD (StoreUnlocked, StoreAllowed, RushActive).
 	SetStatus: (player: Player, status: { [string]: any }) -> (),
 }
@@ -65,6 +68,9 @@ type State = {
 	RushAwards: { FirstClearCoins: number, SilverBow: boolean, NewBest: boolean },
 	RushSeq: number,
 	RushResult: { [string]: any }?,
+	-- New Season: the server-held prestige preview (raw fields stay here) and what the player sees.
+	SeasonPreview: any?,
+	SeasonView: { [string]: any }?,
 }
 
 type PurchaseService = {
@@ -91,6 +97,43 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local FeatureFlags = shared.FeatureFlags
 
 	local purchases: PurchaseService? = nil
+
+	-- One-time New Season (W9) as a B6 prestige: gate, exact preview, then a confirm that must match it.
+	local seasonRewards = { "ManualBonus", "FounderPlaque", "Starlight" }
+	local seasonConfig: Prestige.Config<any> = {
+		CompletionPath = { "Loops", LOOP_ID, "NewSeason" },
+		Gate = function(data)
+			local save = data.Loops[LOOP_ID]
+			local required = Tuning.NewSeason.BaseCoinsRequired
+			local earned = save.BaseSinceApprentice or 0
+			local progress: Prestige.Progress = { Earned = math.min(earned, required), Required = required }
+			return {
+				Eligible = FeatureFlags.NewSeason == true
+					and save.Fixtures.Apprentice == true
+					and earned >= required,
+				Progress = progress,
+			}
+		end,
+		Reset = {
+			{ Path = { "Coins" }, Value = 0 },
+			{ Path = { "Loops", LOOP_ID, "Fixtures" }, Value = {} },
+			{ Path = { "Loops", LOOP_ID, "BaseSinceApprentice" }, Value = 0 },
+			{ Path = { "Loops", LOOP_ID, "RotationTier" }, Value = "Start" },
+			{ Path = { "Loops", LOOP_ID, "RotationIndex" }, Value = 0 },
+		},
+		Keep = {
+			{ "Charges" },
+			{ "Loops", LOOP_ID, "Mastery" },
+			{ "Loops", LOOP_ID, "Rush" },
+			{ "Loops", LOOP_ID, "Cosmetics" },
+			{ "Loops", LOOP_ID, "Seen" },
+			{ "Loops", LOOP_ID, "Tutorial" },
+		},
+		Rewards = {
+			{ Path = { "Loops", LOOP_ID, "Cosmetics", "FounderPlaque" }, Value = true },
+			{ Path = { "Loops", LOOP_ID, "Cosmetics", "Starlight" }, Value = true },
+		},
+	}
 
 	local function context()
 		return { HolidayOpen = deps.IsHolidayOpen() }
@@ -138,7 +181,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local save = readSave(session)
 		local inRush = state.Rush ~= nil
 		deps.World.SetStatus(session.Player, {
-			StoreUnlocked = save.Fixtures.StockRack == true,
+			StoreUnlocked = save.Fixtures.StockRack == true or save.NewSeason,
 			StoreAllowed = not inRush,
 			RushActive = inRush,
 		})
@@ -147,7 +190,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function snapshot(session: Session, state: State): Runtime.Snapshot
 		local save = readSave(session)
 		local order = state.Order
-		local nextFixture = Progress.NextFixture(save)
+		local nextFixture = Progress.NextFixture(save, FeatureFlags)
 		local preview = nil
 		if order and save.Fixtures.ExpressCounter then
 			local following = Orders.Preview(save, context(), order)
@@ -190,6 +233,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			RushWrapSeconds = Tuning.Counter.WrapSeconds,
 			RushBest = save.Rush.Best[Tuning.Rush.SetId],
 			RushResult = state.RushResult,
+			NewSeason = {
+				Enabled = FeatureFlags.NewSeason == true,
+				Done = save.NewSeason,
+				-- The bar counts base Coins only after the Apprentice, so show it from then on.
+				ShowProgress = save.Fixtures.Apprentice == true and not save.NewSeason,
+				Earned = math.min(save.BaseSinceApprentice, Tuning.NewSeason.BaseCoinsRequired),
+				Required = Tuning.NewSeason.BaseCoinsRequired,
+			},
+			SeasonPreview = state.SeasonView,
+			Cosmetics = table.clone(save.Cosmetics),
 		}
 	end
 
@@ -293,7 +346,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local function handleBuy(session: Session, state: State, fixtureKey: string)
 		local save = readSave(session)
-		local offered = Progress.NextFixture(save)
+		local offered = Progress.NextFixture(save, FeatureFlags)
 		if state.Rush or not offered or offered.Key ~= fixtureKey then
 			return
 		end
@@ -301,7 +354,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local newSteps: { number } = {}
 		local ok = session:Update(function(draft, rawSave)
 			local current = Progress.Ensure(rawSave)
-			local stillNext = Progress.NextFixture(current)
+			local stillNext = Progress.NextFixture(current, FeatureFlags)
 			if not stillNext or stillNext.Key ~= fixtureKey then
 				return false, "NotOffered"
 			end
@@ -349,6 +402,80 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			NewBest = state.RushAwards.NewBest,
 		}
 		state.Feedback = nil
+		publishStatus(session, state)
+		session:Publish()
+	end
+
+	-- Builds the prestige preview from a throwaway draft (nothing is committed) and the display copy.
+	local function previewSeason(session: Session, state: State)
+		local preview: any = nil
+		session:Update(function(draft, rawSave)
+			Progress.Ensure(rawSave)
+			preview = Prestige.Preview(draft, seasonConfig)
+			return false, "PreviewOnly"
+		end)
+		if not preview then
+			return
+		end
+		local function field(list: { any }, last: string): any
+			for _, entry in list do
+				if entry.Path[#entry.Path] == last then
+					return entry.Before
+				end
+			end
+			return nil
+		end
+		local lost: { string } = {}
+		for key in field(preview.Reset, "Fixtures") or {} do
+			table.insert(lost, key)
+		end
+		table.sort(lost)
+		local charges = field(preview.Keep, "Charges") or {}
+		state.SeasonPreview = preview
+		state.SeasonView = {
+			Eligible = preview.Eligible,
+			Completed = preview.Completed,
+			Earned = if preview.Progress then preview.Progress.Earned else 0,
+			Required = if preview.Progress
+				then preview.Progress.Required
+				else Tuning.NewSeason.BaseCoinsRequired,
+			CoinsBefore = field(preview.Reset, "Coins") or 0,
+			FixturesLost = lost,
+			TipCharges = charges[TIP_CHARGE] or 0,
+			Rewards = table.clone(seasonRewards),
+			ManualBonus = Tuning.NewSeason.ManualBonus,
+		}
+	end
+
+	local function handlePreviewSeason(session: Session, state: State)
+		if FeatureFlags.NewSeason ~= true or state.Rush then
+			return
+		end
+		previewSeason(session, state)
+		session:Publish()
+	end
+
+	local function handleConfirmSeason(session: Session, state: State)
+		local expected = state.SeasonPreview
+		if FeatureFlags.NewSeason ~= true or state.Rush or not expected or not expected.Eligible then
+			return
+		end
+		local ok, reason = session:Update(function(draft, rawSave)
+			Progress.Ensure(rawSave)
+			return Prestige.Confirm(draft, seasonConfig, expected)
+		end)
+		if not ok then
+			if reason == "PreviewChanged" then
+				previewSeason(session, state) -- show the up-to-date numbers and ask again
+				session:Publish()
+			end
+			return
+		end
+		state.SeasonPreview = nil
+		state.SeasonView = nil
+		deps.World.ClearFixtures(session.Player)
+		deps.Analytics:Event(session.Player, "NewSeasonTaken")
+		refreshOrder(session, state)
 		publishStatus(session, state)
 		session:Publish()
 	end
@@ -508,6 +635,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				RushAwards = { FirstClearCoins = 0, SilverBow = false, NewBest = false },
 				RushSeq = 0,
 				RushResult = nil,
+				SeasonPreview = nil,
+				SeasonView = nil,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -611,6 +740,32 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end,
 				Handle = function(session: Session, state: State)
 					finishRush(session, state)
+				end,
+			},
+			PreviewNewSeason = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = function(session: Session, state: State)
+					handlePreviewSeason(session, state)
+				end,
+			},
+			ConfirmNewSeason = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = function(session: Session, state: State)
+					handleConfirmSeason(session, state)
+				end,
+			},
+			CancelNewSeason = {
+				Validate = function(payload: unknown): (boolean, any)
+					return payload == nil, nil
+				end,
+				Handle = function(session: Session, state: State)
+					state.SeasonPreview = nil
+					state.SeasonView = nil
+					session:Publish()
 				end,
 			},
 			StoreOpened = {
