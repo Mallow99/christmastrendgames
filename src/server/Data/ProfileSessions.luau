@@ -12,6 +12,7 @@ type Entry = {
 
 type Dependencies = {
 	Backend: ProfileStoreAdapter.Backend,
+	ChargeKeys: { string },
 	IsPresent: (player: Player) -> boolean,
 	Issue: (message: string) -> (),
 	LoadTimeoutSeconds: number,
@@ -32,10 +33,12 @@ end
 
 export type Sessions = typeof(ProfileSessions.new(... :: Dependencies))
 
-local function clearAttributes(player: Player)
+local function clearAttributes(player: Player, chargeKeys: { string })
 	player:SetAttribute("DataReady", false)
 	player:SetAttribute("Coins", nil)
-	player:SetAttribute("ExtraTipsCharges", nil)
+	for _, key in chargeKeys do
+		player:SetAttribute(key .. "Charges", nil)
+	end
 end
 
 function ProfileSessions.GetProfile(self: Sessions, player: Player): Profile?
@@ -54,16 +57,19 @@ end
 
 function ProfileSessions.Publish(self: Sessions, player: Player)
 	local profile = self:GetProfile(player)
+	local chargeKeys = self._dependencies.ChargeKeys
 	if profile then
 		local data = profile.Data
 		player:SetAttribute("Coins", data.Coins)
-		player:SetAttribute("ExtraTipsCharges", data.Charges.ExtraTips or 0)
+		for _, key in chargeKeys do
+			player:SetAttribute(key .. "Charges", data.Charges[key] or 0)
+		end
 		if self:GetProfile(player) == profile then
 			player:SetAttribute("DataReady", true)
 			return
 		end
 	end
-	clearAttributes(player)
+	clearAttributes(player, chargeKeys)
 end
 
 function ProfileSessions.Unload(self: Sessions, player: Player)
@@ -75,7 +81,7 @@ function ProfileSessions.Unload(self: Sessions, player: Player)
 	if entry.ended then
 		entry.ended:Disconnect()
 	end
-	clearAttributes(player)
+	clearAttributes(player, self._dependencies.ChargeKeys)
 	if entry.profile and entry.profile:IsActive() then
 		entry.profile:EndSession()
 	end
@@ -89,7 +95,7 @@ function ProfileSessions.Load(self: Sessions, player: Player)
 
 	local entry: Entry = { editing = false }
 	self._entries[player] = entry
-	clearAttributes(player)
+	clearAttributes(player, dependencies.ChargeKeys)
 	local deadline = os.clock() + dependencies.LoadTimeoutSeconds
 	local function stillPresent()
 		return self._entries[player] == entry and not self._closed and dependencies.IsPresent(player)

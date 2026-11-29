@@ -18,7 +18,7 @@ function ProfileSchema.New(): Data
 	return {
 		Version = CURRENT_VERSION,
 		Coins = 0,
-		Charges = { ExtraTips = 0 },
+		Charges = {},
 		Receipts = {},
 		Loops = {},
 	}
