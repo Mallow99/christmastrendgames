@@ -22,6 +22,7 @@ Harness.DeepCopy = deepCopy
 export type Options = {
 	Flags: { [string]: boolean }?,
 	Holiday: boolean?,
+	Studio: boolean?,
 }
 
 function Harness.new(options: Options?)
@@ -126,6 +127,9 @@ function Harness.new(options: Options?)
 		end,
 		Schedule = function(seconds, callback)
 			table.insert(h.Scheduled, { At = h.Now + seconds, Run = callback })
+		end,
+		IsStudio = function()
+			return opts.Studio == true
 		end,
 	})
 

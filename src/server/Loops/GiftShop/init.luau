@@ -2,6 +2,7 @@
 -- Live wiring for the Gift Shop loop. The logic lives in Loop.luau, which tests drive with fakes.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Services.AnalyticsService)
@@ -33,5 +34,8 @@ return Loop.Create({
 	Now = os.clock,
 	Schedule = function(seconds, callback)
 		task.delay(seconds, callback)
+	end,
+	IsStudio = function()
+		return RunService:IsStudio()
 	end,
 })

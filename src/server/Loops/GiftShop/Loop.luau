@@ -56,6 +56,8 @@ export type Deps = {
 	-- Server clock in seconds (Rush deadlines) and a delayed callback (the Rush cutoff).
 	Now: () -> number,
 	Schedule: (seconds: number, callback: () -> ()) -> (),
+	-- True only in Studio; gates the Debug request so it can never run in a live server.
+	IsStudio: () -> boolean,
 }
 
 type State = {
@@ -97,6 +99,7 @@ local LOOP_ID = "GiftShop"
 local TIP_CHARGE = "ExtraTips"
 local AUTO_WRAP_PASS = "AutoWrap"
 local PROMPT_LOG_SECONDS = 10
+local DEBUG_MAX_COINS = 100000
 local TICK_SECONDS = 1
 
 local Loop = {}
@@ -1056,6 +1059,75 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					if ok then
 						session:Publish()
 					end
+				end,
+			},
+			-- Studio-only shortcuts for playtests (docs/LOOPS.md, "Testing in Studio"). Ignored in live servers.
+			Debug = {
+				Validate = function(payload: unknown): (boolean, any)
+					if type(payload) ~= "table" then
+						return false, nil
+					end
+					local raw = payload :: { [any]: any }
+					local command, amount = raw.Command, raw.Amount
+					if type(command) ~= "string" then
+						return false, nil
+					end
+					if amount ~= nil and (type(amount) ~= "number" or amount < 0 or amount % 1 ~= 0) then
+						return false, nil
+					end
+					return true, { Command = command, Amount = amount }
+				end,
+				Handle = function(
+					session: Session,
+					state: State,
+					payload: { Command: string, Amount: number? }
+				)
+					if not deps.IsStudio() then
+						return
+					end
+					local command = payload.Command
+					local ok = session:Update(function(draft, rawSave)
+						local save = Progress.Ensure(rawSave)
+						if command == "AddCoins" then
+							draft.Coins += math.min(payload.Amount or 1000, DEBUG_MAX_COINS)
+						elseif command == "SkipTutorial" then
+							-- Lands on the teddy: tutorial done, Stock Rack owned.
+							save.Tutorial = #Recipes.Tutorial
+							save.Orders = math.max(save.Orders, #Recipes.Tutorial)
+							save.Seen[Recipes.Tutorial[1]] = true
+							save.Seen[Recipes.Tutorial[2]] = true
+							save.Fixtures.StockRack = true
+						elseif command == "FillSeasonBar" then
+							save.Fixtures.StockRack = true
+							save.Fixtures.WrappingBench = true
+							save.Fixtures.ExpressCounter = true
+							save.Fixtures.Apprentice = true
+							save.BaseSinceApprentice = Tuning.NewSeason.BaseCoinsRequired
+						elseif command == "ResetShop" then
+							table.clear(rawSave)
+							Progress.Ensure(rawSave)
+							draft.Coins = 0
+						else
+							return false, "UnknownCommand"
+						end
+						return true, nil
+					end)
+					if not ok then
+						return
+					end
+					state.Rush = nil
+					state.SeasonPreview = nil
+					state.SeasonView = nil
+					state.Feedback = nil
+					deps.World.ClearFixtures(session.Player)
+					for _, fixture in Fixtures.Ladder do
+						if readSave(session).Fixtures[fixture.Key] then
+							deps.World.ShowFixture(session.Player, fixture.Key)
+						end
+					end
+					refreshOrder(session, state)
+					publishStatus(session, state)
+					session:Publish()
 				end,
 			},
 			StoreOpened = {

@@ -121,6 +121,9 @@ local definition = Loop.Create({
 		return now
 	end,
 	Schedule = function() end,
+	IsStudio = function()
+		return false
+	end,
 })
 
 local runtime = Runtime.new(definition, data, function(player, snapshot)
