@@ -72,7 +72,7 @@ Sounds are **data** too. `src/shared/Config/Sounds.luau` lists every cue (paper 
 3. Run `bash scripts/check.sh`. The asset tests fail with the exact contract that was broken.
 4. Nothing else changes. If something else has to change, update this file and the contract test first.
 
-To restyle the UI, edit `Theme.luau`. To retime animations, edit `Tuning`. To change sounds, edit `Sounds.luau`.
+Scene lighting (dusk, chosen by the owner on Nov 29: "late-night Christmas Eve shopping") is `Lighting` in `default.project.json`. To restyle the UI, edit `Theme.luau`. To retime animations, edit `Tuning`. To change sounds, edit `Sounds.luau`.
 
 ## Style status
 

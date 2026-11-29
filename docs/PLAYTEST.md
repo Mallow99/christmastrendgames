@@ -29,6 +29,7 @@ Tick each one; note anything that's off.
 If the screen still says **Opening your shop…** after about 10 seconds, stop there. The data or loop service didn't start, and the Output window's red text is what we need. A ProfileStore line about API services being unavailable is expected from the local file (see section 3); it isn't the cause on its own.
 
 - [ ] You appear behind the counter of a small shop, the camera is fixed on the counter, and you can't walk or jump.
+- [ ] It's dusk outside (new lighting), but the counter is bright and every paper and ribbon colour is easy to tell apart. If it's too dark, say so. The fix is `Lighting` → `Ambient` in `default.project.json`.
 - [ ] Coins (top left) read 0; a ticket (left) shows **Boxed Toy** with its paper and ribbon; a green hint says "Tap the Cranberry paper".
 - [ ] Tapping a paper and a ribbon shows a see-through wrapped box over the gift; you can change either before Wrap.
 - [ ] Choose a **wrong** paper and tap Wrap: the paper bar turns red with a message, nothing is paid, the ticket stays.

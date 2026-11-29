@@ -18,6 +18,29 @@
     "Players": {
       "$properties": { "CharacterAutoLoads": false }
     },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 18.3,
+        "Brightness": 1.2,
+        "Ambient": { "Color3": [0.42, 0.36, 0.34] },
+        "OutdoorAmbient": { "Color3": [0.36, 0.4, 0.54] },
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.5,
+        "GlobalShadows": true,
+        "Technology": "Future"
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.3,
+          "Offset": 0.1,
+          "Color": { "Color3": [0.6, 0.62, 0.78] },
+          "Decay": { "Color3": [0.45, 0.32, 0.46] },
+          "Glare": 0.15,
+          "Haze": 1.4
+        }
+      }
+    },
     "StarterPlayer": {
       "$ignoreUnknownInstances": true,
       "$properties": {
