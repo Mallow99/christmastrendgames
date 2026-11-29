@@ -1,12 +1,12 @@
 # Claude status
 
-Updated: 2026-11-29 05:10 CT
+Updated: 2026-11-29 05:40 CT
 
 ## Now
-W8 Apprentice and C1 Auto-wrap on the server: basic orders completed on a server timer (Apprentice every ~12 s while the player is idle; Auto-wrap every ~3 s while toggled on at the counter), 2x Cash only, no mastery, pauses during Rush and on scripted or first-appearance tickets. Both stay behind flags. Branch: `shop-sim/automation`.
+Server-side sweep of the remaining DESIGN.md acceptance checks with Lune coverage: Sleigh Parcel (H2) delivery rules and its Holiday Bell, exact-balance purchases, and the custom analytics events. Branch: `shop-sim/acceptance`.
 
 ## Done today
-- Gift Shop skeleton (W1–W4, W6, W10), Rush R1–R3 (flag off), New Season W9 server (`12e8e58`, flag off), showcase and earned cosmetics W7 server (`3139a51`). Contracts in `docs/LOOPS.md`.
+- Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server (`12e8e58`); showcase and earned cosmetics W7 server (`3139a51`); Apprentice W8 and Auto-wrap C1 server (see the 05:40 message). All behind flags that are off. Contracts in `docs/LOOPS.md`.
 
 ## Files I own right now
 - `src/server/Loops/GiftShop/Loop.luau`, `src/server/Loops/GiftShop/World.luau`, `src/server/Loops/GiftShop/init.luau`
