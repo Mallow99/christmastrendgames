@@ -43,6 +43,15 @@ return table.freeze({
 		-- The first customer of a brand-new shop wants this (if it's on a shelf), so the tutorial is predictable.
 		FirstWish = table.freeze({ Line = "BoxedToy", Paper = "Cranberry", Ribbon = "GoldStar" }),
 	}),
+	-- Ordering at the backroom computer (docs/BIBLE.md, Dec 2). A gift order is one supplier crate
+	-- (Config/Store.CrateSize units at Stock.CrateCost); the truck leaves it at the loading door for the player
+	-- to carry in. A supply order (paper, ribbon, boxes) is a box that goes straight onto the backroom stock.
+	Orders = table.freeze({
+		DeliverySeconds = 20, -- the truck's trip
+		MaxPending = 4, -- orders on the way at once
+		DockSlots = 4, -- crates waiting at the loading door; the truck waits for room
+		SupplyUnits = 24, -- wraps' worth in one box of paper or ribbon (or 24 gift boxes)
+	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({
 		StreetKey = "HollyLane", -- assets/Street/<key>
