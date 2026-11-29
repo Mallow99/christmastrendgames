@@ -22,6 +22,7 @@ local Shared = {
 	Offers = require("../src/shared/Config/Offers"),
 	Stock = require("../src/shared/GiftShop/Stock"),
 	Store = require("../src/shared/Config/Store"),
+	Rating = require("../src/shared/GiftShop/Rating"),
 }
 local Funnel = Shared.Funnel
 local Recipes = Shared.Recipes

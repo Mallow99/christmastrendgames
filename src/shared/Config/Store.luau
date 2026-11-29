@@ -49,4 +49,25 @@ return table.freeze({
 	WantTries = 6,
 	-- A supply customer comes to the register about this often while the store has supplies on the shelf.
 	SupplyCustomerSeconds = 15,
+
+	-- Star rating (owner: "how well you're rated is how much business you get"). Every customer leaves a
+	-- review from 1 to 5; the rating is the average of the last Window reviews. It switches on once the teddy
+	-- is done, so the first minute stays exactly as it is.
+	Rating = table.freeze({
+		Window = 20,
+		OpeningStars = 4, -- a new store starts with OpeningReviews reviews of this many stars
+		OpeningReviews = 5,
+		WrapFastSeconds = 8, -- a gift wrapped within this long of the ticket appearing loses nothing for speed
+		WrapSlowSeconds = 20, -- slower than this loses a second star; each wrong or blocked wrap loses one
+		RegisterFastSeconds = 6, -- a supply customer rung up this fast leaves 5 stars, within Slow 4, else 3
+		RegisterSlowSeconds = 15,
+		RegisterPatienceSeconds = 30, -- left waiting longer, a supply customer gives up
+		WalkAwayStars = 1, -- a customer who found an empty shelf
+		GaveUpStars = 2, -- a supply customer who gave up waiting
+		HelperStars = 4, -- served by Auto-wrap or the Apprentice
+		-- By rounded rating (1 to 5 stars): the happy-customer tip on gift sales (share of base) and how often
+		-- supply customers come (multiplies SupplyCustomerSeconds; lower is busier).
+		TipShare = table.freeze({ 0, 0, 0.05, 0.1, 0.2 }),
+		SupplyPace = table.freeze({ 3, 2, 1, 0.8, 0.6 }),
+	}),
 })

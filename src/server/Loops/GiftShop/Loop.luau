@@ -53,6 +53,7 @@ export type Deps = {
 		Offers: any,
 		Stock: any,
 		Store: any,
+		Rating: any,
 	},
 	Analytics: Analytics,
 	World: World,
@@ -107,11 +108,17 @@ type State = {
 	-- When this session's shop opened, for the release-bar timings.
 	OpenedAt: number,
 	-- Store economy: the customer waiting at the register for supplies, and the last register sale.
-	SupplyCustomer: { Seq: number, Line: string }?,
+	SupplyCustomer: { Seq: number, Line: string, Since: number }?,
 	SupplySeq: number,
 	NextSupplyAt: number,
 	SaleSeq: number,
 	LastSale: { Seq: number, Line: string, Amount: number }?,
+	-- Star rating: when the current ticket appeared and how many wraps on it failed, and the last review.
+	ShownOrderId: number?,
+	OrderShownAt: number,
+	FailedTries: number,
+	ReviewSeq: number,
+	LastReview: { Seq: number, Stars: number, Reason: string }?,
 }
 
 type PurchaseService = {
@@ -148,6 +155,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Offers = shared.Offers
 	local Stock = shared.Stock
 	local Store = shared.Store
+	local Rating = shared.Rating
 	-- Tycoon phase 1 (docs/TYCOON.md): customers buy what's on the shelves and wrapping uses supplies.
 	local economy = FeatureFlags.StoreEconomy == true
 
@@ -226,6 +234,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	-- Store economy: a shop with no stock yet opens pre-stocked, with every line its fixtures already unlock.
 	local function openStore(save: any)
+		if economy and #save.Reviews == 0 then
+			save.Reviews = Rating.Opening()
+		end
 		if not economy or next(save.Stock) ~= nil then
 			return
 		end
@@ -235,6 +246,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				stockUnlocks(save, key)
 			end
 		end
+	end
+
+	-- The rating (and the register) switch on once the teddy is done, so the first minute stays as it is.
+	local function ratingActive(save: any): boolean
+		return economy and save.Seen[Recipes.Showpiece] == true
+	end
+
+	local function noteReview(state: State, stars: number, reason: string)
+		state.ReviewSeq += 1
+		state.LastReview = { Seq = state.ReviewSeq, Stars = stars, Reason = reason }
 	end
 
 	local function readSave(session: Session)
@@ -296,6 +317,27 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local order, waitingFor = Orders.Next(save, context(state))
 		state.Order = order
 		state.WaitingFor = waitingFor
+		if order and order.Id ~= state.ShownOrderId then
+			-- A new ticket: its clock starts now. Customers who found empty shelves before it leave 1 star each
+			-- (not on the first ticket of a session, so rejoining never adds reviews).
+			local firstThisSession = state.ShownOrderId == nil
+			state.ShownOrderId = order.Id
+			state.OrderShownAt = deps.Now()
+			state.FailedTries = 0
+			local walkedAway = order.Skipped or 0
+			if walkedAway > 0 and not firstThisSession and ratingActive(save) then
+				local added = session:Update(function(_draft, rawSave)
+					local current = Progress.Ensure(rawSave)
+					for _ = 1, walkedAway do
+						Rating.Add(current.Reviews, Store.Rating.WalkAwayStars)
+					end
+					return true, nil
+				end)
+				if added then
+					noteReview(state, Store.Rating.WalkAwayStars, "WalkedAway")
+				end
+			end
+		end
 	end
 
 	local function publishStatus(session: Session, state: State)
@@ -410,6 +452,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 						SupplyCustomer = state.SupplyCustomer,
 						Sale = state.LastSale,
 						Skipped = if order and order.Skipped then order.Skipped else 0,
+						Rating = {
+							Stars = Rating.Average(save.Reviews),
+							Active = ratingActive(save),
+							Count = #save.Reviews,
+							Last = state.LastReview,
+						},
 					}
 				end)()
 				else nil,
@@ -440,6 +488,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local paperOk = payload.Paper == recipe.Paper
 		local ribbonOk = payload.Ribbon == recipe.Ribbon
 		if not (paperOk and ribbonOk) then
+			state.FailedTries += 1
 			state.FeedbackSeq += 1
 			state.Feedback =
 				{ Seq = state.FeedbackSeq, OrderId = order.Id, Paper = paperOk, Ribbon = ribbonOk }
@@ -455,6 +504,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local paid: { [string]: any }? = nil
 		local unlockedKeys: { string } = {}
 		local outOf: string? = nil
+		local review: number? = nil
 
 		local ok, failure = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
@@ -467,6 +517,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					outOf = missing
 					return false, "OutOfSupplies"
 				end
+			end
+			-- Star rating: the customer reviews the service, and a good rating brings a happy-customer tip.
+			local ratingTip = 0
+			if ratingActive(save) then
+				local stars = Rating.ForWrap(deps.Now() - state.OrderShownAt, state.FailedTries)
+				review = stars
+				ratingTip = Rating.Tip(base, save.Reviews)
+				Rating.Add(save.Reviews, stars)
 			end
 			local hasTip = (draft.Charges[TIP_CHARGE] or 0) > 0
 			local result = Payout.Compute(base, "Manual", {
@@ -487,7 +545,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return false, "ChargeUnavailable"
 				end
 			end
-			draft.Coins += result.Total
+			draft.Coins += result.Total + ratingTip
 
 			Orders.Complete(save, order, economy)
 			local mastery = save.Mastery[order.Recipe] or 0
@@ -516,14 +574,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			paid = {
 				OrderId = order.Id,
 				Recipe = order.Recipe,
-				Amount = result.Total,
+				Amount = result.Total + ratingTip,
 				Base = result.Base,
 				Tip = result.Tip,
+				RatingTip = if economy then ratingTip else nil,
 			}
 			return true, nil
 		end)
 		if failure == "OutOfSupplies" then
 			-- Right wrap, but a box, paper or ribbon ran out: nothing is paid and the ticket stays.
+			state.FailedTries += 1
 			state.FeedbackSeq += 1
 			state.Feedback =
 				{ Seq = state.FeedbackSeq, OrderId = order.Id, Paper = true, Ribbon = true, OutOf = outOf }
@@ -539,6 +599,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 		logSteps(player, newSteps, state)
 		noteUnlocks(state, unlockedKeys)
+		local stars = review
+		if stars then
+			local reason = if state.FailedTries > 0 then "Mistake" elseif stars < 5 then "Slow" else "Quick"
+			noteReview(state, stars, reason)
+		end
 		state.LastWrapAt = deps.Now()
 		state.PayoutSeq += 1
 		local payout = paid :: { [string]: any }
@@ -714,6 +779,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Tip = false,
 		})
 		local unlocked: { string } = {}
+		local helperReviewed = false
 		local ok = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
 			if save.Orders + 1 ~= order.Id then
@@ -721,6 +787,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			if economy and not Stock.UseWrapSupplies(save.Stock) then
 				return false, "OutOfSupplies" -- helpers stop until supplies are reordered
+			end
+			if ratingActive(save) then
+				Rating.Add(save.Reviews, Store.Rating.HelperStars)
+				helperReviewed = true
 			end
 			draft.Coins += result.Total
 			Orders.Complete(save, order, economy)
@@ -734,6 +804,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		noteUnlocks(state, unlocked)
+		if helperReviewed then
+			noteReview(state, Store.Rating.HelperStars, "Helper")
+		end
 		state.PayoutSeq += 1
 		state.LastPayout = {
 			Seq = state.PayoutSeq,
@@ -772,23 +845,46 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	-- A supply customer comes to the register every so often while there's something on a supply shelf.
+	-- The register opens with the rating (after the teddy). A waiting customer who's ignored too long gives up
+	-- and leaves a poor review; otherwise the next one comes as often as the rating earns.
 	local function spawnSupplyCustomer(session: Session, state: State, now: number)
-		if
-			not economy
-			or state.Rush
-			or state.SeasonPreview
-			or state.SupplyCustomer
-			or now < state.NextSupplyAt
-		then
+		if not economy or state.Rush or state.SeasonPreview then
 			return
 		end
-		state.NextSupplyAt = now + Store.SupplyCustomerSeconds
+		local waiting = state.SupplyCustomer
+		if waiting then
+			if now - waiting.Since <= Store.Rating.RegisterPatienceSeconds then
+				return
+			end
+			state.SupplyCustomer = nil
+			local interval = Store.SupplyCustomerSeconds
+			local gaveUp = session:Update(function(_draft, rawSave)
+				local save = Progress.Ensure(rawSave)
+				Rating.Add(save.Reviews, Store.Rating.GaveUpStars)
+				interval = Rating.SupplyInterval(save.Reviews)
+				return true, nil
+			end)
+			state.NextSupplyAt = now + interval
+			if gaveUp then
+				noteReview(state, Store.Rating.GaveUpStars, "GaveUp")
+			end
+			session:Publish()
+			return
+		end
+		if now < state.NextSupplyAt then
+			return
+		end
+		local save = readSave(session)
+		if not ratingActive(save) then
+			return
+		end
+		state.NextSupplyAt = now + Rating.SupplyInterval(save.Reviews)
 		state.SupplySeq += 1
-		local stock = readSave(session).Stock
+		local stock = save.Stock
 		local want = Stock.Want(stock, Stock.Roll(state.SupplySeq, 7), "Supply")
 		local line = if want then stock[want] else nil
 		if want and line and line.Shelf > 0 then
-			state.SupplyCustomer = { Seq = state.SupplySeq, Line = want }
+			state.SupplyCustomer = { Seq = state.SupplySeq, Line = want, Since = now }
 			session:Publish()
 		end
 	end
@@ -908,17 +1004,22 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return -- a stale or repeated tap never sells twice
 		end
 		local price = Stock.Price(customer.Line)
+		local review = Rating.ForRegister(deps.Now() - customer.Since)
+		local interval = Store.SupplyCustomerSeconds
 		local ok = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
 			if not Stock.Sell(save.Stock, customer.Line) then
 				return false, "Empty"
 			end
 			draft.Coins += price
+			Rating.Add(save.Reviews, review)
+			interval = Rating.SupplyInterval(save.Reviews)
 			return true, nil
 		end)
 		state.SupplyCustomer = nil
-		state.NextSupplyAt = deps.Now() + Store.SupplyCustomerSeconds
+		state.NextSupplyAt = deps.Now() + interval
 		if ok then
+			noteReview(state, review, "Register")
 			state.SaleSeq += 1
 			state.LastSale = { Seq = state.SaleSeq, Line = customer.Line, Amount = price }
 			deps.Analytics:Event(session.Player, "SupplySale", price)
@@ -1122,6 +1223,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				NextSupplyAt = deps.Now() + Store.SupplyCustomerSeconds,
 				SaleSeq = 0,
 				LastSale = nil,
+				ShownOrderId = nil,
+				OrderShownAt = deps.Now(),
+				FailedTries = 0,
+				ReviewSeq = 0,
+				LastReview = nil,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)

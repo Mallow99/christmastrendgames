@@ -9,7 +9,7 @@
 - **Wrapping uses up supplies.** You start with plenty of boxes, paper and ribbon, but they run out, and it gets harder.
 - **Money carries over between years.** In the off-season it goes on the big buys you can't make mid-season (machines, warehouses), and on planning what your warehouses produce once you have them.
 - **Tax Day:** each year you must meet a quota or go bankrupt; anything above the quota is yours to keep.
-- **Goals fit the business:** something like weekly goals, but with stars earned in a more businesslike way (options below; not decided).
+- **Goals fit the business: a store star rating.** How well you're rated is how much business you get, and bad reviews hurt. Contracts with big clients and delivery driving were considered and parked: a contract is only interesting if it competes with walk-ins for your stock, and a town to drive around is overkill for now.
 
 ## The idea (owner)
 
@@ -136,7 +136,7 @@ What it taught us:
 
 ## Phase 1 status (server)
 
-Built behind `FeatureFlags.StoreEconomy` (off): shelves and backroom, the pre-stocked opening, upgrades that arrive stocked, demand-weighted customers who walk away from empty shelves, restocking, supplier crates, supplies as register sales, and wraps using a box, paper and ribbon. The contract is in `docs/LOOPS.md` → "Store economy". Pacing with it on (`docs/PACING.md`): the first minutes are unchanged, and a typical player reaches New Season at 16:18 (10:40 without it). Still to come: the client screens (ChatGPT), tuning, and phase 2 (the in-game year, off-season buys, Tax Day).
+Built behind `FeatureFlags.StoreEconomy` (off): the star rating (reviews, tips, a register that gets busier with more stars), shelves and backroom, the pre-stocked opening, upgrades that arrive stocked, demand-weighted customers who walk away from empty shelves, restocking, supplier crates, supplies as register sales, and wraps using a box, paper and ribbon. The contract is in `docs/LOOPS.md` → "Store economy". Pacing with it on (`docs/PACING.md`): the first minutes are unchanged, and a typical player reaches New Season at 16:18 (10:40 without it). Still to come: the client screens (ChatGPT), tuning, and phase 2 (the in-game year, off-season buys, Tax Day).
 
 ## Suggested phases
 
@@ -150,10 +150,9 @@ Built behind `FeatureFlags.StoreEconomy` (off): shelves and backroom, the pre-st
 2. **Weekly sales targets from head office.** Hit the week's number for a star; the season's stars give the year's grade.
 3. **Big client contracts.** A company orders 30 wrapped gifts by Friday; deliver for a star and a bonus.
 
-Claude's pick is **1** (with Tax Day as the hard goal). It reads like a real business, it rewards exactly what the season asks of you, and a kid understands five stars without reading anything.
+**Picked: 1, the store rating** (owner, Nov 29), with Tax Day as the hard goal. Built behind the economy switch (`docs/LOOPS.md` → "Store economy").
 
 ## Open questions for the owner
 
-1. Which goal style (above)?
-2. Bankruptcy: is the softened version above right?
-3. Name and look of the business (the store, the warehouses): tied to the style call.
+1. Bankruptcy: is the softened version above right?
+2. Name and look of the business (the store, the warehouses): tied to the style call.

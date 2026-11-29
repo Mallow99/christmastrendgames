@@ -175,7 +175,13 @@ Behind a flag that's off; the owner decides at the Dec 14 checkpoint whether it 
 - A fixture that unlocks gifts brings them stocked (the Rack brings teddies and Sled Kits).
 - After the tutorial, the teddy and first appearances, customers want a gift the store carries, by demand. One who finds an empty shelf walks away (`Store.Skipped` counts them). With every gift shelf empty there's no order: `WaitingFor = "Restock"`.
 - Each gift wrap sells one off its shelf and uses one box, one sheet of paper and one length of ribbon from the backroom. When any is out, a correct wrap pays nothing, the ticket stays, and `Feedback.OutOf` names the missing supply. Auto-wrap and the Apprentice stop the same way.
-- Supply customers come to the register about every 15 s while a supply shelf has stock (one at a time). Rush pauses all store business. Rush tickets use no stock.
+- Supply customers come to the register while a supply shelf has stock (one at a time, starting after the teddy). One left waiting more than 30 s gives up. Rush pauses all store business. Rush tickets use no stock.
+- **Star rating** (owner's pick): every customer reviews the store from 1 to 5, and the rating is the average of the last 20. It starts at 4 and switches on after the teddy, so the first minute is unchanged. Reviews:
+  - A quick, right wrap earns 5. A slow one loses a star, a very slow one another, and each wrong or blocked try one more.
+  - A customer who walked away from an empty shelf leaves 1 star.
+  - The register earns 5, 4 or 3 by wait; a customer who gives up leaves 2.
+  - Auto-wrap and the Apprentice earn 4.
+- **Rating is business:** it decides the happy-customer tip on gift sales (`Payout.RatingTip`: 0% at 1–2 stars up to 20% at 5) and how often register customers come (busier with more stars). Rejoining never adds reviews.
 
 **Snapshot field `Store`** (nil when off):
 
@@ -189,6 +195,7 @@ Behind a flag that's off; the owner decides at the Dec 14 checkpoint whether it 
 | `SupplyCustomer` | `{ Seq, Line }` while someone waits at the register, else nil |
 | `Sale` | `{ Seq, Line, Amount }`, the last register sale (pop `+Amount` when `Seq` grows) |
 | `Skipped` | Customers who left empty shelves before the current one |
+| `Rating` | `{ Stars (average, one decimal), Active, Count, Last = { Seq, Stars, Reason } }`. Pop the review when `Last.Seq` grows. Reasons: `Quick`, `Slow`, `Mistake`, `WalkedAway`, `Register`, `GaveUp`, `Helper` |
 
 **Requests**
 
@@ -198,7 +205,7 @@ Behind a flag that's off; the owner decides at the Dec 14 checkpoint whether it 
 | `Reorder` | `"<LineKey>"` | Buys one supplier crate of a carried line for its `CrateCost` |
 | `RingUp` | `SupplyCustomer.Seq` | Sells the waiting supply customer their item. Stale or repeated taps do nothing |
 
-Analytics: `Reordered` (value = crate cost) and `SupplySale` (value = price). Tests: `tests/GiftShopEconomy.luau`, the economy seeds in `tests/GiftShopFuzz.luau`, `tests/Stock.luau`. Numbers live in `src/shared/Config/Store.luau`.
+Analytics: `Reordered` (value = crate cost) and `SupplySale` (value = price). Tests: `tests/GiftShopEconomy.luau`, `tests/GiftShopRating.luau`, the economy seeds in `tests/GiftShopFuzz.luau`, `tests/Stock.luau`, `tests/Rating.luau`. Numbers live in `src/shared/Config/Store.luau` (`Rating` for the star rating).
 
 ## Testing in Studio
 
