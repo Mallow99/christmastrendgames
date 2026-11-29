@@ -26,6 +26,8 @@ In Studio: **Test → Device** and pick a landscape phone (for example iPhone 14
 
 Tick each one; note anything that's off.
 
+If the screen still says **Opening your shop…** after about 10 seconds, stop there. The data or loop service didn't start, and the Output window's red text is what we need. A ProfileStore line about API services being unavailable is expected from the local file (see section 3); it isn't the cause on its own.
+
 - [ ] You appear behind the counter of a small shop, the camera is fixed on the counter, and you can't walk or jump.
 - [ ] Coins (top left) read 0; a ticket (left) shows **Boxed Toy** with its paper and ribbon; a green hint says "Tap the Cranberry paper".
 - [ ] Tapping a paper and a ribbon shows a see-through wrapped box over the gift; you can change either before Wrap.
@@ -38,9 +40,11 @@ Tick each one; note anything that's off.
 
 ## 3. Saves
 
-- [ ] Stop, then Play again: Coins, the rack and the next ticket come back as you left them.
+**Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop with 0 Coins. That's expected, not a bug.
 
-(Studio keeps test saves separate from the real game.)
+The save logic itself is covered by Lune tests (`tests/DataProfile.luau`, rejoin cases in the Gift Shop tests). To check saves in Studio later, sync the code into the real place with Rojo and turn on API access there. **Never publish `build/game.rbxl` over the live game.** Studio writes to a separate `PlayerData_Studio` store, so test saves never touch real players' data.
+
+- [ ] (Real place, API access on) Stop, then Play again: Coins, the rack and the next ticket come back as you left them.
 
 ## 4. Shortcuts for the rest
 
