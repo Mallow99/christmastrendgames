@@ -108,3 +108,25 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 - Give action channels clear names and validate arguments, player state, and rate limits on the server. Clients send requests and render authorized results. Scope private state replication to the owning player, and avoid sending full state on every change or replicating it every frame. Use attributes for simple values belonging to an instance.
 - Keep ProfileStore behind the server data service. Check for loaded data before spending or granting and revalidate it after a yield. Place per-player setup after successful profile load and handle cleanup on release. Update the data type, template, and validation together, and migrate schema versions explicitly. Test live save behavior only against isolated test data or a test experience approved by the owner.
 - Give `ProcessReceipt` one server owner. A profile grant and its receipt ID must be recorded together before saving, with no yield between the two mutations. Check pass ownership separately on the server. Product and pass IDs come from the centralized offers config.
+
+## Latest handoff (replace each session)
+
+```text
+Milestone and task: Phase 2, Gift Shop skeleton (W1-W4, W6, W10 cloud implementations; W5 placeholder). Claude acting lead.
+Branch / commit and active Studio test version: main (skeleton branch shop-sim/skeleton). No Studio build tested yet.
+Changes made and files touched: docs/ASSETS.md (replaceable-art rules), src/shared/AssetRegistry.luau, Config/Theme,
+  Config/Materials|Recipes|Fixtures|Funnel, src/shared/GiftShop/{Progress,Orders,Payout,CounterModel},
+  src/server/Loops/GiftShop/{init,Loop,World}, Loops/Active -> GiftShop, src/client/Controllers/GiftShopController/*,
+  assets/{Shop,Gifts,Parcels,Characters,Fixtures} placeholders, default.project.json (Assets mapping, no auto-load
+  characters, scriptable movement), tests/{GiftShopRules,GiftShopLoop,CounterModel,Assets,ShopKit}.
+How to see the change in a fresh play session: rojo build -o build/game.rbxl, open in Studio, Play with device emulation
+  (landscape phone). You spawn behind the counter of your own shop; wrap Boxed Toy and Cookie Tin, buy the Stock Rack, wrap the teddy.
+Checks run with expected and observed results: selene 0/0, stylua clean, rojo build OK, every Lune test passes except
+  BaseIntegration and DataProfile, which need ServerPackages (wally can't reach GitHub from Claude's cloud container).
+  luau-lsp strict analysis was NOT run (not installable there): run bash scripts/check.sh where GitHub is reachable.
+Known bugs and decisions that still matter: client code is untested in Studio; art and UI are placeholders; the Rack
+  "tile" is a button; the customer's body sits behind the controls on 19.5:9 phones (head and gift visible).
+Next task, file ownership, and done condition: owner's first Studio phone run (fix what breaks), then R1-R3 Rush,
+  then C1-C3 store effects and offer placement. One owner per file; claim tasks in docs/TASKS.md.
+Owner steps needed: Studio playtest on a phone or device emulation; pick a visual style when ready (docs/ASSETS.md).
+```
