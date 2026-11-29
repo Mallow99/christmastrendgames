@@ -102,9 +102,14 @@ local function build(playerGui: Instance)
 	badge = label
 end
 
-local function start(_self: any)
+-- Optional feature: everything runs on its own thread, so an error here shows in Output but can't stop the
+-- client Lifecycle (which tears down every controller when a Start fails).
+local function run()
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
+	if destroyed then
+		return
+	end
 	build(playerGui)
 
 	task.spawn(function()
@@ -122,12 +127,14 @@ local function start(_self: any)
 	end)
 
 	-- The text counts down between snapshots; snapshots only arrive when something changes.
-	task.spawn(function()
-		while not destroyed do
-			refresh()
-			task.wait(REFRESH_SECONDS)
-		end
-	end)
+	while not destroyed do
+		refresh()
+		task.wait(REFRESH_SECONDS)
+	end
+end
+
+local function start(_self: any)
+	task.spawn(run)
 end
 
 local function destroy(_self: any)

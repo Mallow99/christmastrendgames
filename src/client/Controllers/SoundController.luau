@@ -63,21 +63,25 @@ local function onSnapshot(snapshot: SoundCues.Snapshot?)
 	end
 end
 
-local function start(_self: any)
+-- Optional feature: runs on its own thread, so an error here shows in Output but can't stop the client
+-- Lifecycle (which tears down every controller when a Start fails).
+local function run()
 	build()
 	if next(sounds) == nil then
 		return -- every cue is still a silent placeholder
 	end
-	task.spawn(function()
-		local joined = LoopClient.Connect(LOOP_ID, onSnapshot, CONNECT_TIMEOUT_SECONDS)
-		if destroyed then
-			if joined then
-				joined:Disconnect()
-			end
-			return
+	local joined = LoopClient.Connect(LOOP_ID, onSnapshot, CONNECT_TIMEOUT_SECONDS)
+	if destroyed then
+		if joined then
+			joined:Disconnect()
 		end
-		connection = joined
-	end)
+		return
+	end
+	connection = joined
+end
+
+local function start(_self: any)
+	task.spawn(run)
 end
 
 local function destroy(_self: any)
