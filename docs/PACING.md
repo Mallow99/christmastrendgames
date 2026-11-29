@@ -55,6 +55,20 @@ Same typical player, owning a pass (or 20 Extra Tips charges) from the start. Wi
 - **Master Wrapper and Extra Tips are mild** (10:00 and 9:34), which fits their prices.
 - **Everything together reaches New Season in under 6 minutes.** New Season is one-time, so payers finish the December loop fast; Rush, mastery and the showcase have to carry their next sessions.
 
+## Rush difficulty (first Rush right after the teddy)
+
+Same profiles, Rush tickets at 80% of their normal decision time, with their wrong-wrap rates:
+
+| Player | 60 s (current) | 40 s | 30 s | 25 s |
+|---|---|---|---|---|
+| Fast | 6 of 6 in 16.5 s | 6 of 6 | 6 of 6 | 6 of 6 |
+| Typical | 6 of 6 in 23.7 s | 6 of 6 | 6 of 6 | 6 of 6 |
+| Slow | 6 of 6 in 46.1 s | 5 of 6 | 3 of 6 (no first clear) | 2 of 6 |
+
+- **At 60 seconds every profile clears 6 of 6 on its first try,** so the first-clear bonus and the Silver Bow are effectively guaranteed, and the "score to beat" is only the time. The DESIGN.md Route A ledger assumed about 4 correct on a first Rush; real first-time players on phones may be slower than these profiles, so 60 s may still be right for the very first run.
+- **Shortening the timer mostly punishes slow players,** because six tickets is a short set: typical players still clear 6 of 6 at 25 s.
+- Options (owner decides): keep 60 s and let the time tie-break be the challenge; go to ~40 s so the Silver Bow needs a decent pace; or keep the first set gentle and make the later Rush sets (already in the January backlog) longer, such as 10 to 12 tickets in 60 s, so 6 of 6 there is an achievement.
+
 ## Suggestion (owner decides, not applied)
 
 To land a typical player near 15 minutes, raise `Tuning.NewSeason.BaseCoinsRequired` from 2,000 to about **3,200**. Simulated at 3,200: typical 14:43, fast 9:48, slow 25:06 (50 more orders each). Alternatively keep 2,000 and accept a shorter first loop, which may suit a 16+ beta where returning matters more than session length. Change the value in `Tuning`, rerun the report, and update this table.

@@ -205,6 +205,54 @@ local function simulate(profile: Profile): (Result, number)
 	return result, orders
 end
 
+-- One Rush right after the teddy, at the profile's pace (a little faster than normal tickets) with its
+-- wrong-wrap rate. Returns the result card.
+local function simulateRush(profile: Profile): { [string]: any }
+	local h = Harness.new({ Flags = { Rush = true }, Studio = true })
+	h.Join()
+	h.Runtime:Receive(h.Player, "Debug", { Command = "SkipTutorial" })
+	h.WrapCurrent()
+	local seed = 777
+	local function random(): number
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return seed / 2147483648
+	end
+	local function wait(seconds: number)
+		local whole = math.floor(seconds)
+		for _ = 1, whole do
+			h.Advance(1)
+		end
+		h.Advance(seconds - whole)
+	end
+	h.Runtime:Receive(h.Player, "StartRush")
+	local guard = 0
+	while h.View().Rush and guard < 200 do
+		guard += 1
+		local rush = h.View().Rush
+		local recipe = Recipes.ByKey[rush.Recipe]
+		wait(profile.Decide * 0.8)
+		if random() < profile.Wrong then
+			local wrongPaper = if recipe.Paper == "Cranberry" then "CreamSnow" else "Cranberry"
+			h.Runtime:Receive(
+				h.Player,
+				"RushWrap",
+				{ Ticket = rush.Ticket, Paper = wrongPaper, Ribbon = recipe.Ribbon }
+			)
+			wait(profile.Retry)
+		end
+		if not h.View().Rush then
+			break
+		end
+		h.Runtime:Receive(
+			h.Player,
+			"RushWrap",
+			{ Ticket = rush.Ticket, Paper = recipe.Paper, Ribbon = recipe.Ribbon }
+		)
+		wait(h.View().RushWrapSeconds)
+	end
+	return h.View().RushResult
+end
+
 local function clock(seconds: number?): string
 	if seconds == nil then
 		return "—"
@@ -236,6 +284,19 @@ if report then
 	print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
 	for _, row in rows do
 		print(row)
+	end
+	print("")
+	print("| Player, first Rush | Correct | Time to last correct | First clear | Silver Bow |")
+	print("|---|---:|---:|---|---|")
+	for index = 1, 3 do
+		local profile = profiles[index]
+		local result = simulateRush(profile)
+		print(
+			`| {profile.Name} | {result.Correct} of {result.Total} | {string.format("%.1f", result.Seconds)} s | `
+				.. `{if result.FirstClearCoins > 0 then "yes" else "no"} | {if result.SilverBow
+					then "yes"
+					else "no"} |`
+		)
 	end
 	print("")
 	print("| Typical player owning | Bench | Express | Apprentice | New Season | Orders |")
