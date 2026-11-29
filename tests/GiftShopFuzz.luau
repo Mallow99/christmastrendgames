@@ -16,6 +16,7 @@ local CosmeticsConfig = require("../src/shared/Config/Cosmetics")
 local Offers = require("../src/shared/Config/Offers")
 
 local SEEDS = { 11, 23, 37, 41, 59 }
+local ECONOMY_SEEDS = { 71, 83 } -- the same game with the store economy on (docs/TYCOON.md)
 local STEPS = 2500
 
 -- Stable text for any value (sorted keys), to compare saves
@@ -84,7 +85,7 @@ local garbage: { any } = {
 local rejoins = 0
 local events: { [string]: number } = {}
 
-local function run(seed: number)
+local function run(seed: number, economy: boolean?)
 	local state = seed
 	local function random(): number
 		state = (state * 1103515245 + 12345) % 2147483648
@@ -101,6 +102,7 @@ local function run(seed: number)
 			NewSeason = true,
 			ShowcasePicker = true,
 			StorePurchases = true,
+			StoreEconomy = economy == true,
 		},
 	})
 	h.Join()
@@ -271,6 +273,31 @@ local function run(seed: number)
 					fail("a rejoin changed the saved data")
 				end
 				lastPayoutSeq = 0 -- a new session starts its own payout sequence
+			elseif economy and roll < 0.80 then
+				-- Store economy: restock, reorder and ring up, mostly sensibly, sometimes not
+				local store = h.View().Store
+				local lines = {}
+				for _, line in store.Lines do
+					table.insert(lines, line.Key)
+				end
+				local pickLine = if #lines > 0 then pick(lines) else "BoxedToy"
+				local which = random()
+				if which < 0.35 then
+					h.Send("Restock", if #store.NeedsRestock > 0 then store.NeedsRestock[1] else pickLine)
+				elseif which < 0.7 then
+					if random() < 0.5 then
+						h.Profiles[h.Player].Data.Coins += 100
+					end
+					h.Send("Reorder", if #store.NeedsReorder > 0 then pick(store.NeedsReorder) else pickLine)
+				elseif which < 0.9 then
+					local customer = store.SupplyCustomer
+					h.Send(
+						"RingUp",
+						if customer and random() < 0.8 then customer.Seq else math.floor(random() * 9)
+					)
+				else
+					h.Send(pick({ "Restock", "Reorder", "RingUp" }), pick(garbage))
+				end
 			else
 				h.Run(math.floor(random() * 6))
 			end
@@ -284,8 +311,15 @@ local function run(seed: number)
 end
 
 local totals = { Orders = 0, Coins = 0 }
+local runs: { { Seed: number, Economy: boolean } } = {}
 for _, seed in SEEDS do
-	local h = run(seed)
+	table.insert(runs, { Seed = seed, Economy = false })
+end
+for _, seed in ECONOMY_SEEDS do
+	table.insert(runs, { Seed = seed, Economy = true })
+end
+for _, entry in runs do
+	local h = run(entry.Seed, entry.Economy)
 	totals.Orders += h.Save().Orders
 	totals.Coins += h.Coins()
 	for name, count in h.Events do
@@ -301,6 +335,8 @@ for _, name in
 		"BoughtExpressCounter",
 		"BoughtApprentice",
 		"RushStarted",
+		"Reordered",
+		"SupplySale",
 		"NewSeasonTaken",
 	}
 do
@@ -308,5 +344,5 @@ do
 end
 assert(rejoins >= 10, `the fuzz should rejoin often, got {rejoins}`)
 print(
-	`Fuzz: {#SEEDS} seeds x {STEPS} random steps, {totals.Orders} orders, no throws, invariants and rejoins held`
+	`Fuzz: {#runs} seeds ({#ECONOMY_SEEDS} with the store economy) x {STEPS} steps, {totals.Orders} orders, no throws, invariants and rejoins held`
 )

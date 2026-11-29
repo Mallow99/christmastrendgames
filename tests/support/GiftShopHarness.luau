@@ -45,6 +45,8 @@ function Harness.new(options: Options?)
 		Cosmetics = require("../../src/shared/GiftShop/Cosmetics"),
 		CosmeticsConfig = require("../../src/shared/Config/Cosmetics"),
 		Offers = require("../../src/shared/Config/Offers"),
+		Stock = require("../../src/shared/GiftShop/Stock"),
+		Store = require("../../src/shared/Config/Store"),
 	}
 
 	local h: { [string]: any } = {

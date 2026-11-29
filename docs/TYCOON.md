@@ -134,6 +134,10 @@ What it taught us:
 5. **The middle can sag:** in B, profit is flat from year 2 to year 4 (about 36 minutes). In-season upgrades (today's fixtures) or a mid-tier unlock should fill that stretch.
 6. Year one's free starting stock flatters its profit, so the year-two dip is partly an artefact.
 
+## Phase 1 status (server)
+
+Built behind `FeatureFlags.StoreEconomy` (off): shelves and backroom, the pre-stocked opening, upgrades that arrive stocked, demand-weighted customers who walk away from empty shelves, restocking, supplier crates, supplies as register sales, and wraps using a box, paper and ribbon. The contract is in `docs/LOOPS.md` → "Store economy". Still to come: the client screens (ChatGPT), tuning against the prototype, and phase 2 (the in-game year, off-season buys, Tax Day).
+
 ## Suggested phases
 
 1. **Store economy** (candidate for after the beta; the owner decides whether it targets Dec 19): shelves and backroom, restock, supplier reorders, supplies as quick sales, in-season upgrades.

@@ -25,6 +25,8 @@ return Loop.Create({
 		Cosmetics = require(ReplicatedStorage.GiftShop.Cosmetics),
 		CosmeticsConfig = require(ReplicatedStorage.Config.Cosmetics),
 		Offers = require(ReplicatedStorage.Config.Offers),
+		Stock = require(ReplicatedStorage.GiftShop.Stock),
+		Store = require(ReplicatedStorage.Config.Store),
 	},
 	Analytics = Analytics,
 	World = World,

@@ -51,6 +51,8 @@ export type Deps = {
 		Cosmetics: any,
 		CosmeticsConfig: any,
 		Offers: any,
+		Stock: any,
+		Store: any,
 	},
 	Analytics: Analytics,
 	World: World,
@@ -104,6 +106,12 @@ type State = {
 	DecorShown: boolean,
 	-- When this session's shop opened, for the release-bar timings.
 	OpenedAt: number,
+	-- Store economy: the customer waiting at the register for supplies, and the last register sale.
+	SupplyCustomer: { Seq: number, Line: string }?,
+	SupplySeq: number,
+	NextSupplyAt: number,
+	SaleSeq: number,
+	LastSale: { Seq: number, Line: string, Amount: number }?,
 }
 
 type PurchaseService = {
@@ -138,6 +146,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Cosmetics = shared.Cosmetics
 	local CosmeticsConfig = shared.CosmeticsConfig
 	local Offers = shared.Offers
+	local Stock = shared.Stock
+	local Store = shared.Store
+	-- Tycoon phase 1 (docs/TYCOON.md): customers buy what's on the shelves and wrapping uses supplies.
+	local economy = FeatureFlags.StoreEconomy == true
 
 	local function validRevision(payload: unknown): (boolean, any)
 		if type(payload) ~= "table" then
@@ -199,7 +211,30 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	local function context(state: State)
-		return { HolidayOpen = holidayOpen(state) }
+		return { HolidayOpen = holidayOpen(state), Economy = economy }
+	end
+
+	-- Store economy: gift lines a fixture unlocks arrive stocked when it's bought.
+	local function stockUnlocks(save: any, fixtureKey: string)
+		for _, line in Store.Lines do
+			local recipe = Recipes.ByKey[line.Key]
+			if line.Kind == "Gift" and recipe and recipe.Unlock == fixtureKey then
+				Stock.Carry(save.Stock, line.Key, true)
+			end
+		end
+	end
+
+	-- Store economy: a shop with no stock yet opens pre-stocked, with every line its fixtures already unlock.
+	local function openStore(save: any)
+		if not economy or next(save.Stock) ~= nil then
+			return
+		end
+		save.Stock = Stock.Opening()
+		for key, owned in save.Fixtures do
+			if owned then
+				stockUnlocks(save, key)
+			end
+		end
 	end
 
 	local function readSave(session: Session)
@@ -350,6 +385,34 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Unlocked = if state.UnlockSeq > 0 then { Seq = state.UnlockSeq, Keys = state.Unlocked } else nil,
 			AutoWrap = { Owned = ownsPass(session.Player, AUTO_WRAP_PASS), On = state.AutoWrap },
 			AtCounter = state.AtCounter,
+			-- Store economy (FeatureFlags.StoreEconomy); nil while it's off.
+			Store = if economy
+				then (function()
+					local stock = save.Stock
+					local lines = {}
+					for _, key in Stock.Carried(stock) do
+						table.insert(lines, {
+							Key = key,
+							Kind = Stock.Kind(key),
+							Shelf = stock[key].Shelf,
+							Backroom = stock[key].Backroom,
+							Price = Stock.Price(key),
+							CrateCost = Stock.CrateCost(key),
+						})
+					end
+					return {
+						Lines = lines,
+						ShelfCapacity = Store.ShelfCapacity,
+						CrateSize = Store.CrateSize,
+						NeedsRestock = Stock.NeedsRestock(stock),
+						NeedsReorder = Stock.NeedsReorder(stock),
+						WrapsLeft = Stock.WrapsLeft(stock),
+						SupplyCustomer = state.SupplyCustomer,
+						Sale = state.LastSale,
+						Skipped = if order and order.Skipped then order.Skipped else 0,
+					}
+				end)()
+				else nil,
 			Apprentice = {
 				Owned = save.Fixtures.Apprentice == true and FeatureFlags.Apprentice == true,
 				Seconds = Tuning.Automation.ApprenticeSeconds,
@@ -391,11 +454,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local newSteps: { number } = {}
 		local paid: { [string]: any }? = nil
 		local unlockedKeys: { string } = {}
+		local outOf: string? = nil
 
 		local ok, failure = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
 			if save.Orders + 1 ~= order.Id then
 				return false, "StaleOrder"
+			end
+			if economy then
+				local used, missing = Stock.UseWrapSupplies(save.Stock)
+				if not used then
+					outOf = missing
+					return false, "OutOfSupplies"
+				end
 			end
 			local hasTip = (draft.Charges[TIP_CHARGE] or 0) > 0
 			local result = Payout.Compute(base, "Manual", {
@@ -418,7 +489,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			draft.Coins += result.Total
 
-			Orders.Complete(save, order)
+			Orders.Complete(save, order, economy)
 			local mastery = save.Mastery[order.Recipe] or 0
 			save.Mastery[order.Recipe] = mastery + 1
 			-- The first teddy and the holiday Sleigh Parcel go on the shelf after one delivery (DESIGN.md).
@@ -451,6 +522,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			}
 			return true, nil
 		end)
+		if failure == "OutOfSupplies" then
+			-- Right wrap, but a box, paper or ribbon ran out: nothing is paid and the ticket stays.
+			state.FeedbackSeq += 1
+			state.Feedback =
+				{ Seq = state.FeedbackSeq, OrderId = order.Id, Paper = true, Ribbon = true, OutOf = outOf }
+			session:Publish()
+			return
+		end
 		if not ok or not paid then
 			if failure ~= "StaleOrder" then
 				deps.Analytics:Event(player, "OrderError")
@@ -490,6 +569,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			draft.Coins -= cost
 			current.Fixtures[fixtureKey] = true
+			if economy then
+				stockUnlocks(current, fixtureKey)
+			end
 			buyUnlocks = Cosmetics.Sync(current)
 			if fixtureKey == "StockRack" then
 				markSteps(current, { Funnel.StockRack }, newSteps)
@@ -637,8 +719,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			if save.Orders + 1 ~= order.Id then
 				return false, "StaleOrder"
 			end
+			if economy and not Stock.UseWrapSupplies(save.Stock) then
+				return false, "OutOfSupplies" -- helpers stop until supplies are reordered
+			end
 			draft.Coins += result.Total
-			Orders.Complete(save, order)
+			Orders.Complete(save, order, economy)
 			if save.Fixtures.Apprentice then
 				save.BaseSinceApprentice += base
 			end
@@ -686,6 +771,28 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
+	-- A supply customer comes to the register every so often while there's something on a supply shelf.
+	local function spawnSupplyCustomer(session: Session, state: State, now: number)
+		if
+			not economy
+			or state.Rush
+			or state.SeasonPreview
+			or state.SupplyCustomer
+			or now < state.NextSupplyAt
+		then
+			return
+		end
+		state.NextSupplyAt = now + Store.SupplyCustomerSeconds
+		state.SupplySeq += 1
+		local stock = readSave(session).Stock
+		local want = Stock.Want(stock, Stock.Roll(state.SupplySeq, 7), "Supply")
+		local line = if want then stock[want] else nil
+		if want and line and line.Shelf > 0 then
+			state.SupplyCustomer = { Seq = state.SupplySeq, Line = want }
+			session:Publish()
+		end
+	end
+
 	local function tick(session: Session, state: State)
 		if not session:IsActive() then
 			return
@@ -702,6 +809,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			session:Publish() -- the snapshot's Holiday block drives the client countdown
 		end
 		syncDecor(session, state)
+		spawnSupplyCustomer(session, state, now)
 		local order = state.Order
 		local basic = order ~= nil
 			and Orders.IsBasic(order)
@@ -744,6 +852,76 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if atCounter then
 			markActive(state)
 			state.NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds
+		end
+		session:Publish()
+	end
+
+	-- Store economy requests. Restock moves backroom stock onto a shelf (free); Reorder buys a supplier crate
+	-- into the backroom; RingUp sells the waiting supply customer their item. All pause during Rush.
+	local function handleRestock(session: Session, state: State, line: string)
+		if not economy or state.Rush then
+			return
+		end
+		local ok = session:Update(function(_draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			if Stock.Restock(save.Stock, line) < 1 then
+				return false, "NothingToMove"
+			end
+			return true, nil
+		end)
+		if not ok then
+			return
+		end
+		if state.Order == nil then
+			refreshOrder(session, state) -- a restocked shelf brings the next customer
+		end
+		session:Publish()
+	end
+
+	local function handleReorder(session: Session, state: State, line: string)
+		if not economy or state.Rush then
+			return
+		end
+		local cost = Stock.CrateCost(line)
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			if not save.Stock[line] then
+				return false, "NotCarried"
+			end
+			if draft.Coins < cost then
+				return false, "InsufficientCoins"
+			end
+			draft.Coins -= cost
+			Stock.Receive(save.Stock, line, Store.CrateSize)
+			return true, nil
+		end)
+		if not ok then
+			return
+		end
+		deps.Analytics:Event(session.Player, "Reordered", cost)
+		session:Publish()
+	end
+
+	local function handleRingUp(session: Session, state: State, seq: number)
+		local customer = state.SupplyCustomer
+		if not economy or state.Rush or not customer or customer.Seq ~= seq then
+			return -- a stale or repeated tap never sells twice
+		end
+		local price = Stock.Price(customer.Line)
+		local ok = session:Update(function(draft, rawSave)
+			local save = Progress.Ensure(rawSave)
+			if not Stock.Sell(save.Stock, customer.Line) then
+				return false, "Empty"
+			end
+			draft.Coins += price
+			return true, nil
+		end)
+		state.SupplyCustomer = nil
+		state.NextSupplyAt = deps.Now() + Store.SupplyCustomerSeconds
+		if ok then
+			state.SaleSeq += 1
+			state.LastSale = { Seq = state.SaleSeq, Line = customer.Line, Amount = price }
+			deps.Analytics:Event(session.Player, "SupplySale", price)
 		end
 		session:Publish()
 	end
@@ -939,6 +1117,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				HolidayOverride = nil,
 				DecorShown = false,
 				OpenedAt = deps.Now(),
+				SupplyCustomer = nil,
+				SupplySeq = 0,
+				NextSupplyAt = deps.Now() + Store.SupplyCustomerSeconds,
+				SaleSeq = 0,
+				LastSale = nil,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -948,6 +1131,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					table.insert(steps, Funnel.Rejoined)
 				end
 				save.Visits += 1
+				openStore(save)
 				markSteps(save, steps, newSteps)
 				Cosmetics.Sync(save) -- earn anything an older save already qualifies for
 				return true, nil
@@ -1121,6 +1305,25 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end,
 				Handle = handleSetAtCounter,
 			},
+			Restock = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "string" and Stock.IsLine(payload), payload
+				end,
+				Handle = handleRestock,
+			},
+			Reorder = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "string" and Stock.IsLine(payload), payload
+				end,
+				Handle = handleReorder,
+			},
+			RingUp = {
+				Validate = function(payload: unknown): (boolean, any)
+					local valid = type(payload) == "number" and payload >= 1 and payload % 1 == 0
+					return valid, payload
+				end,
+				Handle = handleRingUp,
+			},
 			Equip = {
 				Validate = function(payload: unknown): (boolean, any)
 					if type(payload) ~= "table" then
@@ -1231,7 +1434,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 							return true, nil
 						elseif command == "ResetShop" then
 							table.clear(rawSave)
-							Progress.Ensure(rawSave)
+							openStore(Progress.Ensure(rawSave))
 							draft.Coins = 0
 						else
 							return false, "UnknownCommand"

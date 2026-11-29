@@ -5,6 +5,7 @@
 local FeatureFlags = require("../Config/FeatureFlags")
 local Fixtures = require("../Config/Fixtures")
 local Rush = require("./Rush")
+local Stock = require("./Stock")
 
 export type Save = {
 	Version: number,
@@ -34,6 +35,8 @@ export type Save = {
 	Equipped: { [string]: string },
 	-- Showcase display choice per mastered recipe.
 	Showcase: { [string]: { Paper: string, Ribbon: string } },
+	-- Store economy (FeatureFlags.StoreEconomy): shelf and backroom per carried line. Empty until it's on.
+	Stock: Stock.Stock,
 }
 
 local VERSION = 1
@@ -105,6 +108,7 @@ function Progress.Ensure(save: { [string]: any }): Save
 		end
 	end
 	save.Showcase = showcase
+	save.Stock = Stock.Ensure(save.Stock)
 	return save :: any
 end
 

@@ -4,6 +4,8 @@
 
 local Progress = require("./Progress")
 local Recipes = require("../Config/Recipes")
+local Stock = require("./Stock")
+local Store = require("../Config/Store")
 
 export type Kind = "Tutorial" | "Showpiece" | "FirstAppearance" | "Rotation"
 export type Order = {
@@ -12,12 +14,16 @@ export type Order = {
 	Kind: Kind,
 	-- 1-based tutorial step for cue display.
 	TutorialStep: number?,
+	-- Store economy: customers who walked away from empty shelves before this one.
+	Skipped: number?,
 	-- Rotation bookkeeping applied when this order completes.
 	Tier: string?,
 	RotationIndex: number?,
 }
 export type Context = {
 	HolidayOpen: boolean,
+	-- Store economy (FeatureFlags.StoreEconomy): customers want what's on the shelves.
+	Economy: boolean?,
 }
 
 local TIER_ORDER = { "ExpressCounter", "WrappingBench", "StockRack" }
@@ -53,7 +59,14 @@ function Orders.IsBasic(order: Order): boolean
 	return order.Kind == "Rotation" and Recipes.ByKey[order.Recipe].Unlock ~= "Holiday"
 end
 
--- Returns the next order, or nil and the fixture key the shop is waiting for.
+-- With the store economy on, a line only sells while its shelf has stock.
+local function onShelf(save: Progress.Save, key: string): boolean
+	local line = save.Stock[key]
+	return line ~= nil and line.Shelf > 0
+end
+
+-- Returns the next order, or nil and what the shop is waiting for (a fixture key, or "Restock" when the store
+-- economy is on and every gift shelf is empty).
 function Orders.Next(save: Progress.Save, context: Context): (Order?, string?)
 	local id = save.Orders + 1
 	if save.Tutorial < #Recipes.Tutorial then
@@ -72,9 +85,34 @@ function Orders.Next(save: Progress.Save, context: Context): (Order?, string?)
 	end
 
 	for _, recipe in Recipes.List do
-		if not save.Seen[recipe.Key] and Orders.IsAvailable(recipe.Key, save, context) then
+		if
+			not save.Seen[recipe.Key]
+			and Orders.IsAvailable(recipe.Key, save, context)
+			and (not context.Economy or onShelf(save, recipe.Key))
+		then
 			return { Id = id, Recipe = recipe.Key, Kind = "FirstAppearance" }, nil
 		end
+	end
+
+	if context.Economy then
+		-- The customer wants a gift the store carries, by demand. One who finds an empty shelf walks away and
+		-- the next comes in; after Store.WantTries, the first stocked gift is served.
+		for try = 0, Store.WantTries - 1 do
+			local want = Stock.Want(save.Stock, Stock.Roll(id, try), "Gift")
+			if want and onShelf(save, want) and Orders.IsAvailable(want, save, context) then
+				return { Id = id, Recipe = want, Kind = "Rotation", Skipped = try }, nil
+			end
+		end
+		for _, key in Stock.Carried(save.Stock) do
+			if
+				Stock.Kind(key) == "Gift"
+				and onShelf(save, key)
+				and Orders.IsAvailable(key, save, context)
+			then
+				return { Id = id, Recipe = key, Kind = "Rotation", Skipped = Store.WantTries }, nil
+			end
+		end
+		return nil, "Restock"
 	end
 
 	local tier = Orders.Tier(save)
@@ -98,8 +136,11 @@ function Orders.Next(save: Progress.Save, context: Context): (Order?, string?)
 		nil
 end
 
--- Records a completed order in a save draft.
-function Orders.Complete(save: Progress.Save, order: Order)
+-- Records a completed order in a save draft (with the store economy on, the gift leaves its shelf).
+function Orders.Complete(save: Progress.Save, order: Order, economy: boolean?)
+	if economy then
+		Stock.Sell(save.Stock, order.Recipe)
+	end
 	save.Orders += 1
 	if order.Kind == "Tutorial" then
 		save.Tutorial += 1
@@ -115,7 +156,7 @@ end
 function Orders.Preview(save: Progress.Save, context: Context, current: Order): Order?
 	-- Read rebuilds every nested table, so completing on the copy leaves the real save untouched.
 	local after = Progress.Read(save)
-	Orders.Complete(after, current)
+	Orders.Complete(after, current, context.Economy)
 	local nextOrder = Orders.Next(after, context)
 	return nextOrder
 end

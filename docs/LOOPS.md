@@ -166,6 +166,40 @@ After order 2, waiting for the Stock Rack (changed fields): `"Order"` absent, `"
 
 Mid-Rush after one correct handoff (changed fields): `"Rush": { "SetId": "GiftShop01", "Ticket": 2, "Recipe": "SledKit", "Total": 6, "Correct": 1, "SecondsLeft": 59.75 }`, `"Payout": { "Seq": 4, "Rush": true, "Ticket": 1, "Recipe": "BoxedToy", "Amount": 20, "Base": 20, "Tip": 0, "Bonus": 0 }`, `"RushBest": { "Correct": 1, "Seconds": 0.25 }`. The normal `Order` stays in the snapshot and resumes after the run.
 
+### Store economy (tycoon phase 1, `FeatureFlags.StoreEconomy`, off)
+
+Behind a flag that's off; the owner decides at the Dec 14 checkpoint whether it ships Dec 19 (`docs/TYCOON.md`). With it off, nothing below exists and nothing above changes. With it on:
+
+**Rules**
+- The store opens pre-stocked: full shelves of Boxed Toy and Cookie Tin, a crate of each in the backroom, and plenty of supplies (boxes, paper, ribbon). The first minute and its ledger are unchanged.
+- A fixture that unlocks gifts brings them stocked (the Rack brings teddies and Sled Kits).
+- After the tutorial, the teddy and first appearances, customers want a gift the store carries, by demand. One who finds an empty shelf walks away (`Store.Skipped` counts them). With every gift shelf empty there's no order: `WaitingFor = "Restock"`.
+- Each gift wrap sells one off its shelf and uses one box, one sheet of paper and one length of ribbon from the backroom. When any is out, a correct wrap pays nothing, the ticket stays, and `Feedback.OutOf` names the missing supply. Auto-wrap and the Apprentice stop the same way.
+- Supply customers come to the register about every 15 s while a supply shelf has stock (one at a time). Rush pauses all store business. Rush tickets use no stock.
+
+**Snapshot field `Store`** (nil when off):
+
+| Field | Meaning |
+|---|---|
+| `Lines` | Carried lines in order: `{ Key, Kind ("Gift" or "Supply"), Shelf, Backroom, Price, CrateCost }` |
+| `ShelfCapacity`, `CrateSize` | For drawing shelves and crates |
+| `NeedsRestock` | Keys whose shelf is empty and backroom isn't: make them glow for a restock tap |
+| `NeedsReorder` | Keys whose backroom is running low: make their crate glow |
+| `WrapsLeft` | Gift wraps the backroom supplies still cover |
+| `SupplyCustomer` | `{ Seq, Line }` while someone waits at the register, else nil |
+| `Sale` | `{ Seq, Line, Amount }`, the last register sale (pop `+Amount` when `Seq` grows) |
+| `Skipped` | Customers who left empty shelves before the current one |
+
+**Requests**
+
+| Action | Payload | Effect |
+|---|---|---|
+| `Restock` | `"<LineKey>"` | Moves backroom stock onto that shelf (free). Brings the next customer if the counter was waiting |
+| `Reorder` | `"<LineKey>"` | Buys one supplier crate of a carried line for its `CrateCost` |
+| `RingUp` | `SupplyCustomer.Seq` | Sells the waiting supply customer their item. Stale or repeated taps do nothing |
+
+Analytics: `Reordered` (value = crate cost) and `SupplySale` (value = price). Tests: `tests/GiftShopEconomy.luau`, the economy seeds in `tests/GiftShopFuzz.luau`, `tests/Stock.luau`. Numbers live in `src/shared/Config/Store.luau`.
+
 ## Testing in Studio
 
 Studio-only shortcuts so a playtest doesn't need ten minutes of wrapping. The server ignores them outside Studio (`RunService:IsStudio()`), and `tests/GiftShopDebug.luau` checks that. In Play mode, switch Studio's view to **Client**, then paste a line into the command bar:
@@ -180,4 +214,4 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "Clos
 game.Players.LocalPlayer:SetAttribute("ReplayTeddyReveal", true) -- replays the teddy wrap locally
 ```
 
-`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`, `HolidayDecor`), rebuild or re-sync, and set it back before publishing.
+`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`, `HolidayDecor`, `StoreEconomy`), rebuild or re-sync, and set it back before publishing.
