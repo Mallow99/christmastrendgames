@@ -355,7 +355,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		if due then
-			local arrived = {}
+			local arrived: { Crate } = {}
 			edit(session, state, function(save)
 				arrived = Orders.Arrive(state.Pending, save.Dock, save.Stock, now)
 				return #arrived > 0, nil

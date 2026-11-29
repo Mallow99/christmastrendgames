@@ -15,6 +15,7 @@ export type Order = {
 	TutorialStep: number?,
 	Tier: string?,
 	RotationIndex: number?,
+	Skipped: number?,
 }
 
 export type Analytics = {

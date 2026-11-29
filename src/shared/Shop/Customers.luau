@@ -137,7 +137,11 @@ end
 
 local function hold(crowd: Crowd, line: string, delta: number)
 	local held = (crowd.Held[line] or 0) + delta
-	crowd.Held[line] = if held > 0 then held else nil
+	if held > 0 then
+		crowd.Held[line] = held
+	else
+		crowd.Held[line] = nil
+	end
 end
 
 -- A gift a customer put down goes back on its shelf, or to the backroom if the shelf has filled up since.

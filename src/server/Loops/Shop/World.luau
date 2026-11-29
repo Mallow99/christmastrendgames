@@ -1034,11 +1034,12 @@ function World.ShowCustomer(player: Player, view: CustomerView)
 	ensureHeartbeat()
 	local walker = entry.Customers[view.Id]
 	if not walker then
-		walker = newWalker(entry, view)
-		if not walker then
+		local created = newWalker(entry, view)
+		if not created then
 			return
 		end
-		entry.Customers[view.Id] = walker
+		entry.Customers[view.Id] = created
+		walker = created
 	end
 	local key = `{view.Stage}:{view.Spot or 0}`
 	if key ~= walker.Key then
