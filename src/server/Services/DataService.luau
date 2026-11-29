@@ -10,6 +10,7 @@ local ProfileSchema = require(Data.ProfileSchema)
 local ProfileSessions = require(Data.ProfileSessions)
 local ProfileStoreAdapter = require(Data.ProfileStoreAdapter)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore) :: any
+local Offers = require(ReplicatedStorage.Config.Offers)
 local Tuning = require(ReplicatedStorage.Config.Tuning)
 
 local sessions: ProfileSessions.Sessions? = nil
@@ -18,8 +19,19 @@ local connections: { RBXScriptConnection } = {}
 local DataService = { Name = "DataService" }
 
 function DataService:Init()
+	local chargeKeys: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, offer in Offers do
+		local grant = offer.ChargeGrant
+		if grant and not seen[grant.Key] then
+			seen[grant.Key] = true
+			table.insert(chargeKeys, grant.Key)
+		end
+	end
+
 	sessions = ProfileSessions.new({
 		Backend = ProfileStoreAdapter.new(ProfileStore, RunService:IsStudio()),
+		ChargeKeys = chargeKeys,
 		IsPresent = function(player)
 			return player.Parent == Players
 		end,
