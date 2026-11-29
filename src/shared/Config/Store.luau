@@ -70,4 +70,35 @@ return table.freeze({
 		TipShare = table.freeze({ 0, 0, 0.05, 0.1, 0.2 }),
 		SupplyPace = table.freeze({ 3, 2, 1, 0.8, 0.6 }),
 	}),
+
+	-- The in-game year (tycoon phase 2, FeatureFlags.TycoonYear). The season runs Nov 1 to Dec 24 over
+	-- SeasonSeconds of play (the clock starts after the teddy and only runs while the player is in the game).
+	-- Tax Day closes it: pay the year's quota or go bankrupt. Then the off-season: big buys, production plans,
+	-- and "Open for the season", when the warehouses and machines make their goods automatically.
+	Year = table.freeze({
+		SeasonSeconds = 15 * 60,
+		SeasonDays = 54, -- Nov 1 to Dec 24
+		TaxWarningDays = 14, -- "Tax Day in 2 weeks" from Dec 10
+		QuotaBase = 300, -- year one's quota in Bucks: generous on purpose
+		QuotaGrowth = 1.5, -- each year's quota is this times the last, rounded to 10
+		-- Big buys, only in the off-season, in this order. Warehouses each make WarehouseUnits of a chosen
+		-- gift at OwnCostShare of its sale price; the supply machine makes SupplyMachineUnits of each wrap supply;
+		-- bulk deals cut supplier crate prices.
+		Upgrades = table.freeze({
+			table.freeze({ Key = "Warehouse1", Name = "First warehouse", Cost = 1500, Kind = "Warehouse" }),
+			table.freeze({ Key = "BulkDeals", Name = "Bulk supplier deal", Cost = 900, Kind = "Machine" }),
+			table.freeze({
+				Key = "SupplyMachine",
+				Name = "Wrapping supply machine",
+				Cost = 2000,
+				Kind = "Machine",
+			}),
+			table.freeze({ Key = "Warehouse2", Name = "Second warehouse", Cost = 4000, Kind = "Warehouse" }),
+			table.freeze({ Key = "Warehouse3", Name = "Third warehouse", Cost = 9000, Kind = "Warehouse" }),
+		}),
+		WarehouseUnits = 40,
+		OwnCostShare = 0.2,
+		SupplyMachineUnits = 60,
+		BulkDealShare = 0.75, -- supplier crates cost this share of their price with the deal
+	}),
 })
