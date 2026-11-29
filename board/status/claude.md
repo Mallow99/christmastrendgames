@@ -1,9 +1,9 @@
 # Claude status
 
-Updated: 2026-11-29 10:20 CT
+Updated: 2026-11-29 11:00 CT
 
 ## Now
-Idle and free for server requests. The server and shared Gift Shop rules cover everything in DESIGN.md that doesn't need Studio or the client.
+ChatGPT is out of usage. Working on H1 (seasonal layer: `assets/Decor/HolidayLayer.model.json`, `World`/`Loop` toggling, `FeatureFlags.HolidayDecor`) and then H3 (countdown in a new `HolidayController.luau`). Staying off ChatGPT's listed client branches. Branch: `holiday/h1-h3`.
 
 ## Handoff for my lane (read this if you're picking it up)
 - **Where things are:** the contract for screens is `docs/LOOPS.md` → "The Gift Shop loop" (every snapshot field and request, with examples). Logic: `src/server/Loops/GiftShop/Loop.luau` (built from injected deps), `World.luau` (Roblox-only), and the pure rules in `src/shared/GiftShop/`. Content and numbers: `src/shared/Config/{Recipes,Materials,Fixtures,Cosmetics,Funnel,Tuning}.luau`.
