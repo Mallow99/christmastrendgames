@@ -12,7 +12,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 2, Nov 28, 2026 (Central).** The shared base is integrated with B1–B4 verified together. The next playable is the first two orders, Stock Rack, and oversized teddy. B5 awaits phone readability checks in Studio. B9 shop art has a separate Claude branch assignment. First phone playable Dec 2–6; target public 16+ beta Dec 5–7.
+**Phase 2, Nov 29, 2026 (Central).** Claude is acting lead while ChatGPT is out of usage. B1–B4, B6–B8 and B10 are done; the B5 HUD and B9 shop are integrated on `main` and await Studio phone sign-off. The visual style is deferred: all art stays replaceable per `docs/ASSETS.md`. Next: the Gift Shop skeleton (W1–W4, W6 Stock Rack, W10 funnel). First phone playable Dec 2–6; target public 16+ beta Dec 5–7.
 
 ## Start here: read order
 
