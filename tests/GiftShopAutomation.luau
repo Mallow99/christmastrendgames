@@ -11,6 +11,13 @@ local automation = Tuning.Automation
 -- Auto-wrap ------------------------------------------------------------------------------------------
 local a = Harness.new({ Flags = { Rush = true } })
 a.Join()
+-- A pass bought (or confirmed late) mid-session republishes without any request from the client
+assert(a.View().AutoWrap.Owned == false, "no pass yet")
+a.Passes.AutoWrap = true
+a.Run(1)
+assert(a.View().AutoWrap.Owned == true, "the snapshot follows pass ownership")
+a.Passes.AutoWrap = false
+a.Run(1)
 a.PlayFirstSession() -- next ticket: the Sled Kit's first appearance
 a.Send("SetAutoWrap", true)
 assert(a.View().AutoWrap.On == false, "Auto-wrap needs the pass")

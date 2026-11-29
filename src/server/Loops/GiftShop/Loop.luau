@@ -88,6 +88,8 @@ type State = {
 	AutoWrap: boolean,
 	NextAutoAt: number,
 	NextApprenticeAt: number,
+	-- Pass ownership as last published, so a purchase or a late ownership check republishes the snapshot.
+	PassSignature: string,
 }
 
 type PurchaseService = {
@@ -614,11 +616,26 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	-- Runs every second while the session lives. Auto-wrap (owned and on) handles basic orders at the
 	-- manual pace; otherwise the Apprentice handles them slowly once the player has been idle. Neither
 	-- works during Rush or on scripted, first-appearance or holiday tickets.
+	local function passSignature(player: Player): string
+		local parts = {}
+		for _, offer in Offers do
+			if offer.Kind == "Pass" then
+				table.insert(parts, if ownsPass(player, offer.Key) then "1" else "0")
+			end
+		end
+		return table.concat(parts)
+	end
+
 	local function tick(session: Session, state: State)
 		if not session:IsActive() then
 			return
 		end
 		local now = deps.Now()
+		local signature = passSignature(session.Player)
+		if signature ~= state.PassSignature then
+			state.PassSignature = signature
+			session:Publish() -- the toggle, owned cosmetics and payouts shown depend on passes
+		end
 		local order = state.Order
 		local basic = order ~= nil
 			and Orders.IsBasic(order)
@@ -824,6 +841,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				AutoWrap = false,
 				NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds,
 				NextApprenticeAt = deps.Now() + Tuning.Automation.ApprenticeSeconds,
+				PassSignature = "",
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)
@@ -847,6 +865,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			refreshOrder(session, state)
 			publishStatus(session, state)
+			state.PassSignature = passSignature(player)
 			deps.Schedule(TICK_SECONDS, function()
 				tick(session, state)
 			end)
