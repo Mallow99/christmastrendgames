@@ -14,7 +14,7 @@ type Dependencies = {
 	Backend: ProfileStoreAdapter.Backend,
 	ChargeKeys: { string },
 	IsPresent: (player: Player) -> boolean,
-	Issue: (message: string) -> (),
+	Issue: (message: string, player: Player?) -> (),
 	LoadTimeoutSeconds: number,
 }
 
@@ -121,7 +121,7 @@ function ProfileSessions.Load(self: Sessions, player: Player)
 	if not data or not profile then
 		entry.profile = profile
 		self:Unload(player)
-		dependencies.Issue(`Profile load failed for user {player.UserId}: {tostring(failure)}`)
+		dependencies.Issue(`Profile load failed for user {player.UserId}: {tostring(failure)}`, player)
 		player:Kick("Your save could not be loaded. Please rejoin.")
 		return
 	end
@@ -133,7 +133,7 @@ function ProfileSessions.Load(self: Sessions, player: Player)
 		if self._entries[player] == entry then
 			self:Unload(player)
 			if not self._closed and dependencies.IsPresent(player) then
-				dependencies.Issue(`Profile session ended for user {player.UserId}`)
+				dependencies.Issue(`Profile session ended for user {player.UserId}`, player)
 				player:Kick("Your save session ended. Please rejoin.")
 			end
 		end
@@ -218,7 +218,8 @@ function ProfileSessions.Update(self: Sessions, player: Player, edit: Edit): (bo
 	entry.editing = false
 	if not ok or yielded then
 		self._dependencies.Issue(
-			`Profile edit failed: {if yielded then "callback yielded" else tostring(accepted)}`
+			`Profile edit failed: {if yielded then "callback yielded" else tostring(accepted)}`,
+			nil
 		)
 		return false, "EditFailed"
 	end

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Analytics = require(script.Parent.AnalyticsService)
 local Data = script.Parent.Parent.Data
 local ProfileSchema = require(Data.ProfileSchema)
 local ProfileSessions = require(Data.ProfileSessions)
@@ -35,8 +36,11 @@ function DataService.Init(_self: any, _systems: { [string]: any })
 		IsPresent = function(player)
 			return player.Parent == Players
 		end,
-		Issue = function(message)
+		Issue = function(message, player)
 			warn(`[DataService] {message}`)
+			if player then
+				Analytics:Event(player, "SaveError")
+			end
 		end,
 		LoadTimeoutSeconds = Tuning.Data.LoadTimeoutSeconds,
 	})
@@ -44,6 +48,17 @@ end
 
 function DataService.Start(_self: any)
 	local current = assert(sessions, "Initialize DataService before starting it")
+	table.insert(
+		connections,
+		ProfileStore.OnError:Connect(function(_message: string, store: string, key: string)
+			local userId = tonumber(string.match(key, "^User_(%d+)$"))
+			local player = if userId then Players:GetPlayerByUserId(userId) else nil
+			local profile = if player then current:GetProfile(player) else nil
+			if player and profile and profile.Key == key and profile.ProfileStore.Name == store then
+				Analytics:Event(player, "SaveError")
+			end
+		end)
+	)
 	local function loadPlayer(player: Player)
 		current:Load(player)
 	end

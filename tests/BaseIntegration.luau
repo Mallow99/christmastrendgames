@@ -24,7 +24,9 @@ local function mount(jobId: string)
 		IsPresent = function()
 			return true
 		end,
-		Issue = error,
+		Issue = function(message)
+			error(message)
+		end,
 		LoadTimeoutSeconds = 1,
 	})
 	sessions:Load(player)

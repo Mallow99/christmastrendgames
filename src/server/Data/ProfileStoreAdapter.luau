@@ -5,6 +5,8 @@ local ProfileSchema = require("./ProfileSchema")
 export type Connection = { Disconnect: (self: any) -> () }
 
 export type Profile = {
+	Key: string,
+	ProfileStore: { Name: string },
 	Data: ProfileSchema.Data,
 	LastSavedData: { [string]: any },
 	AddUserId: (self: Profile, userId: number) -> (),
