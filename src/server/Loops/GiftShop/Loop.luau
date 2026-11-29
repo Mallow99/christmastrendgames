@@ -241,6 +241,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Feedback = state.Feedback,
 			Payout = state.LastPayout,
 			RushUnlocked = FeatureFlags.Rush == true and Rush.IsUnlocked(save),
+			-- For the holiday countdown on limited content (H3): EndsAt is a Unix time.
+			Holiday = { Open = deps.IsHolidayOpen(), EndsAt = Tuning.EVENT_END },
 			Rush = if state.Rush
 				then {
 					SetId = state.Rush.SetId,
@@ -317,7 +319,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local paid: { [string]: any }? = nil
 		local unlockedKeys: { string } = {}
 
-		local ok = session:Update(function(draft, rawSave)
+		local ok, failure = session:Update(function(draft, rawSave)
 			local save = Progress.Ensure(rawSave)
 			if save.Orders + 1 ~= order.Id then
 				return false, "StaleOrder"
@@ -346,7 +348,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Orders.Complete(save, order)
 			local mastery = save.Mastery[order.Recipe] or 0
 			save.Mastery[order.Recipe] = mastery + 1
-			if order.Kind == "Showpiece" then
+			-- The first teddy and the holiday Sleigh Parcel go on the shelf after one delivery (DESIGN.md).
+			if order.Kind == "Showpiece" or Recipes.ByKey[order.Recipe].Unlock == "Holiday" then
 				save.Mastery[order.Recipe] =
 					math.max(save.Mastery[order.Recipe], Tuning.Showcase.MasteryDeliveries)
 			end
@@ -376,6 +379,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return true, nil
 		end)
 		if not ok or not paid then
+			if failure ~= "StaleOrder" then
+				deps.Analytics:Event(player, "OrderError")
+			end
 			return
 		end
 
