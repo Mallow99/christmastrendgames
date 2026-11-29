@@ -72,3 +72,19 @@ Same profiles, Rush tickets at 80% of their normal decision time, with their wro
 ## Suggestion (owner decides, not applied)
 
 To land a typical player near 15 minutes, raise `Tuning.NewSeason.BaseCoinsRequired` from 2,000 to about **3,200**. Simulated at 3,200: typical 14:43, fast 9:48, slow 25:06 (50 more orders each). Alternatively keep 2,000 and accept a shorter first loop, which may suit a 16+ beta where returning matters more than session length. Change the value in `Tuning`, rerun the report, and update this table.
+
+## With the store economy on (tycoon phase 1, flag off by default)
+
+`lune run tests/GiftShopPacing --report` also plays each profile with `FeatureFlags.StoreEconomy` on. The simulated player refills empty shelves, reorders low lines it can afford, and rings up supply customers, each tap costing a reaction.
+
+| Player | First payout | Stock Rack | Bench | Express | Apprentice | New Season | Orders |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fast + economy | 0:04 | 0:11 | 0:35 | 1:25 | 5:52 | 11:43 | 177 |
+| Typical + economy | 0:06 | 0:17 | 0:49 | 1:49 | 6:27 | 16:18 | 151 |
+| Slow + economy | 0:10 | 0:28 | 1:26 | 3:13 | 11:44 | 30:11 | 150 |
+
+- **The first minutes barely move.** The store opens pre-stocked, so the first payout, the Rack and the Bench land within seconds of today's times. The Dec 18 bar is unaffected.
+- **The middle slows down.** Each gift now costs its supplier price plus a box, paper and ribbon, so the Apprentice comes about 2¾ minutes later for a typical player.
+- **New Season moves from 10:40 to 16:18** for a typical player, close to the design's 15-minute target. With the economy, the 2,000-Coin bar may already be right and needs no raise.
+- The slow player's 30 minutes is the number to watch. Lowering supplier costs in `src/shared/Config/Store.luau` is the lever.
+

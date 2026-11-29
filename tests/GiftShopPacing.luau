@@ -26,6 +26,7 @@ type Profile = {
 	Rush: boolean, -- plays one Rush right after the teddy
 	Passes: { [string]: boolean }?, -- owned from the start
 	Tips: number?, -- Extra Tips charges owned from the start
+	Economy: boolean?, -- plays with the tycoon store economy on (restocks, reorders, rings up)
 }
 
 local profiles: { Profile } = {
@@ -93,7 +94,9 @@ local MILESTONES =
 local LIMIT_SECONDS = 60 * 60
 
 local function simulate(profile: Profile): (Result, number)
-	local h = Harness.new({ Flags = { Rush = true, Apprentice = true, NewSeason = true } })
+	local h = Harness.new({
+		Flags = { Rush = true, Apprentice = true, NewSeason = true, StoreEconomy = profile.Economy == true },
+	})
 	h.Join()
 	for key, owned in profile.Passes or {} do
 		h.Passes[key] = owned
@@ -125,6 +128,32 @@ local function simulate(profile: Profile): (Result, number)
 			result[name] = h.Now - start
 		end
 	end
+	-- Store economy: refill empty shelves, reorder low lines it can afford (keeping enough for the next
+	-- fixture once it's close), and ring up a waiting supply customer. Each tap costs a reaction.
+	local function tendStore()
+		local store = h.View().Store
+		if not store then
+			return
+		end
+		for _, key in store.NeedsRestock do
+			wait(profile.React * 0.5)
+			send("Restock", key)
+		end
+		for _, key in h.View().Store.NeedsReorder do
+			for _, line in h.View().Store.Lines do
+				if line.Key == key and h.Coins() >= line.CrateCost then
+					wait(profile.React * 0.5)
+					send("Reorder", key)
+				end
+			end
+		end
+		local customer = h.View().Store.SupplyCustomer
+		if customer then
+			wait(profile.React * 0.5)
+			send("RingUp", customer.Seq)
+		end
+	end
+
 	local function buyIfAffordable()
 		local nextFixture = h.View().NextFixture
 		while nextFixture and h.Coins() >= nextFixture.Cost do
@@ -136,6 +165,7 @@ local function simulate(profile: Profile): (Result, number)
 	end
 
 	local orders = 0
+	local stuck = 0
 	while h.Now - start < LIMIT_SECONDS do
 		local view = h.View()
 		local season = view.NewSeason
@@ -150,11 +180,21 @@ local function simulate(profile: Profile): (Result, number)
 		local order = view.Order
 		if not order then
 			buyIfAffordable()
+			tendStore()
 			if not h.View().Order then
+				if profile.Economy then
+					wait(1) -- waiting on stock it can't afford yet; supply sales and time may fix it
+					stuck += 1
+					if stuck > 600 then
+						error(`{profile.Name}: stuck without an order for 10 minutes`)
+					end
+					continue
+				end
 				error(`{profile.Name}: stuck without an order`)
 			end
 			continue
 		end
+		stuck = 0
 
 		-- With Auto-wrap on, basic tickets complete themselves; the player waits and keeps shopping.
 		if autoWrap and order.Kind == "Rotation" then
@@ -163,6 +203,7 @@ local function simulate(profile: Profile): (Result, number)
 			end
 			orders += 1
 			buyIfAffordable()
+			tendStore()
 			continue
 		end
 
@@ -179,6 +220,11 @@ local function simulate(profile: Profile): (Result, number)
 			wait(profile.Retry)
 		end
 		send("Wrap", { OrderId = order.Id, Paper = recipe.Paper, Ribbon = recipe.Ribbon })
+		local feedback = h.View().Feedback
+		if feedback and feedback.OutOf then
+			tendStore() -- out of a supply: reorder it, then wrap again
+			send("Wrap", { OrderId = order.Id, Paper = recipe.Paper, Ribbon = recipe.Ribbon })
+		end
 		orders += 1
 		mark("FirstPayout")
 		if order.Kind == "Showpiece" then
@@ -201,6 +247,7 @@ local function simulate(profile: Profile): (Result, number)
 			end
 		end
 		buyIfAffordable()
+		tendStore()
 	end
 	return result, orders
 end
@@ -296,6 +343,23 @@ if report then
 				.. `{if result.FirstClearCoins > 0 then "yes" else "no"} | {if result.SilverBow
 					then "yes"
 					else "no"} |`
+		)
+	end
+	print("")
+	print(
+		"| Store economy (tycoon phase 1) | First payout | Stock Rack | Bench | Express | Apprentice | New Season | Orders |"
+	)
+	print("|---|---:|---:|---:|---:|---:|---:|---:|")
+	for index = 1, 3 do
+		local copy = table.clone(profiles[index])
+		copy.Name ..= " + economy"
+		copy.Economy = true
+		local result, orders = simulate(copy)
+		print(
+			`| {copy.Name} | {clock(result.FirstPayout)} | {clock(result.StockRack)} | {clock(
+				result.WrappingBench
+			)} | `
+				.. `{clock(result.ExpressCounter)} | {clock(result.Apprentice)} | {clock(result.NewSeason)} | {orders} |`
 		)
 	end
 	print("")

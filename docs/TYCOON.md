@@ -136,7 +136,7 @@ What it taught us:
 
 ## Phase 1 status (server)
 
-Built behind `FeatureFlags.StoreEconomy` (off): shelves and backroom, the pre-stocked opening, upgrades that arrive stocked, demand-weighted customers who walk away from empty shelves, restocking, supplier crates, supplies as register sales, and wraps using a box, paper and ribbon. The contract is in `docs/LOOPS.md` → "Store economy". Still to come: the client screens (ChatGPT), tuning against the prototype, and phase 2 (the in-game year, off-season buys, Tax Day).
+Built behind `FeatureFlags.StoreEconomy` (off): shelves and backroom, the pre-stocked opening, upgrades that arrive stocked, demand-weighted customers who walk away from empty shelves, restocking, supplier crates, supplies as register sales, and wraps using a box, paper and ribbon. The contract is in `docs/LOOPS.md` → "Store economy". Pacing with it on (`docs/PACING.md`): the first minutes are unchanged, and a typical player reaches New Season at 16:18 (10:40 without it). Still to come: the client screens (ChatGPT), tuning, and phase 2 (the in-game year, off-season buys, Tax Day).
 
 ## Suggested phases
 
