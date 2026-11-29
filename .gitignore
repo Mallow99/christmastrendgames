@@ -1,0 +1,23 @@
+# Build output
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+!assets/**/*.rbxm
+!assets/**/*.rbxmx
+build/
+
+# Wally packages (restored with `wally install`)
+Packages/
+ServerPackages/
+DevPackages/
+
+# Agent-only vendored skills and references (restored by scripts/setup-agent-env.sh)
+.agents/vendor/
+
+# Local tools and secrets
+.env
+.env.*
+*.key
+sourcemap.json
+.DS_Store
