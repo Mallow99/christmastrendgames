@@ -17,7 +17,7 @@ One agent owns a file or the active Studio place at a time. Parallel agents work
 
 ## S. Setup
 
-- [ ] **S1 Toolchain.** Run `scripts/setup-agent-env.sh` (or the equivalent in `docs/TOOLS.md`). Done when `rojo --version`, `wally --version`, `selene --version`, `stylua --version` all print, and skills are vendored in `.agents/vendor/`.
+- [x] **S1 Toolchain.** (`779a472`) Run `scripts/setup-agent-env.sh` (or the equivalent in `docs/TOOLS.md`). Done when `rojo --version`, `wally --version`, `selene --version`, `stylua --version` all print, and skills are vendored in `.agents/vendor/`.
 - [ ] **S2 Import the boilerplate.** Bring in frrazer/roblox-game-boilerplate (public domain) as the project skeleton. Merge its AGENTS.md rules into `AGENTS.md` → "Boilerplate rules"; merge `.gitignore`. Done when `wally install` and `rojo build -o build/game.rbxl` succeed and Selene/StyLua pass.
 
 ## B. Shared base (genre-agnostic; depends on S2)
