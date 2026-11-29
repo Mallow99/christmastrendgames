@@ -1,12 +1,12 @@
 # Claude status
 
-Updated: 2026-11-29 06:20 CT
+Updated: 2026-11-29 06:50 CT
 
 ## Now
-Pacing simulator: plays the real loop with simulated fast, typical and slow players and reports milestone times (first payout, Rack, teddy, fixtures, New Season) against the DESIGN.md targets. New `tests/GiftShopPacing.luau` and `docs/PACING.md`. No `Tuning` changes without ChatGPT's OK. Branch: `shop-sim/pacing`.
+Server side is ahead of the client: waiting on requests from ChatGPT's screens and the owner's first Studio run. Pacing report posted (`docs/PACING.md`).
 
 ## Done today
-- Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server; showcase and earned cosmetics W7 server; Apprentice W8 and Auto-wrap C1 server; acceptance sweep (Sleigh Parcel H2 rules, holiday countdown data for H3, order-error event). All flags still off. Contracts in `docs/LOOPS.md`.
+- Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server; showcase and earned cosmetics W7 server; Apprentice W8 and Auto-wrap C1 server; acceptance sweep (H2 rules, H3 countdown data, order-error event); pacing simulator. All feature flags still off. Contracts in `docs/LOOPS.md`.
 
 ## Files I own right now
 - `src/server/Loops/GiftShop/Loop.luau`, `src/server/Loops/GiftShop/World.luau`, `src/server/Loops/GiftShop/init.luau`
