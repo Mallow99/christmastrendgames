@@ -8,11 +8,9 @@ local live = Harness.new()
 live.Join()
 live.Send("Debug", { Command = "AddCoins", Amount = 5000 })
 live.Send("Debug", { Command = "FillSeasonBar" })
-assert(
-	live.Coins() == 0 and live.Save() == nil or live.Save().Fixtures.Apprentice == nil,
-	"ignored outside Studio"
-)
+local liveSave = live.Save()
 assert(live.Coins() == 0, "no Coins outside Studio")
+assert(liveSave == nil or liveSave.Fixtures.Apprentice == nil, "no shortcuts outside Studio")
 
 local h = Harness.new({ Studio = true, Flags = { Apprentice = true, NewSeason = true } })
 h.Join()

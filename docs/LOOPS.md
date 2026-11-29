@@ -91,3 +91,17 @@ Requests: `Wrap { OrderId, Paper, Ribbon }` (pays once per order ID, consumes on
 Holiday (H2, H3): the Sleigh Parcel appears only while the holiday window is open and after the Stock Rack; one delivery puts it on the shelf and earns the Holiday Bell, and both stay after the event. Snapshot `Holiday = { Open, EndsAt }` (`EndsAt` is a Unix time) drives the countdown. A wrap whose save transaction fails logs the `OrderError` custom event.
 
 Automation (W8, C1): snapshot `AutoWrap = { Owned, On }` and `Apprentice = { Owned, Seconds }`; an automated payout carries `Auto = "AutoWrap"` or `"Apprentice"`. Requests `SetAutoWrap true|false` (needs the pass) and `Active` (no save write; send it on swatch taps so the Apprentice, which works only after `Tuning.Automation.IdleSeconds` without requests, leaves the player's ticket alone). Both complete basic orders only, pay base plus 2x Cash, use no Tips charge, add no mastery, count toward the New Season bar, pause during Rush and the New Season preview, and earn nothing offline; the Apprentice idles while Auto-wrap is on. Cosmetics use `Equip { Slot, Key }` (server checks it's a starter, earned, or a pass the player owns) and `SetDisplay { Recipe, Paper, Ribbon }` (mastered recipes only, behind `FeatureFlags.ShowcasePicker`); earned items are saved in the same transaction as the action that earns them. New Season uses `PreviewNewSeason`, `ConfirmNewSeason { Revision }` and `CancelNewSeason { Revision }` (`Revision` is `SeasonPreview.Revision`; any other value is ignored, so a late tap never acts on a newer preview): it's the B6 prestige, so a confirm only succeeds if the server-held preview still matches (otherwise a fresh preview is published), and it resets Coins and fixtures, keeps passes, charges, mastery, Rush bests, cosmetics and first appearances, and grants the +10% manual bonus, the Founder Plaque and Starlight once. The loop also sets the HUD's `StoreUnlocked`, `StoreAllowed` and `RushActive` player attributes. The project sets `Players.CharacterAutoLoads = false` and scriptable movement so the character only appears inside its shop and can't walk away.
+
+## Testing in Studio
+
+Studio-only shortcuts so a playtest doesn't need ten minutes of wrapping. The server ignores them outside Studio (`RunService:IsStudio()`), and `tests/GiftShopDebug.luau` checks that. In Play mode, switch Studio's view to **Client**, then paste a line into the command bar:
+
+```lua
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddCoins", Amount = 1000 })
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "SkipTutorial" }) -- straight to the teddy
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "FillSeasonBar" }) -- all fixtures, bar full
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ResetShop" }) -- fresh first session
+game.Players.LocalPlayer:SetAttribute("ReplayTeddyReveal", true) -- replays the teddy wrap locally
+```
+
+`AddCoins` is capped at 100,000 per call. To try a flagged feature, set it to `true` in `src/shared/Config/FeatureFlags.luau` (`Rush`, `NewSeason`, `Apprentice`, `ShowcasePicker`, `Holiday`), rebuild or re-sync, and set it back before publishing.
