@@ -37,6 +37,24 @@ Each wrap also waits for the wrap animation (0.9 s, 0.7 s with the Bench). The "
 - **New Season comes early for a typical player.** About 10.7 minutes against the ~15 minute target (fast about 7, slow about 18). Most of it is the 2,000 base Coins after the Apprentice: a typical player earns roughly 1,000 base Coins every 3.5 minutes in that stretch.
 - **Rush neither speeds up nor slows the climb** (Rush pays base only at about the same rate as orders), so it's a pure fun choice, as intended.
 
+## What each purchase does (typical player)
+
+Same typical player, owning a pass (or 20 Extra Tips charges) from the start. With Auto-wrap on, basic tickets complete themselves every 3 s while the player handles tutorial, teddy and first-appearance tickets and buys fixtures.
+
+| Typical player owning | Bench | Express | Apprentice | New Season | Orders |
+|---|---:|---:|---:|---:|---:|
+| Typical + 2x Cash | 0:32 | 0:58 | 2:02 | 8:56 | 105 |
+| Typical + Master Wrapper | 0:41 | 1:27 | 3:04 | 10:00 | 118 |
+| Typical + Extra Tips 20 | 0:37 | 1:08 | 2:40 | 9:34 | 113 |
+| Typical + Auto-wrap | 0:41 | 1:15 | 2:32 | 6:47 | 124 |
+| Typical + 2x Cash + Auto-wrap | 0:32 | 0:48 | 1:29 | 5:44 | 103 |
+| Typical + every pass + Tips | 0:27 | 0:45 | 1:23 | 5:38 | 101 |
+
+- **Auto-wrap is the strongest progression item and the cheapest pass (79 Robux).** It cuts New Season from 10:40 to about 6:47, because its ~3 s pace beats a typical player's ~5 s per ticket, and it keeps running while the player only shops. Consider whether that's the intended value for the price, or whether Auto-wrap should run at a slower pace than a human (for example 5 s) so it's convenience rather than speed.
+- **2x Cash speeds the fixtures, not the New Season bar** (the bar counts base Coins), so its effect shrinks late: 8:56.
+- **Master Wrapper and Extra Tips are mild** (10:00 and 9:34), which fits their prices.
+- **Everything together reaches New Season in under 6 minutes.** New Season is one-time, so payers finish the December loop fast; Rush, mastery and the showcase have to carry their next sessions.
+
 ## Suggestion (owner decides, not applied)
 
 To land a typical player near 15 minutes, raise `Tuning.NewSeason.BaseCoinsRequired` from 2,000 to about **3,200**. Simulated at 3,200: typical 14:43, fast 9:48, slow 25:06 (50 more orders each). Alternatively keep 2,000 and accept a shorter first loop, which may suit a 16+ beta where returning matters more than session length. Change the value in `Tuning`, rerun the report, and update this table.

@@ -24,6 +24,8 @@ type Profile = {
 	Retry: number, -- seconds to fix a wrong wrap
 	React: number, -- seconds to notice and buy an affordable fixture
 	Rush: boolean, -- plays one Rush right after the teddy
+	Passes: { [string]: boolean }?, -- owned from the start
+	Tips: number?, -- Extra Tips charges owned from the start
 }
 
 local profiles: { Profile } = {
@@ -60,6 +62,30 @@ for _, profile in withRush do
 	table.insert(profiles, profile)
 end
 
+-- What each purchase does to progression, on a typical player.
+local typicalBase = profiles[2]
+local passProfiles: { Profile } = {}
+for _, variant in
+	{
+		{ "Typical + 2x Cash", { DoubleCash = true }, 0 },
+		{ "Typical + Master Wrapper", { MasterWrapper = true }, 0 },
+		{ "Typical + Extra Tips 20", {}, Tuning.Commerce.TipCharges },
+		{ "Typical + Auto-wrap", { AutoWrap = true }, 0 },
+		{ "Typical + 2x Cash + Auto-wrap", { DoubleCash = true, AutoWrap = true }, 0 },
+		{
+			"Typical + every pass + Tips",
+			{ DoubleCash = true, MasterWrapper = true, AutoWrap = true },
+			Tuning.Commerce.TipCharges,
+		},
+	} :: { any }
+do
+	local copy = table.clone(typicalBase)
+	copy.Name = variant[1]
+	copy.Passes = variant[2]
+	copy.Tips = variant[3]
+	table.insert(passProfiles, copy)
+end
+
 type Result = { [string]: number }
 
 local MILESTONES =
@@ -69,6 +95,14 @@ local LIMIT_SECONDS = 60 * 60
 local function simulate(profile: Profile): (Result, number)
 	local h = Harness.new({ Flags = { Rush = true, Apprentice = true, NewSeason = true } })
 	h.Join()
+	for key, owned in profile.Passes or {} do
+		h.Passes[key] = owned
+	end
+	h.Profiles[h.Player].Data.Charges.ExtraTips = profile.Tips or 0
+	local autoWrap = profile.Passes ~= nil and profile.Passes.AutoWrap == true
+	if autoWrap then
+		h.Runtime:Receive(h.Player, "SetAutoWrap", true)
+	end
 	local start = h.Now
 	local result: Result = {}
 	local seed = 12345
@@ -119,6 +153,16 @@ local function simulate(profile: Profile): (Result, number)
 			if not h.View().Order then
 				error(`{profile.Name}: stuck without an order`)
 			end
+			continue
+		end
+
+		-- With Auto-wrap on, basic tickets complete themselves; the player waits and keeps shopping.
+		if autoWrap and order.Kind == "Rotation" then
+			while h.View().Order and h.View().Order.Id == order.Id and h.Now - start < LIMIT_SECONDS do
+				wait(1)
+			end
+			orders += 1
+			buyIfAffordable()
 			continue
 		end
 
@@ -192,6 +236,16 @@ if report then
 	print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
 	for _, row in rows do
 		print(row)
+	end
+	print("")
+	print("| Typical player owning | Bench | Express | Apprentice | New Season | Orders |")
+	print("|---|---:|---:|---:|---:|---:|")
+	for _, profile in passProfiles do
+		local result, orders = simulate(profile)
+		print(
+			`| {profile.Name} | {clock(result.WrappingBench)} | {clock(result.ExpressCounter)} | `
+				.. `{clock(result.Apprentice)} | {clock(result.NewSeason)} | {orders} |`
+		)
 	end
 end
 
