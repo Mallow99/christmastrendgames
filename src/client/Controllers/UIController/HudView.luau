@@ -1,15 +1,12 @@
 --!strict
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Offers = require(ReplicatedStorage.Config.Offers)
-local Tuning = require(ReplicatedStorage.Config.Tuning)
+type Offer = typeof(require(game:GetService("ReplicatedStorage").Config.Offers)[1])
 
 export type OfferCard = {
-	Offer: Offers.Offer,
+	Offer: Offer,
 	Price: TextLabel,
 	Charges: TextLabel?,
 	PriceLoaded: boolean,
-	PricePending: boolean,
 }
 
 export type View = {
@@ -37,11 +34,7 @@ local boldFont = Font.new(fontFamily, Enum.FontWeight.Bold)
 local titleFont = Font.fromEnum(Enum.Font.Garamond)
 
 local margin = 12
-local tapHeight = Tuning.Counter.MinTouchPixels
 local headerTop = 8
-local headerHeight = headerTop + tapHeight + 4
-local panelTop = headerHeight + 8
-local panelHeaderHeight = tapHeight + 20
 
 local function round(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -77,7 +70,13 @@ local function label(
 	return result
 end
 
-local function button(parent: Instance, name: string, value: string, width: number): TextButton
+local function button(
+	parent: Instance,
+	name: string,
+	value: string,
+	width: number,
+	tapHeight: number
+): TextButton
 	local result = Instance.new("TextButton")
 	result.Name = name
 	result.Text = value
@@ -92,7 +91,7 @@ local function button(parent: Instance, name: string, value: string, width: numb
 	return result
 end
 
-local function buildCoins(gui: ScreenGui): TextLabel
+local function buildCoins(gui: ScreenGui, tapHeight: number): TextLabel
 	local ledger = Instance.new("Frame")
 	ledger.Name = "CoinLedger"
 	ledger.Position = UDim2.fromOffset(margin, headerTop)
@@ -141,7 +140,7 @@ local function verticalList(parent: GuiObject, spacing: number)
 	layout.Parent = parent
 end
 
-local function buildOffer(offer: Offers.Offer, order: number, parent: Frame): OfferCard
+local function buildOffer(offer: Offer, order: number, parent: Frame): OfferCard
 	local card = Instance.new("Frame")
 	card.Name = offer.Key
 	card.LayoutOrder = order
@@ -188,13 +187,16 @@ local function buildOffer(offer: Offers.Offer, order: number, parent: Frame): Of
 		Price = price,
 		Charges = charges,
 		PriceLoaded = false,
-		PricePending = false,
 	}
 end
 
 local HudView = {}
 
-function HudView.create(offers: { Offers.Offer }, purchasesEnabled: boolean): View
+function HudView.create(offers: { Offer }, purchasesEnabled: boolean, tapHeight: number): View
+	local headerHeight = headerTop + tapHeight + 4
+	local panelTop = headerHeight + 8
+	local panelHeaderHeight = tapHeight + 20
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BaseHUD"
 	gui.ResetOnSpawn = false
@@ -204,8 +206,8 @@ function HudView.create(offers: { Offers.Offer }, purchasesEnabled: boolean): Vi
 	gui:SetAttribute("StoreOpen", false)
 
 	-- Gameplay keeps the area below the top HUD band while an order is active.
-	local balance = buildCoins(gui)
-	local storeButton = button(gui, "StoreTab", "Store", 92)
+	local balance = buildCoins(gui, tapHeight)
+	local storeButton = button(gui, "StoreTab", "Store", 92, tapHeight)
 	storeButton.AnchorPoint = Vector2.new(1, 0)
 	storeButton.Position = UDim2.new(1, -margin, 0, headerTop)
 	storeButton.Visible = false
@@ -237,7 +239,7 @@ function HudView.create(offers: { Offers.Offer }, purchasesEnabled: boolean): Vi
 		status.Size = UDim2.new(1, -116, 0, 18)
 	end
 
-	local close = button(panel, "CloseStore", "Close", 76)
+	local close = button(panel, "CloseStore", "Close", 76, tapHeight)
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, -margin, 0, 10)
 

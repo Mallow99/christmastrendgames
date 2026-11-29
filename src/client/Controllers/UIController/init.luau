@@ -7,12 +7,14 @@ local config = ReplicatedStorage:WaitForChild("Config")
 local utils = ReplicatedStorage:WaitForChild("Utils")
 config:WaitForChild("FeatureFlags")
 config:WaitForChild("Offers")
+config:WaitForChild("Tuning")
 utils:WaitForChild("FormatCoins")
 utils:WaitForChild("OfferPrice")
 
 local FeatureFlags = require(ReplicatedStorage.Config.FeatureFlags)
 local Lifecycle = require(ReplicatedStorage.Lifecycle)
 local Offers = require(ReplicatedStorage.Config.Offers)
+local Tuning = require(ReplicatedStorage.Config.Tuning)
 local formatCoins = require(ReplicatedStorage.Utils.FormatCoins)
 local getOfferPrice = require(ReplicatedStorage.Utils.OfferPrice)
 
@@ -21,6 +23,7 @@ local canOpenStore = require(script.StoreAvailability)
 
 local mounted: HudView.View? = nil
 local connections: { RBXScriptConnection } = {}
+local priceLookups: { [string]: thread } = {}
 
 local function storeIsAvailable(player: Player): boolean
 	return canOpenStore(
@@ -40,15 +43,15 @@ end
 
 local function loadPrices(view: HudView.View)
 	for _, card in view.Cards do
-		if card.Offer.Id > 0 and not card.PriceLoaded and not card.PricePending then
-			card.PricePending = true
+		local key = card.Offer.Key
+		if card.Offer.Id > 0 and not card.PriceLoaded and not priceLookups[key] then
 			card.Price.Text = "Loading price…"
-			task.spawn(function()
+			priceLookups[key] = task.defer(function()
 				local price = getOfferPrice(card.Offer)
 				if mounted ~= view then
 					return
 				end
-				card.PricePending = false
+				priceLookups[key] = nil
 				card.PriceLoaded = price ~= nil
 				card.Price.Text = if price ~= nil then `{price} Robux` else "Price unavailable"
 			end)
@@ -59,7 +62,7 @@ end
 local function start(_self: any)
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
-	local view = HudView.create(Offers, FeatureFlags.StorePurchases)
+	local view = HudView.create(Offers, FeatureFlags.StorePurchases, Tuning.Counter.MinTouchPixels)
 	mounted = view
 
 	local function refresh()
@@ -113,6 +116,10 @@ local function destroy(_self: any)
 		connection:Disconnect()
 	end
 	table.clear(connections)
+	for _, lookup in priceLookups do
+		task.cancel(lookup)
+	end
+	table.clear(priceLookups)
 	if view then
 		applyStoreState(view, false, false)
 		view.Gui:Destroy()
