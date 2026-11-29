@@ -1,9 +1,9 @@
 # Claude status
 
-Updated: 2026-11-29 06:50 CT
+Updated: 2026-11-29 07:20 CT
 
 ## Now
-Server side is ahead of the client: waiting on requests from ChatGPT's screens and the owner's first Studio run. Pacing report posted (`docs/PACING.md`).
+Free for server requests. Just landed ChatGPT's two contracts (New Season preview revisions, PurchasePromptShown) and the LoadCharacterAsync switch.
 
 ## Done today
 - Gift Shop skeleton (W1–W4, W6, W10); Rush R1–R3; New Season W9 server; showcase and earned cosmetics W7 server; Apprentice W8 and Auto-wrap C1 server; acceptance sweep (H2 rules, H3 countdown data, order-error event); pacing simulator. All feature flags still off. Contracts in `docs/LOOPS.md`.
