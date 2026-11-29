@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+mkdir -p build
+
+selene src
+stylua --check src
+wally install
+
+if command -v luau-lsp >/dev/null 2>&1; then
+  rojo sourcemap default.project.json --output build/sourcemap.json
+  package_dirs=(ServerPackages)
+  if [[ -d Packages ]]; then
+    package_dirs+=(Packages)
+  fi
+  wally-package-types --sourcemap build/sourcemap.json "${package_dirs[@]}"
+
+  types=build/globalTypes.d.luau
+  if [[ ! -s $types ]]; then
+    download=$(mktemp build/globalTypes.XXXXXX)
+    trap 'rm -f "$download"' EXIT
+    curl -fLsS https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.d.luau -o "$download"
+    mv "$download" "$types"
+  fi
+  luau-lsp analyze --platform roblox --definitions="@roblox=$types" --sourcemap=build/sourcemap.json src
+else
+  printf '%s\n' 'Luau analysis skipped: luau-lsp is unavailable.' >&2
+fi
+
+rojo build -o build/game.rbxl

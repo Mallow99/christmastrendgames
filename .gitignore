@@ -1,6 +1,8 @@
 # Build output
 *.rbxl
 *.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
 *.rbxm
 *.rbxmx
 !assets/**/*.rbxm
@@ -13,11 +15,12 @@ ServerPackages/
 DevPackages/
 
 # Agent-only vendored skills and references (restored by scripts/setup-agent-env.sh)
-.agents/vendor/
+.agents/vendor
 
 # Local tools and secrets
 .env
 .env.*
 *.key
 sourcemap.json
+globalTypes.d.luau
 .DS_Store
