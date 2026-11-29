@@ -12,7 +12,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 1, Nov 28, 2026 (Central).** Setup is complete. The cloud builds the Rojo skeleton with server-only ProfileStore. B1–B4 are the next gate for the Gift Shop loop; B5 and B9 are independent shared-base work. The first phone playable is targeted for Dec 2–6 and the public 16+ beta for Dec 5–7 (Dec 10–12 at the latest).
+**Phase 2, Nov 28, 2026 (Central).** The shared base is integrated with B1–B4 verified together. The next playable is the first two orders, Stock Rack, and oversized teddy. B5 awaits phone readability checks in Studio. B9 shop art has a separate Claude branch assignment. First phone playable Dec 2–6; target public 16+ beta Dec 5–7.
 
 ## Start here: read order
 
