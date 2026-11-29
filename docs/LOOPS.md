@@ -64,33 +64,95 @@ For a Studio smoke test, select `Example` in `Active`, start a local server with
 
 ## The Gift Shop loop
 
-`src/server/Loops/GiftShop/` is the shipping loop (W3, W4, W6, W10). `Loop.luau` holds the logic and takes its dependencies as arguments, so `tests/GiftShopLoop.luau` drives the real loop through `Runtime` with fakes; `init.luau` wires the live ones; `World.luau` is the Roblox-only part (one shop per player on a plot, the character held at `PlayerSpot`, fixture models, HUD attributes). The rules it applies are pure shared modules in `src/shared/GiftShop/` (`Orders`, `Payout`, `Progress`), checked by `tests/GiftShopRules.luau`. Saved progress lives at `profile.Loops.GiftShop` (fields in `Progress.luau`).
+`src/server/Loops/GiftShop/` is the shipping loop. `Loop.luau` holds the logic and takes its dependencies as arguments, so the `tests/GiftShop*.luau` suites drive the real loop through `Runtime` with the fakes in `tests/support/GiftShopHarness.luau`; `init.luau` wires the live ones; `World.luau` is the Roblox-only part (one shop per player on a plot, the character held at `PlayerSpot`, fixture models, HUD attributes). The rules are pure shared modules in `src/shared/GiftShop/` (`Orders`, `Payout`, `Progress`, `Rush`, `Cosmetics`, `CounterModel`). Saved progress lives at `profile.Loops.GiftShop` (fields in `Progress.luau`). The server owns every order, payout and award; the client presents the snapshot and sends the requests below.
 
-Snapshot (private to each player):
+### Snapshot (private to each player)
 
-| Field | Meaning |
-|---|---|
-| `Plot` | Name of the player's shop under `Workspace.Plots` (also the `GiftShopPlot` player attribute) |
-| `Order` | `{ Id, Recipe, Kind, TutorialStep? }` or nil. `Kind` is `Tutorial`, `Showpiece`, `FirstAppearance` or `Rotation`. |
-| `WaitingFor` | Fixture key the counter waits for (the Stock Rack before the teddy), else nil |
-| `Preview` | Recipe of the following order once the Express Counter is owned |
-| `Fixtures`, `NextFixture` | Owned fixtures; the next one on the ladder with its `Cost` |
-| `WrapSeconds` | Animation length for the counter (0.9, or 0.7 with the Bench) |
-| `Mastery` | Correct manual deliveries per recipe |
-| `Feedback` | Last rejected wrap: `{ Seq, OrderId, Paper, Ribbon }` with false on the wrong field |
-| `Payout` | Last accepted wrap: `{ Seq, OrderId, Recipe, Amount, Base, Tip }` |
+| Field | Shape | Present | Meaning |
+|---|---|---|---|
+| `Plot` | string | always | The player's shop under `Workspace.Plots` (also the `GiftShopPlot` player attribute) |
+| `Order` | `{ Id, Recipe, Kind, TutorialStep? }` | when a ticket is up | `Kind`: `Tutorial`, `Showpiece` (the teddy), `FirstAppearance`, `Rotation`. Recipes in `Config/Recipes.luau` |
+| `WaitingFor` | fixture key | when no ticket | The counter waits for this fixture (the Stock Rack before the first teddy) |
+| `Preview` | recipe key | Express Counter owned | The order after the current one |
+| `Fixtures` | `{ [key]: true }` | always | Owned fixtures |
+| `NextFixture` | `{ Key, Cost }` | until the ladder ends | Keep its price visible |
+| `WrapSeconds` | number | always | Counter wrap animation (0.9, or 0.7 with the Bench) |
+| `Mastery` | `{ [recipe]: count }` | always | Correct manual deliveries |
+| `Feedback` | `{ Seq, OrderId, Paper, Ribbon }` or `{ Seq, Rush = true, Ticket, Paper, Ribbon }` | after a wrong wrap | `false` on the wrong field; react when `Seq` grows |
+| `Payout` | `{ Seq, OrderId?, Recipe, Amount, Base, Tip, Rush?, Ticket?, Bonus?, Auto? }` | after a payout | Play the wrap and pop `+Amount` when `Seq` grows. `Auto` is `AutoWrap` or `Apprentice`; `Bonus` is a Rush first clear |
+| `RushUnlocked` | boolean | always | Show the Rush button (flag on, teddy and Rack done) |
+| `Rush` | `{ SetId, Ticket, Recipe, Total, Correct, SecondsLeft }` | during a run | Serve `Recipe` as the ticket; count down from `SecondsLeft` locally |
+| `RushWrapSeconds` | number | always | Rush wrap animation (0.9 for everyone) |
+| `RushBest` | `{ Correct, Seconds }` | after a scoring run | Personal best for the current set |
+| `RushResult` | `{ Seq, Correct, Total, Seconds, Best, FirstClearCoins, SilverBow, NewBest }` | after a run | Result card; show when `Seq` grows |
+| `Holiday` | `{ Open, EndsAt }` | always | `EndsAt` is a Unix time (`Tuning.EVENT_END`) for the countdown |
+| `NewSeason` | `{ Enabled, Done, ShowProgress, Earned, Required }` | always | Show the bar when `ShowProgress` (Apprentice owned, season not taken) |
+| `SeasonPreview` | `{ Revision, Eligible, Completed, Earned, Required, CoinsBefore, FixturesLost, TipCharges, Rewards, ManualBonus }` | after `PreviewNewSeason` | The exact reset, keeps and rewards (`ManualBonus`, `FounderPlaque`, `Starlight`) |
+| `Cosmetics` | `{ [key]: true }` | always | Earned cosmetics |
+| `Owned` | `{ key }` | always | Everything equippable now: starters, earned, owned pass items |
+| `Equipped` | `{ [slot]: key }` | always | Slots and items in `Config/Cosmetics.luau` |
+| `Mastered` | `{ recipe }` | always | Shelf pieces in shelf order (3 manual deliveries; first teddy and Sleigh Parcel at once) |
+| `Showcase` | `{ [recipe]: { Paper, Ribbon } }` | always | Display choice per mastered piece |
+| `Unlocked` | `{ Seq, Keys }` | after an unlock | Toast newly earned cosmetics when `Seq` grows |
+| `AutoWrap` | `{ Owned, On }` | always | Show the toggle when `Owned` |
+| `Apprentice` | `{ Owned, Seconds }` | always | Owned and its flag on |
 
-Rush fields (R1–R3, behind `FeatureFlags.Rush`): `RushUnlocked`; `Rush` while a run is active (`{ SetId, Ticket, Recipe, Total, Correct, SecondsLeft }`); `RushWrapSeconds` (always 0.9); `RushBest` for the current set; `RushResult` after a run (`{ Seq, Correct, Total, Seconds, Best, FirstClearCoins, SilverBow, NewBest }`). A Rush payout carries `Rush = true`, `Ticket` and `Bonus`, and Rush feedback carries `Rush = true` and `Ticket`.
+Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` player attributes.
 
-New Season fields (W9, behind `FeatureFlags.NewSeason`): `NewSeason` (`{ Enabled, Done, ShowProgress, Earned, Required }`; show the bar when `ShowProgress`), `SeasonPreview` after a `PreviewNewSeason` request (`{ Revision, Eligible, Completed, Earned, Required, CoinsBefore, FixturesLost, TipCharges, Rewards, ManualBonus }`, where `Rewards` lists `ManualBonus`, `FounderPlaque` and `Starlight`), and `Cosmetics` (earned cosmetics by key).
+### Requests
 
-Showcase and cosmetics fields (W7): `Mastered` (recipe keys with 3+ manual deliveries, shelf order; the first teddy counts at once), `Showcase` (display choice per mastered recipe, `{ Paper, Ribbon }`), `Equipped` (item key per slot, starters by default), `Owned` (every item key the player may equip right now, including the Gold Scissors pass) and `Unlocked = { Seq, Keys }` (items just earned, for a toast; show it when `Seq` grows). Slots and items with names and how to earn them are in `src/shared/Config/Cosmetics.luau`.
+| Action | Payload | Rules |
+|---|---|---|
+| `Wrap` | `{ OrderId, Paper, Ribbon }` | Pays once per order ID; a wrong choice returns `Feedback` and keeps the ticket; one Extra Tips charge is used in the same save transaction. Ignored during Rush |
+| `BuyFixture` | `"<Key>"` | Only the next fixture on the ladder, with enough Coins. Ignored during Rush |
+| `Selected` | none | First selection on an order (funnel steps 3 and 9) |
+| `Active` | none | No save write; send on swatch taps so the Apprentice leaves the player's ticket alone |
+| `StoreOpened` | none | Funnel step 10 |
+| `StartRush`, `EndRush` | none | Rush behind `FeatureFlags.Rush`; a server timer ends the run at the deadline |
+| `RushWrap` | `{ Ticket, Paper, Ribbon }` | Base pay only; first clear, Silver Bow and best saved with the handoff; nothing pays after the cutoff |
+| `PreviewNewSeason` | none | Builds `SeasonPreview` (behind `FeatureFlags.NewSeason`) |
+| `ConfirmNewSeason`, `CancelNewSeason` | `{ Revision }` | Must name `SeasonPreview.Revision`; a confirm on a changed preview publishes a fresh one instead |
+| `SetAutoWrap` | `true` or `false` | Needs the Auto-wrap pass |
+| `Equip` | `{ Slot, Key }` | Starter, earned, or a pass the player owns |
+| `SetDisplay` | `{ Recipe, Paper, Ribbon }` | Mastered pieces only (behind `FeatureFlags.ShowcasePicker`) |
+| `PurchasePromptShown` | `"<OfferKey>"` | Analytics only: purchases on, store unlocked, outside Rush, once per offer per 10 s; value = the offer's position in `Config/Offers.luau` |
+| `Debug` | `{ Command, Amount? }` | Studio only (see "Testing in Studio") |
 
-Requests: `Wrap { OrderId, Paper, Ribbon }` (pays once per order ID, consumes one Extra Tips charge in the same save transaction), `BuyFixture "<Key>"` (only the next fixture on the ladder), `Selected` and `StoreOpened` (one-time funnel pings), and for Rush `StartRush`, `RushWrap { Ticket, Paper, Ribbon }` and `EndRush`. Rush pays base only; the first clear, Silver Bow and personal best are saved in the same transaction as the handoff that earns them; a server timer (`Schedule`) ends the run at the deadline, and a handoff after it pays nothing. Normal orders and fixture purchases pause during a run. Store analytics (C3): `PurchasePromptShown "<OfferKey>"` logs the `PurchasePromptShown` custom event with the offer's 1-based position in `Config/Offers.luau` as the value. It only counts while `FeatureFlags.StorePurchases` is on, the store is unlocked (Stock Rack or a New Season) and no Rush is running, at most once per offer every 10 seconds, and it never grants anything.
+### Rules worth knowing when building screens
 
-Holiday (H2, H3): the Sleigh Parcel appears only while the holiday window is open and after the Stock Rack; one delivery puts it on the shelf and earns the Holiday Bell, and both stay after the event. Snapshot `Holiday = { Open, EndsAt }` (`EndsAt` is a Unix time) drives the countdown. A wrap whose save transaction fails logs the `OrderError` custom event.
+- **Funnel:** the 11 steps log once per player and are saved. Custom events: `Bought<Fixture>`, `RushStarted`, `RushCleared`, `NewSeasonTaken`, `AutoWrapToggled`, `PurchasePromptShown`, `OrderError`.
+- **Rush** pays base only, ignores every boost, uses the fixed 0.9 s animation, and pauses normal orders, fixture purchases, Auto-wrap and the Apprentice.
+- **New Season** is the B6 prestige: it resets Coins and fixtures; keeps passes, charges, mastery, the showcase, Rush bests, cosmetics and first appearances; and grants the +10% manual bonus, Founder Plaque and Starlight once.
+- **Automation:** Auto-wrap (every 3 s while on) and the Apprentice (every 12 s once the player has made no request for 12 s) complete basic orders only, at base plus 2x Cash, with no Tips charge and no mastery. Both count toward the New Season bar and earn nothing offline; the Apprentice idles while Auto-wrap is on.
+- **Holiday:** the Sleigh Parcel appears only inside the window and after the Stock Rack; one delivery puts it on the shelf and earns the Holiday Bell, and both stay after the event.
+- **The HUD's player attributes** (`StoreUnlocked`, `StoreAllowed`, `RushActive`) are set by the loop: the store unlocks with the Rack (or after a New Season) and closes during Rush.
+- **Pass changes** (a purchase, or ownership confirmed late after join) republish the snapshot within a second.
+- The project sets `Players.CharacterAutoLoads = false` and scriptable movement, so the character only appears inside its shop and can't walk away.
 
-Automation (W8, C1): snapshot `AutoWrap = { Owned, On }` and `Apprentice = { Owned, Seconds }`; an automated payout carries `Auto = "AutoWrap"` or `"Apprentice"`. Requests `SetAutoWrap true|false` (needs the pass) and `Active` (no save write; send it on swatch taps so the Apprentice, which works only after `Tuning.Automation.IdleSeconds` without requests, leaves the player's ticket alone). Both complete basic orders only, pay base plus 2x Cash, use no Tips charge, add no mastery, count toward the New Season bar, pause during Rush and the New Season preview, and earn nothing offline; the Apprentice idles while Auto-wrap is on. Cosmetics use `Equip { Slot, Key }` (server checks it's a starter, earned, or a pass the player owns) and `SetDisplay { Recipe, Paper, Ribbon }` (mastered recipes only, behind `FeatureFlags.ShowcasePicker`); earned items are saved in the same transaction as the action that earns them. New Season uses `PreviewNewSeason`, `ConfirmNewSeason { Revision }` and `CancelNewSeason { Revision }` (`Revision` is `SeasonPreview.Revision`; any other value is ignored, so a late tap never acts on a newer preview): it's the B6 prestige, so a confirm only succeeds if the server-held preview still matches (otherwise a fresh preview is published), and it resets Coins and fixtures, keeps passes, charges, mastery, Rush bests, cosmetics and first appearances, and grants the +10% manual bonus, the Founder Plaque and Starlight once. The loop also sets the HUD's `StoreUnlocked`, `StoreAllowed` and `RushActive` player attributes. The project sets `Players.CharacterAutoLoads = false` and scriptable movement so the character only appears inside its shop and can't walk away.
+### Example snapshots (generated from the loop, Nov 29, 2026)
+
+First join (abridged):
+
+```json
+{
+  "Plot": "Shop7",
+  "Order": { "Id": 1, "Kind": "Tutorial", "Recipe": "BoxedToy", "TutorialStep": 1 },
+  "NextFixture": { "Cost": 40, "Key": "StockRack" },
+  "Fixtures": {}, "Mastery": {}, "Mastered": [], "Cosmetics": {}, "Showcase": {},
+  "WrapSeconds": 0.9, "RushWrapSeconds": 0.9, "RushUnlocked": false,
+  "Holiday": { "EndsAt": 1799042340, "Open": false },
+  "NewSeason": { "Done": false, "Earned": 0, "Enabled": true, "Required": 2000, "ShowProgress": false },
+  "Equipped": { "Apron": "ForestApron", "CounterProp": "EmptyStand", "CounterTrim": "PineTrim",
+                "Nameplate": "PlainWood", "Scissors": "SteelScissors", "WrapFinish": "PlainKraft" },
+  "Owned": ["SteelScissors", "PineTrim", "EmptyStand", "ForestApron", "PlainWood", "PlainKraft"],
+  "AutoWrap": { "On": false, "Owned": false },
+  "Apprentice": { "Owned": false, "Seconds": 12 }
+}
+```
+
+After order 2, waiting for the Stock Rack (changed fields): `"Order"` absent, `"WaitingFor": "StockRack"`, `"Payout": { "Seq": 2, "OrderId": 2, "Recipe": "CookieTin", "Amount": 20, "Base": 20, "Tip": 0 }`.
+
+Mid-Rush after one correct handoff (changed fields): `"Rush": { "SetId": "GiftShop01", "Ticket": 2, "Recipe": "SledKit", "Total": 6, "Correct": 1, "SecondsLeft": 59.75 }`, `"Payout": { "Seq": 4, "Rush": true, "Ticket": 1, "Recipe": "BoxedToy", "Amount": 20, "Base": 20, "Tip": 0, "Bonus": 0 }`, `"RushBest": { "Correct": 1, "Seconds": 0.25 }`. The normal `Order` stays in the snapshot and resumes after the run.
 
 ## Testing in Studio
 
