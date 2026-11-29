@@ -18,7 +18,7 @@ local connections: { RBXScriptConnection } = {}
 
 local DataService = { Name = "DataService" }
 
-function DataService:Init()
+function DataService.Init(_self: any, _systems: { [string]: any })
 	local chargeKeys: { string } = {}
 	local seen: { [string]: boolean } = {}
 	for _, offer in Offers do
@@ -42,7 +42,7 @@ function DataService:Init()
 	})
 end
 
-function DataService:Start()
+function DataService.Start(_self: any)
 	local current = assert(sessions, "Initialize DataService before starting it")
 	local function loadPlayer(player: Player)
 		current:Load(player)
@@ -59,7 +59,7 @@ function DataService:Start()
 	end
 end
 
-function DataService:Destroy()
+function DataService.Destroy(_self: any)
 	for _, connection in connections do
 		connection:Disconnect()
 	end

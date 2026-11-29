@@ -16,7 +16,7 @@ local _remotes: Folder?
 local _connections: { RBXScriptConnection } = {}
 local _readiness: { [Player]: RBXScriptConnection } = {}
 
-function LoopService:Init(systems: { [string]: any })
+function LoopService.Init(_self: any, systems: { [string]: any })
 	_systems = systems
 	local loops = ServerScriptService:FindFirstChild("Loops")
 	local active = if loops then loops:FindFirstChild("Active") else nil
@@ -29,7 +29,7 @@ function LoopService:Init(systems: { [string]: any })
 	assert(systems.DataService ~= nil, "LoopService requires DataService")
 end
 
-function LoopService:Start()
+function LoopService.Start(_self: any)
 	local definition = _definition
 	if not definition then
 		return
@@ -105,7 +105,7 @@ function LoopService:Start()
 	end
 end
 
-function LoopService:Destroy()
+function LoopService.Destroy(_self: any)
 	for _, connection in _connections do
 		connection:Disconnect()
 	end
