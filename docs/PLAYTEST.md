@@ -54,7 +54,7 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddC
 game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ResetShop" })
 ```
 
-The full list (including `SkipTutorial` and `FillSeasonBar`) is in `docs/LOOPS.md` under "Testing in Studio". The shortcuts only work in Studio.
+The full list (including `SkipTutorial`, `FillSeasonBar` and `OpenHoliday`) is in `docs/LOOPS.md` under "Testing in Studio". The shortcuts only work in Studio.
 
 - [ ] `AddCoins` with 1000: Coins jump, and the next fixture button lights up. Buy the Bench and the Express Counter; their placeholder models appear, and the ticket area shows "Next: …" once Express is owned.
 - [ ] `ResetShop`: you're back at a fresh first ticket.
@@ -66,7 +66,8 @@ Each one is off in `src/shared/Config/FeatureFlags.luau`. To try one: set it to 
 - [ ] **Rush:** after the teddy a red **Rush · 60 s** button appears. Six tickets on a timer; the result card shows correct deliveries, best, and the first-clear bonus.
 - [ ] **NewSeason** (also needs **Apprentice**): paste the `FillSeasonBar` shortcut; the New Season screen should show what resets and what's kept. (This screen may not exist yet; ChatGPT is building it.)
 - [ ] **Apprentice:** own it (`FillSeasonBar` does), then don't touch anything for 12+ seconds: basic orders complete on their own about every 12 seconds.
-- [ ] **HolidayDecor:** the shop gets a garland with bulbs over the sign, a wreath on the door, lights around the window and snow on the sill. No Sleigh Parcel orders appear (that needs `Holiday`).
+- [ ] **Holiday** (no flag needed: paste the `OpenHoliday` shortcut from `docs/LOOPS.md`): a green **Holiday event · ends in …** badge at the top centre, the holiday dressing in the shop, and after the Rack a **Sleigh Parcel** ticket with a red **Limited** badge.
+- [ ] **HolidayDecor:** the shop gets a garland with bulbs over the sign, a wreath on the door, lights around the window and snow on the sill. No Sleigh Parcel orders appear (those need the holiday window).
 
 Auto-wrap and the other passes can't be tested until the passes exist in Creator Hub (their IDs are still 0).
 

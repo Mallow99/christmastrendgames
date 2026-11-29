@@ -164,6 +164,8 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddC
 game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "SkipTutorial" }) -- straight to the teddy
 game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "FillSeasonBar" }) -- all fixtures, bar full
 game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ResetShop" }) -- fresh first session
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "OpenHoliday" }) -- holiday window on (this session)
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "CloseHoliday" }) -- holiday window off
 game.Players.LocalPlayer:SetAttribute("ReplayTeddyReveal", true) -- replays the teddy wrap locally
 ```
 

@@ -96,6 +96,8 @@ type State = {
 	LastWrapAt: number,
 	-- The holiday window as last seen by the tick, and whether the holiday dressing is in the shop.
 	HolidayOpen: boolean,
+	-- Studio playtests only (Debug OpenHoliday / CloseHoliday): forces the window for this session.
+	HolidayOverride: boolean?,
 	DecorShown: boolean,
 }
 
@@ -182,8 +184,17 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		},
 	}
 
-	local function context()
-		return { HolidayOpen = deps.IsHolidayOpen() }
+	-- The holiday window for this session: the live window, unless a Studio playtest forced it.
+	local function holidayOpen(state: State): boolean
+		local forced = state.HolidayOverride
+		if forced ~= nil then
+			return forced
+		end
+		return deps.IsHolidayOpen()
+	end
+
+	local function context(state: State)
+		return { HolidayOpen = holidayOpen(state) }
 	end
 
 	local function readSave(session: Session)
@@ -226,7 +237,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local function refreshOrder(session: Session, state: State)
 		local save = readSave(session)
-		local order, waitingFor = Orders.Next(save, context())
+		local order, waitingFor = Orders.Next(save, context(state))
 		state.Order = order
 		state.WaitingFor = waitingFor
 	end
@@ -247,7 +258,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local nextFixture = Progress.NextFixture(save, FeatureFlags)
 		local preview = nil
 		if order and save.Fixtures.ExpressCounter then
-			local following = Orders.Preview(save, context(), order)
+			local following = Orders.Preview(save, context(state), order)
 			preview = if following then following.Recipe else nil
 		end
 		local mastery = table.clone(save.Mastery)
@@ -275,7 +286,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Payout = state.LastPayout,
 			RushUnlocked = FeatureFlags.Rush == true and Rush.IsUnlocked(save),
 			-- For the holiday countdown on limited content (H3): EndsAt is a Unix time.
-			Holiday = { Open = deps.IsHolidayOpen(), EndsAt = Tuning.EVENT_END },
+			Holiday = { Open = holidayOpen(state), EndsAt = Tuning.EVENT_END },
 			Rush = if state.Rush
 				then {
 					SetId = state.Rush.SetId,
@@ -663,9 +674,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			state.PassSignature = signature
 			session:Publish() -- the toggle, owned cosmetics and payouts shown depend on passes
 		end
-		local holidayOpen = deps.IsHolidayOpen()
-		if holidayOpen ~= state.HolidayOpen then
-			state.HolidayOpen = holidayOpen
+		local open = holidayOpen(state)
+		if open ~= state.HolidayOpen then
+			state.HolidayOpen = open
 			session:Publish() -- the snapshot's Holiday block drives the client countdown
 		end
 		syncDecor(session, state)
@@ -881,6 +892,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				PassSignature = "",
 				LastWrapAt = -math.huge,
 				HolidayOpen = deps.IsHolidayOpen(),
+				HolidayOverride = nil,
 				DecorShown = false,
 			}
 			local newSteps: { number } = {}
@@ -1163,6 +1175,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 							save.Fixtures.ExpressCounter = true
 							save.Fixtures.Apprentice = true
 							save.BaseSinceApprentice = Tuning.NewSeason.BaseCoinsRequired
+						elseif command == "OpenHoliday" or command == "CloseHoliday" then
+							-- Session only: forces the holiday window below; nothing is saved.
+							return true, nil
 						elseif command == "ResetShop" then
 							table.clear(rawSave)
 							Progress.Ensure(rawSave)
@@ -1174,6 +1189,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					end)
 					if not ok then
 						return
+					end
+					if command == "OpenHoliday" or command == "CloseHoliday" then
+						state.HolidayOverride = command == "OpenHoliday"
+						state.HolidayOpen = holidayOpen(state)
+						syncDecor(session, state)
 					end
 					state.Rush = nil
 					state.SeasonPreview = nil
