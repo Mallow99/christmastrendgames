@@ -103,13 +103,13 @@ Coins and charges come from the base, as the `Coins` and `ExtraTipsCharges` play
 
 | Action | Payload | Rules |
 |---|---|---|
-| `Wrap` | `{ OrderId, Paper, Ribbon }` | Pays once per order ID; a wrong choice returns `Feedback` and keeps the ticket; one Extra Tips charge is used in the same save transaction. Ignored during Rush |
+| `Wrap` | `{ OrderId, Paper, Ribbon }` | Pays once per order ID; a wrong choice returns `Feedback` and keeps the ticket; one Extra Tips charge is used in the same save transaction. Ignored during Rush, and ignored if it arrives within 75% of the wrap animation after the last accepted hand wrap (keep input locked during the animation) |
 | `BuyFixture` | `"<Key>"` | Only the next fixture on the ladder, with enough Coins. Ignored during Rush |
 | `Selected` | none | First selection on an order (funnel steps 3 and 9) |
 | `Active` | none | No save write; send on swatch taps so the Apprentice leaves the player's ticket alone |
 | `StoreOpened` | none | Funnel step 10 |
 | `StartRush`, `EndRush` | none | Rush behind `FeatureFlags.Rush`; a server timer ends the run at the deadline |
-| `RushWrap` | `{ Ticket, Paper, Ribbon }` | Base pay only; first clear, Silver Bow and best saved with the handoff; nothing pays after the cutoff |
+| `RushWrap` | `{ Ticket, Paper, Ribbon }` | Base pay only; first clear, Silver Bow and best saved with the handoff; nothing pays after the cutoff; same minimum spacing as `Wrap` |
 | `PreviewNewSeason` | none | Builds `SeasonPreview` (behind `FeatureFlags.NewSeason`) |
 | `ConfirmNewSeason`, `CancelNewSeason` | `{ Revision }` | Must name `SeasonPreview.Revision`; a confirm on a changed preview publishes a fresh one instead |
 | `SetAutoWrap` | `true` or `false` | Needs the Auto-wrap pass |

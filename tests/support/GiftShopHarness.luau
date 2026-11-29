@@ -202,11 +202,13 @@ function Harness.new(options: Options?)
 		return h.Profiles[h.Player].Data.Loops.GiftShop
 	end
 	function h.WrapCurrent()
+		h.Advance(1) -- a real player can't wrap again before the animation ends
 		local order = assert(h.View().Order, "expected an order")
 		local recipe = shared.Recipes.ByKey[order.Recipe]
 		h.Send("Wrap", { OrderId = order.Id, Paper = recipe.Paper, Ribbon = recipe.Ribbon })
 	end
 	function h.RushWrap(correct: boolean?)
+		h.Advance(1)
 		local rush = assert(h.View().Rush, "expected an active Rush")
 		local recipe = shared.Recipes.ByKey[rush.Recipe]
 		local paper = if correct == false then "PinePlaid" else recipe.Paper

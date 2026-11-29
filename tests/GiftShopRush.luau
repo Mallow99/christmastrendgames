@@ -66,7 +66,14 @@ h.Send("StartRush")
 h.RushWrap()
 h.Now += Tuning.Rush.DurationSeconds
 local late = h.Coins()
-h.RushWrap()
+-- Straight to the runtime, so the deadline timer hasn't run yet when the late handoff arrives
+local lateTicket = h.View().Rush
+local lateRecipe = h.Shared.Recipes.ByKey[lateTicket.Recipe]
+h.Runtime:Receive(
+	h.Player,
+	"RushWrap",
+	{ Ticket = lateTicket.Ticket, Paper = lateRecipe.Paper, Ribbon = lateRecipe.Ribbon }
+)
 assert(
 	h.Coins() == late and h.View().Rush == nil and h.View().RushResult.Correct == 1,
 	"the cutoff is enforced"

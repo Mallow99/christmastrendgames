@@ -90,6 +90,8 @@ type State = {
 	NextApprenticeAt: number,
 	-- Pass ownership as last published, so a purchase or a late ownership check republishes the snapshot.
 	PassSignature: string,
+	-- When the last hand wrap was accepted; another needs most of the wrap animation in between.
+	LastWrapAt: number,
 }
 
 type PurchaseService = {
@@ -103,6 +105,9 @@ local AUTO_WRAP_PASS = "AutoWrap"
 local PROMPT_LOG_SECONDS = 10
 local DEBUG_MAX_COINS = 100000
 local TICK_SECONDS = 1
+-- Share of the wrap animation that must pass between accepted hand wraps. The client locks input for the
+-- whole animation, so players never hit this; it caps scripted wrap spam. Below 1 to absorb network jitter.
+local MIN_WRAP_SHARE = 0.75
 
 local Loop = {}
 
@@ -323,6 +328,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if state.Rush or not order or payload.OrderId ~= order.Id then
 			return -- normal orders pause during Rush; stale or repeated taps never pay
 		end
+		local saveNow = readSave(session)
+		local animation = if saveNow.Fixtures.WrappingBench
+			then Tuning.Counter.BenchWrapSeconds
+			else Tuning.Counter.WrapSeconds
+		if deps.Now() - state.LastWrapAt < animation * MIN_WRAP_SHARE then
+			return -- faster than the wrap animation allows: not a real tap
+		end
 		local recipe = Recipes.ByKey[order.Recipe]
 		local paperOk = payload.Paper == recipe.Paper
 		local ribbonOk = payload.Ribbon == recipe.Ribbon
@@ -410,6 +422,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 		logSteps(player, newSteps)
 		noteUnlocks(state, unlockedKeys)
+		state.LastWrapAt = deps.Now()
 		state.PayoutSeq += 1
 		local payout = paid :: { [string]: any }
 		payout.Seq = state.PayoutSeq
@@ -720,6 +733,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			finishRush(session, state) -- past the cutoff: nothing more pays
 			return
 		end
+		if now - state.LastWrapAt < Tuning.Counter.WrapSeconds * MIN_WRAP_SHARE then
+			return -- faster than the Rush wrap animation allows
+		end
 		local recipeKey = Rush.Recipe(run) :: string
 		local recipe = Recipes.ByKey[recipeKey]
 		local paperOk = payload.Paper == recipe.Paper
@@ -759,6 +775,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		state.Rush = nextRun
+		state.LastWrapAt = now
 		noteUnlocks(state, rushUnlocks)
 		local runAwards = state.RushAwards
 		runAwards.FirstClearCoins += awards.FirstClearCoins
@@ -842,6 +859,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				NextAutoAt = deps.Now() + Tuning.Automation.AutoWrapSeconds,
 				NextApprenticeAt = deps.Now() + Tuning.Automation.ApprenticeSeconds,
 				PassSignature = "",
+				LastWrapAt = -math.huge,
 			}
 			local newSteps: { number } = {}
 			session:Update(function(_draft, rawSave)

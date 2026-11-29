@@ -74,6 +74,26 @@ broken.Profiles[broken.Player].Data.Loops.GiftShop = "corrupt" :: any
 broken.Send("Wrap", { OrderId = order.Id, Paper = "Cranberry", Ribbon = "GoldStar" })
 assert(broken.Events.OrderError == 1 and broken.Coins() == 0, "a failed save pays nothing and is reported")
 
+-- Hand wraps faster than the wrap animation are refused (scripted spam), then accepted after it
+local pace = Harness.new({ Flags = { Rush = true } })
+pace.Join()
+pace.WrapCurrent()
+local nextOrder = pace.View().Order
+local nextRecipe = pace.Shared.Recipes.ByKey[nextOrder.Recipe]
+local paceCoins = pace.Coins()
+pace.Send("Wrap", { OrderId = nextOrder.Id, Paper = nextRecipe.Paper, Ribbon = nextRecipe.Ribbon })
+assert(pace.Coins() == paceCoins and pace.View().Order.Id == nextOrder.Id, "a wrap 0.25 s later is refused")
+pace.WrapCurrent()
+assert(pace.Coins() > paceCoins and pace.View().WaitingFor == "StockRack", "after the animation it pays")
+pace.Send("BuyFixture", "StockRack")
+pace.WrapCurrent() -- teddy
+pace.Send("StartRush")
+pace.RushWrap()
+local rushTicket = pace.View().Rush
+local rushRecipe = pace.Shared.Recipes.ByKey[rushTicket.Recipe]
+pace.Send("RushWrap", { Ticket = rushTicket.Ticket, Paper = rushRecipe.Paper, Ribbon = rushRecipe.Ribbon })
+assert(pace.View().Rush.Ticket == rushTicket.Ticket, "Rush wraps faster than the animation are refused too")
+
 -- New Season confirmations name the preview revision they were shown
 local season = Harness.new({ Flags = { Apprentice = true, NewSeason = true } })
 season.Join()
@@ -127,5 +147,5 @@ offPurchases.Send("PurchasePromptShown", "DoubleCash")
 assert(offPurchases.Events.PurchasePromptShown == nil, "ignored while purchases are flagged off")
 
 print(
-	"Acceptance: Sleigh, Express preview, exact balance, countdown, order errors, revisions, prompt signal passed"
+	"Acceptance: Sleigh, Express, exact balance, countdown, errors, wrap pace, revisions, prompt signal passed"
 )
