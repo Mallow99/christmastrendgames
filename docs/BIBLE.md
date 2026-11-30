@@ -85,14 +85,14 @@ Read top to bottom; later lines override earlier ones on the same topic.
 
 ### The world
 - **Holly Lane**, one street per server: up to 6 shops (one per player or co-op pair), a road with a sidewalk, street lamps, snow, and a town square with a big tree.
-- **Warehouse lots** at the end of the street become your warehouses when you buy them.
+- **Warehouse lots** behind the town square become your warehouses when you buy them. Each shop plot has three pads, so neighboring businesses can expand on the same street.
 - **Size:** each shop is about 3× today's: sales floor, wrap counter, register, wrapping wall, backroom with a loading door and the computer.
 
 ### Customers
 - **They come from the street.** They walk the sidewalk and pick a shop by rating and what's in stock. More stars bring more of them.
 - **In the shop:** browse, take an item off a shelf, carry it to the wrap counter (most want it wrapped) or the register, wait, pay, leave a review.
 - **Patience:** a meter on each customer. If it runs out they walk out with 1 star; an empty shelf is a walk-out too.
-- **Types:** kids like toys, grandparents like cookie tins and scarves, couples like ribbon towers. Rare **golden customers** pay triple and leave glowing reviews. What you stock and decorate with decides who comes ("certain people like this"). *(Built Nov 29: Kid, Grandparent and Couple, each likelier for every liked line on the shelves, mostly asking for what they like, with their own patience: `Config/Shop.Customers.Types`. Golden customers at 6%. Decor that attracts types comes with cosmetics.)*
+- **Types:** kids like toys, grandparents like cookie tins and scarves, couples like ribbon towers. Rare **golden customers** pay triple and leave glowing reviews. What you stock and how you decorate affects who visits. Each type is likelier for every liked line on the shelves. Golden customers are 6% of eligible arrivals.
 
 ### Stock and the computer
 - **The computer** (backroom) holds the menus that stay menus: **Order** (supplier crates and wrapping supplies, delivered by truck to the loading door after a short wait), **Hire** (staff), **Bank** (loans), and **Business** (stats).
@@ -156,8 +156,8 @@ Read top to bottom; later lines override earlier ones on the same topic.
 - **How it works (built Nov 29):** the owner starts **with a Partner**, which opens a **Help out** prompt on their front door. A Roblox friend in the same server uses it. Their own shop is put away while they help (nothing they held is lost), and they get it back by the door's **Back to my shop** or when either player leaves. Sales and orders use the owner's Bucks. Each player has their own hands (crate, rolls). One partner per shop.
 
 ### Cosmetics
-- Wrapping-tool skins (gold scissors), aprons, shop decorations (fireplace, lights), name signs.
-- Some decorations attract customer types (a cozy fireplace keeps grandparents patient).
+- In-season computer upgrades include a cozy fireplace, a toy train, window lights and gold roll trim. Purchases carry through seasons in the same business and reset when a new business starts.
+- A fireplace attracts grandparents and gives them more time in the queue. The train attracts kids and window lights attract couples. Gold trim preserves the wrap colors customers ask for.
 
 ### Money from players (fixed price only)
 - Passes: 2x Bucks, a starting elf helper, cosmetic packs, a VIP shop sign.

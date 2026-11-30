@@ -44,6 +44,9 @@
         "Shape": "Cylinder",
         "CanCollide": false,
         "CanTouch": false
+      },
+      "attributes": {
+        "RollTrim": true
       }
     }
   ]

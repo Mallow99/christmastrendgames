@@ -294,10 +294,10 @@ assert(
 	"setup: the three types"
 )
 local opening = { BoxedToy = true, CookieTin = true }
-local function share(lines: { [string]: any }, key: string): number
+local function share(lines: { [string]: any }, key: string, upgrades: { [string]: boolean }?): number
 	local hits = 0
 	for index = 0, 999 do
-		if Customers.PickType(lines, (index + 0.5) / 1000) == key then
+		if Customers.PickType(lines, (index + 0.5) / 1000, upgrades) == key then
 			hits += 1
 		end
 	end
@@ -326,6 +326,28 @@ assert(
 local tutorial = Customers.New(0, true)
 step(tutorial, 0, newSave())
 assert(tutorial.Customers[1].Type == "Kid", "the tutorial's toy customer is a kid")
+
+assert(
+	share(opening, "Grandparent", { Fireplace = true }) > share(opening, "Grandparent"),
+	"fireplace attracts grandparents"
+)
+assert(share(opening, "Kid", { ToyTrain = true }) > share(opening, "Kid"), "the train attracts kids")
+assert(share(opening, "Couple", { WindowLights = true }) > couplesBefore, "window lights attract couples")
+assert(share(opening, "Couple", { GoldRolls = true }) == couplesBefore, "gold trim is cosmetic")
+
+local decoratedShop = newSave()
+decoratedShop.Upgrades = { Fireplace = true }
+local decoratedCrowd = Customers.New(0, false)
+step(decoratedCrowd, 0, decoratedShop, roller({ 0.5 }))
+local visitor = decoratedCrowd.Customers[1]
+assert(visitor.Type == "Grandparent", "the fireplace has shifted this arrival toward grandparent")
+visitor.QueuedAt = 0
+local ordinaryPatience = Customers.PatienceSeconds(visitor.Type)
+assert(Customers.Patience(visitor, ordinaryPatience) > 0, "the fireplace gives more time")
+assert(
+	Customers.Patience(visitor, ordinaryPatience + Shop.Upgrades.Fireplace.PatienceBonus) == 0,
+	"the configured patience bonus is the new limit"
+)
 
 -- Second wrap station (WS9): two customers stand side-by-side at stations 1 and 2, neither shifts mid-wrap
 local dualSave = newSave()

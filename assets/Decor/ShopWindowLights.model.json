@@ -1,0 +1,570 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "ShopWindowLights.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "ShopWindowLights.Pivot"
+      }
+    },
+    {
+      "name": "Wire",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.06, 4, 0.08],
+        "CFrame": [-15.6, 5.75, 13.99, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-15.6, 4.1, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-15.6, 4.9, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-15.6, 5.7, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-15.6, 6.5, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-15.6, 7.3, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Wire",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.06, 4, 0.08],
+        "CFrame": [-6.4, 5.75, 13.99, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-6.4, 4.1, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-6.4, 4.9, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-6.4, 5.7, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-6.4, 6.5, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [-6.4, 7.3, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "WindowGlow",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.3, 0.3, 0.3],
+        "CFrame": [-11, 7.9, 13.98, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      },
+      "children": [
+        {
+          "name": "PointLight",
+          "className": "PointLight",
+          "properties": {
+            "Brightness": 0.85,
+            "Range": 11,
+            "Color": {
+              "Color3": [0.9098, 0.6784, 0.3294]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wire",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.06, 4, 0.08],
+        "CFrame": [6.4, 5.75, 13.99, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [6.4, 4.1, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [6.4, 4.9, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [6.4, 5.7, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [6.4, 6.5, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [6.4, 7.3, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Wire",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.06, 4, 0.08],
+        "CFrame": [15.6, 5.75, 13.99, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [15.6, 4.1, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [15.6, 4.9, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [15.6, 5.7, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [15.6, 6.5, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Bulb",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.22, 0.22],
+        "CFrame": [15.6, 7.3, 13.93, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "WindowGlow",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.3, 0.3, 0.3],
+        "CFrame": [11, 7.9, 13.98, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      },
+      "children": [
+        {
+          "name": "PointLight",
+          "className": "PointLight",
+          "properties": {
+            "Brightness": 0.85,
+            "Range": 11,
+            "Color": {
+              "Color3": [0.9098, 0.6784, 0.3294]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

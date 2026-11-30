@@ -1,0 +1,319 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "Warehouse.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "Warehouse.Pivot"
+      }
+    },
+    {
+      "name": "Body",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [21, 10, 14],
+        "CFrame": [0, 5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [132, 72, 58]
+        },
+        "Material": "Brick",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Roof",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [22, 1.25, 15],
+        "CFrame": [0, 10.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [74, 82, 96]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "RoofSnow",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [21.8, 0.25, 14.9],
+        "CFrame": [0, 11.22, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [242, 244, 248]
+        },
+        "Material": "Snow",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "DeliveryDoor",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [8, 6.2, 0.35],
+        "CFrame": [-2, 3.2, -7.15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [74, 82, 96]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "OfficeDoor",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.35, 4.5, 0.3],
+        "CFrame": [7.5, 2.25, -7.15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Awning",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [12, 0.35, 1.6],
+        "CFrame": [-2, 6.8, -7.7, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "WarehouseSign",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [9, 1.4, 0.25],
+        "CFrame": [0, 8.6, -7.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      },
+      "children": [
+        {
+          "name": "Sign",
+          "className": "SurfaceGui",
+          "properties": {
+            "Face": "Front",
+            "SizingMode": "PixelsPerStud",
+            "PixelsPerStud": 40,
+            "LightInfluence": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "TextLabel",
+              "properties": {
+                "Size": {
+                  "UDim2": [
+                    [1, 0],
+                    [1, 0]
+                  ]
+                },
+                "BackgroundColor3": {
+                  "Color3": [0.1569, 0.3255, 0.298]
+                },
+                "TextColor3": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "Text": "WAREHOUSE",
+                "TextScaled": true,
+                "Font": "GothamBold"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DoorLamp",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.8, 0.5, 0.5],
+        "CFrame": [7.5, 5.1, -7.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      },
+      "children": [
+        {
+          "name": "PointLight",
+          "className": "PointLight",
+          "properties": {
+            "Brightness": 0.8,
+            "Range": 13,
+            "Color": {
+              "Color3": [0.9098, 0.6784, 0.3294]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Markers",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "OwnerSign",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [0.2, 0.2, 0.2],
+            "CFrame": [0, 8.4, -8.15, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DoorSlat1",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [7.8, 0.1, 0.08],
+        "CFrame": [-2, 1.1, -7.35, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "DoorSlat2",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [7.8, 0.1, 0.08],
+        "CFrame": [-2, 2.1, -7.35, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "DoorSlat3",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [7.8, 0.1, 0.08],
+        "CFrame": [-2, 3.1, -7.35, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "DoorSlat4",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [7.8, 0.1, 0.08],
+        "CFrame": [-2, 4.1, -7.35, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "DoorSlat5",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [7.8, 0.1, 0.08],
+        "CFrame": [-2, 5.1, -7.35, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}

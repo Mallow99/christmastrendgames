@@ -173,12 +173,42 @@ return table.freeze({
 	-- In-season shop upgrades bought at the backroom computer (reset on bankruptcy like staff and product lines;
 	-- guarded by the Payment Day 3-week warning spend guard).
 	Upgrades = table.freeze({
-		Order = table.freeze({ "SecondWrapStation" }),
+		Order = table.freeze({ "SecondWrapStation", "Fireplace", "ToyTrain", "WindowLights", "GoldRolls" }),
 		SecondWrapStation = table.freeze({
 			Key = "SecondWrapStation",
 			Name = "Second wrap station",
 			Description = "Serve two customers side-by-side; hired wrapper works faster",
 			Cost = 300,
+		}),
+		Fireplace = table.freeze({
+			Name = "Cozy fireplace",
+			Description = "Grandparents visit and wait longer",
+			Cost = 160,
+			Asset = "ShopFireplace",
+			CustomerType = "Grandparent",
+			WeightMultiplier = 1.5,
+			PatienceBonus = 15,
+		}),
+		ToyTrain = table.freeze({
+			Name = "Toy train",
+			Description = "More kids visit",
+			Cost = 120,
+			Asset = "ShopToyTrain",
+			CustomerType = "Kid",
+			WeightMultiplier = 1.5,
+		}),
+		WindowLights = table.freeze({
+			Name = "Window lights",
+			Description = "More couples visit",
+			Cost = 140,
+			Asset = "ShopWindowLights",
+			CustomerType = "Couple",
+			WeightMultiplier = 1.5,
+		}),
+		GoldRolls = table.freeze({
+			Name = "Gold roll trim",
+			Description = "Gold ends on rolls and spools",
+			Cost = 100,
 		}),
 	}),
 	-- The run (docs/BIBLE.md, Dec 3): a roguelite business. The bank lends the opening loan; each Payment Day
@@ -227,6 +257,8 @@ return table.freeze({
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({
 		StreetKey = "HollyLane", -- assets/Street/<key>
+		WarehouseKey = "Warehouse", -- assets/Street/<key>
+		WarehouseForSaleKey = "WarehouseForSale",
 		StorefrontKey = "Storefront", -- assets/Shop/<key>
 		CrateKey = "Crate", -- assets/Props/<key>
 		RollKeys = table.freeze({ Paper = "PaperRoll", Ribbon = "RibbonSpool" }), -- assets/Props/<key>

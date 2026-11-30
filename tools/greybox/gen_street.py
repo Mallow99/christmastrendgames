@@ -1,12 +1,13 @@
-"""Writes assets/Street/HollyLane.model.json: the shared street (docs/BIBLE.md, greybox).
+"""Writes Holly Lane and its warehouse lot templates (docs/BIBLE.md, greybox).
 
 Local frame: origin on the north sidewalk's top at the street's centre, +Y up. Shops sit north of the
 sidewalk (their fronts face +Z toward the road); the road runs along X; the south side has the town
 square, the bank, the supply company and the warehouse lots. Code finds: Plots/Plot<n> (a shop's pivot),
-Lots/WarehouseLot<n>, Markers/CustomerSpawnWest|East, Markers/SidewalkWest|East.
+Lots/Plot<n>/Warehouse<n>, Markers/CustomerSpawnWest|East, Markers/SidewalkWest|East.
 """
 
 import sys
+from pathlib import Path
 
 from kit import IDENT, RZ90, folder, light, marker, model, part, rid, ry, sign, write
 
@@ -80,14 +81,18 @@ south += building("Bank", 55, 34, "stone", "HOLLY LANE BANK", "paper", "slate")
 south += building("Bakery", 150, 30, "brick", "BAKERY", "ink", "amber")
 children.append(folder("SouthSide", south))
 
-# Warehouse lots for sale (tycoon growth: warehouses become real buildings here)
+# Each shop plot has a column of three pads in the industrial yard, with a path alongside.
 lots = []
-for i, x in enumerate([-100, -55, 100]):
-    lots.append(marker(f"WarehouseLot{i + 1}", [36, 1, 30], [x, 0, 55], IDENT, {"Slot": i + 1}))
-    lots.append(part(f"LotSign{i + 1}", [6, 3, 0.4], [x, 3.5, 41], "paper", "SmoothPlastic",
-                     children=[sign("FOR SALE", face="Front", color="cranberry", bg="paper")]))
-    lots.append(part(f"LotPost{i + 1}", [4, 0.4, 0.4], [x, 1, 41], "walnut", "Wood", rot=RZ90, shape="Cylinder"))
+yard = [part("YardPath", [280, 0.2, 5], [0, -0.1, 84], "stone", "Concrete")]
+for plot, x in enumerate(PLOT_X, 1):
+    pads = []
+    yard.append(part(f"Lane{plot}", [6, 0.2, 63], [x + 17, -0.1, 115], "stone", "Concrete"))
+    for tier, z in enumerate((94, 116, 138), 1):
+        pads.append(marker(f"Warehouse{tier}", [24, 1, 18], [x, 0, z]))
+        yard.append(part(f"Pad{plot}_{tier}", [24, 0.2, 18], [x, -0.1, z], "slate", "Concrete"))
+    lots.append(folder(f"Plot{plot}", pads))
 children.append(folder("Lots", lots))
+children.append(folder("WarehouseYard", yard))
 
 # Street name and customer spawn points at both ends of the north sidewalk
 children.append(part("StreetSign", [10, 2.2, 0.3], [-182, 9, 9], "pine", "SmoothPlastic",
@@ -99,5 +104,36 @@ children.append(folder("Markers", [
     marker("SidewalkEast", [2, 5, 2], [185, 2.5, 4]),
 ]))
 
-write(sys.argv[1], model("HollyLane", "HollyLane.Ground", children))
-print("street written")
+output = Path(sys.argv[1])
+write(output, model("HollyLane", "HollyLane.Ground", children))
+
+# Both lot states share the pad's ground-centre pivot and face the road (-Z).
+sale_id = "WarehouseForSale.Pivot"
+sale = [
+    rid(marker("Pivot", [0.2, 0.2, 0.2], [0, 0, 0]), sale_id),
+    part("Post", [0.45, 4, 0.45], [0, 2, -6], "walnut", "Wood", collide=False),
+    part("Sign", [6, 2.4, 0.4], [0, 3.7, -6], "paper", collide=False,
+         children=[sign("FOR SALE", color="cranberry", bg="paper")]),
+]
+write(output.with_name("WarehouseForSale.model.json"), model("WarehouseForSale", sale_id, sale))
+
+warehouse_id = "Warehouse.Pivot"
+warehouse = [
+    rid(marker("Pivot", [0.2, 0.2, 0.2], [0, 0, 0]), warehouse_id),
+    part("Body", [21, 10, 14], [0, 5, 0], "brick", "Brick"),
+    part("Roof", [22, 1.25, 15], [0, 10.5, 0], "slate", "Metal"),
+    part("RoofSnow", [21.8, 0.25, 14.9], [0, 11.22, 0], "snow", "Snow", collide=False),
+    part("DeliveryDoor", [8, 6.2, 0.35], [-2, 3.2, -7.15], "slate", "Metal", collide=False),
+    part("OfficeDoor", [2.35, 4.5, 0.3], [7.5, 2.25, -7.15], "pine", "Wood", collide=False),
+    part("Awning", [12, 0.35, 1.6], [-2, 6.8, -7.7], "pine", "Metal", collide=False),
+    part("WarehouseSign", [9, 1.4, 0.25], [0, 8.6, -7.2], "pine", collide=False,
+         children=[sign("WAREHOUSE", color="paper")]),
+    part("DoorLamp", [0.8, 0.5, 0.5], [7.5, 5.1, -7.3], "amber", "Neon", collide=False,
+         children=[light("PointLight", 0.8, 13)]),
+    folder("Markers", [marker("OwnerSign", [0.2, 0.2, 0.2], [0, 8.4, -8.15])]),
+]
+for i in range(5):
+    warehouse.append(part(f"DoorSlat{i + 1}", [7.8, 0.1, 0.08], [-2, 1.1 + i, -7.35], "stone",
+                          "Metal", collide=False))
+write(output.with_name("Warehouse.model.json"), model("Warehouse", warehouse_id, warehouse))
+print("street and warehouse templates written")

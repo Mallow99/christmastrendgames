@@ -1,0 +1,99 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "WarehouseForSale.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "WarehouseForSale.Pivot"
+      }
+    },
+    {
+      "name": "Post",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.45, 4, 0.45],
+        "CFrame": [0, 2, -6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Sign",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [6, 2.4, 0.4],
+        "CFrame": [0, 3.7, -6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [255, 248, 236]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false
+      },
+      "children": [
+        {
+          "name": "Sign",
+          "className": "SurfaceGui",
+          "properties": {
+            "Face": "Front",
+            "SizingMode": "PixelsPerStud",
+            "PixelsPerStud": 40,
+            "LightInfluence": 0
+          },
+          "children": [
+            {
+              "name": "Text",
+              "className": "TextLabel",
+              "properties": {
+                "Size": {
+                  "UDim2": [
+                    [1, 0],
+                    [1, 0]
+                  ]
+                },
+                "BackgroundColor3": {
+                  "Color3": [1.0, 0.9725, 0.9255]
+                },
+                "TextColor3": {
+                  "Color3": [0.6745, 0.2314, 0.2784]
+                },
+                "Text": "FOR SALE",
+                "TextScaled": true,
+                "Font": "GothamBold"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

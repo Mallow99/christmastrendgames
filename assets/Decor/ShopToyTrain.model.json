@@ -1,0 +1,243 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "ShopToyTrain.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "ShopToyTrain.Pivot"
+      }
+    },
+    {
+      "name": "DisplayLedge",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [6.2, 0.24, 1.6],
+        "CFrame": [10.4, 3.25, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Track",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [5.8, 0.07, 0.9],
+        "CFrame": [10.4, 3.41, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [74, 82, 96]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Engine",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.65, 0.7, 0.72],
+        "CFrame": [9.2, 3.96, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Cab",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.65, 0.62, 0.72],
+        "CFrame": [9.6, 4.48, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Chimney",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.36, 0.24],
+        "CFrame": [8.7, 4.48, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "GiftCar",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.4, 0.52, 0.75],
+        "CFrame": [11.2, 3.84, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Cargo",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.65, 0.46, 0.63],
+        "CFrame": [11.2, 4.3, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Wheel",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.31, 0.31, 0.31],
+        "CFrame": [8.7, 3.61, 13.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Wheel",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.31, 0.31, 0.31],
+        "CFrame": [9.69, 3.61, 13.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Wheel",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.31, 0.31, 0.31],
+        "CFrame": [10.75, 3.61, 13.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Wheel",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.31, 0.31, 0.31],
+        "CFrame": [11.65, 3.61, 13.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    }
+  ]
+}

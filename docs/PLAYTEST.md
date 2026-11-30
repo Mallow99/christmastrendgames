@@ -28,7 +28,7 @@ The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1
 
 - [ ] You spawn on the sidewalk outside a shop with a **GIFT SHOP** sign. It's dusk and the street lamps are on.
 - [ ] You can walk, jump and turn the camera normally. On a keyboard, Shift lock works.
-- [ ] Walk to the road. You should see the other plots along your side, and across the road the town square tree, **KRINGLE SUPPLY CO.**, **HOLLY LANE BANK**, the **BAKERY** and three **FOR SALE** lots.
+- [ ] Walk to the road. You should see the other plots along your side, and across the road the town square tree, **KRINGLE SUPPLY CO.**, **HOLLY LANE BANK** and the **BAKERY**. Follow the path behind the square to the warehouse yard and find your plot's three **FOR SALE** lots.
 - [ ] Walk in. Two shelves on the left wall are full of small Boxed Toys and Cookie Tins, resting on the boards (not floating or sunk in). The other four shelves are empty.
 - [ ] Go through the door at the back into the backroom. Two labelled crates stand there: **Boxed Toy ×8** and **Cookie Tin ×8**.
 - [ ] Use **Carry** on the toy crate. It appears in front of you with its label, and you can walk with it.
@@ -74,6 +74,7 @@ Known greybox gaps (no need to report): customers bob along rather than truly wa
 - [ ] Hire a **stocker** at the computer (150 Bucks): every few seconds the emptiest shelf refills from the backroom by itself.
 - [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds, or waiting second in line that long while you wrap, gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom.
 - [ ] Buy **Second Wrap Station** (300 Bucks) under **SHOP UPGRADES** at the computer: a green cutting mat appears on the right side of the counter, two customers can stand side-by-side (`WrapSpot` and `WrapSpot2`) for simultaneous solo/co-op wrapping, and a hired wrapper works faster (12 s) at Station 2.
+- [ ] Buy **Cozy fireplace**, **Toy train** and **Window lights** with the computer's upgrades. Check both windows and confirm that the door and touch prompts stay clear. Buy **Gold roll trim** while holding a roll. Its ends turn gold and the paper still matches the customer's requested color.
 - [ ] Hired staff stand in the shop with a name tag: the stocker by the crate pile, the wrapper behind the counter. (They stand still for now.)
 
 ### The run: loan, Payment Day, bankruptcy (Dec 3)
@@ -95,7 +96,8 @@ The other commands are `SkipDays` (with `Amount` days, 7 if left out), `FillStoc
 - [ ] The date moves through November into December. In the last three weeks the badge turns red.
 - [ ] Payment Day with enough Bucks: customers head out, a **Payment Day!** panel shows what you paid and kept and what next year owes. **Open next season** starts year 2 on Nov 1.
 - [ ] Payment Day without enough Bucks (spend them on crates first): **Bankrupt**. The panel shows the Legacy you earned, the permanent unlocks you can buy with it, and **Start a new business**.
-- [ ] In the off-season panel, the next big buy (the first warehouse) offers **Buy · 1500** or **Borrow it · 575 a year for 3 years**. Borrow it: next year's bill goes up by the installment. **Warehouse makes: …** switches what it makes. Opening the season puts 40 of that gift in the backroom and says what's on Payment Day's bill. More customers come in.
+- [ ] In the off-season panel, the first warehouse offers **Buy · 1500** or **Borrow it · 575 a year for 3 years**. Borrow it, choose **Open next season**, then walk to the yard. A named warehouse now stands on your first pad. The installment is included on the year's bill, and 40 units of the gift selected under **Warehouse makes** arrive in the backroom.
+- [ ] With two separate businesses, buy or finance the first warehouse for each. Look for two buildings in different columns. Bankrupt one business and check that only its pad goes back on sale.
 - [ ] Buy an unlock, then start a new business. The shop is back to its opening stock, staff are gone (except a stocker, if you bought "Stocker from day one"), and the bank lends a new loan.
 - [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
 - [ ] At the computer, **Borrow · 100**: Bucks go up by 100 and the badge's amount owed goes up by 110. After 300 it says the limit is reached. Next season the limit is 500.

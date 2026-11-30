@@ -35,9 +35,9 @@ roll = [
     rid(part("Roll", [3, 0.7, 0.7], [0, 0.35, 0], "cranberry", "Fabric", shape="Cylinder", collide=False,
              attrs={"WrapRole": "Paper"}, extra=pivot_at_bottom(0.7)), "PaperRoll.Roll"),
     part("CoreLeft", [0.08, 0.32, 0.32], [-1.53, 0.35, 0], "amber", "Cardboard", shape="Cylinder",
-         collide=False),
+         collide=False, attrs={"RollTrim": True}),
     part("CoreRight", [0.08, 0.32, 0.32], [1.53, 0.35, 0], "amber", "Cardboard", shape="Cylinder",
-         collide=False),
+         collide=False, attrs={"RollTrim": True}),
 ]
 write(os.path.join(out, "PaperRoll.model.json"), model("PaperRoll", "PaperRoll.Roll", roll))
 
@@ -45,6 +45,7 @@ write(os.path.join(out, "PaperRoll.model.json"), model("PaperRoll", "PaperRoll.R
 spool = [
     rid(part("Spool", [0.6, 1.2, 1.2], [0, 0.6, 0], "gold", "Fabric", shape="Cylinder", collide=False,
              attrs={"WrapRole": "Ribbon"}, extra=pivot_at_bottom(1.2)), "RibbonSpool.Spool"),
-    part("Core", [0.7, 0.4, 0.4], [0, 0.6, 0], "amber", "Cardboard", shape="Cylinder", collide=False),
+    part("Core", [0.7, 0.4, 0.4], [0, 0.6, 0], "amber", "Cardboard", shape="Cylinder", collide=False,
+         attrs={"RollTrim": True}),
 ]
 write(os.path.join(out, "RibbonSpool.model.json"), model("RibbonSpool", "RibbonSpool.Spool", spool))

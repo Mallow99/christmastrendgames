@@ -18,6 +18,7 @@ local Decor = require(ReplicatedStorage.Config.Decor)
 local Materials = require(ReplicatedStorage.Config.Materials)
 local Recipes = require(ReplicatedStorage.Config.Recipes)
 local Shop = require(ReplicatedStorage.Config.Shop)
+local Store = require(ReplicatedStorage.Config.Store)
 local Theme = require(ReplicatedStorage.Config.Theme)
 
 type Crate = { Line: string, Units: number }
@@ -89,6 +90,7 @@ type Mounted = {
 	CounterModels: { [number]: Model },
 	WrapPrompts: { [number]: ProximityPrompt },
 	RatingLabel: TextLabel?,
+	GoldRolls: boolean,
 }
 
 local CONFIG = Shop.World
@@ -98,6 +100,7 @@ local BACKROOM_CRATES = "BackroomCrates"
 local DOCK_CRATES = "DockCrates"
 local CARRIED_NAME = "CarriedCrate"
 local ROLL_ATTRIBUTE = "ShopRollId"
+local WAREHOUSE_DISPLAY = "WarehouseDisplay"
 local LABEL_SIZE = UDim2.fromOffset(160, 36) -- crate labels (pixels)
 local LABEL_LIFT = 2.2 -- studs above the crate
 local LABEL_RANGE = 4 -- labels show out to this many prompt distances
@@ -130,7 +133,7 @@ local function street(): Model
 	return model
 end
 
-local function setHolidayLayer(parent: Model, key: string, shown: boolean)
+local function setDecorLayer(parent: Model, key: string, shown: boolean)
 	local existing = parent:FindFirstChild(key)
 	if shown and not existing then
 		local layer = AssetRegistry.Clone("Decor", key)
@@ -146,9 +149,15 @@ end
 function World.ShowHoliday(player: Player, shown: boolean)
 	local entry = mounted[player]
 	if entry then
-		setHolidayLayer(entry.Shop, Decor.StorefrontHoliday, shown)
-		setHolidayLayer(street(), Decor.HollyLaneHoliday, shown)
+		setDecorLayer(entry.Shop, Decor.StorefrontHoliday, shown)
+		setDecorLayer(street(), Decor.HollyLaneHoliday, shown)
 	end
+end
+
+local function warehouseLots(entry: Mounted): Instance?
+	local lane = Workspace:FindFirstChild(CONFIG.StreetKey)
+	local lots = if lane then lane:FindFirstChild("Lots") else nil
+	return if lots then lots:FindFirstChild(`Plot{entry.Slot}`) else nil
 end
 
 -- Street plots in Slot order (Plots/Plot<n>).
@@ -291,6 +300,46 @@ local function label(parent: Instance, text: string)
 	gui.Parent = parent
 end
 
+function World.ShowWarehouses(player: Player, owned: { [string]: boolean })
+	local entry = mounted[player]
+	local lots = if entry then warehouseLots(entry) else nil
+	if not lots then
+		return
+	end
+	for _, upgrade in Store.Year.Upgrades do
+		if upgrade.Kind ~= "Warehouse" then
+			continue
+		end
+		local lot = lots:FindFirstChild(upgrade.Key)
+		if not lot or not lot:IsA("BasePart") then
+			continue
+		end
+		local purchased = owned[upgrade.Key] == true
+		local asset = if purchased then CONFIG.WarehouseKey else CONFIG.WarehouseForSaleKey
+		local previous = lot:FindFirstChild(WAREHOUSE_DISPLAY)
+		if previous and previous:GetAttribute("AssetKey") == asset then
+			continue
+		end
+		local display = AssetRegistry.Clone("Street", asset)
+		if display then
+			display.Name = WAREHOUSE_DISPLAY
+			display:SetAttribute("AssetKey", asset)
+			display:PivotTo(lot.CFrame)
+			if purchased then
+				display:SetAttribute("OwnerUserId", player.UserId)
+				local ownerSign = marker(display, "OwnerSign")
+				if ownerSign then
+					label(ownerSign, player.DisplayName)
+				end
+			end
+			if previous then
+				previous:Destroy()
+			end
+			display.Parent = lot
+		end
+	end
+end
+
 local function wrapSpotName(spot: number): string
 	return if spot == 2 then "WrapSpot2" else "WrapSpot"
 end
@@ -363,6 +412,15 @@ local function attachCarry(member: Member)
 	member.CarryModel = model
 end
 
+local function goldTrim(root: Instance)
+	for _, piece in root:GetDescendants() do
+		if piece:IsA("BasePart") and piece:GetAttribute("RollTrim") == true then
+			piece.Material = Enum.Material.Metal
+			piece.Color = Theme.Roles.Coin
+		end
+	end
+end
+
 local function makeTool(member: Member, entry: Mounted, id: number, roll: Roll): Tool?
 	local key: string? = (CONFIG.RollKeys :: any)[roll.Kind]
 	local model = if key then AssetRegistry.Clone("Props", key) else nil
@@ -371,6 +429,9 @@ local function makeTool(member: Member, entry: Mounted, id: number, roll: Roll):
 		return nil
 	end
 	recolour(model, roll.Kind, roll.Material)
+	if entry.GoldRolls then
+		goldTrim(model)
+	end
 	local tool = Instance.new("Tool")
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
@@ -620,6 +681,7 @@ function World.Mount(player: Player): string
 		CounterModels = {},
 		WrapPrompts = {},
 		RatingLabel = nil,
+		GoldRolls = false,
 	}
 	mounted[player] = entry
 	buildPrompts(player, entry)
@@ -647,6 +709,15 @@ function World.Unmount(player: Player)
 	local entry = mounted[player]
 	if not entry then
 		return
+	end
+	local lots = warehouseLots(entry)
+	if lots then
+		for _, lot in lots:GetChildren() do
+			local display = lot:FindFirstChild(WAREHOUSE_DISPLAY)
+			if display then
+				display:Destroy()
+			end
+		end
 	end
 	mounted[player] = nil
 	slots[entry.Slot] = nil
@@ -1561,6 +1632,21 @@ function World.ShowUpgrades(player: Player, upgrades: { [string]: boolean })
 	local entry = mounted[player]
 	if not entry then
 		return
+	end
+	for _, key in Shop.Upgrades.Order do
+		local upgrade = (Shop.Upgrades :: any)[key]
+		if upgrade.Asset then
+			setDecorLayer(entry.Shop, upgrade.Asset, upgrades[key] == true)
+		end
+	end
+	local hadGoldRolls = entry.GoldRolls
+	entry.GoldRolls = upgrades.GoldRolls == true
+	if entry.GoldRolls and not hadGoldRolls then
+		for _, member in entry.Members do
+			for _, tool in member.Tools do
+				goldTrim(tool)
+			end
+		end
 	end
 	local folder = folderIn(entry.Shop, UPGRADES_FOLDER)
 	local existing = folder:FindFirstChild("SecondWrapStation")

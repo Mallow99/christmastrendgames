@@ -11,6 +11,7 @@
 -- Step moves everyone along and takes gifts off (or puts them back on) the save's shelves it's given. Gifts in
 -- customers' hands are counted in Crowd.Held so the loop can save them: leaving never loses stock.
 
+local Decor = require("./Decor")
 local Shop = require("../Config/Shop")
 local Stock = require("../GiftShop/Stock")
 local Store = require("../Config/Store")
@@ -34,6 +35,7 @@ export type Customer = {
 	RibbonOn: boolean,
 	Wrong: number, -- wrong rolls tried on this customer
 	Penalty: number, -- patience seconds lost to wrong rolls
+	PatienceBonus: number?, -- seconds from storefront decor when this customer arrived
 	Outcome: Outcome?,
 	Golden: boolean, -- pays GoldenPay times the price
 	Type: string, -- a Config/Shop.Customers.Types key: who they are decides what they like and how patient
@@ -102,7 +104,7 @@ end
 
 -- Who walks in: each type is likelier for every line it likes on the shelves ("what you stock decides who
 -- comes in").
-function Customers.PickType(lines: { [string]: any }, roll: number): string
+function Customers.PickType(lines: { [string]: any }, roll: number, upgrades: { [string]: boolean }?): string
 	local entries = {}
 	for _, kind in config.Types do
 		local liked = 0
@@ -111,7 +113,8 @@ function Customers.PickType(lines: { [string]: any }, roll: number): string
 				liked += 1
 			end
 		end
-		table.insert(entries, { Value = kind.Key, Weight = kind.Weight * (1 + liked) })
+		local decorWeight = Decor.CustomerBonus(kind.Key, upgrades)
+		table.insert(entries, { Value = kind.Key, Weight = kind.Weight * (1 + liked) * decorWeight })
 	end
 	return weighted(entries, roll) or config.Types[1].Key
 end
@@ -168,7 +171,8 @@ function Customers.Patience(customer: Customer, now: number): number
 	if not queued then
 		return 1
 	end
-	return math.clamp(1 - (now - queued + customer.Penalty) / Customers.PatienceSeconds(customer.Type), 0, 1)
+	local seconds = Customers.PatienceSeconds(customer.Type) + (customer.PatienceBonus or 0)
+	return math.clamp(1 - (now - queued + customer.Penalty) / seconds, 0, 1)
 end
 
 -- A wrapped gift's review: 5 stars, less one for a slow wrap, one more for a very slow one, one per wrong roll.
@@ -262,7 +266,7 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 			end
 		end
 	else
-		typeKey = Customers.PickType(onShelves, roll())
+		typeKey = Customers.PickType(onShelves, roll(), save.Upgrades)
 		line = Customers.PickLine(typeKey, onShelves, roll())
 		paper = pick(Shop.Papers, roll())
 		ribbon = pick(Shop.Ribbons, roll())
@@ -272,6 +276,7 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 		return nil
 	end
 	local inside = crowd.Spawned == 0
+	local _, patienceBonus = Decor.CustomerBonus(typeKey, save.Upgrades)
 	crowd.NextId += 1
 	crowd.Spawned += 1
 	local customer: Customer = {
@@ -291,6 +296,7 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 		RibbonOn = false,
 		Wrong = 0,
 		Penalty = 0,
+		PatienceBonus = patienceBonus,
 		Outcome = nil,
 		Golden = not inside and roll() < config.GoldenChance,
 		Type = typeKey,

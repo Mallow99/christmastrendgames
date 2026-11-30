@@ -70,6 +70,7 @@ export type World = {
 	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
 	-- In-season shop upgrades (e.g., SecondWrapStation mat on the counter).
 	ShowUpgrades: ((player: Player, upgrades: { [string]: boolean }) -> ())?,
+	ShowWarehouses: ((player: Player, owned: { [string]: boolean }) -> ())?,
 	ShowHoliday: (player: Player, shown: boolean) -> (),
 	SetPartnerDoor: (player: Player, open: boolean) -> (),
 	AddPartner: (player: Player, partner: Player) -> (),
@@ -227,6 +228,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function refreshUpgrades(session: Session)
 		if world.ShowUpgrades then
 			world.ShowUpgrades(session.Player, table.clone(readSave(session).Upgrades))
+		end
+	end
+
+	local function refreshWarehouses(session: Session, state: State)
+		local show = world.ShowWarehouses
+		if show then
+			show(session.Player, if state.Run.Phase == "Bankrupt" then {} else state.Run.Season.Owned)
 		end
 	end
 
@@ -662,6 +670,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			notifyAll(state, `Payment Day! You paid the bank {summary.Owed} and kept {summary.After} Bucks`)
 			deps.Analytics:Event(player, "PaymentMade", summary.Year)
 		else
+			refreshWarehouses(session, state)
 			world.Notify(player, `Payment Day: the bank wanted {summary.Owed} Bucks. Bankrupt!`)
 			deps.Analytics:Event(player, "Bankrupt", summary.Year)
 			-- Both partners earn Legacy for the run.
@@ -1158,6 +1167,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	-- In-season shop upgrades (such as SecondWrapStation) bought at the computer, guarded by Payment Day warning.
 	local function buyShopUpgrade(session: Session, state: State, key: string, actor: Player)
+		if state.Run.Phase ~= "Season" then
+			world.Notify(actor, "Open a season before buying shop upgrades")
+			return
+		end
 		local entry = (Shop.Upgrades :: any)[key]
 		if type(entry) ~= "table" or type(entry.Cost) ~= "number" then
 			return
@@ -1193,8 +1206,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		deps.Analytics:Event(actor, "ShopUpgradeBought", cost)
 		refreshUpgrades(session)
-		refreshCounter(session, state, deps.Now())
-		notifyAll(state, `{entry.Name} opened! Two customers can wrap side-by-side`)
+		if key == "SecondWrapStation" then
+			refreshCounter(session, state, deps.Now())
+			notifyAll(state, `{entry.Name} opened! Two customers can wrap side-by-side`)
+		else
+			notifyAll(state, `{entry.Name} added to your shop`)
+		end
 		cueShop(state, "Upgrade")
 		publish(session, state)
 	end
@@ -1398,6 +1415,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		refreshRating(session, state)
 		refreshStaff(session)
 		refreshUpgrades(session)
+		refreshWarehouses(session, state)
 		world.Bind(player, function(action, payload, actor)
 			interact(session, state, action, payload, actor or player)
 		end)
@@ -1556,6 +1574,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshDock(session)
 			refreshStaff(session)
 			refreshUpgrades(session)
+			refreshWarehouses(session, state)
 			state.Rating = nil
 			refreshRating(session, state)
 			refreshPartnerDoor(session, state)
@@ -1757,6 +1776,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshRating(session, state)
 			refreshStaff(session)
 			refreshUpgrades(session)
+			refreshWarehouses(session, state)
 			refreshStore(session)
 			world.Bind(player, function(action, payload, actor)
 				interact(session, state, action, payload, actor or player)
@@ -1992,6 +2012,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 						return
 					end
 					deps.Analytics:Event(session.Player, "UpgradeBought", if request.Borrow then 1 else 0)
+					refreshWarehouses(shop, shopState)
 					notifyAll(
 						shopState,
 						if request.Borrow then `{name}: bought with a loan` else `{name}: bought!`

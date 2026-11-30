@@ -3079,264 +3079,744 @@
       "className": "Folder",
       "children": [
         {
-          "name": "WarehouseLot1",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [36, 1, 30],
-            "CFrame": [-100, 0, 55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-            "Transparency": 1,
-            "CanCollide": false,
-            "CanTouch": false,
-            "CanQuery": false,
-            "CastShadow": false,
-            "Color": {
-              "Color3uint8": [172, 59, 71]
-            },
-            "Material": "SmoothPlastic"
-          },
-          "attributes": {
-            "Slot": 1
-          }
-        },
-        {
-          "name": "LotSign1",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [6, 3, 0.4],
-            "CFrame": [-100, 3.5, 41, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-            "Color": {
-              "Color3uint8": [255, 248, 236]
-            },
-            "Material": "SmoothPlastic",
-            "TopSurface": "Smooth",
-            "BottomSurface": "Smooth"
-          },
+          "name": "Plot1",
+          "className": "Folder",
           "children": [
             {
-              "name": "Sign",
-              "className": "SurfaceGui",
+              "name": "Warehouse1",
+              "className": "Part",
               "properties": {
-                "Face": "Front",
-                "SizingMode": "PixelsPerStud",
-                "PixelsPerStud": 40,
-                "LightInfluence": 0
-              },
-              "children": [
-                {
-                  "name": "Text",
-                  "className": "TextLabel",
-                  "properties": {
-                    "Size": {
-                      "UDim2": [
-                        [1, 0],
-                        [1, 0]
-                      ]
-                    },
-                    "BackgroundColor3": {
-                      "Color3": [1.0, 0.9725, 0.9255]
-                    },
-                    "TextColor3": {
-                      "Color3": [0.6745, 0.2314, 0.2784]
-                    },
-                    "Text": "FOR SALE",
-                    "TextScaled": true,
-                    "Font": "GothamBold"
-                  }
-                }
-              ]
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-125, 0, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-125, 0, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-125, 0, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
             }
           ]
         },
         {
-          "name": "LotPost1",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [4, 0.4, 0.4],
-            "CFrame": [-100, 1, 41, 0, -1, 0, 1, 0, 0, 0, 0, 1],
-            "Color": {
-              "Color3uint8": [107, 67, 56]
-            },
-            "Material": "Wood",
-            "TopSurface": "Smooth",
-            "BottomSurface": "Smooth",
-            "Shape": "Cylinder"
-          }
-        },
-        {
-          "name": "WarehouseLot2",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [36, 1, 30],
-            "CFrame": [-55, 0, 55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-            "Transparency": 1,
-            "CanCollide": false,
-            "CanTouch": false,
-            "CanQuery": false,
-            "CastShadow": false,
-            "Color": {
-              "Color3uint8": [172, 59, 71]
-            },
-            "Material": "SmoothPlastic"
-          },
-          "attributes": {
-            "Slot": 2
-          }
-        },
-        {
-          "name": "LotSign2",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [6, 3, 0.4],
-            "CFrame": [-55, 3.5, 41, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-            "Color": {
-              "Color3uint8": [255, 248, 236]
-            },
-            "Material": "SmoothPlastic",
-            "TopSurface": "Smooth",
-            "BottomSurface": "Smooth"
-          },
+          "name": "Plot2",
+          "className": "Folder",
           "children": [
             {
-              "name": "Sign",
-              "className": "SurfaceGui",
+              "name": "Warehouse1",
+              "className": "Part",
               "properties": {
-                "Face": "Front",
-                "SizingMode": "PixelsPerStud",
-                "PixelsPerStud": 40,
-                "LightInfluence": 0
-              },
-              "children": [
-                {
-                  "name": "Text",
-                  "className": "TextLabel",
-                  "properties": {
-                    "Size": {
-                      "UDim2": [
-                        [1, 0],
-                        [1, 0]
-                      ]
-                    },
-                    "BackgroundColor3": {
-                      "Color3": [1.0, 0.9725, 0.9255]
-                    },
-                    "TextColor3": {
-                      "Color3": [0.6745, 0.2314, 0.2784]
-                    },
-                    "Text": "FOR SALE",
-                    "TextScaled": true,
-                    "Font": "GothamBold"
-                  }
-                }
-              ]
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-75, 0, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-75, 0, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-75, 0, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
             }
           ]
         },
         {
-          "name": "LotPost2",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [4, 0.4, 0.4],
-            "CFrame": [-55, 1, 41, 0, -1, 0, 1, 0, 0, 0, 0, 1],
-            "Color": {
-              "Color3uint8": [107, 67, 56]
-            },
-            "Material": "Wood",
-            "TopSurface": "Smooth",
-            "BottomSurface": "Smooth",
-            "Shape": "Cylinder"
-          }
-        },
-        {
-          "name": "WarehouseLot3",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [36, 1, 30],
-            "CFrame": [100, 0, 55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-            "Transparency": 1,
-            "CanCollide": false,
-            "CanTouch": false,
-            "CanQuery": false,
-            "CastShadow": false,
-            "Color": {
-              "Color3uint8": [172, 59, 71]
-            },
-            "Material": "SmoothPlastic"
-          },
-          "attributes": {
-            "Slot": 3
-          }
-        },
-        {
-          "name": "LotSign3",
-          "className": "Part",
-          "properties": {
-            "Anchored": true,
-            "Size": [6, 3, 0.4],
-            "CFrame": [100, 3.5, 41, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-            "Color": {
-              "Color3uint8": [255, 248, 236]
-            },
-            "Material": "SmoothPlastic",
-            "TopSurface": "Smooth",
-            "BottomSurface": "Smooth"
-          },
+          "name": "Plot3",
+          "className": "Folder",
           "children": [
             {
-              "name": "Sign",
-              "className": "SurfaceGui",
+              "name": "Warehouse1",
+              "className": "Part",
               "properties": {
-                "Face": "Front",
-                "SizingMode": "PixelsPerStud",
-                "PixelsPerStud": 40,
-                "LightInfluence": 0
-              },
-              "children": [
-                {
-                  "name": "Text",
-                  "className": "TextLabel",
-                  "properties": {
-                    "Size": {
-                      "UDim2": [
-                        [1, 0],
-                        [1, 0]
-                      ]
-                    },
-                    "BackgroundColor3": {
-                      "Color3": [1.0, 0.9725, 0.9255]
-                    },
-                    "TextColor3": {
-                      "Color3": [0.6745, 0.2314, 0.2784]
-                    },
-                    "Text": "FOR SALE",
-                    "TextScaled": true,
-                    "Font": "GothamBold"
-                  }
-                }
-              ]
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-25, 0, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-25, 0, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [-25, 0, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
             }
           ]
         },
         {
-          "name": "LotPost3",
+          "name": "Plot4",
+          "className": "Folder",
+          "children": [
+            {
+              "name": "Warehouse1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [25, 0, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [25, 0, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [25, 0, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Plot5",
+          "className": "Folder",
+          "children": [
+            {
+              "name": "Warehouse1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [75, 0, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [75, 0, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [75, 0, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Plot6",
+          "className": "Folder",
+          "children": [
+            {
+              "name": "Warehouse1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [125, 0, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [125, 0, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            },
+            {
+              "name": "Warehouse3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": [24, 1, 18],
+                "CFrame": [125, 0, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false,
+                "CastShadow": false,
+                "Color": {
+                  "Color3uint8": [172, 59, 71]
+                },
+                "Material": "SmoothPlastic"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WarehouseYard",
+      "className": "Folder",
+      "children": [
+        {
+          "name": "YardPath",
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [4, 0.4, 0.4],
-            "CFrame": [100, 1, 41, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+            "Size": [280, 0.2, 5],
+            "CFrame": [0, -0.1, 84, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
-              "Color3uint8": [107, 67, 56]
+              "Color3uint8": [160, 160, 166]
             },
-            "Material": "Wood",
+            "Material": "Concrete",
             "TopSurface": "Smooth",
-            "BottomSurface": "Smooth",
-            "Shape": "Cylinder"
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lane1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.2, 63],
+            "CFrame": [-108, -0.1, 115, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad1_1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-125, -0.1, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad1_2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-125, -0.1, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad1_3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-125, -0.1, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lane2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.2, 63],
+            "CFrame": [-58, -0.1, 115, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad2_1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-75, -0.1, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad2_2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-75, -0.1, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad2_3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-75, -0.1, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lane3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.2, 63],
+            "CFrame": [-8, -0.1, 115, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad3_1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-25, -0.1, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad3_2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-25, -0.1, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad3_3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [-25, -0.1, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lane4",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.2, 63],
+            "CFrame": [42, -0.1, 115, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad4_1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [25, -0.1, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad4_2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [25, -0.1, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad4_3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [25, -0.1, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lane5",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.2, 63],
+            "CFrame": [92, -0.1, 115, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad5_1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [75, -0.1, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad5_2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [75, -0.1, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad5_3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [75, -0.1, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Lane6",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [6, 0.2, 63],
+            "CFrame": [142, -0.1, 115, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [160, 160, 166]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad6_1",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [125, -0.1, 94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad6_2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [125, -0.1, 116, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Pad6_3",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [24, 0.2, 18],
+            "CFrame": [125, -0.1, 138, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [74, 82, 96]
+            },
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
           }
         }
       ]

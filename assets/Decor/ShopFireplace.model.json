@@ -1,0 +1,176 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "ShopFireplace.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "ShopFireplace.Pivot"
+      }
+    },
+    {
+      "name": "Hearth",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [5.6, 0.25, 1.05],
+        "CFrame": [-10, 0.14, 13.45, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [160, 160, 166]
+        },
+        "Material": "Slate",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "LeftPier",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.9, 2.7, 0.7],
+        "CFrame": [-12.2, 1.5, 13.65, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [132, 72, 58]
+        },
+        "Material": "Brick",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "RightPier",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.9, 2.7, 0.7],
+        "CFrame": [-7.8, 1.5, 13.65, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [132, 72, 58]
+        },
+        "Material": "Brick",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Mantel",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [5.6, 0.3, 0.95],
+        "CFrame": [-10, 2.94, 13.65, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Firebox",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [3.55, 2.4, 0.35],
+        "CFrame": [-10, 1.5, 13.95, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [48, 39, 33]
+        },
+        "Material": "Slate",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Log",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.8, 0.36, 0.46],
+        "CFrame": [-10, 0.56, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [92, 64, 51]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Embers",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.15, 0.68, 0.47],
+        "CFrame": [-10, 1.06, 13.55, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      },
+      "children": [
+        {
+          "name": "PointLight",
+          "className": "PointLight",
+          "properties": {
+            "Brightness": 1.2,
+            "Range": 11,
+            "Color": {
+              "Color3": [0.9098, 0.6784, 0.3294]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

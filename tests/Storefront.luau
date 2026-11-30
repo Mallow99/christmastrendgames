@@ -176,6 +176,58 @@ if street then
 	for _, name in STREET_MARKERS do
 		invisibleMarker(part(markers, name, "Street/Markers"), "Street/Markers")
 	end
+	local ready = model("Street", CONFIG.WarehouseKey, true)
+	local sale = model("Street", CONFIG.WarehouseForSaleKey, false)
+	if ready then
+		invisibleMarker(part(ready:FindFirstChild("Markers"), "OwnerSign", "Warehouse/Markers"), "Warehouse")
+	end
+	local displayBounds = {}
+	for _, display in { ready, sale } do
+		if display then
+			local pivot = pivotOf(display)
+			if pivot.Position.Magnitude > EPS then
+				fail(`{display.Name}: pivot must match the centre of a warehouse pad`)
+			end
+			local lo, hi = bounds(display, pivot:Inverse())
+			table.insert(
+				displayBounds,
+				{ Name = display.Name, X = math.max(-lo.X, hi.X), Z = math.max(-lo.Z, hi.Z) }
+			)
+		end
+	end
+	local lots = street:FindFirstChild("Lots")
+	local pads = {}
+	for slot = 1, count do
+		local row = if lots then lots:FindFirstChild(`Plot{slot}`) else nil
+		for _, upgrade in Store.Year.Upgrades do
+			if upgrade.Kind ~= "Warehouse" then
+				continue
+			end
+			local where = `Street/Lots/Plot{slot}`
+			local pad = part(row, upgrade.Key, where)
+			invisibleMarker(pad, where)
+			if pad then
+				table.insert(pads, pad)
+				for _, extent in displayBounds do
+					if extent.X > pad.Size.X / 2 + EPS or extent.Z > pad.Size.Z / 2 + EPS then
+						fail(`{extent.Name}: does not fit {where}/{pad.Name}`)
+					end
+				end
+			end
+		end
+	end
+	for index, a in pads do
+		for other = index + 1, #pads do
+			local b = pads[other]
+			local gap = a.CFrame.Position - b.CFrame.Position
+			if
+				math.abs(gap.X) < (a.Size.X + b.Size.X) / 2 - EPS
+				and math.abs(gap.Z) < (a.Size.Z + b.Size.Z) / 2 - EPS
+			then
+				fail(`Street: {a.Parent.Name}/{a.Name} overlaps {b.Parent.Name}/{b.Name}`)
+			end
+		end
+	end
 end
 
 -- Storefront ---------------------------------------------------------------------------------------------
@@ -368,14 +420,25 @@ local function prop(key: string, role: string?)
 		fail(`Props/{key}: pivot must be centred`)
 	end
 	if role then
-		local tinted = false
+		local tinted, trim = false, false
 		for _, inst in found:GetDescendants() do
-			if inst:IsA("BasePart") and inst:GetAttribute("WrapRole") == role then
-				tinted = true
+			if inst:IsA("BasePart") then
+				if inst:GetAttribute("WrapRole") == role then
+					tinted = true
+				end
+				if inst:GetAttribute("RollTrim") == true then
+					trim = true
+					if inst:GetAttribute("WrapRole") ~= nil then
+						fail(`Props/{key}: trim must be separate from the customer's wrap colour`)
+					end
+				end
 			end
 		end
 		if not tinted then
 			fail(`Props/{key}: needs a part with WrapRole = "{role}"`)
+		end
+		if not trim then
+			fail(`Props/{key}: needs a part with RollTrim = true`)
 		end
 	end
 end
@@ -385,7 +448,14 @@ for kind, key in CONFIG.RollKeys do
 	prop(key, kind)
 end
 
-for _, key in { Decor.StorefrontHoliday, Decor.HollyLaneHoliday } do
+local decorKeys = { Decor.StorefrontHoliday, Decor.HollyLaneHoliday }
+for _, upgrade in Shop.Upgrades.Order do
+	local asset = (Shop.Upgrades :: any)[upgrade].Asset
+	if asset then
+		table.insert(decorKeys, asset)
+	end
+end
+for _, key in decorKeys do
 	local layer = model("Decor", key, false)
 	if layer then
 		if pivotOf(layer).Position.Magnitude > EPS then
@@ -411,4 +481,4 @@ end
 if #failures > 0 then
 	error("Storefront contracts failed:\n  " .. table.concat(failures, "\n  "))
 end
-print("Storefront contracts: street, shop markers, shelves, wrapping wall, props and holiday layers")
+print("Storefront contracts: street, warehouse lots, shop markers, shelves, props and decor")

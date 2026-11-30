@@ -52,6 +52,7 @@ local partnerDoor: { [any]: boolean } = {}
 local partners: { [any]: any } = {}
 local staffShown: { [string]: boolean } = {}
 local upgradesShown: { [string]: boolean } = {}
+local warehousesShown: { [string]: boolean } = {}
 local statusShown: { [string]: any } = {}
 local passes: { [string]: boolean } = {}
 local inStudio = true
@@ -153,6 +154,9 @@ local world: Loop.World = {
 	end,
 	ShowUpgrades = function(_player, upgrades)
 		upgradesShown = table.clone(upgrades)
+	end,
+	ShowWarehouses = function(_player, owned)
+		warehousesShown = table.clone(owned)
 	end,
 	ShowHoliday = function(_player, shown)
 		table.insert(holidayShown, shown)
@@ -310,6 +314,7 @@ join()
 assert(mounts == 1 and snapshots[player].Plot == "Plot3", "the shop is on a plot")
 assert(snapshots[player].Sound.Seq == 0 and not snapshots[player].Sound.Kind, "no cue stored on join")
 assert(holidayShown[1] == false and not snapshots[player].Holiday.Open, "outside the holiday window")
+assert(next(warehousesShown) == nil, "new shops start with all warehouse lots for sale")
 assert(
 	shelvesShown[1].Line == "BoxedToy" and shelvesShown[1].Units == Store.ShelfCapacity,
 	"a full toy shelf"
@@ -723,9 +728,14 @@ assert(runView().NextUpgrade.Key == warehouse.Key, "the first warehouse is on of
 profiles[player].Data.Coins = warehouse.Cost - 1
 runtime:Receive(player, "BuyUpgrade", { Key = warehouse.Key })
 assert(notices[#notices]:find("borrow it"), "not enough Bucks: the bank can lend it")
+assert(not warehousesShown[warehouse.Key], "a refused purchase leaves the lot for sale")
 profiles[player].Data.Coins = warehouse.Cost + 1000
 runtime:Receive(player, "BuyUpgrade", { Key = warehouse.Key })
 assert(coins() == 1000 and #runView().Warehouses == 1, "a warehouse, paid for")
+assert(warehousesShown[warehouse.Key], "a paid warehouse appears")
+local withWarehouse = leave()
+join(withWarehouse)
+assert(warehousesShown[warehouse.Key], "the saved warehouse appears on rejoin")
 runtime:Receive(player, "SetProduction", { Warehouse = warehouse.Key, Line = "CookieTin" })
 assert(runView().Warehouses[1].Line == "CookieTin", "it'll make cookies")
 local deal = yearConfig.Upgrades[2]
@@ -759,6 +769,7 @@ run(seasonSeconds - 1)
 profiles[player].Data.Coins = runView().Owed - 1
 run(2)
 assert(runView().Phase == "Bankrupt" and not runView().Summary.Paid, "bankrupt")
+assert(next(warehousesShown) == nil, "warehouse lots go back on sale at bankruptcy")
 assert(
 	coins() == 0 and runView().Legacy > 0 and runView().Summary.Legacy == runView().Legacy,
 	"Legacy earned"
@@ -1044,4 +1055,44 @@ local holidaySave = leave()
 join(holidaySave)
 assert(holidayShown[#holidayShown] and not snapshots[player].Holiday.Open, "early dressing without countdown")
 
-print("Shop loop: stock, wrapping, payouts, orders, upgrades, persistence, sounds and holiday edges passed")
+-- Decor is bought through the normal computer action and uses the same season and warning guards.
+local decorCost = Shop.Upgrades.Fireplace.Cost
+profiles[player].Data.Coins = decorCost - 1
+runtime:Receive(player, "BuyShopUpgrade", "Fireplace")
+assert(not upgradesShown.Fireplace and coins() == decorCost - 1, "can't afford a fireplace")
+runtime:Receive(player, "Debug", { Command = "SkipDays", Amount = warnDays })
+local decorOwed = runView().Owed
+profiles[player].Data.Coins = decorOwed + decorCost - 1
+runtime:Receive(player, "BuyShopUpgrade", "Fireplace")
+assert(not upgradesShown.Fireplace and notices[#notices]:find("Payment Day"), "protects the bank payment")
+profiles[player].Data.Coins = decorOwed + decorCost
+runtime:Receive(player, "BuyShopUpgrade", "Fireplace")
+assert(
+	upgradesShown.Fireplace and save().Upgrades.Fireplace and coins() == decorOwed,
+	"install and save decor"
+)
+assert(notices[#notices]:find("Cozy fireplace"), "the upgrade message describes what was bought")
+runtime:Receive(player, "BuyShopUpgrade", "Fireplace")
+assert(coins() == decorOwed, "repeat purchase leaves the balance alone")
+local withFireplace = leave()
+join(withFireplace)
+assert(upgradesShown.Fireplace, "the fireplace is redrawn on rejoin")
+
+runtime:Receive(player, "Debug", { Command = "PaymentDay" })
+assert(runView().Phase == "OffSeason", "paid while keeping the fireplace")
+runtime:Receive(player, "BuyShopUpgrade", "ToyTrain")
+assert(not upgradesShown.ToyTrain and notices[#notices]:find("Open a season"), "decor requires a season")
+runtime:Receive(player, "BuyUpgrade", { Key = warehouse.Key, Borrow = true })
+assert(
+	warehousesShown[warehouse.Key] and coins() == 0,
+	"financed warehouses appear without an upfront charge"
+)
+runtime:Receive(player, "OpenSeason")
+runtime:Receive(player, "Debug", { Command = "PaymentDay" })
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(not upgradesShown.Fireplace and not save().Upgrades.Fireplace, "a new business clears decor")
+assert(next(warehousesShown) == nil, "the new business starts with empty lots")
+
+print(
+	"Shop loop: stock, wrapping, payouts, orders, decor, warehouses, persistence, sounds and holiday passed"
+)
