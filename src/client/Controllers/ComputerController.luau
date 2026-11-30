@@ -129,6 +129,48 @@ local function render()
 		end)
 		row.Parent = rows
 	end
+	local runView = snapshot.Run
+	local credit = if type(runView) == "table" then runView.Credit else nil
+	if type(credit) == "table" and runView.Phase == "Season" then
+		local row = Instance.new("Frame")
+		row.LayoutOrder = -1
+		row.Size = UDim2.new(1, -PADDING, 0, ROW_HEIGHT)
+		row.BackgroundColor3 = Theme.Roles.Card
+		corner(row)
+		text(
+			row,
+			`Bank: borrow {credit.Step}, pay back {credit.Repay} on Payment Day`,
+			UDim2.fromScale(0.62, 0.5),
+			UDim2.fromScale(0.04, 0.08)
+		)
+		local used = text(
+			row,
+			`borrowed {credit.Drawn} of {credit.Limit}`,
+			UDim2.fromScale(0.6, 0.38),
+			UDim2.fromScale(0.04, 0.58)
+		)
+		used.TextColor3 = Theme.Roles.MutedText
+		local room = credit.Drawn + credit.Step <= credit.Limit
+		local button = Instance.new("TextButton")
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -6, 0.5, 0)
+		button.Size = UDim2.new(0.26, 0, 1, -8)
+		button.BackgroundColor3 = if room then Theme.Roles.Confirm else Theme.Roles.MutedText
+		button.TextColor3 = Theme.Roles.ConfirmText
+		button.FontFace = Theme.Fonts.Bold
+		button.TextScaled = true
+		button.AutoButtonColor = room
+		button.Text = if room then `Borrow · {credit.Step}` else "Limit reached"
+		corner(button)
+		button.Parent = row
+		button.Activated:Connect(function()
+			local joined = connection
+			if joined and room then
+				joined:Request("Borrow")
+			end
+		end)
+		row.Parent = rows
+	end
 	local staff = if type(snapshot.Staff) == "table" then snapshot.Staff else {}
 	for index, member in staff do
 		local row = Instance.new("Frame")

@@ -885,6 +885,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		Unknown = "That unlock doesn't exist",
 		Owned = "You already have that",
 		Legacy = "Not enough Legacy yet",
+		Limit = "The bank won't lend more this season",
 	}
 
 	local function startRun(session: Session, state: State, mode: any, actor: Player)
@@ -939,6 +940,30 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		notifyAll(state, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
 		deps.Analytics:Event(player, "RunStarted", state.Run.Runs)
 		refreshPartnerDoor(session, state)
+		publish(session, state)
+	end
+
+	-- The credit line: the bank lends a step now, repaid with interest on Payment Day.
+	local function borrow(session: Session, state: State, actor: Player)
+		local lent, why = 0, nil
+		local ok = edit(session, state, function(_save, draft)
+			local run = Run.Ensure(state.Run)
+			local amount, reason = Run.Borrow(run)
+			if not amount then
+				why = reason
+				return false, reason
+			end
+			draft.Coins += amount
+			lent = amount
+			state.Run = run
+			return true, nil
+		end)
+		if not ok then
+			world.Notify(actor, RUN_NOTICES[why or ""] or "That didn't work")
+			return
+		end
+		deps.Analytics:Event(actor, "CreditDrawn", lent)
+		notifyAll(state, `The bank lent {lent} Bucks. Payment Day now owes {Run.Owed(state.Run)}`)
 		publish(session, state)
 	end
 
@@ -1293,6 +1318,17 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					local shop, shopState = route(session, state)
 					if not shopState.Stopped then
 						hire(shop, shopState, role, session.Player)
+					end
+				end,
+			},
+			Borrow = {
+				Validate = function(_payload: unknown): (boolean, any)
+					return true, nil
+				end,
+				Handle = function(session: Session, state: State)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						borrow(shop, shopState, session.Player)
 					end
 				end,
 			},

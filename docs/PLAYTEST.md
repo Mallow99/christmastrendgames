@@ -82,6 +82,8 @@ To reach Payment Day fast, set `SeasonSeconds` in `src/shared/Config/Store.luau`
 - [ ] Payment Day without enough Bucks (spend them on crates first): **Bankrupt**. The panel shows the Legacy you earned, the permanent unlocks you can buy with it, and **Start a new business**.
 - [ ] Buy an unlock, then start a new business. The shop is back to its opening stock, staff are gone (except a stocker, if you bought "Stocker from day one"), and the bank lends a new loan.
 - [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
+- [ ] At the computer, **Borrow · 100**: Bucks go up by 100 and the badge's amount owed goes up by 110. After 300 it says the limit is reached. Next season the limit is 500.
+- [ ] Buy **New product: Oversized Teddy** at the computer: teddies appear on shelf 3 and customers start asking for them, and more customers come in.
 
 ### Co-op (Dec 4)
 

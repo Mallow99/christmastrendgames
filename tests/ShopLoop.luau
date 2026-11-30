@@ -563,6 +563,22 @@ end, 120, "the wrapper serves a customer")
 assert(save().Reviews[#save().Reviews] == staffConfig.Wrapper.Stars, "the wrapper's review")
 assert(coins() > 0 and events.CustomerServedByStaff == 1, "paid, logged")
 
+-- The credit line: borrow at the computer, owed back with interest on Payment Day
+local creditConfig = Shop.Run.Credit
+local beforeBorrow = coins()
+local owedBefore = snapshots[player].Run.Owed
+runtime:Receive(player, "Borrow")
+assert(coins() == beforeBorrow + creditConfig.Step, "the bank lent a step")
+assert(
+	snapshots[player].Run.Owed == owedBefore + math.ceil(creditConfig.Step * (1 + creditConfig.Interest)),
+	"owed back"
+)
+assert(save().Run.Drawn == creditConfig.Step, "saved")
+for _ = 2, creditConfig.Limit // creditConfig.Step + 1 do
+	runtime:Receive(player, "Borrow")
+end
+assert(save().Run.Drawn == creditConfig.Limit and notices[#notices]:find("won't lend"), "up to the limit")
+
 -- Payment Day, the off-season, bankruptcy, Legacy and a new business
 local RunModule = require("../src/shared/Shop/Run")
 local seasonSeconds = Store.Year.SeasonSeconds
@@ -591,7 +607,7 @@ runtime:Receive(player, "BuyUnlock", "HeadStart")
 assert(notices[#notices]:find("already open") or notices[#notices]:find("Legacy"), "no unlocks mid-run")
 runtime:Receive(player, "OpenSeason")
 assert(runView().Phase == "Season" and runView().Year == year + 1, "the next year")
-assert(runView().Owed > owed, "owes more this year")
+assert(runView().Owed > RunModule.Payment(save().Run, year), "this year's payment is bigger")
 
 -- Year two: short of the payment, bankrupt
 local save2 = save()

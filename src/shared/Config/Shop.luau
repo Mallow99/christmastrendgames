@@ -105,6 +105,10 @@ return table.freeze({
 		}),
 		LoanBonus = 250,
 		RollBonus = 4,
+		-- The credit line (docs/BIBLE.md: real seasonal shops borrow against a limit to buy stock and repay
+		-- from sales). Borrow Step Bucks at a time during a season, up to the limit; it's repaid with simple
+		-- interest on Payment Day, on top of the year's payment. The limit grows each year paid on time.
+		Credit = table.freeze({ Step = 100, Limit = 300, LimitPerYear = 200, Interest = 0.1 }),
 		-- RunController shows a plain "Start Solo" button in the Start phase. Set false once ChatGPT's
 		-- OpeningController (start screen and loan letter) owns that phase.
 		BasicStartButton = true,

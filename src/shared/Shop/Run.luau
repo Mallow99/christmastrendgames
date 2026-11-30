@@ -33,6 +33,7 @@ export type Run = {
 	Sales: number, -- gifts sold this run
 	BestYear: number, -- furthest year reached in any run
 	Mode: string, -- "Solo", or "Partner" (a friend may join the shop: docs/BIBLE.md, Co-op)
+	Drawn: number, -- borrowed on the credit line this season (repaid with interest on Payment Day)
 	Summary: Summary?,
 }
 
@@ -70,6 +71,7 @@ function Run.New(): Run
 		Sales = 0,
 		BestYear = 0,
 		Mode = "Solo",
+		Drawn = 0,
 		Summary = nil,
 	}
 end
@@ -99,6 +101,7 @@ function Run.Ensure(raw: any): Run
 	run.Sales = whole(raw.Sales, 0)
 	run.BestYear = whole(raw.BestYear, 0)
 	run.Mode = if raw.Mode == "Partner" then "Partner" else "Solo"
+	run.Drawn = whole(raw.Drawn, 0)
 	local summary = raw.Summary
 	if type(summary) == "table" then
 		run.Summary = {
@@ -128,12 +131,43 @@ function Run.OpeningLoan(run: Run): number
 	return config.OpeningLoan + (if Run.Has(run, "Loan") then config.LoanBonus else 0)
 end
 
--- What's owed on a year's Payment Day: the loan plus interest in year one, then PaymentGrowth times more each
--- year.
-function Run.Owed(run: Run, number: number?): number
+-- The year's payment alone: the loan plus interest in year one, then PaymentGrowth times more each year.
+function Run.Payment(run: Run, number: number?): number
 	local year = math.max(1, number or run.Season.Number)
 	local first = roundTen(math.max(run.Loan, config.OpeningLoan) * (1 + config.Interest))
 	return roundTen(first * config.PaymentGrowth ^ (year - 1))
+end
+
+-- What the credit line drawn this season costs on Payment Day.
+function Run.CreditOwed(run: Run): number
+	return math.ceil(run.Drawn * (1 + config.Credit.Interest))
+end
+
+-- Everything owed on a year's Payment Day: the year's payment, plus this season's credit line with interest
+-- (a later year's figure has no credit yet).
+function Run.Owed(run: Run, number: number?): number
+	local year = number or run.Season.Number
+	local credit = if year == run.Season.Number then Run.CreditOwed(run) else 0
+	return Run.Payment(run, year) + credit
+end
+
+-- How much the credit line can hold: more each year the payments were made.
+function Run.CreditLimit(run: Run): number
+	return config.Credit.Limit + config.Credit.LimitPerYear * math.max(0, run.Season.Number - 1)
+end
+
+-- Borrows one Credit.Step during a season. Returns the Bucks lent, or nil and why ("Running" outside a
+-- season, "Limit" when the line is full).
+function Run.Borrow(run: Run): (number?, string?)
+	if run.Phase ~= "Season" then
+		return nil, "Running"
+	end
+	local step = config.Credit.Step
+	if run.Drawn + step > Run.CreditLimit(run) then
+		return nil, "Limit"
+	end
+	run.Drawn += step
+	return step, nil
 end
 
 -- Starts a business from the start screen or after a bankruptcy, Solo or with a Partner. Returns the loan to
@@ -152,6 +186,7 @@ function Run.Start(run: Run, mode: any): (number?, string?)
 	run.Phase = "Season"
 	run.Runs += 1
 	run.Loan = Run.OpeningLoan(run)
+	run.Drawn = 0
 	run.Sales = 0
 	run.Summary = nil
 	run.BestYear = math.max(run.BestYear, 1)
@@ -193,6 +228,7 @@ function Run.Settle(run: Run, bucks: number, stars: number): (boolean, number)
 		run.Season.Bankruptcies += 1
 	end
 	run.Season.Phase = "OffSeason"
+	run.Drawn = 0 -- repaid with the year's payment (or lost with the business)
 	run.Summary = {
 		Year = run.Season.Number,
 		Owed = owed,
@@ -267,6 +303,12 @@ function Run.View(run: Run): { [string]: any }
 		BestYear = run.BestYear,
 		Loan = run.Loan,
 		Mode = run.Mode,
+		Credit = {
+			Drawn = run.Drawn,
+			Limit = Run.CreditLimit(run),
+			Step = config.Credit.Step,
+			Repay = math.ceil(config.Credit.Step * (1 + config.Credit.Interest)),
+		},
 	}
 end
 

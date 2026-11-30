@@ -333,8 +333,8 @@ function Customers.Step(
 	-- Arrivals: the next customer comes in once it's time and there's room (never while the shop is closed).
 	if not closed and now >= crowd.NextArrival and Customers.Active(crowd) < config.MaxInShop then
 		local lines = 0
-		for _, line in save.Shelves do
-			if save.Stock[line] then
+		for _, shelved in save.Shelves do
+			if save.Stock[shelved] then
 				lines += 1
 			end
 		end
