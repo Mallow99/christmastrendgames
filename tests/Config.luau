@@ -48,4 +48,35 @@ assert(#Tuning.Rush.Tickets == #rushValues, "Rush needs six tickets")
 for index, recipe in Tuning.Rush.Tickets do
 	assert(recipeValues[recipe] == rushValues[index], "Rush ticket payout differs from the fixed set")
 end
-print("Launch offers, fixed Rush set and Central event times passed")
+-- Walkable shop upgrades (Config/Shop.Upgrades): every key in Order has an entry with a whole, positive cost,
+-- and decor that draws a customer type names a real type and a multiplier (Shop/Decor reads both unguarded).
+local ShopConfig = require("../src/shared/Config/Shop")
+local customerTypes: { [string]: boolean } = {}
+for _, kind in ShopConfig.Customers.Types do
+	customerTypes[kind.Key] = true
+end
+for _, key in ShopConfig.Upgrades.Order do
+	local entry = (ShopConfig.Upgrades :: any)[key]
+	assert(type(entry) == "table", `upgrade {key} is in Order but has no entry`)
+	assert(type(entry.Name) == "string", `upgrade {key} needs a Name`)
+	assert(
+		type(entry.Cost) == "number" and entry.Cost > 0 and entry.Cost % 1 == 0,
+		`upgrade {key} needs a whole Cost`
+	)
+	if entry.CustomerType ~= nil then
+		assert(
+			customerTypes[entry.CustomerType],
+			`upgrade {key} draws an unknown customer type {entry.CustomerType}`
+		)
+		assert(
+			type(entry.WeightMultiplier) == "number" and entry.WeightMultiplier > 0,
+			`upgrade {key} needs a WeightMultiplier`
+		)
+		assert(
+			entry.PatienceBonus == nil or (type(entry.PatienceBonus) == "number" and entry.PatienceBonus >= 0),
+			`upgrade {key} PatienceBonus must be seconds`
+		)
+	end
+end
+
+print("Launch offers, fixed Rush set, Central event times and shop upgrade config passed")

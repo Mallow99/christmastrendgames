@@ -83,7 +83,7 @@ Sources: [Creator Hub: Roblox Kids and Select](https://create.roblox.com/docs/pr
 - **Dec 18:** five-phone uncoached test (`PLAN.md` release bar) and the wave check.
 
 **Week of Dec 21 — the peak**
-- **Dec 19:** holiday update published (art, holiday layer, approved passes switched on after their real-device purchase test).
+- **Dec 19:** holiday update published (art, holiday layer, approved passes switched on after their real-device purchase test). **The holiday layer only opens with `FeatureFlags.Holiday = true`**: it's `false` on `main`, so the holiday publish must flip it, after merging `holiday/walkable-sleigh`. The window itself is already set (`Tuning.EVENT_START`, Dec 19 00:00 CT, to `EVENT_END`, Jan 3 23:59 CT).
 - Dec 20–24: one clip a day; fix only the first repeated problem; no new systems. This is the week the game earns or doesn't.
 - Dec 25–26: hands off. If something is on fire, the fix is a config flag, not code.
 
