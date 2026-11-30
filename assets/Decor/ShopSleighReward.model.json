@@ -1,0 +1,184 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "ShopSleighReward.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "ShopSleighReward.Pivot"
+      }
+    },
+    {
+      "name": "Ledge",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [2.3, 0.19, 0.85],
+        "CFrame": [-4.6, 4.95, 14.03, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Sleigh",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.33, 0.38, 0.56],
+        "CFrame": [-4.92, 5.28, 13.95, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "SleighBack",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.22, 0.62, 0.56],
+        "CFrame": [-5.48, 5.51, 13.95, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "FrontRunner",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.43, 0.08, 0.1],
+        "CFrame": [-4.92, 5.08, 13.72, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BackRunner",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.43, 0.08, 0.1],
+        "CFrame": [-4.92, 5.08, 14.18, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BellFoot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.14, 0.46, 0.46],
+        "CFrame": [-3.83, 5.12, 13.94, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BellBody",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.39, 0.44, 0.38],
+        "CFrame": [-3.83, 5.29, 13.94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BellHandle",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.1, 0.13, 0.1],
+        "CFrame": [-3.83, 5.52, 13.94, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [107, 67, 56]
+        },
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    }
+  ]
+}

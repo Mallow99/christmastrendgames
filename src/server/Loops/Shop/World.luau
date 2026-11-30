@@ -39,6 +39,7 @@ type CustomerView = {
 	Bubble: boolean,
 	Outcome: string?,
 	Golden: boolean,
+	Holiday: boolean,
 	Type: string?,
 	Stations: number?,
 }
@@ -151,6 +152,13 @@ function World.ShowHoliday(player: Player, shown: boolean)
 	if entry then
 		setDecorLayer(entry.Shop, Decor.StorefrontHoliday, shown)
 		setDecorLayer(street(), Decor.HollyLaneHoliday, shown)
+	end
+end
+
+function World.ShowHolidayReward(player: Player, earned: boolean)
+	local entry = mounted[player]
+	if entry then
+		setDecorLayer(entry.Shop, Decor.SleighReward, earned)
 	end
 end
 
@@ -1279,7 +1287,7 @@ function World.ShowCustomer(player: Player, view: CustomerView)
 	local who = walker.Bubble:FindFirstChild("Who")
 	if who and who:IsA("TextLabel") then
 		local name = typeNames[view.Type or ""] or ""
-		who.Text = if view.Golden then `★ {name} ★` else name
+		who.Text = if view.Holiday then nameOf(view.Wants) elseif view.Golden then `★ {name} ★` else name
 	end
 	paintChip(walker.PaperChip, view.Paper, "Paper", view.PaperOn)
 	paintChip(walker.RibbonChip, view.Ribbon, "Ribbon", view.RibbonOn)

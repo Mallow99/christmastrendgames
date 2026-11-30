@@ -31,6 +31,7 @@ local profiles: { [any]: any } = {}
 local now = 0
 local unixNow = Tuning.EVENT_START - 1
 local holidayShown: { boolean } = {}
+local holidayRewardShown = false
 local shelvesShown: { [number]: { Line: string?, Units: number } } = {}
 local backroomShown: { [string]: number } = {}
 local carrying: any = nil
@@ -160,6 +161,9 @@ local world: Loop.World = {
 	end,
 	ShowHoliday = function(_player, shown)
 		table.insert(holidayShown, shown)
+	end,
+	ShowHolidayReward = function(_player, earned)
+		holidayRewardShown = earned
 	end,
 	SetStatus = function(_player, status)
 		for key, value in status do
@@ -1093,6 +1097,77 @@ runtime:Receive(player, "StartRun", { Mode = "Solo" })
 assert(not upgradesShown.Fireplace and not save().Upgrades.Fireplace, "a new business clears decor")
 assert(next(warehousesShown) == nil, "the new business starts with empty lots")
 
+-- A limited visitor brings their own parcel after the first product is on display.
+runtime:Receive(player, "Debug", { Command = "OpenHoliday" })
+run(30)
+assert(
+	not snapshots[player].Holiday.LimitedName and not holidayRewardShown,
+	"the first product gates the order"
+)
+runtime:Receive(player, "AddLine", "OversizedTeddy")
+profiles[player].Data.Coins = Shop.Upgrades.SecondWrapStation.Cost + Shop.Staff.Wrapper.Cost
+runtime:Receive(player, "BuyShopUpgrade", "SecondWrapStation")
+runtime:Receive(player, "Hire", "Wrapper")
+runtime:Receive(player, "Debug", { Command = "FillStock" })
+press("GrabRoll", { Kind = "Paper", Material = "Cranberry" })
+press("GrabRoll", { Kind = "Ribbon", Material = "GoldStar" })
+local holidayStation = 0
+runUntil(function()
+	for spot, view in counters do
+		if view.Line == "SleighParcel" then
+			holidayStation = spot
+		end
+	end
+	return holidayStation > 0
+end, 120, "the limited visitor reaches a wrap station")
+assert(snapshots[player].Holiday.LimitedName == "Sleigh Parcel", "countdown names the limited parcel")
+assert(
+	save().Stock.SleighParcel == nil and save().Held.SleighParcel == nil,
+	"the visitor uses their own gift"
+)
+run(Shop.Staff.Wrapper.StationSeconds + 1)
+assert(
+	counters[holidayStation].Line == "SleighParcel" and not save().HolidayReward,
+	"staff do not wrap the holiday parcel"
+)
+
+runtime:Receive(player, "Debug", { Command = "CloseHoliday" })
+assert(not snapshots[player].Holiday.Open and not snapshots[player].Holiday.LimitedName, "the timer ends")
+assert(counters[holidayStation].Line == "SleighParcel", "an assigned order survives the cutoff")
+local holidayPaper = { RollId = rollId("Cranberry"), Spot = holidayStation }
+local holidayRibbon = { RollId = rollId("GoldStar"), Spot = holidayStation }
+local awardBefore = coins()
+press("Wrap", holidayRibbon)
+assert(not save().HolidayReward and coins() == awardBefore, "ribbon first does not earn anything")
+press("Wrap", holidayPaper)
+press("Wrap", holidayRibbon)
+local basePrice = Tuning.RecipeValues.SleighParcel
+assert(coins() - awardBefore == basePrice + Rating.Tip(basePrice, save().Reviews), "holiday payout plus tip")
+assert(
+	save().HolidayReward and holidayRewardShown and snapshots[player].Holiday.Reward,
+	"reward saved and drawn"
+)
+assert(snapshots[player].Sound.Kind == "HolidaySale", "holiday delivery cue")
+local awardAfter = coins()
+press("Wrap", holidayRibbon)
+assert(coins() == awardAfter, "a second press cannot duplicate the award")
+assert(save().Stock.SleighParcel == nil and save().Held.SleighParcel == nil, "no special stock after sale")
+
+local holidayEarned = leave()
+join(holidayEarned)
+assert(not snapshots[player].Holiday.Open and holidayRewardShown, "closed-event rejoin redraws the reward")
+profiles[player].Data.Coins = 0
+runtime:Receive(player, "Debug", { Command = "PaymentDay" })
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(save().HolidayReward and holidayRewardShown, "new businesses keep the display and bell")
+runtime:Receive(player, "AddLine", "OversizedTeddy")
+runtime:Receive(player, "Debug", { Command = "OpenHoliday" })
+run(45)
+assert(
+	not snapshots[player].Holiday.LimitedName,
+	"a shop that earned the reward does not get a second special"
+)
+
 print(
-	"Shop loop: stock, wrapping, payouts, orders, decor, warehouses, persistence, sounds and holiday passed"
+	"Shop loop: stock, wrapping, payouts, decor, warehouses, holiday order, one-time reward and rejoin passed"
 )

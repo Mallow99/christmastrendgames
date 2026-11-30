@@ -67,6 +67,7 @@ Three more kinds, used by `src/server/Loops/Shop/World.luau`. Keys are in `Confi
 | `Props/Crate`, `Props/PaperRoll`, `Props/RibbonSpool` | Bottom centre | Crate about 2.6 × 1.8 × 2.6. Rolls are hand-held. | Rolls mark the chosen material with `WrapRole = "Paper"` or `"Ribbon"` and cosmetic caps with `RollTrim = true` on separate parts. Every part is non-colliding. Code unanchors and welds props when they are carried or held. |
 | `Decor/StorefrontHoliday`, `Decor/HollyLaneHoliday` | Match `Storefront` and `HollyLane` respectively | Storefront wall and window trim, and town-square display. Keep the entrance, prompt markers, sidewalks and road clear. | All parts are anchored and have `CanCollide`, `CanTouch` and `CanQuery` off. |
 | `Decor/ShopFireplace`, `Decor/ShopToyTrain`, `Decor/ShopWindowLights` | Match `Storefront` | Keep decor against the front wall and clear of the entrance, bays, shelves and prompt markers. | Same non-colliding and query rules as the seasonal layers. Upgrades reference these keys in `Config/Shop.Upgrades`. |
+| `Decor/ShopSleighReward` | Match `Storefront` | On the ledge beside the entrance, clear of prompts. | Both the sleigh miniature and Holiday Bell are one non-colliding layer. Mount it from the shop's saved reward. |
 
 Gifts on shelves are the same `Gifts/<key>` models as before, scaled down to fit a cell.
 

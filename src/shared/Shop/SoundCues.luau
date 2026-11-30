@@ -10,6 +10,11 @@ local byAction: { [string]: { Cue } } = {
 	Paper = { { Name = "Wrap", Delay = 0 } },
 	Wrong = { { Name = "Wrong", Delay = 0 } },
 	Sale = { { Name = "BowSnap", Delay = 0 }, { Name = "Register", Delay = Sounds.StaggerSeconds } },
+	HolidaySale = {
+		{ Name = "BowSnap", Delay = 0 },
+		{ Name = "Register", Delay = Sounds.StaggerSeconds },
+		{ Name = "HolidaySting", Delay = 2 * Sounds.StaggerSeconds },
+	},
 	StaffSale = { { Name = "AutoPayout", Delay = 0 } },
 	Upgrade = { { Name = "Fixture", Delay = 0 } },
 	Product = { { Name = "Unlock", Delay = 0 } },

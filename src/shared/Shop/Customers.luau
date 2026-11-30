@@ -12,9 +12,11 @@
 -- customers' hands are counted in Crowd.Held so the loop can save them: leaving never loses stock.
 
 local Decor = require("./Decor")
+local Recipes = require("../Config/Recipes")
 local Shop = require("../Config/Shop")
 local Stock = require("../GiftShop/Stock")
 local Store = require("../Config/Store")
+local Tuning = require("../Config/Tuning")
 
 export type Stage = "Arriving" | "ToShelf" | "Browsing" | "ToQueue" | "Waiting" | "Leaving"
 export type Outcome = "Paid" | "Empty" | "GaveUp" | "Closed"
@@ -28,6 +30,7 @@ export type Customer = {
 	Paper: string, -- Config/Materials keys on the bubble
 	Ribbon: string,
 	Holding: boolean, -- took the gift off the shelf
+	Holiday: boolean?, -- brought a Sleigh Parcel from the street, outside shop stock
 	Spot: number?, -- place in the queue; 1 is at the counter
 	QueuedAt: number?, -- patience runs from here
 	ReadyAt: number?, -- reached the counter; wrapping can start
@@ -67,6 +70,7 @@ export type WrapResult =
 	| "RollShort"
 
 local config = Shop.Customers
+local sleigh = Recipes.ByKey.SleighParcel
 
 local Customers = {}
 
@@ -214,6 +218,15 @@ function Customers.Active(crowd: Crowd): number
 	return active
 end
 
+function Customers.HasHolidayOrder(crowd: Crowd): boolean
+	for _, customer in crowd.Customers do
+		if customer.Holiday and customer.Outcome == nil then
+			return true
+		end
+	end
+	return false
+end
+
 local function pick(list: { string }, roll: number): string
 	return list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]
 end
@@ -240,7 +253,13 @@ local function putBack(stock: Stock.Stock, line: string)
 	end
 end
 
-local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): Customer?
+local function spawn(
+	crowd: Crowd,
+	now: number,
+	save: any,
+	roll: () -> number,
+	holidayOpen: boolean?
+): Customer?
 	local slots: { [string]: number } = {}
 	local onShelves: Stock.Stock = {}
 	for slot, line in save.Shelves do
@@ -255,7 +274,15 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 	local first = config.FirstWish
 	local line: string?, paper: string, ribbon: string
 	local typeKey: string
-	if crowd.FirstWish and slots[first.Line] then
+	local holiday = holidayOpen == true
+		and crowd.Spawned > 0
+		and save.HolidayReward ~= true
+		and slots.OversizedTeddy ~= nil
+		and not Customers.HasHolidayOrder(crowd)
+	if holiday then
+		line, paper, ribbon = sleigh.Key, sleigh.Paper, sleigh.Ribbon
+		typeKey = "Couple"
+	elseif crowd.FirstWish and slots[first.Line] then
 		line, paper, ribbon = first.Line, first.Paper, first.Ribbon
 		-- The tutorial's customer is whoever likes the tutorial's gift.
 		typeKey = config.Types[1].Key
@@ -285,10 +312,11 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 		Since = now,
 		Seconds = if inside then config.ToShelfSeconds else config.WalkInSeconds,
 		Wants = line,
-		Slot = slots[line],
+		Slot = if holiday then 0 else slots[line],
 		Paper = paper,
 		Ribbon = ribbon,
 		Holding = false,
+		Holiday = if holiday then true else nil,
 		Spot = nil,
 		QueuedAt = nil,
 		ReadyAt = nil,
@@ -298,7 +326,7 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 		Penalty = 0,
 		PatienceBonus = patienceBonus,
 		Outcome = nil,
-		Golden = not inside and roll() < config.GoldenChance,
+		Golden = not holiday and not inside and roll() < config.GoldenChance,
 		Type = typeKey,
 	}
 	table.insert(crowd.Customers, customer)
@@ -308,7 +336,8 @@ end
 -- Moves everyone along to `now`. `save` is the shop save (Stock and Shelves are changed in place when gifts
 -- leave or return to shelves); `stars` is the rounded rating; `roll` returns numbers in [0, 1); `closed` stops
 -- arrivals; `pace` (default 1) scales the time between them (Black Friday is busier); `stations` (default 1)
--- is the number of active wrap counter spots (2 once SecondWrapStation is unlocked).
+-- is the number of active wrap counter spots. holidayOpen allows a new limited ticket; active customers keep
+-- their orders if the real-time window closes.
 function Customers.Step(
 	crowd: Crowd,
 	now: number,
@@ -317,7 +346,8 @@ function Customers.Step(
 	roll: () -> number,
 	closed: boolean?,
 	pace: number?,
-	stations: number?
+	stations: number?,
+	holidayOpen: boolean?
 ): Changes
 	local stationCount = math.max(1, stations or 1)
 	local maxQueue = config.QueueSpots + (stationCount - 1)
@@ -355,13 +385,25 @@ function Customers.Step(
 			queued += 1
 		end
 	end
+	local function joinQueue(customer: Customer)
+		if queued < maxQueue then
+			queued += 1
+			customer.Spot = maxQueue + queued
+			customer.QueuedAt = now
+			enter(customer, "ToQueue", config.ToQueueSeconds)
+		end
+	end
 
 	local staying: { Customer } = {}
 	for _, customer in crowd.Customers do
 		local finished = now >= customer.Since + customer.Seconds
 		local stage = customer.Stage
 		if stage == "Arriving" and finished then
-			enter(customer, "ToShelf", config.ToShelfSeconds)
+			if customer.Holiday then
+				joinQueue(customer)
+			else
+				enter(customer, "ToShelf", config.ToShelfSeconds)
+			end
 		elseif stage == "ToShelf" and finished then
 			enter(customer, "Browsing", config.BrowseSeconds)
 		elseif stage == "Browsing" and finished then
@@ -378,11 +420,8 @@ function Customers.Step(
 				end
 			end
 			-- With the gift in hand, join the back of the queue once there's room (otherwise wait by the shelf).
-			if customer.Holding and queued < maxQueue then
-				queued += 1
-				customer.Spot = maxQueue + queued
-				customer.QueuedAt = now
-				enter(customer, "ToQueue", config.ToQueueSeconds)
+			if customer.Holding then
+				joinQueue(customer)
 			end
 		elseif stage == "ToQueue" and finished then
 			enter(customer, "Waiting", 0)
@@ -467,7 +506,7 @@ function Customers.Step(
 			end
 		end
 		crowd.NextArrival = now + Customers.Interval(stars, lines) * (pace or 1)
-		local customer = spawn(crowd, now, save, roll)
+		local customer = spawn(crowd, now, save, roll, holidayOpen)
 		if customer then
 			mark(customer)
 		end
@@ -502,7 +541,7 @@ end
 -- A wrong roll costs patience and uses nothing. "Done" means the ribbon is on and the customer can be charged.
 function Customers.Wrap(crowd: Crowd, now: number, roll: Roll, spot: number?): (WrapResult, Customer?)
 	local customer = Customers.AtStation(crowd, spot or 1)
-	if not customer then
+	if not customer or customer.RibbonOn then
 		return "NoCustomer", nil
 	end
 	local ready = customer.ReadyAt
@@ -560,7 +599,9 @@ function Customers.Finish(crowd: Crowd, customer: Customer, now: number): (numbe
 	customer.Stage = "Leaving"
 	customer.Since = now
 	customer.Seconds = config.LeaveSeconds
-	local price = Stock.Price(customer.Wants) or 0
+	local price = if customer.Holiday
+		then Tuning.RecipeValues.SleighParcel
+		else Stock.Price(customer.Wants) or 0
 	return if customer.Golden then price * config.GoldenPay else price, stars
 end
 

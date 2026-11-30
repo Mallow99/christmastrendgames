@@ -448,7 +448,7 @@ for kind, key in CONFIG.RollKeys do
 	prop(key, kind)
 end
 
-local decorKeys = { Decor.StorefrontHoliday, Decor.HollyLaneHoliday }
+local decorKeys = { Decor.StorefrontHoliday, Decor.HollyLaneHoliday, Decor.SleighReward }
 for _, upgrade in Shop.Upgrades.Order do
 	local asset = (Shop.Upgrades :: any)[upgrade].Asset
 	if asset then

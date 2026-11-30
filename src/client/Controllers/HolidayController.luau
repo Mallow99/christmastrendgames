@@ -26,7 +26,7 @@ local PADDING = 14
 local gui: ScreenGui? = nil
 local badge: TextLabel? = nil
 local connection: LoopClient.Connection? = nil
-local latest: Countdown.Holiday? = nil
+local latest: (Countdown.Holiday & { LimitedName: string? })? = nil
 local connections: { RBXScriptConnection } = {}
 local destroyed = false
 
@@ -37,8 +37,9 @@ local function refresh()
 	end
 	local player = Players.LocalPlayer
 	local modal = player:GetAttribute(HudLayout.ModalAttribute)
+	local limitedName = if latest then latest.LimitedName else nil
 	local text = if modal == nil or modal == ""
-		then Countdown.Label(latest, Workspace:GetServerTimeNow())
+		then Countdown.Label(latest, Workspace:GetServerTimeNow(), limitedName)
 		else nil
 	local visible = text ~= nil
 	if label.Visible ~= visible then
@@ -47,6 +48,7 @@ local function refresh()
 	end
 	if text then
 		label.Text = text
+		label.BackgroundColor3 = if limitedName then Theme.Palette.Cranberry else Theme.Palette.Pine
 	end
 end
 

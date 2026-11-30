@@ -15,6 +15,7 @@ local actions = {
 	Paper = { "Wrap" },
 	Wrong = { "Wrong" },
 	Sale = { "BowSnap", "Register" },
+	HolidaySale = { "BowSnap", "Register", "HolidaySting" },
 	StaffSale = { "AutoPayout" },
 	Upgrade = { "Fixture" },
 	Product = { "Unlock" },
@@ -27,7 +28,7 @@ for kind, expected in actions do
 	for index, cue in cues do
 		assert(cue.Name == expected[index], `{kind}: unexpected cue {cue.Name}`)
 		assert(Sounds.Cues[cue.Name], `{cue.Name}: missing audio config`)
-		assert(cue.Delay == (if index == 1 then 0 else Sounds.StaggerSeconds), `{kind}: wrong cue spacing`)
+		assert(cue.Delay == (index - 1) * Sounds.StaggerSeconds, `{kind}: wrong cue spacing`)
 	end
 end
 

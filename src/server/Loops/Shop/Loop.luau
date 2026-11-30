@@ -35,6 +35,7 @@ export type CustomerView = {
 	Bubble: boolean, -- show what they want wrapped
 	Outcome: string?,
 	Golden: boolean, -- a rare customer who pays triple: drawn glowing
+	Holiday: boolean, -- the visitor brought the limited Sleigh Parcel
 	Type: string?, -- who they are (Config/Shop.Customers.Types key)
 	Stations: number?, -- active wrap stations (1 or 2) so the world maps Spot 2 to CustomerSpot2 vs Queue1
 }
@@ -72,6 +73,7 @@ export type World = {
 	ShowUpgrades: ((player: Player, upgrades: { [string]: boolean }) -> ())?,
 	ShowWarehouses: ((player: Player, owned: { [string]: boolean }) -> ())?,
 	ShowHoliday: (player: Player, shown: boolean) -> (),
+	ShowHolidayReward: ((player: Player, earned: boolean) -> ())?,
 	SetPartnerDoor: (player: Player, open: boolean) -> (),
 	AddPartner: (player: Player, partner: Player) -> (),
 	RemovePartner: (player: Player, partner: Player) -> (),
@@ -235,6 +237,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local show = world.ShowWarehouses
 		if show then
 			show(session.Player, if state.Run.Phase == "Bankrupt" then {} else state.Run.Season.Owned)
+		end
+	end
+
+	local function refreshHolidayReward(session: Session)
+		local show = world.ShowHolidayReward
+		if show then
+			show(session.Player, readSave(session).HolidayReward)
 		end
 	end
 
@@ -452,9 +461,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			and customer.Spot <= activeStations
 			and customer.Stage == "Waiting"
 			and customer.ReadyAt ~= nil
+		local holidayOrder = customer.Holiday == true
+		local hasGift = customer.Holding or (holidayOrder and customer.Outcome == nil)
 		local carry = if customer.Outcome == "Paid"
 			then "Parcel"
-			elseif customer.Holding and not atCounter then "Gift"
+			elseif hasGift and not atCounter then "Gift"
 			else nil
 		return {
 			Id = customer.Id,
@@ -468,9 +479,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			PaperOn = customer.PaperOn,
 			RibbonOn = customer.RibbonOn,
 			Carry = carry,
-			Bubble = customer.Holding and customer.Outcome == nil,
+			Bubble = hasGift and customer.Outcome == nil,
 			Outcome = customer.Outcome,
 			Golden = customer.Golden == true,
+			Holiday = holidayOrder,
 			Type = customer.Type,
 			Stations = activeStations,
 		}
@@ -595,6 +607,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					local since = if spot <= stations then customer.ReadyAt else customer.QueuedAt
 					if
 						not head
+						and not customer.Holiday
 						and customer.Spot == spot
 						and customer.Stage == "Waiting"
 						and since
@@ -757,6 +770,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end
 			end
 		end
+		local hadHolidayOrder = state.Holiday.Open and Customers.HasHolidayOrder(state.Crowd)
 		local changes = Customers.Step(
 			state.Crowd,
 			now,
@@ -765,7 +779,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			deps.Random,
 			state.Run.Phase ~= "Season",
 			pace * Run.Draw(state.Run),
-			stations
+			stations,
+			state.Holiday.Open
 		)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
 			edit(session, state, function(save)
@@ -801,6 +816,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		if #changes.WalkedOut > 0 then
 			refreshRating(session, state)
+		end
+		if
+			#changes.WalkedOut > 0
+			or (state.Holiday.Open and not hadHolidayOrder and Customers.HasHolidayOrder(state.Crowd))
+		then
 			publish(session, state)
 		end
 		refreshCounter(session, state, now)
@@ -867,21 +887,39 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 
 		local paid, stars = 0, 0
+		local holidayOrder = customer.Holiday == true
 		if result == "Done" then
 			local price, review = Customers.Finish(state.Crowd, customer, now)
 			stars = review
-			edit(session, state, function(save)
+			local multiplier = if holidayOrder then saleBucks(owner, 1) else 1
+			local sold = edit(session, state, function(save, draft)
+				if holidayOrder and save.HolidayReward then
+					return false, "AlreadyEarned"
+				end
 				Rating.Add(save.Reviews, review)
 				save.Served += 1
 				state.Run.Sales += 1
 				Year.NoteSale(state.Run.Season, customer.Wants, price)
 				paid = price + Rating.Tip(price, save.Reviews)
+				if holidayOrder then
+					save.HolidayReward = true
+					paid *= multiplier
+					draft.Coins += paid
+				end
 				return true, nil
 			end)
-			-- Shared Bucks: a co-op shop's sales go to the owner's run (doubled by the owner's 2x Cash).
-			paid = saleBucks(owner, paid)
-			if paid > 0 then
-				session:AwardCoins(paid)
+			if not sold then
+				return
+			end
+			if holidayOrder then
+				refreshHolidayReward(session)
+				notifyAll(state, "Sleigh display and Holiday Bell earned!")
+			else
+				-- Shared Bucks: a co-op shop's sales go to the owner's run (doubled by the owner's 2x Cash).
+				paid = saleBucks(owner, paid)
+				if paid > 0 then
+					session:AwardCoins(paid)
+				end
 			end
 			refreshStore(session)
 		else
@@ -899,7 +937,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			world.Paid(owner, customer.Id, paid, stars)
 			deps.Analytics:Event(actor, "CustomerServed", stars)
 			refreshRating(session, state)
-			cueShop(state, "Sale")
+			cueShop(state, if holidayOrder then "HolidaySale" else "Sale")
 		else
 			cue(actor, "Paper")
 		end
@@ -1416,6 +1454,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		refreshStaff(session)
 		refreshUpgrades(session)
 		refreshWarehouses(session, state)
+		refreshHolidayReward(session)
 		world.Bind(player, function(action, payload, actor)
 			interact(session, state, action, payload, actor or player)
 		end)
@@ -1575,6 +1614,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshStaff(session)
 			refreshUpgrades(session)
 			refreshWarehouses(session, state)
+			refreshHolidayReward(session)
 			state.Rating = nil
 			refreshRating(session, state)
 			refreshPartnerDoor(session, state)
@@ -1712,7 +1752,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Upgrades = upgrades,
 			Run = Run.View(state.Run),
 			NextLine = nextLine,
-			Holiday = state.Holiday,
+			Holiday = {
+				Open = state.Holiday.Open,
+				EndsAt = state.Holiday.EndsAt,
+				LimitedName = if state.Holiday.Open and Customers.HasHolidayOrder(state.Crowd)
+					then nameOf("SleighParcel")
+					else nil,
+				Reward = save.HolidayReward,
+			},
 		}
 	end
 
@@ -1777,6 +1824,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshStaff(session)
 			refreshUpgrades(session)
 			refreshWarehouses(session, state)
+			refreshHolidayReward(session)
 			refreshStore(session)
 			world.Bind(player, function(action, payload, actor)
 				interact(session, state, action, payload, actor or player)

@@ -128,6 +128,8 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "Open
 - [ ] Storefront windows have lighted garlands, and there is a sleigh in the town square. Walk the entrance and use the stock and wrap prompts to check clearance.
 - [ ] After approved IDs are in `Config/Sounds.luau`, use the wrong roll, complete a wrap and order a supplier delivery. Listen for the rejection sound, then paper, bow and register cues, and the delivery sound with a holiday sting.
 - [ ] Run the same command with `CloseHoliday` to see the countdown and dressing disappear. With `FeatureFlags.HolidayDecor` on, the dressing stays visible for the preview.
+- [ ] For the holiday release build, buy **Oversized Teddy** while the preview is open. After the first shopper, a visitor brings their own **Sleigh Parcel**. Their bubble and countdown identify the order. Grab Cranberry paper and Gold Star ribbon.
+- [ ] Close the preview while the parcel is on the counter. Finish wrapping to earn 30 Bucks before tips, a sleigh miniature and a Holiday Bell. Look on the ledge by the front door. Start a new business after bankruptcy and confirm both decorations stay.
 
 ## 3. Saves
 
@@ -139,7 +141,7 @@ The save logic itself is covered by Lune tests (`tests/DataProfile.luau`, rejoin
 
 ## 4. Counter-game checks (retired)
 
-The active walkable shop has its own holiday dressing and shortcuts as described above. The fixed-counter game, Rush, New Season, Apprentice and the Sleigh Parcel order are covered by the historical checklist in Git (`git log -p docs/PLAYTEST.md`).
+The active walkable shop has its own holiday dressing and shortcuts as described above. The fixed-counter game, Rush, New Season and Apprentice are covered by the historical checklist in Git (`git log -p docs/PLAYTEST.md`).
 
 ## 5. What to send back
 
