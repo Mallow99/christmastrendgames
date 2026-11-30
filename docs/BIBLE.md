@@ -92,7 +92,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
 - **They come from the street.** They walk the sidewalk and pick a shop by rating and what's in stock. More stars bring more of them.
 - **In the shop:** browse, take an item off a shelf, carry it to the wrap counter (most want it wrapped) or the register, wait, pay, leave a review.
 - **Patience:** a meter on each customer. If it runs out they walk out with 1 star; an empty shelf is a walk-out too.
-- **Types:** kids like toys, grandparents like cookie tins and scarves, couples like ribbon towers. Rare **golden customers** pay triple and leave glowing reviews. What you stock and decorate with decides who comes ("certain people like this").
+- **Types:** kids like toys, grandparents like cookie tins and scarves, couples like ribbon towers. Rare **golden customers** pay triple and leave glowing reviews. What you stock and decorate with decides who comes ("certain people like this"). *(Built Nov 29: Kid, Grandparent and Couple, each likelier for every liked line on the shelves, mostly asking for what they like, with their own patience: `Config/Shop.Customers.Types`. Golden customers at 6%. Decor that attracts types comes with cosmetics.)*
 
 ### Stock and the computer
 - **The computer** (backroom) holds the menus that stay menus: **Order** (supplier crates and wrapping supplies, delivered by truck to the loading door after a short wait), **Hire** (staff), **Bank** (loans), and **Business** (stats).

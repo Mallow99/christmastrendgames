@@ -128,13 +128,15 @@ assert(#gone.WalkedOut == 0, "a paying customer isn't a walk-out")
 -- The next customer walks in from the street, wanting something on a shelf
 local arrival = now + config.LeaveSeconds + 1
 crowd.NextArrival = arrival
-local next = step(crowd, arrival, save, roller({ 0.9, 0.5, 0.0 }))
+-- Rolls, in order: who (type), what (line), paper, ribbon, golden.
+local next = step(crowd, arrival, save, roller({ 0.9, 0.5, 0.5, 0.0, 0.9 }))
 local second = crowd.Customers[1]
 assert(
 	#next.Moved == 1 and second.Stage == "Arriving" and second.Seconds == config.WalkInSeconds,
 	"from the street"
 )
-assert(second.Wants == "CookieTin" and second.Slot == 2, "a high roll picks cookies")
+assert(second.Type == "Grandparent", "a high roll: a grandparent (cookies are stocked)")
+assert(second.Wants == "CookieTin" and second.Slot == 2, "who asks for the cookies they like")
 assert(second.Paper == "CreamSnow" and second.Ribbon == "GoldStar", "the rolled paper and ribbon")
 
 -- An empty shelf: they walk out with nothing and the shelf stays empty
@@ -283,5 +285,46 @@ local blackFriday = config.Events[1]
 assert(blackFriday.Key == "BlackFriday", "setup: Black Friday is the first event")
 Customers.Step(paced, 0, pacedSave, 4, roller({ 0.5 }), false, blackFriday.Pace)
 assert(paced.NextArrival == Customers.Interval(4, 2) * blackFriday.Pace, "busier")
+
+-- Customer types: what you stock decides who comes, what they ask for, and how patient they are
+local typeConfig = config.Types
+local kid, grandparent, couple = typeConfig[1], typeConfig[2], typeConfig[3]
+assert(
+	kid.Key == "Kid" and grandparent.Key == "Grandparent" and couple.Key == "Couple",
+	"setup: the three types"
+)
+local opening = { BoxedToy = true, CookieTin = true }
+local function share(lines: { [string]: any }, key: string): number
+	local hits = 0
+	for index = 0, 999 do
+		if Customers.PickType(lines, (index + 0.5) / 1000) == key then
+			hits += 1
+		end
+	end
+	return hits / 1000
+end
+local couplesBefore = share(opening, "Couple")
+local withTeddies = { BoxedToy = true, CookieTin = true, OversizedTeddy = true, RibbonTower = true }
+assert(share(withTeddies, "Couple") > couplesBefore * 2, "teddies and ribbon towers bring couples")
+local function asks(typeKey: string, line: string, lines: { [string]: any }): number
+	local hits = 0
+	for index = 0, 999 do
+		if Customers.PickLine(typeKey, lines, (index + 0.5) / 1000) == line then
+			hits += 1
+		end
+	end
+	return hits / 1000
+end
+assert(asks("Grandparent", "CookieTin", opening) > 0.7, "grandparents mostly ask for cookies")
+assert(asks("Kid", "BoxedToy", opening) > 0.7, "kids mostly ask for toys")
+assert(Customers.PickLine("Kid", { CookieTin = true }, 0.5) == "CookieTin", "but take what's there")
+assert(Customers.PickLine("Kid", {}, 0.5) == nil, "nothing on the shelves: nothing to ask for")
+assert(
+	Customers.PatienceSeconds("Grandparent") > Customers.PatienceSeconds("Kid"),
+	"grandparents wait longer"
+)
+local tutorial = Customers.New(0, true)
+step(tutorial, 0, newSave())
+assert(tutorial.Customers[1].Type == "Kid", "the tutorial's toy customer is a kid")
 
 print("Customers: first inside, walk/browse/take/queue, wrap paper then ribbon, pay, walk-outs, queue, teddy")

@@ -36,6 +36,7 @@ export type Customer = {
 	Penalty: number, -- patience seconds lost to wrong rolls
 	Outcome: Outcome?,
 	Golden: boolean, -- pays GoldenPay times the price
+	Type: string, -- a Config/Shop.Customers.Types key: who they are decides what they like and how patient
 }
 export type Crowd = {
 	Customers: { Customer },
@@ -66,6 +67,74 @@ export type WrapResult =
 local config = Shop.Customers
 
 local Customers = {}
+
+local demand: { [string]: number } = {}
+for _, entry in Store.Lines do
+	demand[entry.Key] = entry.Demand
+end
+local typesByKey: { [string]: any } = {}
+for _, kind in config.Types do
+	typesByKey[kind.Key] = kind
+end
+
+local function likes(kind: any, line: string): boolean
+	return table.find(kind.Likes, line) ~= nil
+end
+
+-- Picks from weighted entries with a roll in [0, 1).
+local function weighted<T>(entries: { { Value: T, Weight: number } }, roll: number): T?
+	local total = 0
+	for _, entry in entries do
+		total += entry.Weight
+	end
+	if total <= 0 then
+		return nil
+	end
+	local remaining = math.clamp(roll, 0, 1 - 1e-9) * total
+	for _, entry in entries do
+		remaining -= entry.Weight
+		if remaining < 0 then
+			return entry.Value
+		end
+	end
+	return entries[#entries].Value
+end
+
+-- Who walks in: each type is likelier for every line it likes on the shelves ("what you stock decides who
+-- comes in").
+function Customers.PickType(lines: { [string]: any }, roll: number): string
+	local entries = {}
+	for _, kind in config.Types do
+		local liked = 0
+		for line in lines do
+			if likes(kind, line) then
+				liked += 1
+			end
+		end
+		table.insert(entries, { Value = kind.Key, Weight = kind.Weight * (1 + liked) })
+	end
+	return weighted(entries, roll) or config.Types[1].Key
+end
+
+-- What they ask for: lines on the shelves by demand, the ones their type likes LikeBoost times likelier.
+function Customers.PickLine(typeKey: string, lines: { [string]: any }, roll: number): string?
+	local kind = typesByKey[typeKey]
+	local entries = {}
+	for _, entry in Store.Lines do
+		local line = entry.Key
+		if lines[line] and entry.Kind == "Gift" then
+			local boost = if kind and likes(kind, line) then config.LikeBoost else 1
+			table.insert(entries, { Value = line, Weight = (demand[line] or 1) * boost })
+		end
+	end
+	return weighted(entries, roll)
+end
+
+-- Seconds of patience a customer of this type has.
+function Customers.PatienceSeconds(typeKey: string?): number
+	local kind = if typeKey then typesByKey[typeKey] else nil
+	return config.PatienceSeconds * (if kind then kind.Patience else 1)
+end
 
 -- A new crowd for a visit. firstWish: the shop has never served anyone, so the first customer wants the
 -- tutorial's gift. The first customer of every visit is already inside.
@@ -99,7 +168,7 @@ function Customers.Patience(customer: Customer, now: number): number
 	if not queued then
 		return 1
 	end
-	return math.clamp(1 - (now - queued + customer.Penalty) / config.PatienceSeconds, 0, 1)
+	return math.clamp(1 - (now - queued + customer.Penalty) / Customers.PatienceSeconds(customer.Type), 0, 1)
 end
 
 -- A wrapped gift's review: 5 stars, less one for a slow wrap, one more for a very slow one, one per wrong roll.
@@ -175,10 +244,20 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 	end
 	local first = config.FirstWish
 	local line: string?, paper: string, ribbon: string
+	local typeKey: string
 	if crowd.FirstWish and slots[first.Line] then
 		line, paper, ribbon = first.Line, first.Paper, first.Ribbon
+		-- The tutorial's customer is whoever likes the tutorial's gift.
+		typeKey = config.Types[1].Key
+		for _, kind in config.Types do
+			if likes(kind, first.Line) then
+				typeKey = kind.Key
+				break
+			end
+		end
 	else
-		line = Stock.Want(onShelves, roll(), "Gift")
+		typeKey = Customers.PickType(onShelves, roll())
+		line = Customers.PickLine(typeKey, onShelves, roll())
 		paper = pick(Shop.Papers, roll())
 		ribbon = pick(Shop.Ribbons, roll())
 	end
@@ -208,6 +287,7 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 		Penalty = 0,
 		Outcome = nil,
 		Golden = not inside and roll() < config.GoldenChance,
+		Type = typeKey,
 	}
 	table.insert(crowd.Customers, customer)
 	return customer

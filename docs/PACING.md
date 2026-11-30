@@ -110,11 +110,11 @@ A bot plays the production Shop loop through the real Runtime. It wraps the cust
 
 | Profile | Walk / wrap | Bankrupt in (5 seeds) |
 |---|---|---|
-| Quick | 3 s / 1 s | year 4 (all) |
-| Average | 5 s / 2 s | year 3 (4 of 5), year 2 (1 of 5) |
+| Quick | 3 s / 1 s | year 3 or 4 |
+| Average | 5 s / 2 s | year 3 (3 of 5), year 2 (2 of 5) |
 | Slow | 8 s / 4 s | year 2 (all) |
 
-(With golden customers and Black Friday, added after the first pass. Without them: quick year 3, average and slow year 2.)
+(With golden customers, Black Friday, the Christmas Eve rush and customer types. Before them: quick year 3, average and slow year 2. Kids' patience was eased from 0.75 to 0.9 so even slow players get through year one.)
 
 **What it says:**
 - Matches the bible's "the first run usually fails around year 2–3". Everyone pays off the opening loan. A typical player usually reaches year 3, slow players fail in year 2, and fast players reach year 4, so skill shows.

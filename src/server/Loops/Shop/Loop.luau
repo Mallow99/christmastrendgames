@@ -33,6 +33,7 @@ export type CustomerView = {
 	Bubble: boolean, -- show what they want wrapped
 	Outcome: string?,
 	Golden: boolean, -- a rare customer who pays triple: drawn glowing
+	Type: string?, -- who they are (Config/Shop.Customers.Types key)
 }
 -- The gift on the wrap counter.
 export type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
@@ -331,6 +332,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Bubble = customer.Holding and customer.Outcome == nil,
 			Outcome = customer.Outcome,
 			Golden = customer.Golden == true,
+			Type = customer.Type,
 		}
 	end
 

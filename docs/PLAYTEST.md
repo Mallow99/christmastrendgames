@@ -59,6 +59,7 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 - [ ] Leave one waiting about a minute: the bar goes red, then they walk out, a toast says so, and the rating dips.
 - [ ] Let a shelf run empty: the next customer who wants that gift walks out, and a toast says the shelf was empty.
 - [ ] Now and then a customer glows gold: they pay three times the price.
+- [ ] Each bubble says who the customer is (Kid, Grandparent, Couple). Kids mostly want toys, grandparents cookies. After adding teddies, more couples come in. Grandparents wait longer than kids.
 - [ ] On Nov 28 a toast says **Black Friday!** and customers come twice as often for the day. On Dec 24 the **Christmas Eve rush** is busier still.
 
 Known greybox gaps (no need to report): customers glide instead of walking, pass through each other and the player, and hold gifts floating in front of them.

@@ -37,6 +37,7 @@ type CustomerView = {
 	Bubble: boolean,
 	Outcome: string?,
 	Golden: boolean,
+	Type: string?,
 }
 type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
 
@@ -754,8 +755,12 @@ end
 -- Customers ----------------------------------------------------------------------------------------------
 
 local CUSTOMERS_FOLDER = "Customers"
+local typeNames: { [string]: string } = {}
+for _, kind in Shop.Customers.Types do
+	typeNames[kind.Key] = kind.Name
+end
 local COUNTER_MODEL = "OnCounter"
-local BUBBLE_SIZE = UDim2.fromOffset(210, 64) -- the wish bubble (pixels)
+local BUBBLE_SIZE = UDim2.fromOffset(210, 84) -- the wish bubble (pixels)
 local PAID_SIZE = UDim2.fromOffset(200, 40)
 local RATING_SIZE = UDim2.fromOffset(150, 44)
 local RATING_LIFT = 7 -- studs above the Outside marker's feet
@@ -908,9 +913,23 @@ local function makeBubble(model: Model): (BillboardGui, TextLabel, TextLabel, Fr
 	local lift = if primary then CONFIG.BubbleLift - (primary.Position.Y - model:GetPivot().Position.Y) else 0
 	gui.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
 
+	-- Who they are (a Config/Shop.Customers.Types name) over what they want.
+	local who = Instance.new("TextLabel")
+	who.Name = "Who"
+	who.Size = UDim2.fromScale(1, 0.24)
+	who.BackgroundTransparency = 1
+	who.FontFace = Theme.Fonts.Bold
+	who.TextScaled = true
+	who.TextColor3 = Theme.Roles.ConfirmText
+	who.TextStrokeColor3 = Theme.Roles.Outline
+	who.TextStrokeTransparency = 0.3
+	who.Text = ""
+	who.Parent = gui
+
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.fromScale(1, 0.72)
+	row.Position = UDim2.fromScale(0, 0.26)
+	row.Size = UDim2.fromScale(1, 0.56)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -925,7 +944,7 @@ local function makeBubble(model: Model): (BillboardGui, TextLabel, TextLabel, Fr
 	bar.Name = "Patience"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.fromScale(0.5, 1)
-	bar.Size = UDim2.fromScale(0.8, 0.16)
+	bar.Size = UDim2.fromScale(0.8, 0.12)
 	bar.BackgroundColor3 = Theme.Roles.Outline
 	bar.Visible = false
 	local fill = Instance.new("Frame")
@@ -1121,6 +1140,11 @@ function World.ShowCustomer(player: Player, view: CustomerView)
 		glow.Parent = walker.Model
 	end
 	walker.Bubble.Enabled = view.Bubble
+	local who = walker.Bubble:FindFirstChild("Who")
+	if who and who:IsA("TextLabel") then
+		local name = typeNames[view.Type or ""] or ""
+		who.Text = if view.Golden then `★ {name} ★` else name
+	end
 	paintChip(walker.PaperChip, view.Paper, "Paper", view.PaperOn)
 	paintChip(walker.RibbonChip, view.Ribbon, "Ribbon", view.RibbonOn)
 	walker.Patience.Visible = view.Bubble and (view.Stage == "ToQueue" or view.Stage == "Waiting")

@@ -43,6 +43,33 @@ return table.freeze({
 		WalkOutStars = 1,
 		-- Wraps' worth of paper a gift uses (big gifts take more); anything not listed uses 1. Ribbon is always 1.
 		PaperUses = table.freeze({ OversizedTeddy = 3 } :: { [string]: number }),
+		-- Customer types (docs/BIBLE.md: "what you stock decides who comes in"). A type comes more often for each
+		-- line it likes on the shelves (Weight × (1 + liked lines)); it asks for a liked line LikeBoost times
+		-- more often than others; its patience is PatienceSeconds × Patience.
+		Types = table.freeze({
+			table.freeze({
+				Key = "Kid",
+				Name = "Kid",
+				Weight = 3,
+				Patience = 0.9,
+				Likes = table.freeze({ "BoxedToy", "SledKit" }),
+			}),
+			table.freeze({
+				Key = "Grandparent",
+				Name = "Grandparent",
+				Weight = 2,
+				Patience = 1.5,
+				Likes = table.freeze({ "CookieTin", "ScarfBox" }),
+			}),
+			table.freeze({
+				Key = "Couple",
+				Name = "Couple",
+				Weight = 1,
+				Patience = 1,
+				Likes = table.freeze({ "OversizedTeddy", "RibbonTower" }),
+			}),
+		}),
+		LikeBoost = 4,
 		-- Rare golden customers (docs/BIBLE.md) glow, pay GoldenPay times the price and never leave below
 		-- GoldenMinStars. The tutorial's first customer is never golden.
 		GoldenChance = 0.06,
