@@ -54,6 +54,10 @@ assert(
 )
 stock.PaperRoll.Backroom = Customers.PaperUses("OversizedTeddy")
 assert(Staff.TryWrap(stock, teddy, 1000) and stock.PaperRoll.Backroom == 0, "the teddy takes three")
+local second: any = { Wants = "BoxedToy", QueuedAt = 50, PaperOn = false, RibbonOn = false }
+stock.PaperRoll.Backroom, stock.RibbonSpool.Backroom = 10, 10
+assert(not Staff.TryWrap(stock, second, 50 + config.Wrapper.Seconds - 1), "second in line: not yet")
+assert(Staff.TryWrap(stock, second, 50 + config.Wrapper.Seconds), "then the wrapper takes them from the line")
 local gone: any = { Wants = "BoxedToy", ReadyAt = 0, Outcome = "GaveUp" }
 stock.PaperRoll.Backroom = 10
 assert(not Staff.TryWrap(stock, gone, 1000), "not someone already leaving")

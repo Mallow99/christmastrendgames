@@ -110,7 +110,7 @@ A bot plays the production Shop loop through the real Runtime. It wraps the cust
 
 | Profile | Walk / wrap | Bankrupt in (5 seeds) |
 |---|---|---|
-| Quick | 3 s / 1 s | year 3 or 4 |
+| Quick | 3 s / 1 s | year 3 to 5 (with the wrapper serving from the line) |
 | Average | 5 s / 2 s | year 3 (3 of 5), year 2 (2 of 5) |
 | Slow | 8 s / 4 s | year 2 (all) |
 
@@ -135,4 +135,4 @@ With the bot borrowing for the first warehouse after year one:
 - `quick+buys` reaches year 3 on every seed and falls 40 Bucks short of it on seed 7 (2,105 against 2,145).
 - `average+buys` mostly ends in year 2, because the installment lands while income is still small.
 
-So buying on a loan is now roughly break-even for good players, not a trap. Past that, one player's wrapping speed caps income (about 100 customers a season), which is what staff and the Legacy unlocks are for. Still open for a later pass: more wrapping capacity (a second wrap spot, a faster wrapper hire).
+So buying on a loan is now roughly break-even for good players, not a trap. Past that, one player's wrapping speed caps income (about 100 customers a season), which is what staff and the Legacy unlocks are for. The hired wrapper now also serves the second customer in line (once they've waited `Staff.Wrapper.Seconds`) while the player works the counter. That's the first step past the one-pair-of-hands cap: quick players with a wrapper reach year 3 to 5. Still open for a later pass: a second wrap spot.

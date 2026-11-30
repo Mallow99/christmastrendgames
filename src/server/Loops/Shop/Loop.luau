@@ -440,8 +440,26 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				publish(session, state)
 			end
 		end
-		local head = Customers.Head(state.Crowd)
-		if hired.Wrapper and head and head.ReadyAt and now - head.ReadyAt >= staffConfig.Wrapper.Seconds then
+		-- The wrapper works from the line too: the second customer (once they've waited long enough) while the
+		-- player works the counter, or the one at the counter if they're left there.
+		local head: any = nil
+		if hired.Wrapper then
+			for _, spot in { 2, 1 } do
+				for _, customer in state.Crowd.Customers do
+					local since = if spot == 1 then customer.ReadyAt else customer.QueuedAt
+					if
+						not head
+						and customer.Spot == spot
+						and customer.Stage == "Waiting"
+						and since
+						and now - since >= staffConfig.Wrapper.Seconds
+					then
+						head = customer
+					end
+				end
+			end
+		end
+		if hired.Wrapper and head then
 			local paid = 0
 			local ok = edit(session, state, function(save)
 				if not Staff.TryWrap(save.Stock, head, now) then

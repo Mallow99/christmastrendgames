@@ -2,8 +2,9 @@
 -- Staff hired at the backroom computer (docs/BIBLE.md, Dec 2). Pure: the loop keeps who's hired in the save and
 -- calls these from its tick.
 --   Stocker: every Staff.Stocker.Seconds, fills the emptiest shelf that has stock in the backroom.
---   Wrapper: takes over a customer who has stood at the counter for Staff.Wrapper.Seconds, using one wrap of
---            the gift's paper (more for big gifts) and one of ribbon from the backroom's supply.
+--   Wrapper: wraps in the back: takes a customer who has waited Staff.Wrapper.Seconds (at the counter, or second
+--            in line while the player works the counter), using one wrap of the gift's paper (more for big gifts)
+--            and one of ribbon from the backroom's supply.
 
 local Customers = require("./Customers")
 local Shop = require("../Config/Shop")
@@ -83,10 +84,11 @@ function Staff.CanWrap(stock: Stock.Stock, line: string): boolean
 		and ribbon.Backroom >= 1
 end
 
--- The wrapper takes this customer if they've waited at the counter long enough and the supplies are there.
--- Uses the supplies and marks the gift wrapped; the caller then charges with Customers.Finish.
+-- The wrapper takes this customer if they've waited long enough (at the counter since ReadyAt, or in line since
+-- QueuedAt) and the supplies are there. Uses the supplies and marks the gift wrapped; the caller then charges
+-- with Customers.Finish.
 function Staff.TryWrap(stock: Stock.Stock, customer: Customers.Customer, now: number): boolean
-	local ready = customer.ReadyAt
+	local ready = customer.ReadyAt or customer.QueuedAt
 	if not ready or now - ready < config.Wrapper.Seconds or customer.Outcome ~= nil then
 		return false
 	end
