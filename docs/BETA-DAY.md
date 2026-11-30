@@ -25,6 +25,7 @@ The mini test (`docs/PLAN.md` → Release bars) must run in a **separate experie
 - [ ] **Title** decided (`docs/LAUNCH.md` §4) and used everywhere: the experience name, the clips, the Share Link names.
 - [ ] In Studio, with the build that passed the mini test: **File → Publish to Roblox As… → Create new experience** with the final title. This one is production from now on, and every later publish goes to it.
 - [ ] Creator Hub → the experience → **Audience → Maturity & Compliance**: same answers as the test experience. With the first question answered **No** (no restricted content), the game is released to age-checked 16+ players, which is the beta.
+- [ ] **Server size: 6 players.** Creator Hub → the experience → **Places** → the start place → server size (or Studio → Game Settings → Places): set **Max Players = 6**. Holly Lane has 6 shop plots; a 7th player gets a shop in an overflow row behind the street, which works but looks broken on camera. Do the same on the test experience. Check the value rather than trusting the default.
 - [ ] **Icon:** square, **512×512** PNG. A close-up of a wrapped gift with a bow reads at phone size; no small text.
 - [ ] **Thumbnail:** 16:9, **1920×1080**. The wrap counter with a customer and a gift mid-wrap. Placeholder art is fine; a clean, bright shot beats a busy one.
 - [ ] Description: two lines saying what you do ("Inherit a Christmas gift shop. Stock, wrap, pay back the bank before Dec 26, or go bankrupt and start stronger."), plus "Solo or with a friend".
