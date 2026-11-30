@@ -1368,6 +1368,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		state.Crowd.NextArrival = deps.Now()
 		state.LastTick = deps.Now()
 		notifyAll(state, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
+		if Shop.Funnel.TimeFromRunStart then
+			state.OpenedAt = deps.Now()
+		end
 		deps.Analytics:Event(player, "RunStarted", state.Run.Runs)
 		step(session, state, "RunStarted")
 		refreshPartnerDoor(session, state)

@@ -138,6 +138,9 @@ return table.freeze({
 			"First supplier order",
 			"First Payment Day",
 		}),
+		-- FirstSaleSeconds / FirstUpgradeSeconds count from joining (false: the start screen and loan letter
+		-- included, as a player experiences it) or from pressing Start Solo / Partner (true). Owner's call.
+		TimeFromRunStart = false,
 		Timed = table.freeze({
 			FirstSale = table.freeze({ Name = "FirstSale", Target = Tuning.Targets.PhoneTestPayoutSeconds }),
 			FirstProduct = table.freeze({
