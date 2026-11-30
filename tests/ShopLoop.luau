@@ -595,13 +595,18 @@ local owed = runView().Owed
 local elapsed = save().Run.Season.Elapsed
 assert(elapsed > 0 and runView().Phase == "Season", "the calendar has been running and is saved")
 run(seasonSeconds - elapsed - 2)
-local announced = false
+local announced = {}
 for _, text in notices do
 	if text:find("Black Friday") then
-		announced = true
+		announced.BlackFriday = true
+	elseif text:find("Christmas Eve") then
+		announced.ChristmasEve = true
 	end
 end
-assert(announced, "Black Friday was announced on Nov 28")
+assert(
+	announced.BlackFriday and announced.ChristmasEve,
+	"Black Friday and the Christmas Eve rush were announced"
+)
 profiles[player].Data.Coins = owed + 100
 run(4)
 assert(runView().Phase == "OffSeason" and runView().Summary.Paid, "Payment Day: paid")

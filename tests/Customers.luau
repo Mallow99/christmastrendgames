@@ -279,7 +279,9 @@ assert(goldStars == config.GoldenMinStars, "and leaves a glowing review anyway")
 -- Black Friday's pace: arrivals come sooner
 local pacedSave = newSave()
 local paced = Customers.New(0, false)
-Customers.Step(paced, 0, pacedSave, 4, roller({ 0.5 }), false, config.BlackFriday.Pace)
-assert(paced.NextArrival == Customers.Interval(4, 2) * config.BlackFriday.Pace, "busier")
+local blackFriday = config.Events[1]
+assert(blackFriday.Key == "BlackFriday", "setup: Black Friday is the first event")
+Customers.Step(paced, 0, pacedSave, 4, roller({ 0.5 }), false, blackFriday.Pace)
+assert(paced.NextArrival == Customers.Interval(4, 2) * blackFriday.Pace, "busier")
 
 print("Customers: first inside, walk/browse/take/queue, wrap paper then ribbon, pay, walk-outs, queue, teddy")

@@ -48,8 +48,24 @@ return table.freeze({
 		GoldenChance = 0.06,
 		GoldenPay = 3,
 		GoldenMinStars = 4,
-		-- Black Friday (Nov 28): customers come BlackFridayPace times as often all day.
-		BlackFriday = table.freeze({ Month = "Nov", Day = 28, Pace = 0.5 }),
+		-- Busy days on the calendar (docs/BIBLE.md): the time between customers is multiplied by Pace all day,
+		-- and everyone gets the toast once that year.
+		Events = table.freeze({
+			table.freeze({
+				Key = "BlackFriday",
+				Month = "Nov",
+				Day = 28,
+				Pace = 0.5,
+				Text = "Black Friday! Twice the customers today",
+			}),
+			table.freeze({
+				Key = "ChristmasEve",
+				Month = "Dec",
+				Day = 24,
+				Pace = 0.35,
+				Text = "Christmas Eve rush! Last day before Payment Day",
+			}),
+		}),
 		-- The first customer of a brand-new shop wants this (if it's on a shelf), so the tutorial is predictable.
 		FirstWish = table.freeze({ Line = "BoxedToy", Paper = "Cranberry", Ribbon = "GoldStar" }),
 	}),

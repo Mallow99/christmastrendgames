@@ -108,7 +108,7 @@ type State = {
 	Run: any, -- the run (Shop/Run); saved as a copy with every edit
 	LastTick: number,
 	NextRunSave: number, -- when the season clock is next saved
-	BlackFriday: number?, -- the year whose Black Friday was announced
+	Announced: { [string]: number }, -- calendar event -> the year it was last announced
 	Stopped: boolean,
 }
 
@@ -542,15 +542,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		local view = readSave(session)
-		-- Black Friday: twice the customers all day (announced once a year).
+		-- Busy days on the calendar (Black Friday, Christmas Eve): more customers, announced once a year.
 		local date = Run.View(state.Run)
-		local blackFriday = customerConfig.BlackFriday
-		local busy = state.Run.Phase == "Season"
-			and date.Month == blackFriday.Month
-			and date.Day == blackFriday.Day
-		if busy and state.BlackFriday ~= state.Run.Season.Number then
-			state.BlackFriday = state.Run.Season.Number
-			notifyAll(state, "Black Friday! Twice the customers today")
+		local pace = 1
+		if state.Run.Phase == "Season" then
+			for _, event in customerConfig.Events do
+				if date.Month == event.Month and date.Day == event.Day then
+					pace = event.Pace
+					if state.Announced[event.Key] ~= state.Run.Season.Number then
+						state.Announced[event.Key] = state.Run.Season.Number
+						notifyAll(state, event.Text)
+					end
+				end
+			end
 		end
 		local changes = Customers.Step(
 			state.Crowd,
@@ -559,7 +563,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Rating.Stars(view.Reviews),
 			deps.Random,
 			state.Run.Phase ~= "Season",
-			if busy then blackFriday.Pace else 1
+			pace
 		)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
 			edit(session, state, function(save)
@@ -1282,6 +1286,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Run = run or Run.New(),
 				LastTick = now,
 				NextRunSave = now + runConfig.SaveSeconds,
+				Announced = {},
 				Stopped = false,
 			}
 			refreshShelves(session)
