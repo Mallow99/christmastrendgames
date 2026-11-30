@@ -615,7 +615,7 @@ local function buildPrompts(player: Player, entry: Mounted)
 				"Wrap",
 				"Use the roll in your hand",
 				function(who)
-					raise(entry, who, "Wrap", { RollId = equippedRoll(who), Spot = station })
+					raise(entry, who, "Wrap", { RollId = equippedRoll(who), Spot = station, Prompt = true })
 				end
 			)
 			wrapPrompt.Enabled = false

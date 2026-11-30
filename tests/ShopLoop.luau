@@ -508,7 +508,8 @@ assert(
 local before = coins()
 -- The counter's Wrap prompt with nothing held out (Config/Shop.AutoPickRoll) uses the ribbon they want from hand
 assert(hint and hint:find("tap Wrap again"), "the ribbon hint says to tap Wrap")
-press("Wrap", { Spot = 1 })
+-- The prompt prefers the right roll from hand even with the wrong one equipped (here the plaid paper)
+press("Wrap", { RollId = plaidId, Spot = 1, Prompt = true })
 assert(snapshots[player].Sound.Seq == 3 and snapshots[player].Sound.Kind == "Sale", "one manual sale cue")
 local price = Stock.Price("BoxedToy") :: number
 local expectedStars = Customers.Review(0, 1)

@@ -867,8 +867,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		local roll = if type(id) == "number" then hands.Rolls[id] else nil
-		if not roll and id == nil and Shop.AutoPickRoll then
-			-- Nothing held out: use the roll in hand that this station's customer needs next.
+		-- The counter's prompt (or nothing held out) uses the roll in hand this station's customer needs next,
+		-- whatever is equipped; clicking with a roll (a tool) always uses that roll.
+		local fromPrompt = type(payload) == "table" and payload.Prompt == true
+		if Shop.AutoPickRoll and (id == nil or fromPrompt) then
 			local customer = Customers.AtStation(state.Crowd, spot)
 			if customer then
 				local kind = if customer.PaperOn then "Ribbon" else "Paper"
@@ -885,15 +887,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 						best = rollId
 					end
 				end
-				if not best then
+				if best then
+					id = best
+					roll = hands.Rolls[best]
+				elseif not roll then
 					world.Notify(
 						actor,
 						`They want {wordOf(material)} {string.lower(kind)}: grab it from the wrapping wall`
 					)
 					return
 				end
-				id = best
-				roll = hands.Rolls[best]
 			end
 		end
 		if not roll then

@@ -625,7 +625,12 @@ local function play(seed: number): Stats
 			end
 			if held then
 				-- Sometimes the counter's prompt with nothing held out (Config/Shop.AutoPickRoll picks from hand).
-				press(who, "Wrap", if random() < 0.3 then { Spot = spot } else held)
+				local equipped = if random() < 0.5 then held else pick(materialKeys)
+				press(
+					who,
+					"Wrap",
+					if random() < 0.3 then { RollId = equipped, Spot = spot, Prompt = true } else held
+				)
 			end
 		elseif roll < 0.6 then
 			-- Restock: a crate from the dock or backroom onto its shelf (or an empty one).
