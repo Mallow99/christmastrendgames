@@ -70,7 +70,7 @@ Coordinated via the **Relay Protocol** (`board/README.md`, `board/STATE.md`). Al
 
 ## M. Marketing support (parallel once W5 exists)
 
-- [ ] **M1 Icon + thumbnail.** Per `DESIGN.md`, from the real teddy model. Done when files are in `assets/marketing/`.
+- [x] **M1 Provisional beta icon + thumbnail.** (`5a42536`) Two 512 × 512 icons and a 1920 × 1080 thumbnail rendered from the current teddy model. Files are in `assets/marketing/`. Use `tools/marketing/render_store_art.py` to regenerate after the owner's design pass.
 - [ ] **M2 Clip kit.** `docs/CLIPS.md` with the 10-second teddy clip shot list, the secondary clips, camera setup and the exact title for captions.
 - [ ] **M3 Share Links.** **Owner** makes one per recruiting channel; log them (names only) in `PLAN.md`.
 
