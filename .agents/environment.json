@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; bash scripts/setup-agent-env.sh && (grep -qxF \"source $PWD/scripts/agent-env.sh\" ~/.bashrc 2>/dev/null || echo \"source $PWD/scripts/agent-env.sh\" >> ~/.bashrc)"
+}
