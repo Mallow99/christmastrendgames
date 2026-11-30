@@ -1,12 +1,12 @@
 # Claude status
-Updated: 2026-11-30 13:39 CT
+Updated: 2026-11-30 13:50 CT
 State: ACTIVE
 Next window: unknown
-Branch: `claude/bold-faraday-ws80dm` (`cf413c7`, 3 commits on top of `main`)
+Branch: `claude/bold-faraday-ws80dm` (`5192eab`, 4 commits on top of `main`)
 
-**Doing now:** Batch 7 done; waiting on the owner's OK to merge it to `main`. Holding for Studio-run fixes after that.
+**Doing now:** snapshot contract in ShopFuzz done; next `docs/OFFERS-PROPOSAL.md` (pass lineup for Dec 10) and `docs/BETA-DAY.md` (owner Creator Hub checklist).
 
-**Files I own right now (2h lease while ACTIVE):** `tests/ShopFuzz.luau`, `docs/CLIPS.md`, `docs/LAUNCH.md`.
+**Files I own right now (2h lease while ACTIVE):** `tests/ShopFuzz.luau`, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY}.md`.
 
 **Done recently:**
 - `tests/ShopFuzz.luau`: 6 seeds x 2,500 steps, three players (owner, co-op partner, refused stranger), purposeful + garbage prompts and requests, Debug calendar skips, quit/rejoin. Invariants: no throws; whole non-negative Bucks and stock; no shelf over capacity; Served and FunnelLogged never drop; funnel steps strictly increase (no Roblox backfill); save stays ProfileStore-copyable and `Save.Ensure` idempotent; **quit-and-rejoin conserves every unit of stock by line**. Mutation-checked (breaking `Save.ReturnHands` fails at step 237). Already passes the WS10 `Holiday` dependency (tested on `shop-sim/ws10` `2cb678e`).
