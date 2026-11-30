@@ -106,6 +106,7 @@ local world: Loop.World = {
 		partners[owner] = nil
 	end,
 	ShowStaff = function() end,
+	SetStatus = function() end,
 }
 
 local data: Runtime.DataService = {

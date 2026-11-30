@@ -1455,6 +1455,16 @@ function World.ShowStaff(player: Player, hired: { [string]: boolean })
 	end
 end
 
+-- Player attributes the HUD reads.
+function World.SetStatus(player: Player, status: { [string]: any })
+	if player.Parent ~= Players then
+		return
+	end
+	for key, value in status do
+		player:SetAttribute(key, value)
+	end
+end
+
 -- ShopController opens the computer screen when ShopComputer changes.
 function World.OpenComputer(player: Player)
 	if player.Parent == Players then

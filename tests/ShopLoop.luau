@@ -46,6 +46,8 @@ local computerOpened = 0
 local partnerDoor: { [any]: boolean } = {}
 local partners: { [any]: any } = {}
 local staffShown: { [string]: boolean } = {}
+local statusShown: { [string]: any } = {}
+local passes: { [string]: boolean } = {}
 local events: { [string]: number } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
@@ -136,6 +138,11 @@ local world: Loop.World = {
 	ShowStaff = function(_player, hired)
 		staffShown = table.clone(hired)
 	end,
+	SetStatus = function(_player, status)
+		for key, value in status do
+			statusShown[key] = value
+		end
+	end,
 }
 
 local data: Runtime.DataService = {
@@ -209,7 +216,14 @@ local runtime = Runtime.new(definition, data, function(who, snap)
 end, function()
 	return now
 end)
-runtime:Start({ DataService = data })
+runtime:Start({
+	DataService = data,
+	PurchaseService = {
+		OwnsPass = function(_self, _who, key)
+			return passes[key] == true, true
+		end,
+	},
+})
 
 local function join(saved: any?)
 	profiles[player] = { Data = saved or { Version = 1, Coins = 0, Charges = {}, Receipts = {}, Loops = {} } }
@@ -454,6 +468,7 @@ assert(
 )
 assert(tools[ribbonId].Uses == Shop.UsesPerRoll - 1, "one wrap of ribbon used")
 assert(events.CustomerServed == 1, "logged")
+assert(statusShown.StoreUnlocked == true and statusShown.StoreAllowed == true, "the store button unlocks")
 assert(hint and hint:find("computer"), "after the first sale: the first upgrade")
 
 -- The first upgrade: a new product line from the computer
@@ -566,7 +581,22 @@ runUntil(function()
 	return save().Served > servedBefore
 end, 120, "the wrapper serves a customer")
 assert(save().Reviews[#save().Reviews] == staffConfig.Wrapper.Stars, "the wrapper's review")
-assert(coins() > 0 and events.CustomerServedByStaff == 1, "paid, logged")
+assert(events.CustomerServedByStaff == 1, "logged as served by staff")
+local plainSale = paidShown[#paidShown]
+local plainWant = shownCustomers[plainSale.Id] and shownCustomers[plainSale.Id].Wants
+assert(plainWant and plainSale.Amount < 2 * (Stock.Price(plainWant) :: number), "a normal sale")
+
+-- 2x Cash (a pass, placeholder id): sales pay double
+passes.DoubleCash = true
+local servedSoFar = save().Served
+runUntil(function()
+	return save().Served > servedSoFar
+end, 120, "another sale with 2x Cash")
+local doubled = paidShown[#paidShown]
+local doubledWant = shownCustomers[doubled.Id] and shownCustomers[doubled.Id].Wants
+assert(doubledWant and doubled.Amount >= 2 * (Stock.Price(doubledWant) :: number), "2x Cash doubles it")
+passes.DoubleCash = nil
+assert(coins() > 0 and events.CustomerServedByStaff == 2, "paid, logged")
 
 -- The credit line: borrow at the computer, owed back with interest on Payment Day
 local creditConfig = Shop.Run.Credit

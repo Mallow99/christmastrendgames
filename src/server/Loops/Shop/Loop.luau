@@ -64,6 +64,8 @@ export type World = {
 	OpenComputer: (player: Player) -> (),
 	-- Hired staff standing in the shop.
 	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
+	-- Player attributes the HUD reads (StoreUnlocked, StoreAllowed).
+	SetStatus: (player: Player, status: { [string]: any }) -> (),
 }
 
 export type Deps = {
@@ -137,6 +139,22 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local function readSave(session: Session): any
 		return ShopSave.Ensure(table.clone(session:GetSave() or {}))
+	end
+
+	-- PurchaseService (from Start); passes are owner-created, with placeholder ids until then.
+	local purchases: any = nil
+	local function ownsPass(player: Player, key: string): boolean
+		local service = purchases
+		return service ~= nil and (service:OwnsPass(player, key)) == true
+	end
+	-- Bucks for a sale: 2x Cash (Config/Offers "DoubleCash", the BIBLE's "2x Bucks") doubles them.
+	local function saleBucks(player: Player, amount: number): number
+		return if ownsPass(player, "DoubleCash") then amount * 2 else amount
+	end
+	-- The HUD's store button appears after the shop's first sale (and only while Config/FeatureFlags allows
+	-- purchases, which the HUD itself checks).
+	local function refreshStore(session: Session)
+		world.SetStatus(session.Player, { StoreUnlocked = readSave(session).Served > 0, StoreAllowed = true })
 	end
 
 	local function nameOf(line: string): string
@@ -433,9 +451,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				return true, nil
 			end)
 			if ok then
+				paid = saleBucks(player, paid)
 				if paid > 0 then
 					session:AwardCoins(paid)
 				end
+				refreshStore(session)
 				world.ShowCustomer(player, viewOf(head, now))
 				world.Paid(player, head.Id, paid, staffConfig.Wrapper.Stars)
 				deps.Analytics:Event(player, "CustomerServedByStaff", staffConfig.Wrapper.Stars)
@@ -661,10 +681,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				paid = price + Rating.Tip(price, save.Reviews)
 				return true, nil
 			end)
-			-- Shared Bucks: a co-op shop's sales go to the owner's run.
+			-- Shared Bucks: a co-op shop's sales go to the owner's run (doubled by the owner's 2x Cash).
+			paid = saleBucks(owner, paid)
 			if paid > 0 then
 				session:AwardCoins(paid)
 			end
+			refreshStore(session)
 		else
 			edit(session, state, function()
 				return true, nil
@@ -1250,6 +1272,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local definition: Runtime.Definition = {
 		Id = LOOP_ID,
+		Start = function(systems)
+			purchases = systems.PurchaseService
+		end,
+		Stop = function()
+			purchases = nil
+		end,
 		CreateState = function(session: Session)
 			local player = session.Player
 			local plot = world.Mount(player)
@@ -1294,6 +1322,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshDock(session)
 			refreshRating(session, state)
 			refreshStaff(session)
+			refreshStore(session)
 			world.Bind(player, function(action, payload, actor)
 				interact(session, state, action, payload, actor or player)
 			end)
