@@ -11,6 +11,8 @@
 --   so Roblox never backfills a skipped step); the save survives ProfileSchema.Copy (ProfileStore can store it)
 --   and Save.Ensure is idempotent on it; and a quit-and-rejoin neither creates nor destroys a single unit of
 --   stock (shelves + backroom + hands + partner hands + customers' gifts + dock + truck, by line).
+-- It also checks every published snapshot against the fields the client screens use without a guard (the
+-- Run panel, the computer, sounds), so a renamed or missing field fails here instead of in Studio.
 -- Deterministic per seed, so a failure prints the seed and step to replay.
 
 local Loop = require("../src/server/Loops/Shop/Loop")
@@ -158,6 +160,116 @@ local function goods(save: any): { [string]: number }
 	return total
 end
 
+-- What the client screens dereference without a guard (RunController, ComputerController, SoundController): a
+-- missing field here is a Studio-only error ("attempt to perform arithmetic on nil") that no server test sees.
+local function checkSnapshot(snap: any): string?
+	if type(snap) ~= "table" then
+		return "the snapshot isn't a table"
+	end
+	local function num(value: any, what: string): string?
+		return if type(value) == "number" and value == value then nil else `{what} is {tostring(value)}`
+	end
+	local function str(value: any, what: string): string?
+		return if type(value) == "string" then nil else `{what} is {tostring(value)}`
+	end
+	local function list(value: any, what: string, each: (any, string) -> string?): string?
+		if value == nil then
+			return nil
+		elseif type(value) ~= "table" then
+			return `{what} isn't a list`
+		end
+		for index, item in value do
+			local problem = if type(item) ~= "table"
+				then `{what}[{index}] isn't a table`
+				else each(item, `{what}[{index}]`)
+			if problem then
+				return problem
+			end
+		end
+		return nil
+	end
+	local run = snap.Run
+	if type(run) ~= "table" then
+		return "Run is missing"
+	end
+	local problem = str(run.Phase, "Run.Phase")
+	if problem then
+		return problem
+	end
+	if run.Phase == "Season" then
+		problem = num(run.Owed, "Run.Owed")
+			or (if run.Month == nil or run.Day == nil then "Run.Month/Day missing" else nil)
+		local credit = run.Credit
+		if not problem and type(credit) == "table" then
+			problem = num(credit.Step, "Credit.Step")
+				or num(credit.Repay, "Credit.Repay")
+				or num(credit.Drawn, "Credit.Drawn")
+				or num(credit.Limit, "Credit.Limit")
+		end
+	elseif run.Phase == "OffSeason" and type(run.Summary) == "table" then
+		problem = num(run.Summary.Owed, "Summary.Owed")
+			or num(run.Summary.After, "Summary.After")
+			or num(run.Year, "Run.Year")
+			or num(run.NextOwed, "Run.NextOwed")
+		local upgrade = run.NextUpgrade
+		if not problem and type(upgrade) == "table" then
+			problem = str(upgrade.Key, "NextUpgrade.Key")
+				or str(upgrade.Name, "NextUpgrade.Name")
+				or num(upgrade.Cost, "NextUpgrade.Cost")
+				or num(upgrade.Installment, "NextUpgrade.Installment")
+				or num(upgrade.Years, "NextUpgrade.Years")
+		end
+		problem = problem
+			or list(run.Warehouses, "Run.Warehouses", function(item, what)
+				return str(item.Key, `{what}.Key`)
+			end)
+	elseif run.Phase == "Bankrupt" then
+		if type(run.Summary) == "table" then
+			problem = num(run.Summary.Owed, "Summary.Owed")
+				or num(run.Summary.Year, "Summary.Year")
+				or num(run.Summary.Legacy, "Summary.Legacy")
+		end
+		problem = problem
+			or num(run.Legacy, "Run.Legacy")
+			or list(run.Unlocks, "Run.Unlocks", function(item, what)
+				return str(item.Name, `{what}.Name`)
+					or num(item.Cost, `{what}.Cost`)
+					or str(item.Key, `{what}.Key`)
+			end)
+	end
+	return problem
+		or list(snap.Lines, "Lines", function(item, what)
+			return str(item.Key, `{what}.Key`) or str(item.Name, `{what}.Name`)
+		end)
+		or list(snap.Catalog, "Catalog", function(item, what)
+			return str(item.Name, `{what}.Name`)
+				or num(item.Units, `{what}.Units`)
+				or num(item.InStock, `{what}.InStock`)
+				or num(item.Cost, `{what}.Cost`)
+				or str(item.Line, `{what}.Line`)
+		end)
+		or list(snap.Pending, "Pending", function(item, what)
+			return str(item.Name, `{what}.Name`) or num(item.Seconds, `{what}.Seconds`)
+		end)
+		or list(snap.Staff, "Staff", function(item, what)
+			return str(item.Name, `{what}.Name`)
+				or str(item.Role, `{what}.Role`)
+				or num(item.Cost, `{what}.Cost`)
+		end)
+		or list(snap.Upgrades, "Upgrades", function(item, what)
+			return str(item.Name, `{what}.Name`)
+				or str(item.Key, `{what}.Key`)
+				or num(item.Cost, `{what}.Cost`)
+		end)
+		or (if type(snap.NextLine) == "table"
+			then str(snap.NextLine.Name, "NextLine.Name") or str(snap.NextLine.Line, "NextLine.Line") or num(
+				snap.NextLine.Cost,
+				"NextLine.Cost"
+			)
+			else nil)
+		or (if type(snap.Sound) == "table" then num(snap.Sound.Seq, "Sound.Seq") else nil)
+end
+
 type Stats = {
 	Steps: number,
 	Sales: number,
@@ -165,6 +277,7 @@ type Stats = {
 	PartnerJoins: number,
 	Events: { [string]: number },
 	MaxYear: number,
+	Snapshots: number,
 }
 
 local function play(seed: number): Stats
@@ -196,7 +309,8 @@ local function play(seed: number): Stats
 	local funnelLast: { [any]: number } = {}
 	local servedHigh: { [any]: number } = {}
 	local loggedHigh: { [any]: number } = {}
-	local stats: Stats = { Steps = 0, Sales = 0, Rejoins = 0, PartnerJoins = 0, Events = {}, MaxYear = 0 }
+	local stats: Stats =
+		{ Steps = 0, Sales = 0, Rejoins = 0, PartnerJoins = 0, Events = {}, MaxYear = 0, Snapshots = 0 }
 
 	local function fail(message: string)
 		error(`ShopFuzz seed {seed}, step {step}: {message}`, 0)
@@ -366,7 +480,15 @@ local function play(seed: number): Stats
 			StudioPreviewSeconds = 600,
 		},
 	} :: any)
-	local runtime = Runtime.new(definition, data, function() end, function()
+	local snapshotsChecked = 0
+	local runtime = Runtime.new(definition, data, function(who, snap)
+		-- nil clears the client's view when a player leaves.
+		local problem = if snap == nil then nil else checkSnapshot(snap)
+		if problem then
+			fail(`{who.Name}'s snapshot breaks the client contract: {problem}`)
+		end
+		snapshotsChecked += 1
+	end, function()
 		return now
 	end)
 	runtime:Start({
@@ -687,10 +809,11 @@ local function play(seed: number): Stats
 			leave(who)
 		end
 	end
+	stats.Snapshots = snapshotsChecked
 	return stats
 end
 
-local totals = { Sales = 0, Rejoins = 0, PartnerJoins = 0, MaxYear = 0 }
+local totals = { Sales = 0, Rejoins = 0, PartnerJoins = 0, MaxYear = 0, Snapshots = 0 }
 local events: { [string]: number } = {}
 for _, seed in SEEDS do
 	local stats = play(seed)
@@ -698,6 +821,7 @@ for _, seed in SEEDS do
 	totals.Rejoins += stats.Rejoins
 	totals.PartnerJoins += stats.PartnerJoins
 	totals.MaxYear = math.max(totals.MaxYear, stats.MaxYear)
+	totals.Snapshots += stats.Snapshots
 	for name, count in stats.Events do
 		events[name] = (events[name] or 0) + count
 	end
@@ -728,5 +852,5 @@ do
 end
 assert(totals.MaxYear >= 2, `the fuzz should survive into a second year, got year {totals.MaxYear}`)
 print(
-	`ShopFuzz: {#SEEDS} seeds x {STEPS} steps, {totals.Sales} sales, {totals.Rejoins} rejoins, {totals.PartnerJoins} partner joins, year {totals.MaxYear}; no throws, invariants held`
+	`ShopFuzz: {#SEEDS} seeds x {STEPS} steps, {totals.Sales} sales, {totals.Rejoins} rejoins, {totals.PartnerJoins} partner joins, year {totals.MaxYear}, {totals.Snapshots} snapshots match the client contract; no throws, invariants held`
 )
