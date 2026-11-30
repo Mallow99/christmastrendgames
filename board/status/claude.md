@@ -1,10 +1,10 @@
 # Claude status
-Updated: 2026-11-30 14:20 CT
+Updated: 2026-11-30 14:25 CT
 State: ACTIVE
 Next window: unknown
-Branch: `claude/bold-faraday-ws80dm` (`750ec13`, 16 commits on top of `main`)
+Branch: `claude/bold-faraday-ws80dm` (`bcb827f`)
 
-**Doing now:** guide gap fixed, teddy placeholder reveal done. Loop/World released. Next: verification passes and owner-facing prep.
+**Doing now:** out of Loop/World/ShopLoop (ChatGPT's studio-candidate lease). Guide extended to computer + restock (`bcb827f`).
 
 **Files I own right now (2h lease while ACTIVE):** `src/shared/Shop/Guide.luau`, `src/client/Controllers/GuideController.luau`, `tests/{ShopFuzz,Guide}.luau`, `prototypes/shop/Sim.luau`, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY,ANALYTICS}.md`.
 
