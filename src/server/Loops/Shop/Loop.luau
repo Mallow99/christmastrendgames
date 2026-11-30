@@ -85,11 +85,16 @@ export type Deps = {
 	Random: () -> number, -- [0, 1)
 }
 
+-- What one player in the shop is holding (the owner, or a co-op partner).
+type Hands = { Carrying: Crate?, Rolls: { [number]: Roll } }
+
 type State = {
 	Plot: string,
-	Carrying: Crate?,
-	Rolls: { [number]: Roll },
-	NextRollId: number,
+	Owner: Player,
+	Hands: { [Player]: Hands }, -- the owner's, and a partner's while they help
+	NextRollId: number, -- roll ids are unique across everyone's hands
+	Partner: Player?, -- a co-op partner helping in this shop
+	HelpingWith: Player?, -- this player is helping in that player's shop (their own shop is put away)
 	Crowd: any,
 	Counter: string?, -- what the counter shows, to redraw only on change
 	Rating: number?,
@@ -173,19 +178,45 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
-	-- Keeps what's in hand in the save, so leaving never loses it (Save.ReturnHands returns it next time).
+	local function handsOf(state: State, actor: Player): Hands
+		local hands = state.Hands[actor]
+		if not hands then
+			hands = { Carrying = nil, Rolls = {} }
+			state.Hands[actor] = hands
+		end
+		return hands
+	end
+
+	local function packRolls(rolls: { [number]: Roll }, into: { any })
+		for _, roll in rolls do
+			if roll.Uses > 0 then
+				table.insert(into, { Kind = roll.Kind, Material = roll.Material, Uses = roll.Uses })
+			end
+		end
+	end
+
+	-- Keeps what's in hand in the save, so leaving never loses it (Save.ReturnHands returns it next time). A
+	-- partner's hands are saved too: their crates and rolls came from this shop.
 	local function persistHands(save: any, state: State)
-		local carrying = state.Carrying
+		local own = handsOf(state, state.Owner)
+		local carrying = own.Carrying
 		save.Carrying = if carrying and carrying.Units > 0
 			then { Line = carrying.Line, Units = carrying.Units }
 			else nil
 		local rolls = {}
-		for _, roll in state.Rolls do
-			if roll.Uses > 0 then
-				table.insert(rolls, { Kind = roll.Kind, Material = roll.Material, Uses = roll.Uses })
+		packRolls(own.Rolls, rolls)
+		save.Rolls = rolls
+		local helpers = { Crates = {}, Rolls = {} }
+		for actor, hands in state.Hands do
+			if actor ~= state.Owner then
+				local crate = hands.Carrying
+				if crate and crate.Units > 0 then
+					table.insert(helpers.Crates, { Line = crate.Line, Units = crate.Units })
+				end
+				packRolls(hands.Rolls, helpers.Rolls)
 			end
 		end
-		save.Rolls = rolls
+		save.Helpers = helpers
 		save.Held = table.clone(state.Crowd.Held)
 		local pending = {}
 		for _, order in state.Pending do
@@ -210,6 +241,43 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			return ok, reason
 		end)
+	end
+
+	-- Co-op (docs/BIBLE.md): every live shop by player, so a partner's requests reach the shop they help in and
+	-- both screens update together.
+	local active: { [Player]: { Session: Session, State: State } } = {}
+
+	-- Publishes this shop's snapshot to its owner and to a partner helping there.
+	local function publish(session: Session, state: State)
+		session:Publish()
+		local partner = state.Partner
+		local theirs = if partner then active[partner] else nil
+		if theirs then
+			theirs.Session:Publish()
+		end
+	end
+
+	-- A toast for everyone working in this shop.
+	local function notifyAll(state: State, text: string)
+		world.Notify(state.Owner, text)
+		if state.Partner then
+			world.Notify(state.Partner, text)
+		end
+	end
+
+	-- The front door's "Help out" prompt is open while a Partner run has room for one.
+	local function refreshPartnerDoor(session: Session, state: State)
+		local open = state.Run.Mode == "Partner" and state.Run.Phase ~= "Start" and state.Partner == nil
+		world.SetPartnerDoor(session.Player, open)
+	end
+
+	-- While a player helps in a partner's shop, their requests (computer, run screens) act on that shop.
+	local function route(session: Session, state: State): (Session, State)
+		local host = if state.HelpingWith then active[state.HelpingWith] else nil
+		if host then
+			return host.Session, host.State
+		end
+		return session, state
 	end
 
 	-- Customers ------------------------------------------------------------------------------------------
@@ -261,9 +329,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	local function holding(state: State, kind: string, material: string): boolean
-		for _, roll in state.Rolls do
-			if roll.Kind == kind and roll.Material == material and roll.Uses > 0 then
-				return true
+		for _, hands in state.Hands do
+			for _, roll in hands.Rolls do
+				if roll.Kind == kind and roll.Material == material and roll.Uses > 0 then
+					return true
+				end
 			end
 		end
 		return false
@@ -322,7 +392,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			if moved > 0 then
 				refreshShelves(session)
 				refreshBackroom(session)
-				session:Publish()
+				publish(session, state)
 			end
 		end
 		local head = Customers.Head(state.Crowd)
@@ -348,7 +418,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				deps.Analytics:Event(player, "CustomerServedByStaff", staffConfig.Wrapper.Stars)
 				refreshCounter(session, state, now)
 				refreshRating(session, state)
-				session:Publish()
+				publish(session, state)
 			end
 		end
 	end
@@ -377,16 +447,23 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		refreshShelves(session)
 		if summary.Paid then
-			world.Notify(
-				player,
-				`Payment Day! You paid the bank {summary.Owed} and kept {summary.After} Bucks`
-			)
+			notifyAll(state, `Payment Day! You paid the bank {summary.Owed} and kept {summary.After} Bucks`)
 			deps.Analytics:Event(player, "PaymentMade", summary.Year)
 		else
 			world.Notify(player, `Payment Day: the bank wanted {summary.Owed} Bucks. Bankrupt!`)
 			deps.Analytics:Event(player, "Bankrupt", summary.Year)
+			-- Both partners earn Legacy for the run.
+			local partner = state.Partner
+			local theirs = if partner then active[partner] else nil
+			if partner and theirs then
+				theirs.State.Run.Legacy += summary.Legacy
+				edit(theirs.Session, theirs.State, function()
+					return true, nil
+				end)
+				world.Notify(partner, `Bankrupt! You both earned {summary.Legacy} Legacy`)
+			end
 		end
-		session:Publish()
+		publish(session, state)
 	end
 
 	-- The season clock runs only in Season. It's saved every few seconds, and the screens redraw each new day.
@@ -409,13 +486,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end)
 		end
 		if Run.View(run).Day ~= dayBefore then
-			session:Publish()
+			publish(session, state)
 		end
 	end
 
 	local function tick(session: Session, state: State)
-		if state.Stopped or not session:IsActive() then
-			return
+		if state.Stopped or not session:IsActive() or state.HelpingWith then
+			return -- a partner's own shop is put away while they help elsewhere
 		end
 		local now = deps.Now()
 		runClock(session, state, now)
@@ -436,9 +513,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				for _, order in arrived do
 					table.insert(names, nameOf(order.Line))
 				end
-				world.Notify(session.Player, `Delivery! {table.concat(names, ", ")} at the loading door`)
+				notifyAll(state, `Delivery! {table.concat(names, ", ")} at the loading door`)
 				refreshDock(session)
-				session:Publish()
+				publish(session, state)
 			end
 		end
 		local view = readSave(session)
@@ -469,9 +546,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		for _, customer in changes.WalkedOut do
 			deps.Analytics:Event(player, "CustomerWalkedOut", customerConfig.WalkOutStars)
 			if customer.Outcome == "Empty" then
-				world.Notify(player, `A customer wanted {nameOf(customer.Wants)}, but the shelf was empty`)
+				notifyAll(state, `A customer wanted {nameOf(customer.Wants)}, but the shelf was empty`)
 			else
-				world.Notify(player, "A customer got tired of waiting and left")
+				notifyAll(state, "A customer got tired of waiting and left")
 			end
 		end
 		for _, customer in state.Crowd.Customers do
@@ -484,7 +561,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		if #changes.WalkedOut > 0 then
 			refreshRating(session, state)
-			session:Publish()
+			publish(session, state)
 		end
 		refreshCounter(session, state, now)
 		refreshHint(session, state, now)
@@ -509,14 +586,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		PaperFirst = "Paper first, then the ribbon",
 	}
 
-	local function wrap(session: Session, state: State, id: any)
-		local player = session.Player
-		local roll = if type(id) == "number" then state.Rolls[id] else nil
+	local function wrap(session: Session, state: State, id: any, actor: Player)
+		local owner = session.Player
+		local hands = handsOf(state, actor)
+		local roll = if type(id) == "number" then hands.Rolls[id] else nil
 		if not roll then
-			world.Notify(
-				player,
-				"Hold a paper roll or ribbon spool from your hotbar, then use it on the gift"
-			)
+			world.Notify(actor, "Hold a paper roll or ribbon spool from your hotbar, then use it on the gift")
 			return
 		end
 		local now = deps.Now()
@@ -525,15 +600,15 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local want = if result == "WrongPaper"
 				then `{wordOf(customer.Paper)} paper`
 				else `{wordOf(customer.Ribbon)} ribbon`
-			world.Wrong(player, customer.Id)
-			world.Notify(player, `They asked for {want}`)
+			world.Wrong(owner, customer.Id)
+			world.Notify(actor, `They asked for {want}`)
 			return
 		elseif result == "RollShort" then
 			local word = if roll.Kind == "Paper" then "paper" else "ribbon"
-			world.Notify(player, `Not enough {word} left on this one: grab a fresh one`)
+			world.Notify(actor, `Not enough {word} left on this one: grab a fresh one`)
 			return
 		elseif result ~= "Paper" and result ~= "Done" then
-			world.Notify(player, WRAP_NOTICES[result] or "That didn't work")
+			world.Notify(actor, WRAP_NOTICES[result] or "That didn't work")
 			return
 		end
 
@@ -548,6 +623,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				paid = price + Rating.Tip(price, save.Reviews)
 				return true, nil
 			end)
+			-- Shared Bucks: a co-op shop's sales go to the owner's run.
 			if paid > 0 then
 				session:AwardCoins(paid)
 			end
@@ -557,26 +633,27 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end)
 		end
 
-		world.UpdateRoll(player, id, roll.Uses)
+		world.UpdateRoll(owner, id, roll.Uses, actor)
 		if roll.Uses < 1 then
-			state.Rolls[id] = nil
+			hands.Rolls[id] = nil
 		end
-		world.ShowCustomer(player, viewOf(customer, now))
+		world.ShowCustomer(owner, viewOf(customer, now))
 		if result == "Done" then
-			world.Paid(player, customer.Id, paid, stars)
-			deps.Analytics:Event(player, "CustomerServed", stars)
+			world.Paid(owner, customer.Id, paid, stars)
+			deps.Analytics:Event(actor, "CustomerServed", stars)
 			refreshRating(session, state)
 		end
 		refreshCounter(session, state, now)
 		refreshHint(session, state, now)
-		session:Publish()
+		publish(session, state)
 	end
 
 	-- Stock and supplies ---------------------------------------------------------------------------------
 
-	local function takeCrate(session: Session, state: State, line: string)
-		if state.Carrying then
-			world.Notify(session.Player, "Your hands are full: stock a shelf or put the crate back first")
+	local function takeCrate(session: Session, state: State, line: string, actor: Player)
+		local hands = handsOf(state, actor)
+		if hands.Carrying then
+			world.Notify(actor, "Your hands are full: stock a shelf or put the crate back first")
 			return
 		end
 		local ok = edit(session, state, function(save)
@@ -584,13 +661,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			if not crate then
 				return false, "NoCrate"
 			end
-			state.Carrying = crate
+			hands.Carrying = crate
 			return true, nil
 		end)
 		if ok then
-			world.ShowCarry(session.Player, state.Carrying)
+			world.ShowCarry(session.Player, hands.Carrying, actor)
 			refreshBackroom(session)
-			session:Publish()
+			publish(session, state)
 		end
 	end
 
@@ -600,10 +677,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		ShelfFull = "This shelf is full",
 	}
 
-	local function stockShelf(session: Session, state: State, slot: number)
-		local crate = state.Carrying
+	local function stockShelf(session: Session, state: State, slot: number, actor: Player)
+		local hands = handsOf(state, actor)
+		local crate = hands.Carrying
 		if not crate then
-			world.Notify(session.Player, "Grab a crate from the backroom first")
+			world.Notify(actor, "Grab a crate from the backroom first")
 			return
 		end
 		local moved, why = 0, nil
@@ -613,39 +691,42 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				return false, why
 			end
 			if crate.Units < 1 then
-				state.Carrying = nil
+				hands.Carrying = nil
 			end
 			return true, nil
 		end)
 		if not ok then
-			world.Notify(session.Player, REASONS[why or ""] or "That didn't work")
+			world.Notify(actor, REASONS[why or ""] or "That didn't work")
 			return
 		end
-		world.ShowCarry(session.Player, state.Carrying)
+		world.ShowCarry(session.Player, hands.Carrying, actor)
 		refreshShelves(session)
-		deps.Analytics:Event(session.Player, "ShelfStocked", moved)
-		session:Publish()
+		deps.Analytics:Event(actor, "ShelfStocked", moved)
+		publish(session, state)
 	end
 
-	local function returnCrate(session: Session, state: State)
-		local crate = state.Carrying
+	local function returnCrate(session: Session, state: State, actor: Player)
+		local hands = handsOf(state, actor)
+		local crate = hands.Carrying
 		if not crate then
 			return
 		end
 		local ok = edit(session, state, function(save)
 			Floor.ReturnCrate(save.Stock, crate)
-			state.Carrying = nil
+			hands.Carrying = nil
 			return true, nil
 		end)
 		if ok then
-			world.ShowCarry(session.Player, nil)
+			world.ShowCarry(session.Player, nil, actor)
 			refreshBackroom(session)
-			session:Publish()
+			publish(session, state)
 		end
 	end
 
-	local function grabRoll(session: Session, state: State, kind: string, material: string)
+	local function grabRoll(session: Session, state: State, kind: string, material: string, actor: Player)
+		local hands = handsOf(state, actor)
 		local roll: Roll? = nil
+		local id = 0
 		local ok = edit(session, state, function(save)
 			local size = Shop.UsesPerRoll + (if Run.Has(state.Run, "Rolls") then runConfig.RollBonus else 0)
 			roll = Floor.GrabRoll(save.Stock, kind, material, size)
@@ -653,18 +734,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				return false, "OutOfSupply"
 			end
 			state.NextRollId += 1
-			state.Rolls[state.NextRollId] = roll :: Roll
+			id = state.NextRollId
+			hands.Rolls[id] = roll :: Roll
 			return true, nil
 		end)
 		local grabbed = roll
 		if not ok or not grabbed then
 			local word = if kind == "Paper" then "paper" else "ribbon"
-			world.Notify(session.Player, `Out of {word}! Order more at the computer`)
+			world.Notify(actor, `Out of {word}! Order more at the computer`)
 			return
 		end
-		world.GiveRoll(session.Player, state.NextRollId, grabbed)
+		world.GiveRoll(session.Player, id, grabbed, actor)
 		refreshHint(session, state, deps.Now())
-		session:Publish()
+		publish(session, state)
 	end
 
 	local ORDER_NOTICES: { [string]: string } = {
@@ -672,8 +754,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		Unknown = "The supplier doesn't sell that",
 	}
 
-	local function placeOrder(session: Session, state: State, line: string)
-		local player = session.Player
+	local function placeOrder(session: Session, state: State, line: string, actor: Player)
+		local player = actor
 		local save = readSave(session)
 		local cost = Orders.Cost(line)
 		if not save.Stock[line] or not cost then
@@ -700,11 +782,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end)
 		deps.Analytics:Event(player, "SupplyOrdered", cost)
 		world.Notify(player, `Ordered {nameOf(line)}: the truck's on its way`)
-		session:Publish()
+		publish(session, state)
 	end
 
-	local function hire(session: Session, state: State, role: string)
-		local player = session.Player
+	local function hire(session: Session, state: State, role: string, actor: Player)
+		local player = actor
 		local cost = Staff.Cost(role)
 		local entry = (staffConfig :: any)[role]
 		if not cost or not entry then
@@ -727,12 +809,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		deps.Analytics:Event(player, "StaffHired", cost)
 		world.Notify(player, `Hired a {string.lower(entry.Name)}!`)
-		session:Publish()
+		publish(session, state)
 	end
 
-	local function takeDock(session: Session, state: State, slot: number)
-		if state.Carrying then
-			world.Notify(session.Player, "Your hands are full: stock a shelf or put the crate back first")
+	local function takeDock(session: Session, state: State, slot: number, actor: Player)
+		local hands = handsOf(state, actor)
+		if hands.Carrying then
+			world.Notify(actor, "Your hands are full: stock a shelf or put the crate back first")
 			return
 		end
 		local ok = edit(session, state, function(save)
@@ -740,29 +823,29 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			if not crate then
 				return false, "NoCrate"
 			end
-			state.Carrying = crate
+			hands.Carrying = crate
 			return true, nil
 		end)
 		if ok then
-			world.ShowCarry(session.Player, state.Carrying)
+			world.ShowCarry(session.Player, hands.Carrying, actor)
 			refreshDock(session)
-			session:Publish()
+			publish(session, state)
 		end
 	end
 
 	-- The run's requests (the start screen, the off-season and bankruptcy screens).
 	local RUN_NOTICES: { [string]: string } = {
 		Running = "Your business is already open",
-		Mode = "Playing with a partner is coming soon",
+		Mode = "Start Solo or with a Partner",
 		Unknown = "That unlock doesn't exist",
 		Owned = "You already have that",
 		Legacy = "Not enough Legacy yet",
 	}
 
-	local function startRun(session: Session, state: State, mode: any)
+	local function startRun(session: Session, state: State, mode: any, actor: Player)
 		local player = session.Player
 		local loan, fresh, why = 0, false, nil
-		local oldRolls = state.Rolls
+		local oldHands = state.Hands
 		local ok = edit(session, state, function(save, draft)
 			local run = Run.Ensure(state.Run)
 			local wasBankrupt = run.Phase == "Bankrupt"
@@ -775,8 +858,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				-- A new business: the shop goes back to its opening stock; nothing carries over but Legacy.
 				ShopSave.Reset(save)
 				draft.Coins = 0
-				state.Carrying = nil
-				state.Rolls = {}
+				state.Hands = {}
 				state.Pending = {}
 				state.Crowd = Customers.New(deps.Now(), false)
 				fresh = true
@@ -790,13 +872,15 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return true, nil
 		end)
 		if not ok then
-			world.Notify(player, RUN_NOTICES[why or ""] or "That didn't work")
+			world.Notify(actor, RUN_NOTICES[why or ""] or "That didn't work")
 			return
 		end
 		if fresh then
-			world.ShowCarry(player, nil)
-			for id in oldRolls do
-				world.UpdateRoll(player, id, 0)
+			for holder, hands in oldHands do
+				world.ShowCarry(player, nil, holder)
+				for id in hands.Rolls do
+					world.UpdateRoll(player, id, 0, holder)
+				end
 			end
 			state.Counter = nil
 			world.ShowCounter(player, nil)
@@ -807,15 +891,17 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		state.Crowd.NextArrival = deps.Now()
 		state.LastTick = deps.Now()
-		world.Notify(player, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
+		notifyAll(state, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
 		deps.Analytics:Event(player, "RunStarted", state.Run.Runs)
-		session:Publish()
+		refreshPartnerDoor(session, state)
+		publish(session, state)
 	end
 
 	local function changeRun(
 		session: Session,
 		state: State,
-		change: (run: any) -> (boolean, string?)
+		change: (run: any) -> (boolean, string?),
+		actor: Player?
 	): boolean
 		local why = nil
 		local ok = edit(session, state, function()
@@ -829,39 +915,164 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return true, nil
 		end)
 		if not ok and why then
-			world.Notify(session.Player, RUN_NOTICES[why] or "That didn't work")
+			world.Notify(actor or session.Player, RUN_NOTICES[why] or "That didn't work")
 		end
 		if ok then
-			session:Publish()
+			publish(session, state)
 		end
 		return ok
 	end
 
-	local function interact(session: Session, state: State, action: string, payload: any)
-		if not session:IsActive() or state.Stopped then
+	-- Co-op ---------------------------------------------------------------------------------------------
+
+	-- Defined below; remount binds prompts to it.
+	local interact: (session: Session, state: State, action: string, payload: any, actor: Player) -> ()
+
+	-- Puts whatever this player holds in this shop back: the crate to the backroom, rolls to the wrapping
+	-- supply. Returns their tool ids so the world can take the tools away.
+	local function putAway(session: Session, state: State, holder: Player)
+		local hands = state.Hands[holder]
+		if not hands then
 			return
 		end
-		if action == "TakeCrate" and type(payload) == "string" and Stock.IsLine(payload) then
-			takeCrate(session, state, payload)
-		elseif action == "StockShelf" and type(payload) == "number" then
-			stockShelf(session, state, payload)
-		elseif action == "ReturnCrate" then
-			returnCrate(session, state)
-		elseif action == "GrabRoll" and type(payload) == "table" then
-			local kind, material = payload.Kind, payload.Material
-			if type(kind) == "string" and type(material) == "string" and Materials.ByKey[material] then
-				grabRoll(session, state, kind, material)
+		local ok = edit(session, state, function(save)
+			if hands.Carrying then
+				Floor.ReturnCrate(save.Stock, hands.Carrying)
 			end
-		elseif action == "Wrap" then
-			wrap(session, state, payload)
-		elseif action == "TakeDock" and type(payload) == "number" then
-			takeDock(session, state, payload)
-		elseif action == "Computer" then
-			world.OpenComputer(session.Player)
+			for _, roll in hands.Rolls do
+				local supply = (Shop.RollSupply :: any)[roll.Kind]
+				if supply and save.Stock[supply] then
+					save.Stock[supply].Backroom += roll.Uses
+				end
+			end
+			state.Hands[holder] = nil
+			return true, nil
+		end)
+		if ok then
+			world.ShowCarry(session.Player, nil, holder)
+			for id in hands.Rolls do
+				world.UpdateRoll(session.Player, id, 0, holder)
+			end
+			refreshBackroom(session)
 		end
 	end
 
-	local function snapshot(session: Session, state: State): Runtime.Snapshot
+	-- Builds a player's own shop again (after helping elsewhere) and binds its prompts.
+	local function remount(session: Session, state: State)
+		local player = session.Player
+		state.Plot = world.Mount(player)
+		state.Rating = nil
+		state.Counter = nil
+		state.Hint = nil
+		refreshShelves(session)
+		refreshBackroom(session)
+		refreshDock(session)
+		refreshRating(session, state)
+		world.Bind(player, function(action, payload, actor)
+			interact(session, state, action, payload, actor or player)
+		end)
+		state.Crowd.NextArrival = deps.Now()
+		state.LastTick = deps.Now()
+		refreshPartnerDoor(session, state)
+	end
+
+	-- A friend joins this shop as a partner: their own shop is put away while they help.
+	local function joinAsPartner(session: Session, state: State, joiner: Player)
+		local owner = session.Player
+		local theirs = active[joiner]
+		if joiner == owner or not theirs then
+			return
+		end
+		if state.Run.Mode ~= "Partner" or state.Partner or state.Run.Phase == "Start" then
+			world.Notify(joiner, "This shop isn't looking for a partner")
+			return
+		end
+		if theirs.State.Partner or theirs.State.HelpingWith then
+			world.Notify(joiner, "You're already working with someone")
+			return
+		end
+		-- Their own shop closes while they're away: their customers leave and their hands are emptied.
+		local ownState = theirs.State
+		putAway(theirs.Session, ownState, joiner)
+		edit(theirs.Session, ownState, function(save)
+			Customers.Close(ownState.Crowd, deps.Now(), save)
+			return true, nil
+		end)
+		ownState.Crowd = Customers.New(deps.Now(), false)
+		ownState.HelpingWith = owner
+		world.Unmount(joiner)
+		state.Partner = joiner
+		world.AddPartner(owner, joiner)
+		refreshPartnerDoor(session, state)
+		notifyAll(state, `{joiner.DisplayName} is helping in {owner.DisplayName}'s shop!`)
+		deps.Analytics:Event(owner, "PartnerJoined", state.Run.Season.Number)
+		publish(session, state)
+	end
+
+	-- The partnership ends (the partner goes back, or either player leaves): the partner's hands go back into
+	-- this shop's stock, and the partner gets their own shop back if they're still here.
+	local function endPartnership(session: Session, state: State)
+		local partner = state.Partner
+		if not partner then
+			return
+		end
+		if session:IsActive() then
+			putAway(session, state, partner)
+		end
+		state.Hands[partner] = nil
+		state.Partner = nil
+		world.RemovePartner(session.Player, partner)
+		local theirs = active[partner]
+		if theirs then
+			theirs.State.HelpingWith = nil
+			if theirs.Session:IsActive() and not theirs.State.Stopped then
+				remount(theirs.Session, theirs.State)
+				world.Notify(partner, "You're back in your own shop")
+				theirs.Session:Publish()
+			end
+		end
+		if session:IsActive() and not state.Stopped then
+			world.Notify(session.Player, `{partner.DisplayName} went back to their own shop`)
+			refreshPartnerDoor(session, state)
+			session:Publish()
+		end
+	end
+
+	function interact(session: Session, state: State, action: string, payload: any, actor: Player)
+		if not session:IsActive() or state.Stopped then
+			return
+		end
+		local member = actor == session.Player or actor == state.Partner
+		if action == "JoinAsPartner" then
+			joinAsPartner(session, state, actor)
+			return
+		elseif not member then
+			return
+		end
+		if action == "TakeCrate" and type(payload) == "string" and Stock.IsLine(payload) then
+			takeCrate(session, state, payload, actor)
+		elseif action == "StockShelf" and type(payload) == "number" then
+			stockShelf(session, state, payload, actor)
+		elseif action == "ReturnCrate" then
+			returnCrate(session, state, actor)
+		elseif action == "GrabRoll" and type(payload) == "table" then
+			local kind, material = payload.Kind, payload.Material
+			if type(kind) == "string" and type(material) == "string" and Materials.ByKey[material] then
+				grabRoll(session, state, kind, material, actor)
+			end
+		elseif action == "Wrap" then
+			wrap(session, state, payload, actor)
+		elseif action == "TakeDock" and type(payload) == "number" then
+			takeDock(session, state, payload, actor)
+		elseif action == "Computer" then
+			world.OpenComputer(actor)
+		elseif action == "LeavePartner" and actor == state.Partner then
+			endPartnership(session, state)
+		end
+	end
+
+	local function snapshot(session: Session, state: State, viewer: Player): Runtime.Snapshot
+		local hands = state.Hands[viewer] or { Carrying = nil, Rolls = {} }
 		local save = readSave(session)
 		local lines = {}
 		for _, key in Stock.Carried(save.Stock) do
@@ -874,7 +1085,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			})
 		end
 		local rolls = {}
-		for id, roll in state.Rolls do
+		for id, roll in hands.Rolls do
 			table.insert(rolls, { Id = id, Kind = roll.Kind, Material = roll.Material, Uses = roll.Uses })
 		end
 		table.sort(rolls, function(a, b)
@@ -920,7 +1131,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Plot = state.Plot,
 			Lines = lines,
 			Shelves = shelves,
-			Carrying = state.Carrying,
+			Carrying = hands.Carrying,
+			Partner = if state.Partner then state.Partner.DisplayName else nil,
 			Rolls = rolls,
 			Rating = Rating.Average(save.Reviews),
 			Served = save.Served,
@@ -958,9 +1170,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end)
 			local state: State = {
 				Plot = plot,
-				Carrying = nil,
-				Rolls = {},
+				Owner = player,
+				Hands = {},
 				NextRollId = 0,
+				Partner = nil,
+				HelpingWith = nil,
 				Crowd = Customers.New(now, served == 0),
 				Counter = nil,
 				Rating = nil,
@@ -976,17 +1190,38 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshBackroom(session)
 			refreshDock(session)
 			refreshRating(session, state)
-			world.Bind(player, function(action, payload)
-				interact(session, state, action, payload)
+			world.Bind(player, function(action, payload, actor)
+				interact(session, state, action, payload, actor or player)
 			end)
+			active[player] = { Session = session, State = state }
+			refreshPartnerDoor(session, state)
 			startTicking(session, state)
 			return state
 		end,
 		DestroyState = function(session: Session, state: State)
+			local player = session.Player
+			-- A partnership ends with either player leaving (the partner's hands return to the shop's stock).
+			if state.Partner then
+				endPartnership(session, state)
+			end
+			local host = if state.HelpingWith then active[state.HelpingWith] else nil
 			state.Stopped = true
-			world.Unmount(session.Player)
+			if host then
+				endPartnership(host.Session, host.State)
+			end
+			active[player] = nil
+			world.Unmount(player)
 		end,
-		GetSnapshot = snapshot,
+		-- A partner sees the shop they're helping in (its stock, its run), plus who they're helping.
+		GetSnapshot = function(session: Session, state: State): Runtime.Snapshot
+			local host = if state.HelpingWith then active[state.HelpingWith] else nil
+			if host then
+				local view = snapshot(host.Session, host.State, session.Player)
+				view.Helping = host.Session.Player.DisplayName
+				return view
+			end
+			return snapshot(session, state, session.Player)
+		end,
 		-- The computer screen (ShopController) orders through the loop's request channel.
 		Requests = {
 			Order = {
@@ -994,8 +1229,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return type(payload) == "string" and Stock.IsLine(payload), payload
 				end,
 				Handle = function(session: Session, state: State, line: string)
-					if not state.Stopped then
-						placeOrder(session, state, line)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						placeOrder(shop, shopState, line, session.Player)
 					end
 				end,
 			},
@@ -1004,8 +1240,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return Staff.IsRole(payload), payload
 				end,
 				Handle = function(session: Session, state: State, role: string)
-					if not state.Stopped then
-						hire(session, state, role)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						hire(shop, shopState, role, session.Player)
 					end
 				end,
 			},
@@ -1016,8 +1253,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return type(mode) == "string", mode
 				end,
 				Handle = function(session: Session, state: State, mode: string)
-					if not state.Stopped then
-						startRun(session, state, mode)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						startRun(shop, shopState, mode, session.Player)
 					end
 				end,
 			},
@@ -1039,18 +1277,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return true, nil
 				end,
 				Handle = function(session: Session, state: State)
-					if state.Stopped then
+					local shop, shopState = route(session, state)
+					if shopState.Stopped then
 						return
 					end
-					local opened = changeRun(session, state, function(run)
+					local opened = changeRun(shop, shopState, function(run)
 						return Run.OpenSeason(run), "Running"
-					end)
+					end, session.Player)
 					if opened then
-						state.Crowd.NextArrival = deps.Now()
-						state.LastTick = deps.Now()
-						world.Notify(
-							session.Player,
-							`Year {state.Run.Season.Number}: pay the bank {Run.Owed(state.Run)} by Payment Day`
+						shopState.Crowd.NextArrival = deps.Now()
+						shopState.LastTick = deps.Now()
+						notifyAll(
+							shopState,
+							`Year {shopState.Run.Season.Number}: pay the bank {Run.Owed(shopState.Run)} by Payment Day`
 						)
 					end
 				end,
@@ -1060,10 +1299,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					return type(payload) == "string", payload
 				end,
 				Handle = function(session: Session, state: State, key: string)
-					if not state.Stopped then
-						changeRun(session, state, function(run)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						changeRun(shop, shopState, function(run)
 							return Run.Buy(run, key)
-						end)
+						end, session.Player)
 					end
 				end,
 			},

@@ -17,6 +17,8 @@ export type Save = {
 	Shelves: Floor.Shelves,
 	Carrying: Floor.Crate?, -- a crate in hand
 	Rolls: { Floor.Roll }, -- paper and ribbon in hand
+	-- A co-op partner's hands (their crates and rolls come from this shop's stock).
+	Helpers: { Crates: { Floor.Crate }, Rolls: { Floor.Roll } },
 	Held: { [string]: number }, -- gifts customers had taken off shelves, by line
 	Reviews: Rating.Reviews, -- the latest star reviews (Config/Store.Rating.Window)
 	Served: number, -- customers who paid, ever
@@ -35,6 +37,46 @@ local function count(value: any): number
 			and value < math.huge
 		then math.floor(value)
 		else 0
+end
+
+local function cleanRoll(roll: any): Floor.Roll?
+	if
+		type(roll) == "table"
+		and (Shop.RollSupply :: { [string]: string })[roll.Kind]
+		and type(roll.Material) == "string"
+		and count(roll.Uses) > 0
+	then
+		return { Kind = roll.Kind, Material = roll.Material, Uses = count(roll.Uses) }
+	end
+	return nil
+end
+
+local function cleanHelpers(raw: any, stock: Stock.Stock): { Crates: { Floor.Crate }, Rolls: { Floor.Roll } }
+	local helpers = { Crates = {}, Rolls = {} }
+	if type(raw) ~= "table" then
+		return helpers
+	end
+	if type(raw.Crates) == "table" then
+		for _, crate in ipairs(raw.Crates) do
+			if
+				type(crate) == "table"
+				and type(crate.Line) == "string"
+				and stock[crate.Line]
+				and count(crate.Units) > 0
+			then
+				table.insert(helpers.Crates, { Line = crate.Line, Units = count(crate.Units) })
+			end
+		end
+	end
+	if type(raw.Rolls) == "table" then
+		for _, roll in ipairs(raw.Rolls) do
+			local clean = cleanRoll(roll)
+			if clean then
+				table.insert(helpers.Rolls, clean)
+			end
+		end
+	end
+	return helpers
 end
 
 -- Fills every field in place and returns the same table typed as a Save. A brand-new save gets the opening
@@ -69,6 +111,7 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 		end
 	end
 	raw.Rolls = rolls
+	raw.Helpers = cleanHelpers(raw.Helpers, raw.Stock)
 	local held: { [string]: number } = {}
 	if type(raw.Held) == "table" then
 		for line, units in raw.Held do
@@ -93,6 +136,7 @@ function ShopSave.Reset(save: Save)
 	save.Shelves = Floor.OpeningShelves()
 	save.Carrying = nil
 	save.Rolls = {}
+	save.Helpers = { Crates = {}, Rolls = {} }
 	save.Held = {}
 	save.Reviews = Rating.Opening()
 	save.Dock = {}
@@ -124,6 +168,18 @@ function ShopSave.ReturnHands(save: Save)
 		end
 	end
 	save.Rolls = {}
+	for _, crate in save.Helpers.Crates do
+		if save.Stock[crate.Line] then
+			save.Stock[crate.Line].Backroom += crate.Units
+		end
+	end
+	for _, roll in save.Helpers.Rolls do
+		local supply = (Shop.RollSupply :: { [string]: string })[roll.Kind]
+		if supply and save.Stock[supply] then
+			save.Stock[supply].Backroom += roll.Uses
+		end
+	end
+	save.Helpers = { Crates = {}, Rolls = {} }
 	for line, units in save.Held do
 		if save.Stock[line] then
 			save.Stock[line].Backroom += units

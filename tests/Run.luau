@@ -18,10 +18,11 @@ end
 local run = Run.New()
 assert(run.Phase == "Start" and not run.IntroSeen and run.Runs == 0, "the start screen")
 assert(not Run.Advance(run, 60) and run.Season.Elapsed == 0, "no clock before the run starts")
-assert(select(2, Run.Start(run, "Partner")) == "Mode", "co-op isn't here yet")
+assert(select(2, Run.Start(run, "Party")) == "Mode", "Solo or Partner only")
 local loan = Run.Start(run, "Solo")
 assert(loan == config.OpeningLoan and run.Loan == loan, "the bank lends the opening loan")
 assert(run.Phase == "Season" and run.Runs == 1 and run.Season.Number == 1, "year one")
+assert(run.Mode == "Solo" and Run.View(run).Mode == "Solo", "solo")
 assert(select(2, Run.Start(run, "Solo")) == "Running", "one run at a time")
 
 -- Payments: the loan plus interest, then growing
@@ -69,6 +70,7 @@ assert(select(2, Run.Buy(run, "DeepRolls")) == "Legacy", "not enough Legacy")
 assert(Run.Buy(run, "BigLoan") and run.Legacy == 0 and Run.Has(run, "Loan"), "a bigger loan")
 local secondLoan = Run.Start(run, "Solo")
 assert(secondLoan == config.OpeningLoan + config.LoanBonus, "the next loan is bigger")
+assert(run.Mode == "Solo", "the mode is chosen at each start")
 assert(
 	run.Season.Number == 1 and run.Runs == 2 and run.Sales == 0 and run.Season.Bankruptcies == 1,
 	"a fresh run"

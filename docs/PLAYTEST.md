@@ -83,6 +83,19 @@ To reach Payment Day fast, set `SeasonSeconds` in `src/shared/Config/Store.luau`
 - [ ] Buy an unlock, then start a new business. The shop is back to its opening stock, staff are gone (except a stocker, if you bought "Stocker from day one"), and the bank lends a new loan.
 - [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
 
+### Co-op (Dec 4)
+
+**Test → Clients and Servers**, 2 players, **Start**. Studio's test players aren't Roblox friends, so the friends-only rule is skipped in Studio.
+
+- [ ] Player 1 presses **Start with a Partner**. Player 2 presses **Start Solo** (or nothing).
+- [ ] Player 2 walks to Player 1's front door and sees **Help out**. Player 1 doesn't see that prompt. Using it puts Player 2's own shop away (it disappears from their plot) and both players get a toast.
+- [ ] Inside, Player 2 sees and uses every prompt in Player 1's shop: carrying crates, stocking, grabbing rolls, wrapping customers. Each player carries their own crate and has their own rolls.
+- [ ] A sale made by either player raises Player 1's Bucks. Player 2's badge reads "Helping (name)" with the shared date and payment.
+- [ ] Player 2 orders at the computer: Player 1's Bucks pay, and the truck comes to Player 1's shop.
+- [ ] Player 2 uses **Back to my shop** at the door: their crate and rolls stay in Player 1's shop stock, and Player 2's own shop comes back with them in front of it.
+- [ ] Join again, then close Player 2's window: Player 1 gets a toast and the **Help out** door reopens.
+- [ ] With Player 2 helping, close Player 1's window: Player 2 is back in their own shop.
+
 ## 3. Saves
 
 **Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop. That's expected, not a bug.

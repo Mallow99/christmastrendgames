@@ -1,7 +1,7 @@
 --!strict
 -- The walkable shop on this screen (docs/BIBLE.md, day 1). The server owns every prompt and checks who uses
--- it; this controller only (1) hides walk-up prompts in shops that aren't this player's, so the street isn't
--- covered in other people's "Stock shelf" buttons, (2) shows the server's notices ("This shelf is full") as a
+-- it; this controller only (1) hides walk-up prompts in shops this player doesn't work in (their own, or one
+-- they help in as a co-op partner), so the street isn't covered in other people's "Stock shelf" buttons, (2) shows the server's notices ("This shelf is full") as a
 -- short toast, and (3) shows the first-sale tutorial hint (the ShopHint attribute) as a banner at the top.
 -- Shops are Workspace.Shops.<model> with an OwnerUserId attribute (World.luau).
 
@@ -31,14 +31,28 @@ local banner: TextLabel? = nil
 local shown = 0
 local destroyed = false
 
-local function ownerOf(instance: Instance): number?
+-- The shop model (a child of Workspace.Shops) an instance belongs to.
+local function shopOf(instance: Instance): Instance?
 	local shops = Workspace:FindFirstChild(SHOPS_FOLDER)
 	local node: Instance? = instance
 	while node and node.Parent ~= shops do
 		node = node.Parent
 	end
-	local owner = if node then node:GetAttribute("OwnerUserId") else nil
-	return if type(owner) == "number" then owner else nil
+	return node
+end
+
+-- Who may use a prompt on this screen (World.luau): "ForUserId" prompts are for one player; "Public" prompts
+-- (the "Help out" door) are for everyone not working in the shop; the rest are for the owner and a partner.
+local function visible(prompt: ProximityPrompt, shop: Instance): boolean
+	local me = Players.LocalPlayer.UserId
+	local member = shop:GetAttribute("OwnerUserId") == me or shop:GetAttribute("PartnerUserId") == me
+	local forUser = prompt:GetAttribute("ForUserId")
+	if forUser ~= nil then
+		return forUser == me
+	elseif prompt:GetAttribute("Public") == true then
+		return not member
+	end
+	return member
 end
 
 -- A local change: the server never changes MaxActivationDistance after creating a prompt, so this sticks.
@@ -46,16 +60,45 @@ local function filter(instance: Instance)
 	if not instance:IsA("ProximityPrompt") then
 		return
 	end
-	local owner = ownerOf(instance)
-	if owner and owner ~= Players.LocalPlayer.UserId then
-		instance.MaxActivationDistance = 0
+	local shop = shopOf(instance)
+	if shop then
+		instance.MaxActivationDistance = if visible(instance, shop) then Shop.World.PromptDistance else 0
 	end
 end
 
+local watched: { [Instance]: boolean } = {}
+local function watchShop(shop: Instance)
+	if watched[shop] then
+		return
+	end
+	watched[shop] = true
+	-- A partner joining or leaving changes who sees what.
+	table.insert(
+		connections,
+		shop:GetAttributeChangedSignal("PartnerUserId"):Connect(function()
+			for _, descendant in shop:GetDescendants() do
+				filter(descendant)
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		shop.AncestryChanged:Connect(function()
+			if not shop.Parent then
+				watched[shop] = nil
+			end
+		end)
+	)
+end
+
 local function watchShops(shops: Instance)
+	for _, shop in shops:GetChildren() do
+		watchShop(shop)
+	end
 	for _, descendant in shops:GetDescendants() do
 		filter(descendant)
 	end
+	table.insert(connections, shops.ChildAdded:Connect(watchShop))
 	table.insert(connections, shops.DescendantAdded:Connect(filter))
 end
 

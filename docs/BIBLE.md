@@ -153,6 +153,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
 - Two players, one shop, one run: shared Bucks, rating and loan.
 - Either can do anything; natural roles emerge (one wraps, one stocks).
 - Both earn Legacy.
+- **How it works (built Nov 29):** the owner starts **with a Partner**, which opens a **Help out** prompt on their front door. A Roblox friend in the same server uses it. Their own shop is put away while they help (nothing they held is lost), and they get it back by the door's **Back to my shop** or when either player leaves. Sales and orders use the owner's Bucks. Each player has their own hands (crate, rolls). One partner per shop.
 
 ### Cosmetics
 - Wrapping-tool skins (gold scissors), aprons, shop decorations (fireplace, lights), name signs.

@@ -21,7 +21,7 @@ local Theme = require(ReplicatedStorage.Config.Theme)
 
 type Crate = { Line: string, Units: number }
 type Roll = { Kind: string, Material: string, Uses: number }
-type Handler = (action: string, payload: any) -> ()
+type Handler = (action: string, payload: any, actor: Player) -> ()
 type CustomerView = {
 	Id: number,
 	Stage: string,
@@ -58,20 +58,29 @@ type Walker = {
 	PatienceFill: Frame,
 }
 
-type Mounted = {
-	Shop: Model,
-	Slot: number,
-	Handler: Handler?,
-	Connections: { RBXScriptConnection },
+-- Someone working in a shop: the owner, or a co-op partner. Each has their own crate and tools.
+type Member = {
+	Player: Player,
 	Carry: Crate?,
 	CarryModel: Model?,
 	Rolls: { [number]: Roll },
 	Tools: { [number]: Tool },
+	Connections: { RBXScriptConnection },
+}
+
+type Mounted = {
+	Shop: Model,
+	Slot: number,
+	Owner: Player,
+	Handler: Handler?,
+	Connections: { RBXScriptConnection },
+	Members: { [Player]: Member },
+	DoorPrompt: ProximityPrompt?, -- "Help out", for friends, while a Partner run has room
+	LeavePrompt: ProximityPrompt?, -- "Back to my shop", for the partner
 	ShelfPrompts: { ProximityPrompt },
 	CratePrompts: { ProximityPrompt },
 	DockPrompts: { ProximityPrompt },
 	ReturnPrompt: ProximityPrompt?,
-	NoticeCount: number,
 	Customers: { [number]: Walker },
 	CounterModel: Model?,
 	WrapPrompt: ProximityPrompt?,
@@ -158,15 +167,16 @@ local function marker(shop: Model, name: string): BasePart?
 	return AssetRegistry.Marker(shop, name)
 end
 
--- A walk-up prompt only the shop's owner can use (ShopController hides it on everyone else's screen). The
--- connection dies with the prompt, so redrawn crates and a destroyed shop leave nothing behind.
+-- A walk-up prompt only the people working in the shop can use: the owner and a co-op partner (ShopController
+-- hides it on everyone else's screen). The connection dies with the prompt, so redrawn crates and a destroyed
+-- shop leave nothing behind.
 local function ownerPrompt(
-	player: Player,
+	_player: Player,
 	entry: Mounted,
 	parent: Instance,
 	action: string,
 	object: string,
-	onTrigger: () -> ()
+	onTrigger: (who: Player) -> ()
 ): ProximityPrompt
 	local proximity = Instance.new("ProximityPrompt")
 	proximity.ActionText = action
@@ -175,18 +185,18 @@ local function ownerPrompt(
 	proximity.MaxActivationDistance = CONFIG.PromptDistance
 	proximity.RequiresLineOfSight = false
 	proximity.Triggered:Connect(function(who)
-		if who == player and mounted[player] == entry then
-			onTrigger()
+		if mounted[entry.Owner] == entry and entry.Members[who] then
+			onTrigger(who)
 		end
 	end)
 	proximity.Parent = parent
 	return proximity
 end
 
-local function raise(entry: Mounted, action: string, payload: any?)
+local function raise(entry: Mounted, who: Player, action: string, payload: any?)
 	local handler = entry.Handler
 	if handler then
-		handler(action, payload)
+		handler(action, payload, who)
 	end
 end
 
@@ -276,13 +286,13 @@ end
 
 -- Characters ---------------------------------------------------------------------------------------------
 
-local function attachCarry(player: Player, entry: Mounted)
-	if entry.CarryModel then
-		entry.CarryModel:Destroy()
-		entry.CarryModel = nil
+local function attachCarry(member: Member)
+	if member.CarryModel then
+		member.CarryModel:Destroy()
+		member.CarryModel = nil
 	end
-	local crate = entry.Carry
-	local character = player.Character
+	local crate = member.Carry
+	local character = member.Player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if not crate or not character or not root or not root:IsA("BasePart") then
 		return
@@ -301,10 +311,10 @@ local function attachCarry(player: Player, entry: Mounted)
 	weld.Parent = primary
 	label(primary, `{nameOf(crate.Line)} ×{crate.Units}`)
 	model.Parent = character
-	entry.CarryModel = model
+	member.CarryModel = model
 end
 
-local function makeTool(player: Player, entry: Mounted, id: number, roll: Roll): Tool?
+local function makeTool(member: Member, entry: Mounted, id: number, roll: Roll): Tool?
 	local key: string? = (CONFIG.RollKeys :: any)[roll.Kind]
 	local model = if key then AssetRegistry.Clone("Props", key) else nil
 	local handle = if model then loosen(model) else nil
@@ -325,8 +335,13 @@ local function makeTool(player: Player, entry: Mounted, id: number, roll: Roll):
 	model:Destroy()
 	-- Equip the roll and click (or tap) near the wrap counter to use it on the gift there.
 	tool.Activated:Connect(function()
-		if mounted[player] == entry and nearCounter(player, entry) then
-			raise(entry, "Wrap", id)
+		local player = member.Player
+		if
+			mounted[entry.Owner] == entry
+			and entry.Members[player] == member
+			and nearCounter(player, entry)
+		then
+			raise(entry, player, "Wrap", id)
 		end
 	end)
 	return tool
@@ -339,33 +354,37 @@ local function nameTool(tool: Tool, roll: Roll)
 	tool:SetAttribute("Uses", roll.Uses)
 end
 
-local function giveTool(player: Player, entry: Mounted, id: number)
-	local roll = entry.Rolls[id]
-	local backpack = player:FindFirstChildOfClass("Backpack")
+local function giveTool(member: Member, entry: Mounted, id: number)
+	local roll = member.Rolls[id]
+	local backpack = member.Player:FindFirstChildOfClass("Backpack")
 	if not roll or not backpack then
 		return
 	end
-	local existing = entry.Tools[id]
+	local existing = member.Tools[id]
 	if existing and existing.Parent then
 		return
 	end
-	local tool = makeTool(player, entry, id, roll)
+	local tool = makeTool(member, entry, id, roll)
 	if not tool then
 		return
 	end
 	nameTool(tool, roll)
 	tool.Parent = backpack
-	entry.Tools[id] = tool
+	member.Tools[id] = tool
 end
 
-local function placeCharacter(player: Player, entry: Mounted, character: Model)
+local function placeCharacter(member: Member, entry: Mounted, character: Model)
+	local player = member.Player
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	local spawn = marker(entry.Shop, "PlayerSpawn")
 	if not root or not root:IsA("BasePart") or not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
-	if mounted[player] ~= entry or character.Parent == nil then
+	local function stillHere(): boolean
+		return mounted[entry.Owner] == entry and entry.Members[player] == member
+	end
+	if not stillHere() or character.Parent == nil then
 		return
 	end
 	if spawn then
@@ -373,14 +392,14 @@ local function placeCharacter(player: Player, entry: Mounted, character: Model)
 		character:PivotTo(spawn.CFrame * CFrame.new(0, -spawn.Size.Y / 2 + lift, 0))
 	end
 	-- The backpack is new after a respawn: hand back the rolls and the crate.
-	table.clear(entry.Tools)
-	for id in entry.Rolls do
-		giveTool(player, entry, id)
+	table.clear(member.Tools)
+	for id in member.Rolls do
+		giveTool(member, entry, id)
 	end
-	attachCarry(player, entry)
+	attachCarry(member)
 	humanoid.Died:Connect(function()
 		task.delay(CONFIG.RespawnSeconds, function()
-			if mounted[player] == entry and player.Parent == Players then
+			if stillHere() and player.Parent == Players then
 				player:LoadCharacterAsync()
 			end
 		end)
@@ -395,13 +414,21 @@ local function setEnabled(prompts: { ProximityPrompt }, enabled: boolean)
 	end
 end
 
+-- Stock and put-back prompts show while anyone carries a crate; crate pickups while anyone's hands are free.
 local function refreshPrompts(entry: Mounted)
-	local carrying = entry.Carry ~= nil
-	setEnabled(entry.ShelfPrompts, carrying)
-	setEnabled(entry.CratePrompts, not carrying)
-	setEnabled(entry.DockPrompts, not carrying)
+	local anyCarrying, allCarrying = false, true
+	for _, member in entry.Members do
+		if member.Carry then
+			anyCarrying = true
+		else
+			allCarrying = false
+		end
+	end
+	setEnabled(entry.ShelfPrompts, anyCarrying)
+	setEnabled(entry.CratePrompts, not allCarrying)
+	setEnabled(entry.DockPrompts, not allCarrying)
 	if entry.ReturnPrompt then
-		entry.ReturnPrompt.Enabled = carrying
+		entry.ReturnPrompt.Enabled = anyCarrying
 	end
 end
 
@@ -424,8 +451,8 @@ local function buildPrompts(player: Player, entry: Mounted)
 		if front then
 			table.insert(
 				entry.ShelfPrompts,
-				ownerPrompt(player, entry, front, "Stock shelf", `Shelf {slot}`, function()
-					raise(entry, "StockShelf", slot)
+				ownerPrompt(player, entry, front, "Stock shelf", `Shelf {slot}`, function(who)
+					raise(entry, who, "StockShelf", slot)
 				end)
 			)
 		end
@@ -439,8 +466,8 @@ local function buildPrompts(player: Player, entry: Mounted)
 				local object = if kind == "Paper"
 					then `{materialWord(material)} paper`
 					else `{materialWord(material)} ribbon`
-				ownerPrompt(player, entry, child, "Grab", object, function()
-					raise(entry, "GrabRoll", { Kind = kind, Material = material })
+				ownerPrompt(player, entry, child, "Grab", object, function(who)
+					raise(entry, who, "GrabRoll", { Kind = kind, Material = material })
 				end)
 			end
 		end
@@ -448,8 +475,8 @@ local function buildPrompts(player: Player, entry: Mounted)
 
 	local computer = marker(shop, "Computer")
 	if computer then
-		ownerPrompt(player, entry, computer, "Order stock", "Computer", function()
-			raise(entry, "Computer")
+		ownerPrompt(player, entry, computer, "Order stock", "Computer", function(who)
+			raise(entry, who, "Computer")
 		end)
 	end
 	local wrapSpot = marker(shop, "WrapSpot")
@@ -460,8 +487,8 @@ local function buildPrompts(player: Player, entry: Mounted)
 			wrapSpot,
 			"Wrap",
 			"Use the roll in your hand",
-			function()
-				raise(entry, "Wrap", equippedRoll(player))
+			function(who)
+				raise(entry, who, "Wrap", equippedRoll(who))
 			end
 		)
 		wrapPrompt.Enabled = false
@@ -469,11 +496,30 @@ local function buildPrompts(player: Player, entry: Mounted)
 	end
 	local pile = marker(shop, "CratePile")
 	if pile then
-		entry.ReturnPrompt = ownerPrompt(player, entry, pile, "Put crate back", "Backroom", function()
-			raise(entry, "ReturnCrate")
+		entry.ReturnPrompt = ownerPrompt(player, entry, pile, "Put crate back", "Backroom", function(who)
+			raise(entry, who, "ReturnCrate")
 		end)
 	end
 	refreshPrompts(entry)
+end
+
+local function newMember(player: Player): Member
+	return { Player = player, Carry = nil, CarryModel = nil, Rolls = {}, Tools = {}, Connections = {} }
+end
+
+-- Takes a member's tools and crate away and stops following their character.
+local function dropMember(member: Member)
+	for _, connection in member.Connections do
+		connection:Disconnect()
+	end
+	for _, tool in member.Tools do
+		tool:Destroy()
+	end
+	table.clear(member.Tools)
+	if member.CarryModel then
+		member.CarryModel:Destroy()
+		member.CarryModel = nil
+	end
 end
 
 -- Mount --------------------------------------------------------------------------------------------------
@@ -492,20 +538,20 @@ function World.Mount(player: Player): string
 	shop:PivotTo(pivot)
 	shop.Parent = folderIn(Workspace, SHOPS_FOLDER)
 
+	local owner = newMember(player)
 	local entry: Mounted = {
 		Shop = shop,
 		Slot = slot,
+		Owner = player,
 		Handler = nil,
 		Connections = {},
-		Carry = nil,
-		CarryModel = nil,
-		Rolls = {},
-		Tools = {},
+		Members = { [player] = owner },
+		DoorPrompt = nil,
+		LeavePrompt = nil,
 		ShelfPrompts = {},
 		CratePrompts = {},
 		DockPrompts = {},
 		ReturnPrompt = nil,
-		NoticeCount = 0,
 		Customers = {},
 		CounterModel = nil,
 		WrapPrompt = nil,
@@ -515,14 +561,14 @@ function World.Mount(player: Player): string
 	buildPrompts(player, entry)
 
 	table.insert(
-		entry.Connections,
+		owner.Connections,
 		player.CharacterAdded:Connect(function(character)
-			placeCharacter(player, entry, character)
+			placeCharacter(owner, entry, character)
 		end)
 	)
 	local character = player.Character
 	if character then
-		task.spawn(placeCharacter, player, entry, character)
+		task.spawn(placeCharacter, owner, entry, character)
 	else
 		task.spawn(function()
 			if mounted[player] == entry and player.Parent == Players then
@@ -543,11 +589,8 @@ function World.Unmount(player: Player)
 	for _, connection in entry.Connections do
 		connection:Disconnect()
 	end
-	for _, tool in entry.Tools do
-		tool:Destroy()
-	end
-	if entry.CarryModel then
-		entry.CarryModel:Destroy()
+	for _, member in entry.Members do
+		dropMember(member)
 	end
 	entry.Shop:Destroy()
 end
@@ -629,8 +672,8 @@ function World.ShowBackroom(player: Player, crates: { Crate })
 			local line = crate.Line
 			table.insert(
 				entry.CratePrompts,
-				ownerPrompt(player, entry, primary, "Carry", `{nameOf(line)} ×{crate.Units}`, function()
-					raise(entry, "TakeCrate", line)
+				ownerPrompt(player, entry, primary, "Carry", `{nameOf(line)} ×{crate.Units}`, function(who)
+					raise(entry, who, "TakeCrate", line)
 				end)
 			)
 			model.Parent = holder
@@ -639,35 +682,39 @@ function World.ShowBackroom(player: Player, crates: { Crate })
 	refreshPrompts(entry)
 end
 
-function World.ShowCarry(player: Player, crate: Crate?)
+-- The crate in a member's hands (actor: who holds it; the owner if left out).
+function World.ShowCarry(player: Player, crate: Crate?, actor: Player?)
 	local entry = mounted[player]
-	if not entry then
+	local member = if entry then entry.Members[actor or player] else nil
+	if not entry or not member then
 		return
 	end
-	entry.Carry = if crate then { Line = crate.Line, Units = crate.Units } else nil
-	attachCarry(player, entry)
+	member.Carry = if crate then { Line = crate.Line, Units = crate.Units } else nil
+	attachCarry(member)
 	refreshPrompts(entry)
 end
 
-function World.GiveRoll(player: Player, id: number, roll: Roll)
+function World.GiveRoll(player: Player, id: number, roll: Roll, actor: Player?)
 	local entry = mounted[player]
-	if not entry then
+	local member = if entry then entry.Members[actor or player] else nil
+	if not entry or not member then
 		return
 	end
-	entry.Rolls[id] = { Kind = roll.Kind, Material = roll.Material, Uses = roll.Uses }
-	giveTool(player, entry, id)
+	member.Rolls[id] = { Kind = roll.Kind, Material = roll.Material, Uses = roll.Uses }
+	giveTool(member, entry, id)
 end
 
-function World.UpdateRoll(player: Player, id: number, uses: number)
+function World.UpdateRoll(player: Player, id: number, uses: number, actor: Player?)
 	local entry = mounted[player]
-	local roll = if entry then entry.Rolls[id] else nil
-	if not entry or not roll then
+	local member = if entry then entry.Members[actor or player] else nil
+	local roll = if member then member.Rolls[id] else nil
+	if not entry or not member or not roll then
 		return
 	end
-	local tool = entry.Tools[id]
+	local tool = member.Tools[id]
 	if uses < 1 then
-		entry.Rolls[id] = nil
-		entry.Tools[id] = nil
+		member.Rolls[id] = nil
+		member.Tools[id] = nil
 		if tool then
 			tool:Destroy()
 		end
@@ -680,14 +727,14 @@ function World.UpdateRoll(player: Player, id: number, uses: number)
 end
 
 -- ShopController shows the latest notice as a toast (ShopNotice changes with ShopNoticeCount).
+-- Works for a partner too, whose own shop is put away while they help.
 function World.Notify(player: Player, text: string)
-	local entry = mounted[player]
-	if not entry or player.Parent ~= Players then
+	if player.Parent ~= Players then
 		return
 	end
-	entry.NoticeCount += 1
+	local count = (tonumber(player:GetAttribute("ShopNoticeCount")) or 0) + 1
 	player:SetAttribute("ShopNotice", text)
-	player:SetAttribute("ShopNoticeCount", entry.NoticeCount)
+	player:SetAttribute("ShopNoticeCount", count)
 end
 
 -- Customers ----------------------------------------------------------------------------------------------
@@ -1229,8 +1276,8 @@ function World.ShowDock(player: Player, crates: { Crate })
 			label(primary, `{nameOf(crate.Line)} ×{crate.Units}`)
 			table.insert(
 				entry.DockPrompts,
-				ownerPrompt(player, entry, primary, "Carry", `Delivery: {nameOf(crate.Line)}`, function()
-					raise(entry, "TakeDock", index)
+				ownerPrompt(player, entry, primary, "Carry", `Delivery: {nameOf(crate.Line)}`, function(who)
+					raise(entry, who, "TakeDock", index)
 				end)
 			)
 			model.Parent = holder
@@ -1239,10 +1286,116 @@ function World.ShowDock(player: Player, crates: { Crate })
 	refreshPrompts(entry)
 end
 
+-- Co-op ------------------------------------------------------------------------------------------------
+
+-- A prompt for exactly one player (ShopController shows it only to them) or for everyone outside the shop.
+local function doorPrompt(
+	entry: Mounted,
+	action: string,
+	object: string,
+	attribute: string,
+	value: any
+): ProximityPrompt?
+	local door = marker(entry.Shop, "Entrance")
+	if not door then
+		return nil
+	end
+	local proximity = Instance.new("ProximityPrompt")
+	proximity.ActionText = action
+	proximity.ObjectText = object
+	proximity.HoldDuration = 0
+	proximity.MaxActivationDistance = CONFIG.PromptDistance
+	proximity.RequiresLineOfSight = false
+	proximity:SetAttribute(attribute, value)
+	proximity.Parent = door
+	return proximity
+end
+
+local function canJoin(who: Player, owner: Player): boolean
+	if not Shop.Coop.FriendsOnly or RunService:IsStudio() then
+		return true
+	end
+	local ok, friends = pcall(function()
+		return who:IsFriendsWith(owner.UserId)
+	end)
+	return ok and friends == true
+end
+
+-- Opens or closes the front door's "Help out" prompt (everyone outside the shop sees it).
+function World.SetPartnerDoor(player: Player, open: boolean)
+	local entry = mounted[player]
+	if not entry then
+		return
+	end
+	if open and not entry.DoorPrompt then
+		local prompt = doorPrompt(entry, "Help out", `{player.DisplayName}'s shop`, "Public", true)
+		if prompt then
+			prompt.Triggered:Connect(function(who)
+				if mounted[player] ~= entry or entry.Members[who] then
+					return
+				end
+				task.spawn(function()
+					if canJoin(who, player) then
+						raise(entry, who, "JoinAsPartner")
+					else
+						World.Notify(who, `Only {player.DisplayName}'s friends can help in this shop`)
+					end
+				end)
+			end)
+			entry.DoorPrompt = prompt
+		end
+	end
+	if entry.DoorPrompt then
+		entry.DoorPrompt.Enabled = open
+	end
+end
+
+-- A partner starts working in this shop: their own crate and tools, prompts that answer to them, and a way back.
+function World.AddPartner(player: Player, partner: Player)
+	local entry = mounted[player]
+	if not entry or entry.Members[partner] then
+		return
+	end
+	local member = newMember(partner)
+	entry.Members[partner] = member
+	table.insert(
+		member.Connections,
+		partner.CharacterAdded:Connect(function(character)
+			placeCharacter(member, entry, character)
+		end)
+	)
+	entry.Shop:SetAttribute("PartnerUserId", partner.UserId)
+	local back = doorPrompt(entry, "Back to my shop", "Stop helping", "ForUserId", partner.UserId)
+	if back then
+		back.Triggered:Connect(function(who)
+			if who == partner and mounted[player] == entry then
+				raise(entry, partner, "LeavePartner")
+			end
+		end)
+		entry.LeavePrompt = back
+	end
+	refreshPrompts(entry)
+end
+
+function World.RemovePartner(player: Player, partner: Player)
+	local entry = mounted[player]
+	local member = if entry then entry.Members[partner] else nil
+	if not entry or not member or partner == player then
+		return
+	end
+	dropMember(member)
+	entry.Members[partner] = nil
+	entry.Shop:SetAttribute("PartnerUserId", nil)
+	if entry.LeavePrompt then
+		entry.LeavePrompt:Destroy()
+		entry.LeavePrompt = nil
+	end
+	refreshPrompts(entry)
+end
+
 -- ShopController opens the computer screen when ShopComputer changes.
 function World.OpenComputer(player: Player)
-	local entry = mounted[player]
-	if entry and player.Parent == Players then
+	if player.Parent == Players then
 		player:SetAttribute("ShopComputer", (tonumber(player:GetAttribute("ShopComputer")) or 0) + 1)
 	end
 end

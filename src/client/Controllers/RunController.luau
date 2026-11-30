@@ -23,7 +23,7 @@ local Theme = require(ReplicatedStorage.Config.Theme)
 local LOOP_ID = "Shop"
 local CONNECT_TIMEOUT_SECONDS = 60
 local PANEL_SIZE = UDim2.fromOffset(440, 380)
-local BADGE_SIZE = UDim2.fromOffset(300, 34)
+local BADGE_SIZE = UDim2.fromOffset(380, 34)
 local ROW_HEIGHT = 40
 local PADDING = 14
 
@@ -104,7 +104,11 @@ local function render(snapshot: Snapshot)
 	local phase = runView.Phase
 	label.Visible = phase == "Season"
 	if phase == "Season" then
-		label.Text = `{runView.Month} {runView.Day} · owe {runView.Owed} by Payment Day`
+		local who = if type(snapshot.Helping) == "string"
+			then `Helping {snapshot.Helping} · `
+			elseif type(snapshot.Partner) == "string" then `With {snapshot.Partner} · `
+			else ""
+		label.Text = `{who}{runView.Month} {runView.Day} · owe {runView.Owed} by Payment Day`
 		label.BackgroundColor3 = if runView.Warning then Theme.Roles.Wrong else Theme.Roles.Panel
 		label.TextColor3 = if runView.Warning then Theme.Roles.ConfirmText else Theme.Roles.Text
 	end
@@ -144,7 +148,10 @@ local function render(snapshot: Snapshot)
 		button(content, "Start Solo", 3, true, function()
 			request("StartRun", { Mode = "Solo" })
 		end)
-		button(content, "Start with a Partner (soon)", 4, false, function() end)
+		button(content, "Start with a Partner", 4, true, function()
+			request("StartRun", { Mode = "Partner" })
+		end)
+		line(content, "A friend in this server can join at your front door.", 5)
 		frame.Visible = true
 	else
 		frame.Visible = false

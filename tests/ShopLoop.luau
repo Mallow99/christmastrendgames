@@ -43,6 +43,8 @@ local ratingShown: number? = nil
 local hint: string? = nil
 local dockShown: { any } = {}
 local computerOpened = 0
+local partnerDoor: { [any]: boolean } = {}
+local partners: { [any]: any } = {}
 local events: { [string]: number } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
@@ -120,6 +122,15 @@ local world: Loop.World = {
 	end,
 	OpenComputer = function()
 		computerOpened += 1
+	end,
+	SetPartnerDoor = function(owner, open)
+		partnerDoor[owner] = open
+	end,
+	AddPartner = function(owner, partner)
+		partners[owner] = partner
+	end,
+	RemovePartner = function(owner, _partner)
+		partners[owner] = nil
 	end,
 }
 
@@ -358,8 +369,8 @@ assert(ratingShown == Rating.Average(Rating.Opening()), "the sign shows the open
 assert(snapshots[player].Run.Phase == "Start", "a new player starts at the start screen")
 run(5)
 assert(next(shownCustomers) == nil and save().Run.Season.Elapsed == 0, "the shop waits")
-runtime:Receive(player, "StartRun", { Mode = "Partner" })
-assert(snapshots[player].Run.Phase == "Start" and notices[#notices]:find("partner"), "co-op isn't here yet")
+runtime:Receive(player, "StartRun", { Mode = "Party" })
+assert(snapshots[player].Run.Phase == "Start" and notices[#notices]:find("Solo"), "Solo or Partner only")
 local coinsAtStart = coins()
 runtime:Receive(player, "StartRun", { Mode = "Solo" })
 assert(snapshots[player].Run.Phase == "Season", "the run is on")

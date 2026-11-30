@@ -32,6 +32,7 @@ export type Run = {
 	Loan: number, -- this run's opening loan
 	Sales: number, -- gifts sold this run
 	BestYear: number, -- furthest year reached in any run
+	Mode: string, -- "Solo", or "Partner" (a friend may join the shop: docs/BIBLE.md, Co-op)
 	Summary: Summary?,
 }
 
@@ -68,6 +69,7 @@ function Run.New(): Run
 		Loan = 0,
 		Sales = 0,
 		BestYear = 0,
+		Mode = "Solo",
 		Summary = nil,
 	}
 end
@@ -96,6 +98,7 @@ function Run.Ensure(raw: any): Run
 	run.Loan = whole(raw.Loan, 0)
 	run.Sales = whole(raw.Sales, 0)
 	run.BestYear = whole(raw.BestYear, 0)
+	run.Mode = if raw.Mode == "Partner" then "Partner" else "Solo"
 	local summary = raw.Summary
 	if type(summary) == "table" then
 		run.Summary = {
@@ -133,15 +136,16 @@ function Run.Owed(run: Run, number: number?): number
 	return roundTen(first * config.PaymentGrowth ^ (year - 1))
 end
 
--- Starts a business from the start screen or after a bankruptcy. Returns the loan to lend, or nil and why
--- ("Running" while a run is on, "Mode" for anything but Solo until co-op exists).
+-- Starts a business from the start screen or after a bankruptcy, Solo or with a Partner. Returns the loan to
+-- lend, or nil and why ("Running" while a run is on, "Mode" for an unknown mode).
 function Run.Start(run: Run, mode: any): (number?, string?)
 	if run.Phase ~= "Start" and run.Phase ~= "Bankrupt" then
 		return nil, "Running"
 	end
-	if mode ~= "Solo" then
+	if mode ~= "Solo" and mode ~= "Partner" then
 		return nil, "Mode"
 	end
+	run.Mode = mode
 	local bankruptcies = run.Season.Bankruptcies
 	run.Season = Year.New()
 	run.Season.Bankruptcies = bankruptcies
@@ -262,6 +266,7 @@ function Run.View(run: Run): { [string]: any }
 		Runs = run.Runs,
 		BestYear = run.BestYear,
 		Loan = run.Loan,
+		Mode = run.Mode,
 	}
 end
 

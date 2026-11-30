@@ -94,6 +94,11 @@ return table.freeze({
 		-- OpeningController (start screen and loan letter) owns that phase.
 		BasicStartButton = true,
 	}),
+	-- Co-op (docs/BIBLE.md): a run started "with a Partner" opens a "Help out" prompt on the shop's front door.
+	Coop = table.freeze({
+		-- Only the owner's Roblox friends can join (always skipped in Studio, where test players aren't friends).
+		FriendsOnly = true,
+	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({
 		StreetKey = "HollyLane", -- assets/Street/<key>
