@@ -15,10 +15,29 @@ export type Item = { Line: string, Kind: string, Units: number, Cost: number }
 
 local config = Shop.Orders
 
+local orderableSupplies: { [string]: boolean } = {}
+for _, supply in Shop.RollSupply :: { [string]: string } do
+	orderableSupplies[supply] = true
+end
+
 local Orders = {}
+
+-- Only gifts and supplies the walkable shop actually consumes (paper rolls and ribbon spools) can be ordered.
+local function isOrderable(line: string): boolean
+	local kind = Stock.Kind(line)
+	if kind == "Gift" then
+		return true
+	elseif kind == "Supply" then
+		return orderableSupplies[line] == true
+	end
+	return false
+end
 
 -- Units one order of a line brings.
 function Orders.Units(line: string): number?
+	if not isOrderable(line) then
+		return nil
+	end
 	local kind = Stock.Kind(line)
 	if kind == "Gift" then
 		return Store.CrateSize
@@ -38,7 +57,7 @@ function Orders.Cost(line: string): number?
 	return math.ceil(crate / Store.CrateSize * units)
 end
 
--- What the computer offers: every line the store carries, gifts first.
+-- What the computer offers: every orderable line the store carries, gifts first.
 function Orders.Catalog(stock: Stock.Stock): { Item }
 	local items: { Item } = {}
 	for _, kind in { "Gift", "Supply" } do

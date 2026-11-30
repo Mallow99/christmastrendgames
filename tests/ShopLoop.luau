@@ -785,14 +785,99 @@ runtime:Receive(player, "Debug", { Command = "Nope" })
 assert(notices[#notices]:find("Unknown debug command"), "unknown commands say so")
 assert(ProfileSchema.Copy(profiles[player].Data), "still saveable")
 
--- Funnel steps log once per player (saved): rejoining again logs nothing new. (The ResetShop shortcut above
--- wiped the funnel with the rest of the save, so the first rejoin logs "Shop opened" and "Rejoined" afresh.)
+-- Funnel monotonicity & standalone PlayerRejoined (Dot's backfill check):
+-- After ResetShop above, the save's Funnel was wiped. Rejoining before any sale logs PlayerRejoined as a
+-- standalone custom event and emits ONLY step 1 (ShopOpened) on the first rejoin and ZERO steps on the next
+-- (never backfilling FirstSale or FirstPaymentDay).
+local funnelBeforeRejoin = #funnel
+local rejoinedBefore = events.PlayerRejoined or 0
 local firstRejoin = leave()
 join(firstRejoin)
-local stepCount = #funnel
+assert(events.PlayerRejoined == rejoinedBefore + 1, "PlayerRejoined logs as a standalone custom event")
+assert(
+	#funnel == funnelBeforeRejoin + 1 and funnel[#funnel].Index == 1,
+	"after ResetShop only step 1 (ShopOpened) fires, never backfilling later steps"
+)
 local secondRejoin = leave()
 join(secondRejoin)
-assert(#funnel == stepCount, "no step logs twice")
+assert(events.PlayerRejoined == rejoinedBefore + 2, "each return visit logs PlayerRejoined")
+assert(#funnel == funnelBeforeRejoin + 1, "rejoining before FirstSale emits zero funnel steps (no backfill)")
+
+-- Buying OversizedTeddy with the 500-Buck loan before completing FirstSale must NOT emit step 6 yet, so
+-- Roblox never backfills FirstSale. Once FirstRoll -> FirstPaper -> FirstSale complete, steps 3..6 emit in order.
+local startCount = #funnel
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(#funnel == startCount + 1 and funnel[#funnel].Index == 2, "step 2: RunStarted")
+local upgradesBefore = events.FirstUpgradeSeconds or 0
+runtime:Receive(player, "AddLine", Shop.Lines[1].Line)
+assert(events.FirstUpgradeSeconds == upgradesBefore + 1, "timed FirstUpgrade fires immediately")
+assert(#funnel == startCount + 1, "step 6 does NOT emit before FirstSale (zero backfill)")
+runUntil(function()
+	return counter ~= nil
+end, 30, "first customer reaches the counter")
+press("GrabRoll", { Kind = "Paper", Material = counter.Paper })
+press("GrabRoll", { Kind = "Ribbon", Material = counter.Ribbon })
+local pId, rId: number? = nil, nil
+for id, roll in tools do
+	if roll.Kind == "Paper" and roll.Material == counter.Paper then
+		pId = id
+	elseif roll.Kind == "Ribbon" and roll.Material == counter.Ribbon then
+		rId = id
+	end
+end
+press("Wrap", assert(pId, "paper roll id"))
+press("Wrap", assert(rId, "ribbon spool id"))
+assert(
+	#funnel == startCount + 5
+		and funnel[startCount + 2].Index == 3
+		and funnel[startCount + 3].Index == 4
+		and funnel[startCount + 4].Index == 5
+		and funnel[startCount + 5].Index == 6,
+	"steps 3..6 flush in exact sequential order once FirstSale completes"
+)
+
+-- Payment Day 3-week warning spend guard (BIBLE.md §5): Hire and AddLine cannot dip below Run.Owed during Warning,
+-- while supplier restock Orders remain open so the shop can earn toward Payment Day.
+local warnDays = Store.Year.SeasonDays - Store.Year.TaxWarningDays + 1
+runtime:Receive(player, "Debug", { Command = "SkipDays", Amount = warnDays })
+assert(snapshots[player].Run.Warning == true, "in the 3-week Payment Day warning window")
+local owedNow = snapshots[player].Run.Owed
+local nextLineOffer = snapshots[player].NextLine
+assert(nextLineOffer ~= nil, "SledKit is next line")
+profiles[player].Data.Coins = owedNow + nextLineOffer.Cost - 1
+runtime:Receive(player, "AddLine", nextLineOffer.Line)
+assert(
+	coins() == owedNow + nextLineOffer.Cost - 1 and notices[#notices]:find("Payment Day"),
+	"AddLine refused when it would dip below Payment Day owed"
+)
+profiles[player].Data.Coins = owedNow + Shop.Staff.Stocker.Cost - 1
+runtime:Receive(player, "Hire", "Stocker")
+assert(
+	coins() == owedNow + Shop.Staff.Stocker.Cost - 1
+		and not save().Staff.Stocker
+		and notices[#notices]:find("Payment Day"),
+	"Hire refused when it would dip below Payment Day owed"
+)
+-- Supplier orders still work during the warning so the player can restock to earn Bucks.
+local orderCost = Orders.Cost("BoxedToy") :: number
+profiles[player].Data.Coins = owedNow
+runtime:Receive(player, "Order", "BoxedToy")
+assert(coins() == owedNow - orderCost, "supplier restock Order still allowed during warning")
+-- With enough Bucks above Owed, Hire succeeds during the warning.
+profiles[player].Data.Coins = owedNow + Shop.Staff.Stocker.Cost
+runtime:Receive(player, "Hire", "Stocker")
+assert(save().Staff.Stocker and coins() == owedNow, "Hire allowed when Owed remains covered")
+
+-- Bankruptcy restart removes any remaining Leaving customer models so none leak or collide on Customer1.
+runUntil(function()
+	return next(shownCustomers) ~= nil
+end, 30, "a customer is in the shop before Payment Day")
+profiles[player].Data.Coins = 0
+runtime:Receive(player, "Debug", { Command = "PaymentDay" })
+assert(snapshots[player].Run.Phase == "Bankrupt", "bankrupt with a Leaving walker still on screen")
+assert(next(shownCustomers) ~= nil, "customer is still walking out")
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(next(shownCustomers) == nil, "starting a new business removes all remaining Leaving customers")
 
 print(
 	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"

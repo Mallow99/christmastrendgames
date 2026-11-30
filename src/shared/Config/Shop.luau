@@ -107,10 +107,9 @@ return table.freeze({
 		table.freeze({ Line = "ScarfBox", Cost = 320 }),
 		table.freeze({ Line = "RibbonTower", Cost = 500 }),
 	}),
-	-- The walkable shop's onboarding funnel (AnalyticsService steps, once per player, in this order) and the
-	-- Dec 18 release bar's timings (docs/PLAN.md): the first sale within PhoneTestPayoutSeconds of the shop
-	-- opening, the first upgrade (a new product line) within PhoneTestRackSeconds. Each timed step logs
-	-- <Name>Seconds and <Name>OnTime or <Name>Late.
+	-- The walkable shop's onboarding funnel (AnalyticsService steps, once per player, emitted strictly in order so
+	-- Roblox never backfills skipped milestones). Returning sessions log a standalone PlayerRejoined custom event
+	-- instead of a funnel step. Timed steps also log <Name>Seconds and <Name>OnTime or <Name>Late.
 	Funnel = table.freeze({
 		Steps = table.freeze({
 			"ShopOpened",
@@ -123,7 +122,6 @@ return table.freeze({
 			"FirstStock",
 			"FirstOrder",
 			"FirstPaymentDay",
-			"Rejoined",
 		}),
 		Names = table.freeze({
 			"Shop opened",
@@ -136,7 +134,6 @@ return table.freeze({
 			"First shelf stocked",
 			"First supplier order",
 			"First Payment Day",
-			"Rejoined",
 		}),
 		Timed = table.freeze({
 			FirstSale = table.freeze({ Name = "FirstSale", Target = Tuning.Targets.PhoneTestPayoutSeconds }),

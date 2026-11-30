@@ -26,7 +26,8 @@ export type Save = {
 	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
 	Staff: Staff.Hired, -- who's hired
 	Run: Run.Run, -- the roguelite run, Legacy and permanent unlocks (survives a new business)
-	Funnel: { [string]: boolean }, -- onboarding funnel steps already logged (Config/Shop.Funnel)
+	Funnel: { [string]: boolean }, -- onboarding milestones reached (Config/Shop.Funnel)
+	FunnelLogged: number, -- highest contiguous step emitted to AnalyticsService (prevents backfill)
 }
 
 local ShopSave = {}
@@ -136,6 +137,15 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 		end
 	end
 	raw.Funnel = funnel
+	local prefix = 0
+	while prefix < #Shop.Funnel.Steps and funnel[Shop.Funnel.Steps[prefix + 1]] do
+		prefix += 1
+	end
+	if raw.FunnelLogged == nil then
+		raw.FunnelLogged = prefix
+	else
+		raw.FunnelLogged = math.min(count(raw.FunnelLogged), #Shop.Funnel.Steps)
+	end
 	return raw :: any
 end
 

@@ -284,8 +284,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end)
 	end
 
-	-- The onboarding funnel (Config/Shop.Funnel): each step logs once per player, saved so a rejoin doesn't
-	-- repeat it. The timed steps also log the release bar's seconds-since-opening and on time or late.
+	local endPartnership: (Session, State) -> ()
+
+	-- The onboarding funnel (Config/Shop.Funnel): milestones are saved once per player, timed events fire right
+	-- when the milestone occurs, and AnalyticsService funnel steps emit only along the contiguous completed prefix
+	-- so Roblox never backfills skipped milestones (for example buying a new product with the loan before sale #1).
 	local funnelIndex: { [string]: number } = {}
 	for index, key in Shop.Funnel.Steps do
 		funnelIndex[key] = index
@@ -295,18 +298,28 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if not index or readSave(session).Funnel[key] then
 			return
 		end
+		local emitted: { number } = {}
 		local ok = edit(session, state, function(save)
 			if save.Funnel[key] then
 				return false, "Logged"
 			end
 			save.Funnel[key] = true
+			while
+				save.FunnelLogged < #Shop.Funnel.Steps
+				and save.Funnel[Shop.Funnel.Steps[save.FunnelLogged + 1]]
+			do
+				save.FunnelLogged += 1
+				table.insert(emitted, save.FunnelLogged)
+			end
 			return true, nil
 		end)
 		if not ok then
 			return
 		end
 		local player = session.Player
-		deps.Analytics:Step(player, index, Shop.Funnel.Names[index])
+		for _, stepNumber in emitted do
+			deps.Analytics:Step(player, stepNumber, Shop.Funnel.Names[stepNumber])
+		end
 		local timed = (Shop.Funnel.Timed :: any)[key]
 		if timed then
 			local seconds = math.floor((deps.Now() - state.OpenedAt) * 10 + 0.5) / 10
@@ -926,6 +939,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		publish(session, state)
 	end
 
+	local function paymentGuardBlocks(state: State, balance: number, cost: number): boolean
+		local run = state.Run
+		if run.Phase ~= "Season" or not Year.TaxWarning(run.Season.Elapsed) then
+			return false
+		end
+		return balance - cost < Run.Owed(run)
+	end
+
 	local function hire(session: Session, state: State, role: string, actor: Player)
 		local player = actor
 		local cost = Staff.Cost(role)
@@ -933,19 +954,36 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if not cost or not entry then
 			return
 		end
-		if readSave(session).Staff[role] then
-			world.Notify(player, `You already have a {string.lower(entry.Name)}`)
-			return
-		end
-		if not session:TrySpendCoins(cost) then
-			world.Notify(player, `Not enough Bucks: hiring costs {cost}`)
-			return
-		end
-		local ok = edit(session, state, function(save)
-			return Staff.Hire(save.Staff, role)
+		local why: string? = nil
+		local ok = edit(session, state, function(save, draft)
+			if save.Staff[role] then
+				why = "Hired"
+				return false, why
+			end
+			if draft.Coins < cost then
+				why = "Coins"
+				return false, why
+			end
+			if paymentGuardBlocks(state, draft.Coins, cost) then
+				why = "SaveForPaymentDay"
+				return false, why
+			end
+			local hired, reason = Staff.Hire(save.Staff, role)
+			if not hired then
+				why = reason
+				return false, reason
+			end
+			draft.Coins -= cost
+			return true, nil
 		end)
 		if not ok then
-			session:AwardCoins(cost)
+			if why == "Hired" then
+				world.Notify(player, `You already have a {string.lower(entry.Name)}`)
+			elseif why == "Coins" then
+				world.Notify(player, `Not enough Bucks: hiring costs {cost}`)
+			elseif why == "SaveForPaymentDay" then
+				world.Notify(player, `Save {Run.Owed(state.Run)} Bucks for Payment Day first`)
+			end
 			return
 		end
 		deps.Analytics:Event(player, "StaffHired", cost)
@@ -961,20 +999,43 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			world.Notify(actor, "That isn't on offer right now")
 			return
 		end
-		if not session:TrySpendCoins(offer.Cost) then
-			world.Notify(actor, `Not enough Bucks: {nameOf(line)} costs {offer.Cost}`)
-			return
-		end
 		local slot: number? = nil
 		local why: string? = nil
-		local ok = edit(session, state, function(save)
+		local ok = edit(session, state, function(save, draft)
+			local currentOffer = Lines.Next(save.Stock)
+			if not currentOffer or currentOffer.Line ~= line then
+				why = "NotNext"
+				return false, why
+			end
+			if draft.Coins < currentOffer.Cost then
+				why = "Coins"
+				return false, why
+			end
+			if paymentGuardBlocks(state, draft.Coins, currentOffer.Cost) then
+				why = "SaveForPaymentDay"
+				return false, why
+			end
 			local added, reason, at = Lines.Add(save.Stock, save.Shelves, line)
-			why, slot = reason, at
-			return added, reason
+			if not added then
+				why = reason
+				return false, reason
+			end
+			draft.Coins -= currentOffer.Cost
+			slot = at
+			return true, nil
 		end)
 		if not ok then
-			session:AwardCoins(offer.Cost) -- refund
-			world.Notify(actor, if why == "NoShelf" then "Every shelf is taken" else "That didn't work")
+			if why == "NotNext" then
+				world.Notify(actor, "That isn't on offer right now")
+			elseif why == "Coins" then
+				world.Notify(actor, `Not enough Bucks: {nameOf(line)} costs {offer.Cost}`)
+			elseif why == "SaveForPaymentDay" then
+				world.Notify(actor, `Save {Run.Owed(state.Run)} Bucks for Payment Day first`)
+			elseif why == "NoShelf" then
+				world.Notify(actor, "Every shelf is taken")
+			else
+				world.Notify(actor, "That didn't work")
+			end
 			return
 		end
 		refreshShelves(session)
@@ -1020,8 +1081,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	local function startRun(session: Session, state: State, mode: any, actor: Player)
 		local player = session.Player
+		if state.Run.Phase == "Bankrupt" and mode == "Solo" and state.Partner ~= nil then
+			-- Returning to Solo cleanly sends any co-op partner back to their own shop before resetting stock.
+			endPartnership(session, state)
+		end
 		local loan, fresh, why = 0, false, nil
 		local oldHands = state.Hands
+		local oldCustomerIds: { number } = {}
+		for _, customer in state.Crowd.Customers do
+			table.insert(oldCustomerIds, customer.Id)
+		end
 		local ok = edit(session, state, function(save, draft)
 			local run = Run.Ensure(state.Run)
 			local wasBankrupt = run.Phase == "Bankrupt"
@@ -1058,6 +1127,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					world.UpdateRoll(player, id, 0, holder)
 				end
 			end
+			for _, id in oldCustomerIds do
+				world.RemoveCustomer(player, id)
+			end
+			table.clear(state.Announced)
 			state.Counter = nil
 			world.ShowCounter(player, nil)
 			refreshShelves(session)
@@ -1214,7 +1287,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	-- The partnership ends (the partner goes back, or either player leaves): the partner's hands go back into
 	-- this shop's stock, and the partner gets their own shop back if they're still here.
-	local function endPartnership(session: Session, state: State)
+	function endPartnership(session: Session, state: State)
 		local partner = state.Partner
 		if not partner then
 			return
@@ -1286,6 +1359,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshBackroom(session)
 		elseif command == "ResetShop" then
 			-- A brand-new player: an empty save, the start screen, nothing in hand.
+			if state.Partner ~= nil then
+				endPartnership(session, state)
+			end
 			for holder, hands in state.Hands do
 				world.ShowCarry(session.Player, nil, holder)
 				for id in hands.Rolls do
@@ -1297,6 +1373,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			for _, customer in state.Crowd.Customers do
 				world.RemoveCustomer(session.Player, customer.Id)
 			end
+			table.clear(state.Announced)
 			state.Crowd = Customers.New(deps.Now(), true)
 			state.Run = Run.New()
 			state.Counter = nil
@@ -1499,7 +1576,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshPartnerDoor(session, state)
 			step(session, state, "ShopOpened")
 			if returning then
-				step(session, state, "Rejoined")
+				deps.Analytics:Event(player, "PlayerRejoined")
 			end
 			startTicking(session, state)
 			return state

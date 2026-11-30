@@ -354,4 +354,18 @@ assert(
 )
 assert(snapshots[friend].Run.Phase == "Bankrupt", "the partner sees the bankruptcy screen")
 
+-- Restarting in Partner mode keeps the partner in the shared fresh business
+runtime:Receive(host, "StartRun", { Mode = "Partner" })
+assert(partners[host] == friend and not mounted[friend], "partner stays connected in Partner restart")
+assert(snapshots[host].Run.Phase == "Season" and snapshots[friend].Helping == "Holly", "both see new season")
+
+-- Bankruptcy again, then switching to Solo cleanly sends the partner back to their own shop
+profiles[host].Data.Coins = 0
+run(Store.Year.SeasonSeconds + 1)
+assert(snapshots[host].Run.Phase == "Bankrupt", "bankrupt again")
+runtime:Receive(host, "StartRun", { Mode = "Solo" })
+assert(partners[host] == nil and mounted[friend], "switching to Solo ends partnership and remounts partner")
+assert(snapshots[host].Run.Phase == "Season" and snapshots[host].Run.Mode == "Solo", "host starts Solo run")
+assert(snapshots[friend].Helping == nil, "partner is back in their own shop")
+
 print("Co-op: partner door, joining, own hands, shared Bucks, outsiders, leaving by door or quitting, Legacy")

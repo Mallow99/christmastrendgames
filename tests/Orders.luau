@@ -16,6 +16,10 @@ assert(
 	"units"
 )
 assert(Orders.Units("Nope") == nil and Orders.Cost("Nope") == nil, "unknown lines")
+assert(
+	Orders.Units("GiftBoxes") == nil and Orders.Cost("GiftBoxes") == nil,
+	"unused GiftBoxes are not orderable in the walkable shop"
+)
 assert(Orders.Cost("BoxedToy") == Stock.CrateCost("BoxedToy"), "a gift order is one supplier crate")
 local unit = (Stock.CrateCost("PaperRoll") :: number) / Store.CrateSize
 assert(
@@ -29,7 +33,10 @@ assert(
 
 local stock = Stock.Opening()
 local catalog = Orders.Catalog(stock)
-assert(#catalog == #Stock.Carried(stock), "everything carried is on offer")
+assert(#catalog == 4, "two opening gifts plus PaperRoll and RibbonSpool (no unused GiftBoxes)")
+for _, item in catalog do
+	assert(item.Line ~= "GiftBoxes", "GiftBoxes must not appear in computer catalog")
+end
 assert(catalog[1].Kind == "Gift" and catalog[#catalog].Kind == "Supply", "gifts first")
 assert(catalog[1].Line == "BoxedToy" and catalog[2].Line == "CookieTin", "in store order")
 
@@ -37,6 +44,7 @@ local pending, dock = {}, {}
 local order = Orders.Place(pending, "BoxedToy", 10)
 assert(order and order.Due == 10 + config.DeliverySeconds and #pending == 1, "on the way")
 assert(select(2, Orders.Place(pending, "Nope", 10)) == "Unknown", "only real lines")
+assert(select(2, Orders.Place(pending, "GiftBoxes", 10)) == "Unknown", "GiftBoxes rejected")
 Orders.Place(pending, "PaperRoll", 10)
 assert(
 	#Orders.Arrive(pending, dock, stock, 10 + config.DeliverySeconds - 1) == 0 and #pending == 2,
