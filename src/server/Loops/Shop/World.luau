@@ -1406,6 +1406,45 @@ function World.RemovePartner(player: Player, partner: Player)
 	refreshPrompts(entry)
 end
 
+-- Staff ---------------------------------------------------------------------------------------------------
+
+local STAFF_FOLDER = "Staff"
+local STAFF_SPOTS: { [string]: string } = { Stocker = "StockerSpot", Wrapper = "WrapperSpot" }
+
+-- Hired staff stand at their spots (StockerSpot, WrapperSpot) with a name tag, facing the shop floor.
+function World.ShowStaff(player: Player, hired: { [string]: boolean })
+	local entry = mounted[player]
+	if not entry then
+		return
+	end
+	local folder = folderIn(entry.Shop, STAFF_FOLDER)
+	for role, spotName in STAFF_SPOTS do
+		local existing = folder:FindFirstChild(role)
+		if not hired[role] then
+			if existing then
+				existing:Destroy()
+			end
+		elseif not existing then
+			local spot = marker(entry.Shop, spotName)
+			local model = if spot then AssetRegistry.Clone("Characters", CONFIG.CustomerKey) else nil
+			if spot and model then
+				local at = feet(spot)
+				local door = markerFeet(entry, "Entrance")
+				local look = if door then flat(door - at) else Vector3.zero
+				model.Name = role
+				model:PivotTo(
+					if look.Magnitude > 1e-3 then CFrame.lookAt(at, at + look.Unit) else CFrame.new(at)
+				)
+				local primary = model.PrimaryPart
+				if primary then
+					label(primary, (Shop.Staff :: any)[role].Name)
+				end
+				model.Parent = folder
+			end
+		end
+	end
+end
+
 -- ShopController opens the computer screen when ShopComputer changes.
 function World.OpenComputer(player: Player)
 	if player.Parent == Players then

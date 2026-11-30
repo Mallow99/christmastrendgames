@@ -69,7 +69,8 @@ Known greybox gaps (no need to report): customers glide instead of walking, pass
 - [ ] Order paper: when it arrives it goes straight onto the backroom stock (the screen's "have" count goes up), with no crate to carry.
 - [ ] Order something, then stop Play before it arrives. Next Play, it's waiting at the loading door.
 - [ ] Hire a **stocker** at the computer (150 Bucks): every few seconds the emptiest shelf refills from the backroom by itself.
-- [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom. (Staff don't appear as characters yet.)
+- [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom.
+- [ ] Hired staff stand in the shop with a name tag: the stocker by the crate pile, the wrapper behind the counter. (They stand still for now.)
 
 ### The run: loan, Payment Day, bankruptcy (Dec 3)
 

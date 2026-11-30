@@ -32,6 +32,8 @@ local STOREFRONT_MARKERS = {
 	"CratePile",
 	"Computer",
 	"LoadingDock",
+	"StockerSpot",
+	"WrapperSpot",
 }
 -- Customers queue at CustomerSpot, then Queue1, Queue2, ... (Config/Shop.Customers.QueueSpots in all).
 for index = 1, Shop.Customers.QueueSpots - 1 do

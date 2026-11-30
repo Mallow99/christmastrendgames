@@ -162,6 +162,9 @@ markers = [
     marker("Entrance", [4, 5, 2], [0, 2.5, 12.5], ry(180)),
     marker("Outside", [4, 5, 2], [0, 2.5, 19], ry(180)),
     marker("PlayerSpawn", [2, 1, 2], [7, 0.5, 19.5], ry(180)),
+    # hired staff stand here: the stocker by the crate pile, the wrapper behind the counter
+    marker("StockerSpot", [2, 5, 2], [-4.5, 2.5, -10], ry(-90)),
+    marker("WrapperSpot", [2, 5, 2], [-3.5, 2.5, -3.4]),
 ]
 children.append(folder("Markers", markers))
 

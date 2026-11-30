@@ -61,6 +61,8 @@ export type World = {
 	ShowDock: (player: Player, crates: { Crate }) -> (),
 	-- Opens the computer screen on the player's device (the Shop snapshot's Catalog and Pending fill it).
 	OpenComputer: (player: Player) -> (),
+	-- Hired staff standing in the shop.
+	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
 }
 
 export type Deps = {
@@ -162,6 +164,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		world.ShowBackroom(session.Player, crates)
+	end
+
+	local function refreshStaff(session: Session)
+		world.ShowStaff(session.Player, table.clone(readSave(session).Staff))
 	end
 
 	local function refreshDock(session: Session)
@@ -822,6 +828,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		deps.Analytics:Event(player, "StaffHired", cost)
+		refreshStaff(session)
 		world.Notify(player, `Hired a {string.lower(entry.Name)}!`)
 		publish(session, state)
 	end
@@ -935,6 +942,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshDock(session)
 			refreshRating(session, state)
 		end
+		refreshStaff(session)
 		state.Crowd.NextArrival = deps.Now()
 		state.LastTick = deps.Now()
 		notifyAll(state, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
@@ -1038,6 +1046,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		refreshBackroom(session)
 		refreshDock(session)
 		refreshRating(session, state)
+		refreshStaff(session)
 		world.Bind(player, function(action, payload, actor)
 			interact(session, state, action, payload, actor or player)
 		end)
@@ -1265,6 +1274,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshBackroom(session)
 			refreshDock(session)
 			refreshRating(session, state)
+			refreshStaff(session)
 			world.Bind(player, function(action, payload, actor)
 				interact(session, state, action, payload, actor or player)
 			end)

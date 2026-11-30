@@ -45,6 +45,7 @@ local dockShown: { any } = {}
 local computerOpened = 0
 local partnerDoor: { [any]: boolean } = {}
 local partners: { [any]: any } = {}
+local staffShown: { [string]: boolean } = {}
 local events: { [string]: number } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
@@ -131,6 +132,9 @@ local world: Loop.World = {
 	end,
 	RemovePartner = function(owner, _partner)
 		partners[owner] = nil
+	end,
+	ShowStaff = function(_player, hired)
+		staffShown = table.clone(hired)
 	end,
 }
 
@@ -541,6 +545,7 @@ assert(notices[#notices]:find("Not enough Bucks") and not save().Staff.Stocker, 
 profiles[player].Data.Coins = staffConfig.Stocker.Cost + staffConfig.Wrapper.Cost
 runtime:Receive(player, "Hire", "Stocker")
 assert(save().Staff.Stocker and coins() == staffConfig.Wrapper.Cost, "stocker hired")
+assert(staffShown.Stocker and not staffShown.Wrapper, "the stocker stands in the shop")
 runtime:Receive(player, "Hire", "Stocker")
 assert(coins() == staffConfig.Wrapper.Cost and notices[#notices]:find("already"), "only once")
 save().Stock.CookieTin.Shelf = 1
@@ -643,6 +648,7 @@ assert(
 	"opening stock"
 )
 assert(save().Staff.Stocker and not save().Staff.Wrapper, "the unlock's stocker; other staff gone")
+assert(staffShown.Stocker and not staffShown.Wrapper, "and the shop shows them")
 assert(save().Run.Runs == 2 and save().Run.Unlocks.HeadStart, "Legacy and unlocks kept")
 
 print(
