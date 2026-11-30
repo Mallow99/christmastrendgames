@@ -24,14 +24,17 @@ export type View = {
 }
 
 -- Colours and fonts come from the shared theme so a restyle never touches this view (docs/ASSETS.md).
-local Theme = require(game:GetService("ReplicatedStorage").Config.Theme)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Currency = require(ReplicatedStorage.Config.Currency)
+local Theme = require(ReplicatedStorage.Config.Theme)
+local HudLayout = require(ReplicatedStorage.Utils.HudLayout)
 local palette = Theme.Palette
 local bodyFont = Theme.Fonts.Body
 local boldFont = Theme.Fonts.Bold
 local titleFont = Theme.Fonts.Title
 
-local margin = 12
-local headerTop = 8
+local margin = HudLayout.Margin
+local headerTop = HudLayout.HeaderTop
 
 local function round(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -92,7 +95,7 @@ local function buildCoins(gui: ScreenGui, tapHeight: number): TextLabel
 	local ledger = Instance.new("Frame")
 	ledger.Name = "CoinLedger"
 	ledger.Position = UDim2.fromOffset(margin, headerTop)
-	ledger.Size = UDim2.fromOffset(132, tapHeight)
+	ledger.Size = UDim2.fromOffset(HudLayout.LedgerWidth, tapHeight)
 	ledger.BackgroundColor3 = palette.Ivory
 	ledger.BorderSizePixel = 0
 	round(ledger, 12)
@@ -120,7 +123,7 @@ local function buildCoins(gui: ScreenGui, tapHeight: number): TextLabel
 	stroke(coinStamp, palette.Walnut, 0.12)
 	coinStamp.Parent = coin
 
-	local caption = label(ledger, "Caption", "Coins", 14, palette.Walnut, bodyFont)
+	local caption = label(ledger, "Caption", Currency.Name, 14, palette.Walnut, bodyFont)
 	caption.Position = UDim2.fromOffset(40, 4)
 	caption.Size = UDim2.new(1, -48, 0, 16)
 
@@ -206,13 +209,14 @@ function HudView.create(offers: { Offer }, purchasesEnabled: boolean, tapHeight:
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ClipToDeviceSafeArea = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = HudLayout.DisplayOrder.Hud
 	gui:SetAttribute("StoreOpen", false)
 
 	-- Gameplay keeps the area below the top HUD band while an order is active.
 	local balance = buildCoins(gui, tapHeight)
-	local storeButton = button(gui, "StoreTab", "Store", 92, tapHeight)
-	storeButton.AnchorPoint = Vector2.new(1, 0)
-	storeButton.Position = UDim2.new(1, -margin, 0, headerTop)
+	local storeButton = button(gui, "StoreTab", "Store", HudLayout.StoreTabWidth, tapHeight)
+	storeButton.AnchorPoint = Vector2.new(0, 0)
+	storeButton.Position = UDim2.fromOffset(HudLayout.StoreTabLeft, headerTop)
 	storeButton.Visible = false
 
 	local panel = Instance.new("Frame")

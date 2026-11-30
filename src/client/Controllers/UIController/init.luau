@@ -2,20 +2,24 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local config = ReplicatedStorage:WaitForChild("Config")
 local utils = ReplicatedStorage:WaitForChild("Utils")
+config:WaitForChild("Currency")
 config:WaitForChild("FeatureFlags")
 config:WaitForChild("Offers")
 config:WaitForChild("Tuning")
 config:WaitForChild("Theme")
 utils:WaitForChild("FormatCoins")
+utils:WaitForChild("HudLayout")
 utils:WaitForChild("OfferPrice")
 
 local FeatureFlags = require(ReplicatedStorage.Config.FeatureFlags)
 local Lifecycle = require(ReplicatedStorage.Lifecycle)
 local Offers = require(ReplicatedStorage.Config.Offers)
 local Tuning = require(ReplicatedStorage.Config.Tuning)
+local HudLayout = require(ReplicatedStorage.Utils.HudLayout)
 local formatCoins = require(ReplicatedStorage.Utils.FormatCoins)
 local getOfferPrice = require(ReplicatedStorage.Utils.OfferPrice)
 
@@ -32,14 +36,21 @@ local function storeIsAvailable(player: Player): boolean
 		player:GetAttribute("StoreUnlocked"),
 		player:GetAttribute("StoreAllowed"),
 		player:GetAttribute("RushActive")
-	)
+	) and HudLayout.CanOpenModal(player:GetAttribute(HudLayout.ModalAttribute), "Store")
 end
 
-local function applyStoreState(view: HudView.View, available: boolean, open: boolean)
+local function applyStoreState(player: Player, view: HudView.View, available: boolean, open: boolean)
 	view.StorePanel.Visible = open
 	view.StoreButton.Visible = available and not open
 	-- Other client controllers can observe this without reaching into the store panel.
 	view.Gui:SetAttribute("StoreOpen", open)
+	if open then
+		if player:GetAttribute(HudLayout.ModalAttribute) ~= "Store" then
+			player:SetAttribute(HudLayout.ModalAttribute, "Store")
+		end
+	elseif player:GetAttribute(HudLayout.ModalAttribute) == "Store" then
+		player:SetAttribute(HudLayout.ModalAttribute, "")
+	end
 end
 
 local function loadPrices(view: HudView.View)
@@ -72,6 +83,7 @@ local function start(_self: any)
 		StoreUnlocked = true,
 		StoreAllowed = true,
 		RushActive = true,
+		[HudLayout.ModalAttribute] = true,
 	}
 	for _, card in view.Cards do
 		if card.Charges then
@@ -95,7 +107,9 @@ local function start(_self: any)
 		end
 
 		local available = storeIsAvailable(player)
-		applyStoreState(view, available, available and view.StorePanel.Visible)
+		local activeModal = player:GetAttribute(HudLayout.ModalAttribute)
+		local keepOpen = available and view.StorePanel.Visible and activeModal == "Store"
+		applyStoreState(player, view, available, keepOpen)
 	end
 
 	for attribute in watchedAttributes do
@@ -105,7 +119,7 @@ local function start(_self: any)
 		connections,
 		view.StoreButton.Activated:Connect(function()
 			if storeIsAvailable(player) and not view.StorePanel.Visible then
-				applyStoreState(view, true, true)
+				applyStoreState(player, view, true, true)
 				loadPrices(view)
 			end
 		end)
@@ -113,7 +127,18 @@ local function start(_self: any)
 	table.insert(
 		connections,
 		view.CloseButton.Activated:Connect(function()
-			applyStoreState(view, storeIsAvailable(player), false)
+			applyStoreState(player, view, storeIsAvailable(player), false)
+		end)
+	)
+	table.insert(
+		connections,
+		UserInputService.InputBegan:Connect(function(input, gameProcessed)
+			if gameProcessed or not view.StorePanel.Visible then
+				return
+			end
+			if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+				applyStoreState(player, view, storeIsAvailable(player), false)
+			end
 		end)
 	)
 
@@ -133,7 +158,10 @@ local function destroy(_self: any)
 	end
 	table.clear(priceLookups)
 	if view then
-		applyStoreState(view, false, false)
+		local player = Players.LocalPlayer
+		if player then
+			applyStoreState(player, view, false, false)
+		end
 		view.Gui:Destroy()
 	end
 end
