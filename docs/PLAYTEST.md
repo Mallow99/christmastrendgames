@@ -89,8 +89,8 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddB
 
 The other commands are `SkipDays` (with `Amount` days, 7 if left out), `FillStock` (every shelf full, plus crates and supplies in the back) and `ResetShop` (back to a brand-new player at the start screen). A toast confirms each one. They do nothing outside Studio.
 
-- [ ] A fresh Play opens on a **Start Solo** panel (a plain placeholder until ChatGPT's start screen and loan letter land). No customers come and no date shows until you press it.
-- [ ] **Start Solo**: Bucks go up by 500, a toast says what to pay back (550), and a badge at the top right shows the date and what's owed ("Nov 1 · owe 550 by Payment Day"). Customers start coming.
+- [ ] A fresh Play opens on the **Gift Wrap Rush** start screen (**Start Solo** or **Start with a Partner**). No customers come and no date shows until you start.
+- [ ] **Start Solo**: shows the Holly Lane Bank opening loan letter (500 Bucks, due Dec 26) with **Open My Shop** and **Skip Intro** buttons, then glides the camera over the snowy street down to your front door (skippable with **Skip ›**). Bucks go up by 500, a toast says what to pay back (550), and the top-right badge shows the date and what's owed ("Nov 1 · owe 550 by Payment Day"). Customers start coming.
 - [ ] The date moves through November into December. In the last three weeks the badge turns red.
 - [ ] Payment Day with enough Bucks: customers head out, a **Payment Day!** panel shows what you paid and kept and what next year owes. **Open next season** starts year 2 on Nov 1.
 - [ ] Payment Day without enough Bucks (spend them on crates first): **Bankrupt**. The panel shows the Legacy you earned, the permanent unlocks you can buy with it, and **Start a new business**.

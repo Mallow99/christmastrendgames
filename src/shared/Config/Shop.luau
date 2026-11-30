@@ -205,9 +205,8 @@ return table.freeze({
 		-- the cash needed for stock), and each warehouse draws WarehouseDraw more customers ("made in Holly
 		-- Lane"), so making your own things grows margin and volume together.
 		WarehouseDraw = 0.5,
-		-- RunController shows a plain "Start Solo" button in the Start phase. Set false once ChatGPT's
-		-- OpeningController (start screen and loan letter) owns that phase.
-		BasicStartButton = true,
+		-- RunController fallback for the Start phase; off now that OpeningController owns Start and the loan letter.
+		BasicStartButton = false,
 	}),
 	-- Co-op (docs/BIBLE.md): a run started "with a Partner" opens a "Help out" prompt on the shop's front door.
 	Coop = table.freeze({
