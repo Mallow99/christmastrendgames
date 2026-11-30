@@ -78,6 +78,8 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 - [ ] Each bubble says who the customer is (Kid, Grandparent, Couple). Kids mostly want toys, grandparents cookies. After adding teddies, more couples come in. Grandparents wait longer than kids.
 - [ ] On Nov 28 a toast says **Black Friday!** and customers come twice as often for the day. On Dec 24 the **Christmas Eve rush** is busier still.
 
+- [ ] Customers' walking looks smooth enough. The server moves them 20 times a second (`Config/Shop.World.WalkerUpdateHz`) to save network on full servers. If it looks choppy, say so. In a 2-player **Clients and Servers** test, press **Shift+F3** on a client to see network stats, and note the received KB/s while several customers walk.
+
 Known greybox gaps (no need to report): customers bob along rather than truly walk (no leg animation), pass through each other and the player, and hold gifts floating in front of them.
 
 ### The computer and deliveries (Dec 2)

@@ -79,4 +79,9 @@ for _, key in ShopConfig.Upgrades.Order do
 	end
 end
 
+assert(
+	ShopConfig.World.WalkerUpdateHz >= 10 and ShopConfig.World.WalkerUpdateHz <= 30,
+	"walkers move often enough to look like walking but well under the frame rate (replication cost)"
+)
+
 print("Launch offers, fixed Rush set, Central event times and shop upgrade config passed")

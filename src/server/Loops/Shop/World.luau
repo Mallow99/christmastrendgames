@@ -1011,8 +1011,14 @@ local function ensureHeartbeat()
 	if heartbeat then
 		return
 	end
+	local interval = 1 / CONFIG.WalkerUpdateHz
+	local lastUpdate = 0
 	heartbeat = RunService.Heartbeat:Connect(function()
 		local clock = os.clock()
+		if clock - lastUpdate < interval then
+			return
+		end
+		lastUpdate = clock
 		for _, entry in mounted do
 			for _, walker in entry.Customers do
 				advance(walker, clock)
