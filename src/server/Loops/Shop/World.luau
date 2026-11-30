@@ -1346,7 +1346,8 @@ local function playReveal(
 	parcel: Model,
 	spot: BasePart,
 	look: Vector3,
-	stillShown: () -> boolean
+	stillShown: () -> boolean,
+	onShown: (() -> ())?
 )
 	clearReveal(entry, station)
 	local gift = giftModel(line, false)
@@ -1398,6 +1399,9 @@ local function playReveal(
 			return
 		end
 		parcel.Parent = entry.Shop
+		if onShown then
+			onShown()
+		end
 		local scale = parcel:GetScale()
 		parcel:ScaleTo(scale * REVEAL_POP_SCALE)
 		task.delay(REVEAL_POP_SECONDS, function()
@@ -1460,16 +1464,18 @@ function World.ShowCounter(player: Player, view: CounterView?, spotIndex: number
 end
 
 -- Studio only (the Debug "ReplayReveal" command, for recording docs/CLIPS.md clip 9): plays the big-gift reveal
--- on an empty first wrap station with the first big gift and paper in config, then clears it.
-function World.ReplayReveal(player: Player)
+-- on an empty first wrap station with the first big gift and paper in config, then clears it. The replayed
+-- parcel counts as reveal props, so a real customer reaching the counter clears it at once. Returns whether it
+-- started.
+function World.ReplayReveal(player: Player): boolean
 	local entry = mounted[player]
 	local spot = if entry then marker(entry.Shop, wrapSpotName(1)) else nil
 	if not entry or not spot then
-		return
+		return false
 	end
 	if entry.CounterModels[1] then
 		World.Notify(player, "Serve the customer at the counter first, then replay")
-		return
+		return false
 	end
 	local line: string? = nil
 	for key, uses in Shop.Customers.PaperUses :: { [string]: number } do
@@ -1481,18 +1487,25 @@ function World.ReplayReveal(player: Player)
 	local paper, ribbon = "Cranberry", "GoldStar"
 	local parcel = if line then giftModel(line, true, paper, ribbon) else nil
 	if not line or not parcel then
-		return
+		return false
 	end
 	local customerSpot = markerFeet(entry, customerSpotName(1))
 	local look = if customerSpot then customerSpot - spot.Position else -spot.CFrame.LookVector
 	fit(parcel, spot.Size * CONFIG.CounterFill, feet(spot), look)
 	parcel.Name = "RevealReplay"
+	local shown: { Instance } = { parcel }
 	playReveal(entry, 1, line, paper, parcel, spot, look, function()
 		return mounted[player] == entry and not entry.CounterModels[1]
+	end, function()
+		entry.Reveals[1] = shown
 	end)
 	task.delay(REVEAL_SHEET_SECONDS + REVEAL_HOLD_SECONDS + REPLAY_SHOW_SECONDS, function()
+		if entry.Reveals[1] == shown then
+			entry.Reveals[1] = nil
+		end
 		parcel:Destroy()
 	end)
+	return true
 end
 
 function World.Wrong(player: Player, id: number)
@@ -1544,6 +1557,36 @@ function World.Paid(player: Player, id: number, amount: number, stars: number)
 	task.delay(CONFIG.PaidSeconds, function()
 		gui:Destroy()
 	end)
+	-- The big-gift finish (W5 placeholder "giant bow snap"): the parcel in their hands pops and sparkles.
+	local carried = walker.CarryModel
+	local line = if walker.Carry then string.match(walker.Carry, "^Parcel:(.+)$") else nil
+	if carried and line and bigGift(line) then
+		local scale = carried:GetScale()
+		carried:ScaleTo(scale * REVEAL_POP_SCALE)
+		task.delay(REVEAL_POP_SECONDS, function()
+			if carried.Parent then
+				carried:ScaleTo(scale)
+			end
+		end)
+		local anchor = carried.PrimaryPart or carried:FindFirstChildWhichIsA("BasePart", true)
+		if anchor then
+			local sparkle = Instance.new("ParticleEmitter")
+			sparkle.Name = "BowSnap"
+			sparkle:SetAttribute("Placeholder", true)
+			sparkle.Enabled = false
+			sparkle.Color = ColorSequence.new(Theme.Roles.Coin)
+			sparkle.LightEmission = 1
+			sparkle.Lifetime = NumberRange.new(0.4, 0.7)
+			sparkle.Speed = NumberRange.new(6, 10)
+			sparkle.SpreadAngle = Vector2.new(180, 180)
+			sparkle.Size = NumberSequence.new(0.25, 0)
+			sparkle.Parent = anchor
+			sparkle:Emit(24)
+			task.delay(1, function()
+				sparkle:Destroy()
+			end)
+		end
+	end
 end
 
 function World.ShowRating(player: Player, average: number)

@@ -70,8 +70,9 @@ export type World = {
 	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
 	-- In-season shop upgrades (e.g., SecondWrapStation mat on the counter).
 	ShowUpgrades: ((player: Player, upgrades: { [string]: boolean }) -> ())?,
-	-- Studio only: replays the big-gift (teddy) reveal on an empty wrap station, for recording clips.
-	ReplayReveal: ((player: Player) -> ())?,
+	-- Studio only: replays the big-gift (teddy) reveal on an empty wrap station, for recording clips. Returns
+	-- whether it started (it notifies the player itself when the counter is busy).
+	ReplayReveal: ((player: Player) -> boolean)?,
 	ShowWarehouses: ((player: Player, owned: { [string]: boolean }) -> ())?,
 	ShowHoliday: (player: Player, shown: boolean) -> (),
 	SetPartnerDoor: (player: Player, open: boolean) -> (),
@@ -1554,10 +1555,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		elseif command == "ReplayReveal" then
 			local replay = world.ReplayReveal
-			if replay then
-				replay(session.Player)
+			if replay and replay(session.Player) then
+				world.Notify(actor, `Debug: {command} done`)
 			end
-			world.Notify(actor, `Debug: {command} done`)
 			return
 		elseif command == "ResetShop" then
 			-- A brand-new player: an empty save, the start screen, nothing in hand.
