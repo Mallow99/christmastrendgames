@@ -25,8 +25,19 @@ local Store = require("../src/shared/Config/Store")
 local Year = require("../src/shared/GiftShop/Year")
 local Guide = require("../src/shared/Shop/Guide")
 
+local process = require("@lune/process")
+
+-- `lune run tests/ShopFuzz long` plays 40 seeds x 10,000 steps for a deeper overnight hunt; check.sh runs the
+-- short set.
 local SEEDS = { 3, 17, 29, 43, 61, 79, 90 }
 local STEPS = 2500
+if process.args[1] == "long" then
+	SEEDS = {}
+	for seed = 101, 140 do
+		table.insert(SEEDS, seed)
+	end
+	STEPS = 10000
+end
 
 local function deepCopy(value: any): any
 	if type(value) ~= "table" then
