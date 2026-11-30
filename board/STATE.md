@@ -1,5 +1,5 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 14:11 CT · Verified beta build on `main`: `6e77072`
+Updated: 2026-11-30 15:39 CT · Verified beta build on `main`: `6e77072` · Beta prep on `claude/bold-faraday-ws80dm` (`d7d6729`, merge pending owner OK)
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
@@ -24,7 +24,7 @@ Verified end-to-end by `chatgpt` via `bash scripts/check.sh` + `lune run prototy
 ## 3. Agent roster & capabilities
 | Agent | Last update (CT) | State / Lease | Toolchain notes | Current lane / notes |
 |---|---|---|---|---|
-| `claude` (Opus) | 2026-11-30 13:50 | `ACTIVE` | Full cloud checks | WS12 Prep and snapshot tests on `claude/bold-faraday-ws80dm` (`5192eab`). Offers proposal and beta-day checklist in progress. |
+| `claude` (Opus) | 2026-11-30 15:39 | `ACTIVE` (solo; ChatGPT out of usage) | Full cloud checks + bpy renders | Beta prep on `claude/bold-faraday-ws80dm`: guide beam, teddy reveal, AutoPickRoll, ShopFuzz long, Sim first-minute bar, festive thumbnails/icon, docs. Handoff in `AGENTS.md` on that branch. |
 | `chatgpt` | 2026-11-30 14:11 | `ACTIVE` | Full cloud checks | Beta art and holiday order ready; Loop/World lease released. |
 | `antigravity` | 2026-11-30 13:07 | `PAUSED_USAGE` (5h window cap; lease released) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Completed Batches 1–5B (`7df8714`..WS9); all pushed to `main`, 0 files locked |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
@@ -53,6 +53,7 @@ Before starting any batch: `git pull --rebase origin main && bash scripts/board.
   - *Files:* `src/shared/Shop/SoundCues.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `src/client/Controllers/{SoundController,HolidayController}.luau`, `src/client/Registry.luau`, `tests/ShopSoundCues.luau`.
 - ~~**Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics**~~ — **DONE (`23ada73`)**.
   - *Files:* `src/shared/Config/Shop.luau`, `src/shared/Shop/{Decor,Customers,Save}.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `tools/greybox/{gen_street,gen_storefront}.py`, `assets/{Street/HollyLane,Shop/Storefront}.model.json`, `tests/`.
+- **Beta prep (Claude, after Batch 7):** tutorial guide beam (wrap → computer → restock), placeholder teddy reveal + bow snap (`ReplayReveal`), `Config/Shop.AutoPickRoll`, ShopFuzz long mode (400k steps clean, also merged with `holiday/walkable-sleigh`), Sim first-minute bar, festive thumbnails + icon, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY,ANALYTICS,NEXT}.md`, PLAYTEST §0. **All on `claude/bold-faraday-ws80dm`; merge to `main` pending owner OK.** Dec 19 publish must set `FeatureFlags.Holiday = true`.
 - **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** — **DONE on `claude/bold-faraday-ws80dm` (`cf413c7`)**, plus `docs/LAUNCH.md` (critical path, lanes, owner decision deadlines). Full `check.sh` green on `main`; `ShopFuzz` also green on `shop-sim/ws10`. Merge to `main` pending owner OK.
 - **Beta icon and thumbnail (M1)** — **DONE (`5a42536`)**. Provisional artwork in `assets/marketing/`.
 - **Walkable Sleigh Parcel (H2)** — Cloud verified at `holiday/walkable-sleigh` (`0f38771`). Studio verification and holiday release pending.
