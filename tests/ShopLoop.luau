@@ -48,6 +48,7 @@ local partners: { [any]: any } = {}
 local staffShown: { [string]: boolean } = {}
 local statusShown: { [string]: any } = {}
 local passes: { [string]: boolean } = {}
+local inStudio = true
 local events: { [string]: number } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
@@ -209,6 +210,9 @@ local definition = Loop.Create({
 	end,
 	Random = function()
 		return 0.1
+	end,
+	IsStudio = function()
+		return inStudio
 	end,
 })
 local snapshots: { [any]: any } = {}
@@ -725,6 +729,39 @@ assert(
 assert(save().Staff.Stocker and not save().Staff.Wrapper, "the unlock's stocker; other staff gone")
 assert(staffShown.Stocker and not staffShown.Wrapper, "and the shop shows them")
 assert(save().Run.Runs == 2 and save().Run.Unlocks.HeadStart, "Legacy and unlocks kept")
+
+-- Studio shortcuts (docs/PLAYTEST.md): refused outside Studio
+local debugBucks = coins()
+inStudio = false
+runtime:Receive(player, "Debug", { Command = "AddBucks", Amount = 500 })
+assert(coins() == debugBucks, "not outside Studio")
+inStudio = true
+runtime:Receive(player, "Debug", { Command = "AddBucks", Amount = 500 })
+assert(coins() == debugBucks + 500, "AddBucks")
+local dayBefore = snapshots[player].Run.Day
+runtime:Receive(player, "Debug", { Command = "SkipDays", Amount = 7 })
+assert(snapshots[player].Run.Day == dayBefore + 7, "SkipDays")
+save().Stock.BoxedToy.Shelf = 0
+runtime:Receive(player, "Debug", { Command = "FillStock" })
+assert(
+	save().Stock.BoxedToy.Shelf == Store.ShelfCapacity and shelvesShown[1].Units == Store.ShelfCapacity,
+	"FillStock"
+)
+profiles[player].Data.Coins = 100000
+runtime:Receive(player, "Debug", { Command = "PaymentDay" })
+assert(snapshots[player].Run.Phase == "OffSeason" and snapshots[player].Run.Summary.Paid, "PaymentDay")
+runtime:Receive(player, "Debug", { Command = "ResetShop" })
+assert(
+	snapshots[player].Run.Phase == "Start" and save().Served == 0 and save().Run.Runs == 0,
+	"ResetShop: a new player"
+)
+assert(
+	save().Stock.BoxedToy.Shelf == Store.ShelfCapacity and next(save().Staff) == nil,
+	"with the opening shop"
+)
+runtime:Receive(player, "Debug", { Command = "Nope" })
+assert(notices[#notices]:find("Unknown debug command"), "unknown commands say so")
+assert(ProfileSchema.Copy(profiles[player].Data), "still saveable")
 
 print(
 	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"

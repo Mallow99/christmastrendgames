@@ -91,6 +91,8 @@ export type Deps = {
 	Now: () -> number,
 	Schedule: (seconds: number, callback: () -> ()) -> (),
 	Random: () -> number, -- [0, 1)
+	-- Studio-only shortcuts (the Debug request) are refused everywhere else.
+	IsStudio: () -> boolean,
 }
 
 -- What one player in the shop is holding (the owner, or a co-op partner).
@@ -124,6 +126,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local shared = deps.Shared
 	local Floor = shared.Floor
 	local Stock = shared.Stock
+	local Store = shared.Store
 	local Shop = shared.Shop
 	local ShopSave = shared.Save
 	local Recipes = shared.Recipes
@@ -1183,6 +1186,88 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
+	-- Studio-only test shortcuts.
+	local function debugCommand(
+		session: Session,
+		state: State,
+		command: string,
+		amount: number?,
+		actor: Player
+	)
+		local seasonSeconds = Store.Year.SeasonSeconds
+		if command == "AddBucks" then
+			edit(session, state, function(_save, draft)
+				draft.Coins += amount or 1000
+				return true, nil
+			end)
+		elseif command == "SkipDays" or command == "PaymentDay" then
+			if state.Run.Phase ~= "Season" then
+				world.Notify(actor, "Start a season first")
+				return
+			end
+			local days = if command == "PaymentDay" then Store.Year.SeasonDays else amount or 7
+			local reached = Run.Advance(state.Run, days * seasonSeconds / Store.Year.SeasonDays)
+			if reached then
+				paymentDay(session, state, deps.Now())
+				return
+			end
+			edit(session, state, function()
+				return true, nil
+			end)
+		elseif command == "FillStock" then
+			edit(session, state, function(save)
+				for _, line in Stock.Carried(save.Stock) do
+					local entry = save.Stock[line]
+					if Stock.Kind(line) == "Gift" then
+						entry.Shelf = Store.ShelfCapacity
+						entry.Backroom += Store.CrateSize * 2
+					else
+						entry.Backroom += Shop.Orders.SupplyUnits
+					end
+				end
+				return true, nil
+			end)
+			refreshShelves(session)
+			refreshBackroom(session)
+		elseif command == "ResetShop" then
+			-- A brand-new player: an empty save, the start screen, nothing in hand.
+			for holder, hands in state.Hands do
+				world.ShowCarry(session.Player, nil, holder)
+				for id in hands.Rolls do
+					world.UpdateRoll(session.Player, id, 0, holder)
+				end
+			end
+			state.Hands = {}
+			state.Pending = {}
+			for _, customer in state.Crowd.Customers do
+				world.RemoveCustomer(session.Player, customer.Id)
+			end
+			state.Crowd = Customers.New(deps.Now(), true)
+			state.Run = Run.New()
+			state.Counter = nil
+			world.ShowCounter(session.Player, nil)
+			edit(session, state, function(save)
+				for key in save do
+					save[key] = nil
+				end
+				ShopSave.Ensure(save)
+				return true, nil
+			end)
+			refreshShelves(session)
+			refreshBackroom(session)
+			refreshDock(session)
+			refreshStaff(session)
+			state.Rating = nil
+			refreshRating(session, state)
+			refreshPartnerDoor(session, state)
+		else
+			world.Notify(actor, `Unknown debug command {command}`)
+			return
+		end
+		world.Notify(actor, `Debug: {command} done`)
+		publish(session, state)
+	end
+
 	function interact(session: Session, state: State, action: string, payload: any, actor: Player)
 		if not session:IsActive() or state.Stopped then
 			return
@@ -1500,6 +1585,27 @@ function Loop.Create(deps: Deps): Runtime.Definition
 						)
 						publish(shop, shopState)
 					end
+				end,
+			},
+			-- Studio-only shortcuts for testing (docs/PLAYTEST.md): { Command, Amount? }.
+			Debug = {
+				Validate = function(payload: unknown): (boolean, any)
+					local raw = if type(payload) == "table" then payload :: any else nil
+					if not raw or type(raw.Command) ~= "string" then
+						return false, nil
+					end
+					local amount = raw.Amount
+					if amount ~= nil and (type(amount) ~= "number" or amount < 0 or amount % 1 ~= 0) then
+						return false, nil
+					end
+					return true, { Command = raw.Command, Amount = amount }
+				end,
+				Handle = function(session: Session, state: State, request: any)
+					if not deps.IsStudio() then
+						return
+					end
+					local shop, shopState = route(session, state)
+					debugCommand(shop, shopState, request.Command, request.Amount, session.Player)
 				end,
 			},
 			-- { Key, Borrow } in the off-season: a warehouse or machine, paid now or on an expansion loan.

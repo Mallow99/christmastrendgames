@@ -77,7 +77,17 @@ Known greybox gaps (no need to report): customers bob along rather than truly wa
 
 ### The run: loan, Payment Day, bankruptcy (Dec 3)
 
-To reach Payment Day fast, set `SeasonSeconds` in `src/shared/Config/Store.luau` (under `Year`) to 120 for the test, and set it back afterwards.
+**Shortcuts (Studio only).** In Play mode, switch the view to **Client** (the "Current: Server/Client" toggle at the top), open **View → Command Bar**, and paste one line at a time:
+
+```lua
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "PaymentDay" })
+```
+
+```lua
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddBucks", Amount = 2000 })
+```
+
+The other commands are `SkipDays` (with `Amount` days, 7 if left out), `FillStock` (every shelf full, plus crates and supplies in the back) and `ResetShop` (back to a brand-new player at the start screen). A toast confirms each one. They do nothing outside Studio.
 
 - [ ] A fresh Play opens on a **Start Solo** panel (a plain placeholder until ChatGPT's start screen and loan letter land). No customers come and no date shows until you press it.
 - [ ] **Start Solo**: Bucks go up by 500, a toast says what to pay back (550), and a badge at the top right shows the date and what's owed ("Nov 1 · owe 550 by Payment Day"). Customers start coming.

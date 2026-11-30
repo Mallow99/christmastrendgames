@@ -2,6 +2,7 @@
 -- Live wiring for the walkable shop loop. The logic lives in Loop.luau, which tests drive with a fake world.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Services.AnalyticsService)
@@ -35,5 +36,8 @@ return Loop.Create({
 	end,
 	Random = function()
 		return random:NextNumber()
+	end,
+	IsStudio = function()
+		return RunService:IsStudio()
 	end,
 })
