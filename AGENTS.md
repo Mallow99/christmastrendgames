@@ -97,6 +97,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `docs/LAUNCH.md` | Critical path to the beta, agent lanes, owner decisions with deadlines, week-by-week plan to Jan 3, risks |
 | `docs/NEXT.md` | After Jan 3: the keep/park/reskin call, seasonal events in the same experience, reusing the base |
 | `docs/ANALYTICS.md` | Reading the beta funnel and events, and turning the first drop-off into the next fix |
+| `docs/PHONE-TEST.md` | The Dec 18 five-phone release-gate sheet (what to time, the bar, how to read it) |
 | `docs/BETA-DAY.md` | Owner's click-by-click Creator Hub checklist for the 16+ beta |
 | `docs/OFFERS-PROPOSAL.md` | Proposed pass/product lineup and 2x Bucks pacing data (owner decision by Dec 10) |
 | `docs/CLIPS.md` | Marketing clip kit: recording setup, shot list, cadence |

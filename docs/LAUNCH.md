@@ -111,7 +111,7 @@ The holiday content is staged on `holiday/walkable-sleigh` (`eb2c366` + `0f38771
 2. **Flip the flag in the same branch:** `src/shared/Config/FeatureFlags.luau` → `Holiday = true`. The window is already set: `Tuning.EVENT_START` = Dec 19 00:00 CT, `EVENT_END` = Jan 3 23:59 CT. `tests/Config.luau` checks both. With the flag on, the layer opens by itself at midnight on Dec 19, so the update can be published a day early.
 3. **Art:** if the owner's art style has landed (decision due Dec 7), swap the placeholders through `AssetRegistry` only (`docs/ASSETS.md`); otherwise ship the placeholders.
 4. **Offers** the owner approved (`docs/OFFERS-PROPOSAL.md`): built behind `FeatureFlags.StorePurchases` with real IDs, so checkout turns on in the same publish only after step 6.
-5. **Dec 18 (owner): the five-phone test** on the isolated test experience (`docs/PLAN.md` release bar). Use the `OpenHoliday` debug command in Studio to preview the holiday early.
+5. **Dec 18 (owner): the five-phone test** on the isolated test experience (`docs/PLAN.md` release bar; sheet in `docs/PHONE-TEST.md`). Use the `OpenHoliday` debug command in Studio to preview the holiday early.
 6. **Dec 18 (owner): a real-device purchase** of each approved offer in the test experience. Rejoin and confirm each is still owned.
 7. **Dec 18–19 (owner): publish** to production. Then join from a phone after midnight Central on Dec 19 and check that the countdown and street dressing appear.
 
