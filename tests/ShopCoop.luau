@@ -421,8 +421,18 @@ assert(
 	"host and partner wrap stations 1 & 2 simultaneously"
 )
 press(host, host, "Wrap", { RollId = hostRibbon, Spot = 1 })
-press(host, friend, "Wrap", { RollId = friendRibbon, Spot = 2 })
+-- The partner taps station 2's Wrap prompt with nothing held out (Config/Shop.AutoPickRoll): their own ribbon
+local hostRibbonUses = toolsOf(host)[hostRibbon] and toolsOf(host)[hostRibbon].Uses
+press(host, friend, "Wrap", { Spot = 2, Prompt = true })
 assert(shopSave(host).Served == servedBeforeDual + 2, "both side-by-side co-op sales count")
+assert(
+	toolsOf(friend)[friendRibbon].Uses == Shop.UsesPerRoll - 1,
+	"the partner's prompt used the partner's ribbon"
+)
+assert(
+	(toolsOf(host)[hostRibbon] and toolsOf(host)[hostRibbon].Uses) == hostRibbonUses,
+	"and never the owner's"
+)
 
 -- Bankruptcy again, then switching to Solo cleanly sends the partner back to their own shop
 profiles[host].Data.Coins = 0
