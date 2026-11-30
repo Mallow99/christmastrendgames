@@ -25,7 +25,14 @@ for index, offer in Offers do
 	else
 		assert(offer.ChargeGrant == nil, "passes cannot grant product charges")
 	end
+	if offer.WalkableActive then
+		assert(
+			offer.Key == "DoubleCash",
+			"only implemented 2x Bucks pass previews before owner lineup sign-off"
+		)
+	end
 end
+assert(not FeatureFlags.StorePurchases, "checkout stays off until Creator Hub IDs and purchase tests pass")
 for name, enabled in FeatureFlags do
 	assert(type(enabled) == "boolean", `flag {name} must be true or false`)
 end

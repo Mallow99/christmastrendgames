@@ -37,7 +37,7 @@ The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1
 - [ ] Stock the cookie shelf. A toast says **This shelf holds something else**.
 - [ ] Stock an empty shelf. A toast says **That gift already has its own shelf**. Expected for now: empty shelves take new lines once you can buy them.
 - [ ] **Put crate back**: your hands are empty and the crate is back in the pile.
-- [ ] On the wrapping wall (left of the back door), **Grab** a paper and a ribbon. Each shows up in your hotbar ("Cranberry paper", "Gold ribbon"), coloured, and hovering shows **8 wraps left**. You can hold several.
+- [ ] On the wrapping walls (**WRAPPING PAPER** left of the back door, **RIBBONS** right of the back door), **Grab** a paper and a ribbon. Each shows up in your hotbar ("Cranberry paper", "Gold ribbon"), coloured, and hovering shows **8 wraps left**. You can hold several, and the top-left HUD reads **Bucks**.
 - [ ] Reset your character (Esc → Reset Character) while carrying a crate and holding rolls. You come back outside after about 3 seconds, still carrying the crate and still holding the rolls.
 - [ ] Phone check: **Test → Device**, a landscape phone. The thumbstick moves you and prompts are tap buttons.
 - [ ] Two players: **Test → Clients and Servers**, 2 players, **Start**. Each gets their own shop on the street. In the other player's shop you see no prompts.

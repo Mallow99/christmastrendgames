@@ -71,10 +71,21 @@ local function loadPrices(view: HudView.View)
 	end
 end
 
+local function previewOffers(allOffers: { Offers.Offer }): { Offers.Offer }
+	local active: { Offers.Offer } = {}
+	for _, offer in allOffers do
+		if offer.WalkableActive == true then
+			table.insert(active, offer)
+		end
+	end
+	return if #active > 0 then active else allOffers
+end
+
 local function start(_self: any)
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
-	local view = HudView.create(Offers, FeatureFlags.StorePurchases, Tuning.Counter.MinTouchPixels)
+	local view =
+		HudView.create(previewOffers(Offers), FeatureFlags.StorePurchases, Tuning.Counter.MinTouchPixels)
 	mounted = view
 
 	local watchedAttributes = {

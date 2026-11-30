@@ -231,25 +231,26 @@ Off by default; with it off nothing below exists. With it on, the one-time New S
 
 Analytics: `TaxPaid` and `Bankrupt` (value = quota), `SeasonOpened` (value = year), `Bought<UpgradeKey>`. Tests: `tests/Year.luau`, `tests/GiftShopYear.luau`, and the year seed in `tests/GiftShopFuzz.luau`. Numbers: `src/shared/Config/Store.luau` → `Year`.
 
-## The walkable shop's funnel (Shop loop)
+## The walkable shop's funnel (Shop loop — active)
 
-`Config/Shop.Funnel` replaces the counter game's steps for the walkable shop. Each step logs once per player (saved in the shop save's `Funnel`):
+`src/server/Loops/Active.luau` selects **`Shop`** (`src/server/Loops/Shop/`, spec: `docs/BIBLE.md`). `Config/Shop.Funnel` replaces the retired counter game's steps for the walkable shop. Milestones are saved in `save.Funnel` and emitted to `AnalyticsService:LogOnboardingFunnelStepEvent` strictly along the contiguous completed prefix (`save.FunnelLogged`) so out-of-order actions (such as buying `OversizedTeddy` with the 500-Buck loan before `FirstSale`) never backfill skipped steps:
 
-1. Shop opened
-2. Run started
-3. First roll grabbed
-4. First paper on a gift
-5. First sale
-6. First new product
-7. Second sale
-8. First shelf stocked
-9. First supplier order
-10. First Payment Day
-11. Rejoined
+1. Shop opened (`ShopOpened`)
+2. Run started (`RunStarted`)
+3. First roll grabbed (`FirstRoll`)
+4. First paper on a gift (`FirstPaper`)
+5. First sale (`FirstSale`)
+6. First new product (`FirstProduct`)
+7. Second sale (`SecondSale`)
+8. First shelf stocked (`FirstStock`)
+9. First supplier order (`FirstOrder`)
+10. First Payment Day (`FirstPaymentDay`)
 
-**Release-bar timings:** `FirstSaleSeconds` with `FirstSaleOnTime` or `FirstSaleLate` (against 60 s), and `FirstUpgradeSeconds` with `FirstUpgradeOnTime` or `FirstUpgradeLate` (against 90 s, the first product line). Both run from when the shop opened on that visit.
+**Returning sessions:** logged as the standalone custom event **`PlayerRejoined`** (never a funnel step, preventing Roblox skipped-step backfill).
 
-**Other events:** `RunStarted`, `CustomerServed` (stars), `CustomerServedByStaff`, `CustomerWalkedOut`, `ShelfStocked`, `SupplyOrdered`, `LineAdded`, `StaffHired`, `CreditDrawn`, `UpgradeBought`, `PaymentMade`, `Bankrupt`, `PartnerJoined`.
+**Release-bar timings:** `FirstSaleSeconds` with `FirstSaleOnTime` or `FirstSaleLate` (against 60 s), and `FirstUpgradeSeconds` with `FirstUpgradeOnTime` or `FirstUpgradeLate` (against 90 s, the first product line). Both run from when the shop opened on that visit and fire immediately on first completion even if out of funnel order.
+
+**Other events:** `PlayerRejoined`, `RunStarted`, `CustomerServed` (stars), `CustomerServedByStaff`, `CustomerWalkedOut`, `ShelfStocked`, `SupplyOrdered`, `LineAdded`, `StaffHired`, `CreditDrawn`, `UpgradeBought`, `PaymentMade`, `Bankrupt`, `PartnerJoined`.
 
 ## Testing in Studio
 

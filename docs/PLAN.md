@@ -1,6 +1,6 @@
 # PLAN
 
-Last updated: Nov 28, 2026. All times are US Central (America/Chicago).
+Last updated: Nov 30, 2026. All times are US Central (America/Chicago).
 
 ## Goal
 
@@ -10,53 +10,51 @@ Maximum profit for minimum owner time, work and polish. A fast, AI-built, pass-s
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | **Game: Gift Wrap Rush** (working title), an arcade wrapping game inside a small shop tycoon | The shop-sim wave was the only fresh wave still producing new hits in late Nov 2026. Highest modeled first-month EV of six candidates. See `RESEARCH.md` §5–6. |
-| 2 | **Signature moment: the oversized teddy** as scripted order 3, using the same two taps and Wrap | One clear, clip-able reveal in the first 90 seconds. From ChatGPT's design. |
-| 3 | **Final spec is `DESIGN.md`**: ChatGPT's Gift Wrap Rush design (`CHATGPT-DESIGN.md`) merged with this repo's Apprentice, New Season and convenience-pass store | See the Nov 28 decisions log entry. |
-| 4 | **Shared base first**, genre-agnostic, loop plugs in | Currency, saves, offers and UI can be reused for the next game. |
-| 5 | **Fixed-price only.** No paid random items, no Coin packs | Paid random items need odds disclosure and regional handling. |
+| 1 | **Game: Gift Wrap Rush** (working title), a **walkable Christmas shop roguelite** on Holly Lane (currency: **Bucks**) | The shop-sim wave ("Empire" walkable shops) was the freshest wave still producing new hits in late Nov 2026. Owner pivoted from the fixed counter to a physical walkable shop on Nov 29 (`docs/BIBLE.md`). |
+| 2 | **Signature moment: physical wrapping + the oversized teddy** (3 wraps' worth of paper, first new product line at the computer) | Hands-on physical wrapping with paper rolls and ribbon spools; clip-able big reveal within the first 90 seconds. |
+| 3 | **Active spec is `docs/BIBLE.md`** (walkable shop, loans, Payment Day, Legacy unlocks, co-op, warehouses). `docs/DESIGN.md` is the retired fixed-counter prototype kept for reference and regression tests. | See the Nov 29–30 decisions log entries. |
+| 4 | **Shared base first**, genre-agnostic, loop plugs in (`Loops/Active` → `Shop`) | Currency, saves, offers and UI can be reused for the next game. |
+| 5 | **Fixed-price only.** No paid random items, no Bucks/Coin packs | Paid random items need odds disclosure and regional handling. |
 | 6 | **Two-phase release on one game:** public 16+ beta as early as possible, then the holiday update Dec 19 | New games start 16+ only; younger players need an evaluation that takes unknown time. Starting early is the only lever. |
-| 7 | December scope is the Gift Shop only; the street, Stamps, properties and extra offers wait for January | Fits the owner's time and finals week. Designs kept in `CHATGPT-DESIGN.md`. |
+| 7 | December scope is Holly Lane + walkable Gift Shop + off-season warehouses; extra properties and post-holiday systems wait for January | Fits the owner's time and finals week. |
 | 8 | Skip the 50,000 Robux expedited review and spend **zero on ads for the first cohort** | Refundable but large; still needs review. Reconsider only with a committed audience. |
 
 ## Timeline
 
 | Date | What | Who |
 |---|---|---|
-| Nov 29 to ~Dec 2 | Base built by cloud agents (Studio-free work: S, B, code for W) | Agents |
-| ~Nov 30 to Dec 2 | Owner's PC (the only machine with Studio) back from repair | Owner |
-| As soon as possible | Roblox developer age check, 2-Step Verification, and Premium (2 consecutive months) or the refundable publishing fee | Owner |
-| **Dec 2 to 6** | **First playable** as soon as the PC is back: one room, two starter orders, Coins and safe saves, the Rack, a placeholder teddy. Owner tries it on a real phone. | Agents + owner in Studio |
-| **Dec 5 to 7 (target)**, Dec 10 to 12 at the latest | **Public 16+ beta**: the **Beta**-tagged tasks in `TASKS.md` (six recipes, readable phone UI, Rack, teddy, saves, funnel events, custom thumbnail). Pass the mini mobile test first. | Owner publishes |
-| Dec 7 to 13 | Recruit qualifying players (age gate below); fix funnel drop-offs; build Rush, Bench/Express, Apprentice, New Season, store and the holiday layer | Agents + owner |
-| **Dec 14** | **Checkpoint:** read the counter and the first mobile funnel, queue bounded fixes for agents, put unfinished features behind flags | Owner |
+| Nov 29 to 30 | Base + walkable Shop loop (`BIBLE.md`), Holly Lane greybox, co-op, computer, loans, mobile HUD, monotonic funnel, cloud checks green | Agents |
+| ~Nov 30 to Dec 2 | Owner's PC (the only machine with Studio) back from repair (Mac Studio also viable for local `.rbxl` check) | Owner |
+| Before 16+ beta | **16+ beta prep:** account in good standing (>= 2 days old), Roblox developer age check, and the first content-rating question in **Publish settings → Manage Audience**. *(Do NOT pay the All Ages publishing fee or rely on 2FA/subscription rules until checking Manage Audience for All Ages qualification below.)* | Owner |
+| **Dec 2 to 6** | **First playable** as soon as Studio is open: walk Holly Lane, wrap first customer, stock shelves, order at computer, test co-op (`docs/PLAYTEST.md` §2) on phone emulation and closed test place. | Agents + owner in Studio |
+| **Dec 5 to 7 (target)**, Dec 10 to 12 at the latest | **Public 16+ beta**: walkable Shop loop, readable phone UI, saves in isolated test place verified, monotonic `Config/Shop.Funnel` + `FirstSaleSeconds`/`FirstUpgradeSeconds`, custom thumbnail. Pass the mini mobile test first. | Owner publishes |
+| Dec 7 to 13 | Recruit qualifying players (age gate below); fix funnel drop-offs; complete remaining depth (opening cutscene, second wrap station, sounds, holiday layer, approved passes) | Agents + owner |
+| **Dec 14** | **Checkpoint:** read the qualification counter and the `Config/Shop.Funnel` mobile funnel, queue bounded fixes for agents, put unfinished features behind flags | Owner |
 | Dec 15 to 17 | Finals. **Nothing ships.** Agents may keep building on branches. | Agents |
 | **Dec 18** | **Five-phone uncoached test** of the release candidate (bar below). Wave check. | Owner |
-| **Dec 19** | **Holiday update** pushed to the same game and saves: seasonal layer, Sleigh Parcel, validated features and offers | Owner publishes |
+| **Dec 19** | **Holiday update** pushed to the same game and saves: seasonal layer, holiday specials, validated features and offers | Owner publishes |
 | Dec 20 to 23 | Clip, measure, fix the first repeated problem | Agents + owner |
-| **Jan 3, 2027, 11:59 PM** | `EVENT_END`: holiday layer and Sleigh Parcel availability end (one config value; the owner may change it to Jan 1) | Config |
+| **Jan 3, 2027, 11:59 PM** | `EVENT_END`: holiday layer and limited items end (one config value; the owner may change it to Jan 1) | Config |
 | Jan 4+ | Keep, kill or extend (see "After launch") | Owner decides |
 
 Owner time budget: about 3 to 6 hours a week (weeks of Nov 30, Dec 7, Dec 14, Dec 21). Agents fill the gaps.
 
 ### Release bars
 
-- **Before the beta (mini test):** 2 to 3 people on phones, real share link, uncoached: join → first payout → Rack → teddy → leave → rejoin with the Rack and balance intact. Zero lost progress.
-- **Dec 18 (full test):** 5 first-time players on phones (ideally one lower-spec Android), real share link, watched silently. Bar: **4 of 5 paid within 60 seconds and bought the Rack within 90 seconds, zero release-blocking crashes, zero lost saves.** Note whether players start another order or a Rush after the teddy. If it fails, fix the first reproducible failure before adding any offer or feature.
-- **Offers:** an offer goes live only after its real-device purchase and receipt test passes (task C4).
+- **Before the beta (mini test):** 2 to 3 people on phones in a **separate isolated test experience** (not a second place inside production), real share link, uncoached: join → start run → first sale → first new product (Oversized Teddy) → leave → rejoin with stock and Bucks intact; plus co-op partner test (`Start with a Partner → Help out → wrap one order → verify host Bucks → rejoin`). Zero lost progress.
+- **Dec 18 (full test):** 5 first-time players on phones (ideally one lower-spec Android), real share link, watched silently. Bar: **4 of 5 paid within 60 seconds (`FirstSaleSeconds`) and bought the first upgrade within 90 seconds (`FirstUpgradeSeconds`), zero release-blocking crashes, zero lost saves.** Count actual sales and upgrades separately and include players who do neither. If it fails, fix the first reproducible failure before adding any offer or feature.
+- **Offers:** an offer goes live only after its real-device purchase and receipt test passes (checkout stays off and preview shows only `2x Bucks` until the owner approves the walkable pass lineup).
 - **Wave check (Dec 18):** if Barber Empire and Build a Bakery both sit under half their Nov 27 player counts, the owner decides whether to change course.
 
-## The Roblox age gate (Kids and Select)
+## The Roblox age gate (16+ Beta vs. Kids & Select / All Ages)
 
-Verified by Claude on create.roblox.com, Nov 28, 2026:
+Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on Nov 30):
 
-- New experiences open only to **age-checked players 16+** at first.
-- To reach players **5 to 15** (Kids and Select), the experience needs **100 unique plays from highly engaged, age-checked players within 60 days**, plus a safety review.
-- The **developer account** needs an age check, 2-Step Verification, and either a one-time refundable fee or 2 months of Roblox Premium.
-- **Expedited review:** optional, 50,000 Robux, refundable afterward; still reviewed.
-- Roblox gives no typical time for any of this, so a Dec 19 first launch could miss Christmas for under-16 players. Hence the early beta.
-
-From ChatGPT's reviews, **not independently verified:** the qualification counter updates hourly in Creator Hub → Publish Settings → Manage Audience; qualification weighs account tenure, playtime in your game and recent spending anywhere on Roblox; the standard fee is 1,000 Robux; corrections restart a 48-hour review clock; the expedited deposit can be requested back after 90 days. Set up the Creator Hub profile, requested audience and full content questionnaire before the beta.
+- **Qualifying Public 16+ Beta:** requires a Roblox account in good standing (>= 2 days old), a developer **age check**, and completing the **first content-rating question** in Creator Hub → **Publish settings → Manage Audience**. It does **not** require the All Ages publishing fee/Premium subscription or 2FA up front — check **Manage Audience** for the experience before budgeting or spending Robux.
+- **Reaching All Ages / Kids and Select (ages 5–15):** requires **100 unique plays from highly engaged, age-checked players within 60 days**, plus a safety evaluation, **2-Step Verification**, and either the conditionally refundable publishing fee or 2 consecutive months of Roblox Premium.
+- **Expedited review:** optional, 50,000 Robux, refundable afterward; still reviewed (we skip this).
+- Roblox gives no typical time for evaluation, so launching the 16+ beta early is the only lever before Christmas.
+- **Analytics dashboard note:** monitor **`Config/Shop.Funnel`** (10 strictly sequential steps, monotonic emission so Roblox never backfills skipped steps) plus standalone **`PlayerRejoined`** and timed **`FirstSaleSeconds` / `FirstUpgradeSeconds`** events — not the retired fixed-counter `Config/Funnel`.
 
 ### Plan to get 100 qualifying players
 
@@ -111,3 +109,6 @@ From ChatGPT's reviews, **not independently verified:** the qualification counte
 - **2026-11-29 (Central)** — B9 shop: the template lives at `ReplicatedStorage.Assets.Shop.GiftShop` and the server clones one per player onto a plot. The oversized teddy rests on the counter inside `GiftZone` (one anchor for every recipe). The fixed camera faces the player from the open front at a 54° field of view so the gift and customer clear the bottom control band on a 19.5:9 phone.
 - **2026-11-29 (Central)** — Gift Shop skeleton choices. After the two tutorial orders the counter waits for the Stock Rack, so the teddy is always order 3 (first session only; a New Season never re-gates). The active order is derived from saved progress rather than stored, and its ID is completed orders + 1, which makes Wrap idempotent. After first appearances, orders follow a fixed rotation per fixture tier (`Recipes.Rotations`) that restarts when the tier changes; the rotations are chosen so the `DESIGN.md` ledgers hold (120 after skip-Rush, 260 before Express). The Stock Rack "tile" is a button above Wrap until the art pass. Characters don't auto-load: the server spawns each one inside its own shop, on plots 24 studs apart.
 - **2026-11-29 (Central)** — Rush: the 60-second timer starts when the player taps Rush (the first ticket is ready at once). Every award (base pay, the one-time first clear, the Silver Bow, the personal best) is saved in the same transaction as the handoff that earns it, so a disconnect can't lose or repeat one. Rush deliveries count toward neither mastery nor the New Season base-Coin bar. Normal orders and fixture purchases pause during a run. `FeatureFlags.Rush` stays off until a Studio check.
+- **2026-11-29 (Central)** — **Walkable Shop pivot (`docs/BIBLE.md`):** owner replaced the fixed-counter game with a physical walkable Christmas shop roguelite on Holly Lane (dusk lighting, currency renamed to **Bucks** via `Config/Currency`, physical shelves/crates/wrapping wall tools, walking customers with types & golden shoppers, backroom computer & delivery truck, loans + Payment Day + bankruptcy/Legacy + off-season warehouses, co-op partner). `Loops/Active` switched to `Shop`; `Loops/GiftShop` remains in the repo for reference and regression tests.
+- **2026-11-30 (Central)** — **Cloud toolchain & Relay Protocol:** PR #1 (`5a6d4b0`) added `.agents/environment.json` and SHA-256 direct GitHub release downloads in `scripts/setup-agent-env.sh` so Linux agent VMs bypass Rokit's `api.github.com` 403 and run full `luau-lsp` + `wally` checks. `board/` upgraded with `STATE.md`, `scripts/board.sh`, Rotating Relay Lead, and 2-hour file leases.
+- **2026-11-30 (Central)** — **Pre-Studio Batches 1–4:** responsive phone HUD (`Bucks` label, `StoreTab` beside `CoinLedger`, responsive `Calendar`, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence in `HudLayout.luau`); strictly monotonic `Config/Shop.Funnel` (`FunnelLogged` prefix frontier + standalone `PlayerRejoined` custom event per Dot's backfill finding); unused `GiftBoxes` excluded from walkable computer orders; atomic Payment Day 3-week warning spend guard on `Hire`/`AddLine`; co-op/bankruptcy cleanup; 4.2-stud behind-counter walkway with split Paper/Ribbon walls; store preview limited to implemented `2x Bucks` while checkout stays off.

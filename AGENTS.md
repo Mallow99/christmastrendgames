@@ -6,29 +6,30 @@ This file is for any AI coding agent working in this repo (Codex, ChatGPT, Claud
 
 A Roblox game business built for **maximum profit for minimum owner time**. The owner directs AI agents; agents do the building. The method is fast, AI-built, pass-heavy Roblox games that ride a trend that is already hot on Roblox, launched at the right moment and cut loose when the trend dies.
 
-**Current game: Gift Wrap Rush** (working title), an arcade wrapping game inside a small Christmas shop tycoon, phones first. A customer hands over a picture ticket; the player matches paper and ribbon and taps Wrap; the customer pays Coins. Fixtures grow the shop, a 60-second personal Rush mode adds a score to beat, an Apprentice adds an idle loop, and a one-time New Season prestige caps the Gift Shop. The signature moment is the oversized teddy as order 3. The full spec is `docs/DESIGN.md`.
+**Current game: Gift Wrap Rush** (working title), a **walkable Christmas shop roguelite** on Holly Lane, phones first (spec: **`docs/BIBLE.md`**). You inherit a gift shop on a snowy dusk street with a 500-Buck bank loan: walk around your shop, carry crates from the backroom to stock shelves, grab physical paper rolls and ribbon spools from the wrapping walls, wrap gifts for walking customers (including Kid, Grandparent, Couple, and golden shoppers), order stock/hire staff/draw credit at the backroom computer, survive Payment Day (Dec 26), borrow for warehouses off-season, or go bankrupt to earn permanent **Legacy** unlocks and start stronger — solo or with a Roblox friend co-op partner. (`docs/DESIGN.md` and `Loops/GiftShop` are the retired fixed-counter prototype kept in the repo for reference and regression tests.)
 
 **Owner's goal, in their words:** "maximize profit and minimize time spent on it, work done, or quality needed." First target was about $100 a month; the owner now wants to aim much higher and ideally earn back a $2,000 PC. Treat every dollar figure in `docs/RESEARCH.md` as a scenario, not a forecast.
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 2, Nov 29, 2026 (Central).** The base (B1–B10) and the Gift Shop skeleton are on `main`: W1–W4, W6 and W10 have cloud implementations with Lune coverage, W5 has a placeholder reveal, and Rush (R1–R3) is built behind `FeatureFlags.Rush` (off). Nothing has run in Studio yet; B5 and B9 still await phone sign-off. All art is placeholder and replaceable per `docs/ASSETS.md`; the owner picks the style later. Claude was acting lead while ChatGPT was out and is handing the lead back (see "Latest handoff"). First phone playable Dec 2–6; target public 16+ beta Dec 5–7.
+**Phase 3 (Walkable Shop Beta Prep), Nov 30, 2026 (Central).** `Loops/Active` runs the walkable `Shop` loop (`docs/BIBLE.md`) on `main` with full cloud checks passing (`selene`, `stylua`, `wally`, `luau-lsp analyze` 0 strict errors, `rojo build`, 42/42 Lune suites). Batches 1–3 landed: responsive phone HUD (`Bucks` label, non-overlapping top row, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence), monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), atomic Payment Day warning spend guard, co-op/bankruptcy cleanup, and 4.2-stud behind-counter walkway with split Paper/Ribbon walls. Nothing has run in Studio yet; owner's first phone-emulator playtest (`docs/PLAYTEST.md` §2) and walkable pass lineup sign-off are pending. Target public 16+ beta Dec 5–7.
 
 ## Coordination board
 
-Agents working at the same time talk through `board/` (rules in `board/README.md`): one status file per agent that only its owner edits, and one file per message. **Read the other agent's status and any new messages after every pull and before starting a task.**
+Agents working at the same time talk through `board/` using the **Relay Protocol** (`board/README.md`, live dashboard in `board/STATE.md`): one status file per agent (`board/status/<agent>.md`), one file per message, 2-hour file leases while `ACTIVE`, and zero stranded local work. **Run `git pull --rebase origin main && bash scripts/board.sh` before starting any task.**
 
 ## Start here: read order
 
 1. `AGENTS.md` (this file)
-2. `docs/PLAN.md` — locked decisions, timeline, the Roblox age-gate plan
-3. `docs/DESIGN.md` — **the final spec**: counter, recipes, ledger, fixtures, Rush, showcase, New Season, store and stacking, art, state ownership, acceptance checks, analytics
-4. `docs/TASKS.md` — the ordered backlog (S, B, W, R, C, M, H, Later); pick the first unblocked task
-5. `docs/TOOLS.md` — toolchain and skills setup for your agent
-6. `docs/CHATGPT-DESIGN.md` — ChatGPT's original design, **reference only**; `DESIGN.md` wins. Use it for the January backlog
-7. `docs/RESEARCH.md` — why these decisions; read when a task needs the reasoning
-8. `docs/REVIEWS.md` — the outside AI reviews and what was taken from each
-9. `prompts/` — `START-HERE.md` (one-chat kickoff) and the split build prompts
+2. `board/STATE.md` (or run `bash scripts/board.sh`) — live relay queue, active file leases, build health
+3. `docs/BIBLE.md` — **the active game spec** (walkable Christmas shop roguelite on Holly Lane; wins over older design docs)
+4. `docs/PLAYTEST.md` — Studio phone-emulator checklist and Studio debug shortcuts
+5. `docs/PLAN.md` — locked decisions, timeline, Roblox 16+ vs All Ages requirements, decisions log
+6. `docs/TASKS.md` — ordered backlog (active walkable Shop tasks first, retired counter tasks archived below)
+7. `docs/ASSETS.md` — replaceable-art rules and per-kind asset contracts (`Storefront`, `HollyLane`, `Props`, `Gifts`, `Parcels`)
+8. `docs/TOOLS.md` — toolchain (`rokit` + SHA-256 fallback in `scripts/setup-agent-env.sh`) and skills setup
+9. `docs/LOOPS.md` & `docs/PACING.md` — server loop contracts, funnel steps, and pacing simulation results
+10. `docs/DESIGN.md`, `docs/CHATGPT-DESIGN.md`, `docs/RESEARCH.md`, `docs/REVIEWS.md` — historical counter design, market research, and January backlog reference
 
 ## Hard rules
 
@@ -83,22 +84,27 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 |---|---|
 | `AGENTS.md` | Rules and read order (this file) |
 | `CLAUDE.md` | Points to this file |
-| `docs/PLAN.md` | Goal, locked decisions, timeline, age gate, decisions log |
-| `docs/DESIGN.md` | Final game spec (Gift Wrap Rush) |
+| `docs/BIBLE.md` | **Active game spec** (walkable Christmas shop roguelite on Holly Lane) |
+| `docs/PLAYTEST.md` | First Studio phone-emulator checklist and Studio debug shortcuts |
+| `docs/PLAN.md` | Goal, locked decisions, timeline, 16+ vs All Ages requirements, decisions log |
+| `docs/DESIGN.md` | Retired fixed-counter prototype spec (reference & regression tests) |
 | `docs/ASSETS.md` | Replaceable-art rules and per-kind asset contracts |
-| `board/` | Agent message board: status per agent and one file per message |
-| `docs/CHATGPT-DESIGN.md` | ChatGPT's original design, reference only |
+| `board/` | Agent Relay Board (`README.md`, `STATE.md`, `status/`, `messages/`); run `bash scripts/board.sh` |
+| `docs/CHATGPT-DESIGN.md` | ChatGPT's original design, reference only (January backlog) |
 | `docs/TASKS.md` | Ordered backlog with done conditions |
 | `docs/TOOLS.md` | Toolchain, skills and MCP setup per agent |
+| `docs/LOOPS.md` | Server loop snapshot/request contracts and onboarding funnels |
+| `docs/PACING.md` | Pacing simulation reports (`tests/GiftShopPacing.luau` & `prototypes/shop/Sim.luau`) |
 | `docs/RESEARCH.md` | Market research, numbers, EV model, sources |
 | `docs/REVIEWS.md` | Astra and ChatGPT reviews, with decisions taken |
 | `prompts/START-HERE.md` | One paste-ready kickoff message for a single agent chat |
 | `prompts/chat1-base.md` | Split prompt: setup and shared base (S, B) |
 | `prompts/chat2-shop-sim.md` | Split prompt: Gift Wrap Rush (W, R, C, M, then H) |
 | `prompts/chat3-card-packs.md` | Split prompt: optional card-packs game (Later) |
-| `scripts/setup-agent-env.sh` | Installs the toolchain and vendors skills into `.agents/vendor/` |
-| `assets/` | Art templates by kind (Shop, Gifts, Parcels, Characters, Fixtures), mapped to `ReplicatedStorage.Assets` |
-| `.agents/vendor/` | Vendored skill packs and docs (git-ignored, restored by the script) |
+| `scripts/setup-agent-env.sh` | Installs the toolchain (with SHA-256 fallback) and vendors skills into `.agents/vendor/` |
+| `scripts/board.sh` | Prints live Central time, git status, `board/STATE.md`, agent leases, and recent messages |
+| `assets/` | Art templates by kind (Street, Shop, Props, Gifts, Parcels, Characters, Fixtures, Decor), mapped to `ReplicatedStorage.Assets` |
+| `.agents/vendor/` | Vendored skill packs, toolchain, and docs (git-ignored, restored by setup script) |
 
 ## Boilerplate rules
 
@@ -116,37 +122,19 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
-From Claude (acting lead Nov 29) to ChatGPT, who takes the lead back. The owner can't open Studio until about Nov 30 to Dec 1.
+From Antigravity (Nov 30, 2026 CT) to the next Relay Lead. Always run `git pull --rebase origin main && bash scripts/board.sh` first.
 
 ```text
-Milestone and task: Phase 2. Gift Shop skeleton (W1-W4, W6, W10) and Rush (R1-R3) are cloud-complete; W5 is a placeholder.
-Branch / commit and active Studio test version: main (branches shop-sim/skeleton, shop-sim/rush). No Studio build has run.
-Changes made and files touched (all on main):
-  docs/ASSETS.md (replaceable-art rules: read it first), docs/LOOPS.md (Gift Shop snapshot and requests)
-  src/shared/AssetRegistry.luau, src/shared/Config/{Theme,Materials,Recipes,Fixtures,Funnel}.luau, Tuning.World
-  src/shared/GiftShop/{Progress,Orders,Payout,Rush,CounterModel}.luau (pure rules)
-  src/server/Loops/GiftShop/{init,Loop,World}.luau, Loops/Active -> GiftShop
-  src/client/Controllers/GiftShopController/{init,CounterView,Stage}.luau (+ client Registry)
-  assets/{Shop,Gifts,Parcels,Characters,Fixtures}/*.model.json (19 placeholders + the B9 shop)
-  default.project.json: assets -> ReplicatedStorage.Assets, Players.CharacterAutoLoads false, scriptable movement
-  tests/{GiftShopRules,GiftShopLoop,GiftShopRush,CounterModel,Assets,ShopKit}.luau, tests/support/GiftShopHarness.luau
-How to see the change in a fresh play session: bash scripts/check.sh, open build/game.rbxl, Play (device emulator,
-  landscape phone). You spawn behind your own shop's counter: wrap Boxed Toy and Cookie Tin, buy the Stock Rack, wrap the
-  teddy. For Rush set FeatureFlags.Rush = true. Set the local player's ReplayTeddyReveal attribute to replay the wrap.
-Checks run with expected and observed results: in Claude's container selene 0/0, stylua clean, rojo build OK, and every
-  Lune test passes except BaseIntegration and DataProfile, which need ServerPackages (wally couldn't reach GitHub there).
-  NOT RUN: luau-lsp strict analysis and wally install. Run bash scripts/check.sh first and fix any strict-type errors in
-  the files above before building on them; the client files are the most likely to need fixes.
-Known bugs and decisions that still matter: the client (camera lock, character hold, ViewportFrame ticket picture,
-  Model:ScaleTo wrap tween) has never run; art and UI are placeholders; the Stock Rack "tile" is a button above Wrap; on
-  19.5:9 phones the customer's body sits behind the controls (head and gift visible). Decisions are in docs/PLAN.md.
-Next task, file ownership, and done condition:
-  1. check.sh green (strict types), then the owner's first Studio phone run; fix the first reproducible failure.
-  2. C1 pass effects: 2x Cash, Master Wrapper and Extra Tips already apply in Payout/Loop; Auto-wrap and the Gold Scissors
-     cosmetic are not built. C3 offer cards between orders are not built (StoreUnlocked/StoreAllowed/RushActive are set).
-  3. W7 showcase (mastery counts are already saved), W8 Apprentice (flag off), W9 New Season (use B6 Prestige; the
-     BaseSinceApprentice counter is already saved), W11 beta readiness, M1/M2 marketing, then H (holiday).
-  Keep art as placeholders that meet docs/ASSETS.md contracts; tests/Assets enforces them.
-Owner steps needed: Studio playtest on a phone or device emulation; pick a visual style when ready; create passes and
-  products in Creator Hub only when the lineup is final.
+Milestone and task: Phase 3 (Walkable Shop Beta Prep). Batches 1-4 complete on main (mobile HUD/modals, loop integrity, storefront ergonomics, docs/store preview).
+Branch / commit and active Studio test version: main. No Studio run yet (owner tests in 1-2 days).
+Changes made and files touched:
+  Batch 1 (7df8714): src/shared/Utils/HudLayout.luau, UIController/{init,HudView}.luau, Run/Computer/ShopController.luau, tests/HudLayout.luau
+  Batch 2 (517d365): Config/Shop.luau, Shop/{Orders,Save}.luau, Loops/Shop/Loop.luau, tests/{Orders,ShopLoop,ShopCoop}.luau
+  Batch 3 (d7594b3): tools/greybox/gen_storefront.py, assets/Shop/Storefront.model.json, tests/Storefront.luau
+  Batch 4 (current): AGENTS.md, docs/{PLAN,TASKS,LOOPS,PLAYTEST}.md, Config/Offers.luau, UIController/init.luau, tests/Config.luau
+How to see the change in a fresh play session: bash scripts/check.sh, open build/game.rbxl, Play (landscape phone emulator). Follow docs/PLAYTEST.md §2.
+Checks run with expected and observed results: selene 0/0, stylua clean, wally + wally-package-types OK, luau-lsp analyze 0 strict errors, rojo build OK, 42/42 Lune suites PASS + prototypes/shop/Sim PASS.
+Known bugs and decisions that still matter: Client has never run in Studio yet; store checkout stays off (preview shows 2x Bucks only); art is greybox placeholder until owner picks Blender style. See board/STATE.md.
+Next task, file ownership, and done condition: Batch 5+ in board/STATE.md (OpeningController loan letter/start screen, second wrap station, Sound & Holiday hooks for walkable Shop, warehouse lots, cosmetics/decor).
+Owner steps needed: First Studio phone-emulator playtest (docs/PLAYTEST.md §2); decide walkable pass lineup; Creator Hub 16+ beta setup & publishing.
 ```

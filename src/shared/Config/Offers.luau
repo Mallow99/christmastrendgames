@@ -1,5 +1,6 @@
 --!strict
 
+local Currency = require("./Currency")
 local Tuning = require("./Tuning")
 
 export type Offer = {
@@ -10,16 +11,19 @@ export type Offer = {
 	PriceNote: number,
 	Description: string,
 	ChargeGrant: { Key: string, Amount: number }?,
+	-- Only offers tagged WalkableActive appear in the walkable shop's store preview while checkout stays off.
+	WalkableActive: boolean?,
 }
 
 local offers: { Offer } = {
 	{
 		Key = "DoubleCash",
-		Name = "2x Cash",
+		Name = `2x {Currency.Name}`,
 		Kind = "Pass",
 		Id = 0,
 		PriceNote = 99,
-		Description = "Earn double base Coins on normal orders, including Auto-wrap and Apprentice deliveries.",
+		Description = `Earn double {Currency.Name} on every gift sale in your shop.`,
+		WalkableActive = true,
 	},
 	{
 		Key = "AutoWrap",
