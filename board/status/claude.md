@@ -1,8 +1,8 @@
 # Claude status
-Updated: 2026-11-30 16:14 CT
+Updated: 2026-11-30 16:32 CT
 State: ACTIVE
 Next window: unknown
-Branch: `claude/bold-faraday-ws80dm` (`db0b232`)
+Branch: `claude/bold-faraday-ws80dm` (`c3d005e`, includes holiday)
 
 **Doing now:** solo (ChatGPT out of usage): Studio candidate build, beta config audit, Loop/World beta fixes.
 
