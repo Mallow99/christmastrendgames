@@ -90,12 +90,17 @@ local function request(action: string, payload: any?)
 	end
 end
 
-local function render(snapshot: Snapshot)
-	local runView = snapshot.Run
+local function render(snapshot: Snapshot?)
 	local label, frame, content = badge, panel, body
-	if type(runView) ~= "table" or not label or not frame or not content then
+	if not label or not frame or not content then
 		return
 	end
+	if not snapshot or type(snapshot.Run) ~= "table" then
+		label.Visible = false
+		frame.Visible = false
+		return
+	end
+	local runView = snapshot.Run
 	for _, child in content:GetChildren() do
 		if not child:IsA("UIListLayout") then
 			child:Destroy()

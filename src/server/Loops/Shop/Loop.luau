@@ -42,13 +42,13 @@ export type World = {
 	-- Gives the player a plot on the street, builds their shop and spawns them outside it. Returns the plot name.
 	Mount: (player: Player) -> string,
 	Unmount: (player: Player) -> (),
-	-- Interactions in this player's shop: (action, payload) from walk-up prompts.
-	Bind: (player: Player, handler: (action: string, payload: any) -> ()) -> (),
+	-- Interactions in this player's shop: (action, payload, actor) from walk-up prompts.
+	Bind: (player: Player, handler: (action: string, payload: any, actor: Player) -> ()) -> (),
 	ShowShelf: (player: Player, slot: number, line: string?, units: number) -> (),
 	ShowBackroom: (player: Player, crates: { Crate }) -> (),
-	ShowCarry: (player: Player, crate: Crate?) -> (),
-	GiveRoll: (player: Player, id: number, roll: Roll) -> (),
-	UpdateRoll: (player: Player, id: number, uses: number) -> (),
+	ShowCarry: (player: Player, crate: Crate?, actor: Player?) -> (),
+	GiveRoll: (player: Player, id: number, roll: Roll, actor: Player?) -> (),
+	UpdateRoll: (player: Player, id: number, uses: number, actor: Player?) -> (),
 	Notify: (player: Player, text: string) -> (),
 	ShowCustomer: (player: Player, customer: CustomerView) -> (),
 	RemoveCustomer: (player: Player, id: number) -> (),
@@ -65,6 +65,9 @@ export type World = {
 	OpenComputer: (player: Player) -> (),
 	-- Hired staff standing in the shop.
 	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
+	SetPartnerDoor: (player: Player, open: boolean) -> (),
+	AddPartner: (player: Player, partner: Player) -> (),
+	RemovePartner: (player: Player, partner: Player) -> (),
 	-- Player attributes the HUD reads (StoreUnlocked, StoreAllowed).
 	SetStatus: (player: Player, status: { [string]: any }) -> (),
 }
@@ -1354,7 +1357,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	local function snapshot(session: Session, state: State, viewer: Player): Runtime.Snapshot
-		local hands = state.Hands[viewer] or { Carrying = nil, Rolls = {} }
+		local hands: Hands = state.Hands[viewer] or { Carrying = nil, Rolls = {} }
 		local save = readSave(session)
 		local lines = {}
 		for _, key in Stock.Carried(save.Stock) do
