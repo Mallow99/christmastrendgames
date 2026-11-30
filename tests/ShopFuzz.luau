@@ -24,7 +24,7 @@ local Shop = require("../src/shared/Config/Shop")
 local Store = require("../src/shared/Config/Store")
 local Year = require("../src/shared/GiftShop/Year")
 
-local SEEDS = { 3, 17, 29, 43, 61, 79 }
+local SEEDS = { 3, 17, 29, 43, 61, 79, 90 }
 local STEPS = 2500
 
 local function deepCopy(value: any): any
@@ -494,8 +494,13 @@ local function play(seed: number): Stats
 	runtime:Start({
 		DataService = data,
 		PurchaseService = {
-			OwnsPass = function()
-				return false, true
+			-- Every third seed the owner owns 2x Bucks (co-op sales double through the owner's pass), and the
+			-- ownership check sometimes fails to answer (Roblox's MarketplaceService can error).
+			OwnsPass = function(_self, who, key)
+				if random() < 0.02 then
+					return false, false
+				end
+				return seed % 3 == 0 and who == owner and key == "DoubleCash", true
 			end,
 		},
 	})
