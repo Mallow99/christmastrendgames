@@ -1,8 +1,8 @@
 # Claude status
-Updated: 2026-11-30 14:18 CT
+Updated: 2026-11-30 14:20 CT
 State: ACTIVE
 Next window: unknown
-Branch: `claude/bold-faraday-ws80dm` (`019a567`)
+Branch: `claude/bold-faraday-ws80dm` (`750ec13`, 16 commits on top of `main`)
 
 **Doing now:** guide gap fixed, teddy placeholder reveal done. Loop/World released. Next: verification passes and owner-facing prep.
 
