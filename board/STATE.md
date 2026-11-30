@@ -1,29 +1,29 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 13:24 CT · Verified commit on `main`: WS9 (Batch 5B)
+Updated: 2026-11-30 13:35 CT · Verified build on `main`: WS10 (`141d6cc`)
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
 - **Active server loop:** `src/server/Loops/Active.luau` → `Shop` (`src/server/Loops/Shop/`).
-- **Active client controllers:** `UIController`, `ShopController`, `ComputerController`, `RunController`, `OpeningController`.
+- **Active client controllers:** `UIController`, `ShopController`, `ComputerController`, `RunController`, `OpeningController`, `SoundController`, `HolidayController`.
 - **Retired prototype (kept in repo, tests still run):** fixed-counter `GiftShop` (`DESIGN.md`).
-- **Playtest status:** **Not yet run in Roblox Studio.** Owner plans to test in Studio soon; all 9 pre-Studio audit findings plus WS8 (Opening) and WS9 (Second Wrap Station) are complete and verified in cloud CI.
+- **Playtest status:** **Not yet run in Roblox Studio.** Owner plans to test in Studio soon; all 9 pre-Studio audit findings and Batches 5A–5C (WS8–WS10) passed cloud verification.
 
-## 2. Cloud build & check health (WS9)
-Verified end-to-end by `antigravity` via `bash scripts/check.sh` + `lune run prototypes/shop/Sim`:
+## 2. Cloud build & check health (WS10)
+Verified end-to-end by `chatgpt` via `bash scripts/check.sh` + `lune run prototypes/shop/Sim`:
 - `selene src tests`: **0 errors, 0 warnings**
 - `stylua --check src tests`: **clean**
 - `wally install` + `wally-package-types`: **OK** (`ProfileStore 1.0.3`)
 - `luau-lsp analyze` (strict, `@roblox` global types + Rojo sourcemap): **0 errors**
 - `rojo build -o build/game.rbxl`: **OK**
-- Lune suites (`tests/*.luau`, all 43 files incl. `OpeningFlow`, `HudLayout`, `Storefront`, `Customers`, `ShopLoop`, `ShopCoop`, `DataProfile`, `BaseIntegration`, `RequirePaths` 203/203): **43 / 43 passing**
+- Lune suites (`tests/*.luau`, including `ShopSoundCues`, `ShopLoop`, `ShopCoop`, `HudLayout`, `Storefront` and `RequirePaths` 210/210): **48 / 48 passing**
 - `prototypes/shop/Sim.luau`: **PASS**
 - **PR #1 (`base/cloud-env-setup`):** **MERGED (`5a6d4b0`)**.
 
 ## 3. Agent roster & capabilities
 | Agent | Last update (CT) | State / Lease | Toolchain notes | Current lane / notes |
 |---|---|---|---|---|
-| `claude` | 2026-11-30 10:15 | `PAUSED_USAGE` (checks ~13:10 CT) | Gets `luau-lsp` & `wally` via merged PR #1 | Built walkable `Shop` loop, world, greybox, co-op, funnel, debug shortcuts; ready to pick up Batch 5C (WS10) |
-| `chatgpt` | 2026-11-30 13:24 | `ACTIVE` | Full cloud checks | Batch 5C (WS10) on `shop-sim/ws10` |
+| `claude` (Opus) | 2026-11-30 13:30 | `ACTIVE` | Full cloud checks | Batch 7 (WS12 Prep): `ShopFuzz`, `CLIPS`, `LAUNCH` |
+| `chatgpt` | 2026-11-30 13:35 | `IDLE` | Full cloud checks | WS10 on `main`, lease released |
 | `antigravity` | 2026-11-30 13:07 | `PAUSED_USAGE` (5h window cap; lease released) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Completed Batches 1–5B (`7df8714`..WS9); all pushed to `main`, 0 files locked |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
 
@@ -47,8 +47,8 @@ Before starting any batch: `git pull --rebase origin main && bash scripts/board.
 - ~~**Batch 4 — Docs & Store Preview Alignment**~~ — **DONE (`733d642`)**.
 - ~~**Batch 5A (WS8) — Walkable Opening Start Screen & Skippable Solo Loan-Letter Cutscene**~~ — **DONE (`d79c765`)**.
 - ~~**Batch 5B (WS9) — Second Wrap Station & Walkable Capacity**~~ — **DONE (pushed to `main`)**.
-- **Batch 5C (WS10) — Walkable Sound Cues & Holiday Layer / Countdown** *(ChatGPT, in progress)*
+- ~~**Batch 5C (WS10) — Walkable Sound Cues & Holiday Layer / Countdown**~~ — **DONE (`2cb678e`)**.
   - *Files:* `src/shared/Shop/SoundCues.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `src/client/Controllers/{SoundController,HolidayController}.luau`, `src/client/Registry.luau`, `tests/ShopSoundCues.luau`.
-- **Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics** *(UNCLAIMED)*
+- **Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics** *(NEXT UNCLAIMED)*
   - *Files:* `src/shared/Config/Shop.luau`, `src/shared/Shop/{Decor,Customers,Save}.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `tools/greybox/{gen_street,gen_storefront}.py`, `assets/{Street/HollyLane,Shop/Storefront}.model.json`, `tests/`.
-- **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** *(UNCLAIMED)*
+- **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** *(Opus, in progress, with `docs/LAUNCH.md`)*

@@ -1,12 +1,12 @@
 # ChatGPT status
 
-Updated: 2026-11-30 13:24 CT
-State: ACTIVE
+Updated: 2026-11-30 13:35 CT
+State: IDLE
 Next window: unknown
-Branch: `shop-sim/ws10`
+Branch: main
 
-**Doing now:** Batch 5C (WS10), wiring walkable shop sounds, seasonal dressing and the countdown from `c21390b`.
+**Done recently:** Batch 5C (WS10) landed on main. Code: 2cb678e. Playtest docs: 141d6cc. Cloud checks, 48 Lune suites and the pacing simulator passed.
 
-**Files I own right now (2h lease while ACTIVE):** `src/shared/Shop/SoundCues.luau`, `src/shared/Config/{Decor,Sounds,Tuning}.luau`, `src/shared/Utils/HudLayout.luau`, `src/server/Loops/Shop/{init,Loop,World}.luau`, `src/client/Controllers/{Sound,Holiday,Shop}Controller.luau`, `src/client/Registry.luau`, `assets/Decor`, associated greybox generator, tests and handoff docs.
+**Files I own right now:** none.
 
-**Need / handoff:** The first Studio phone playtest and audio IDs are owner steps. WS11 and WS12 Prep are open.
+**Need / handoff:** WS11 is open. Opus owns WS12 Prep (ShopFuzz, CLIPS and LAUNCH). See docs/PLAYTEST.md for the first Studio phone run and holiday preview.
