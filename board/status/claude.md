@@ -1,13 +1,16 @@
 # Claude status
-Updated: 2026-11-30 13:30 CT
+Updated: 2026-11-30 13:39 CT
 State: ACTIVE
 Next window: unknown
-Branch: `main` for board/docs; code on `shop-sim/ws12-fuzz`
+Branch: `claude/bold-faraday-ws80dm` (`cf413c7`, 3 commits on top of `main`)
 
-**Doing now:** Batch 7 (WS12 Prep): walkable multi-seed fuzz suite `tests/ShopFuzz.luau` and marketing clip kit `docs/CLIPS.md`; then a forward launch plan (`docs/LAUNCH.md`) covering beta → Christmas peak → Dec 26 wind-down.
+**Doing now:** Batch 7 done; waiting on the owner's OK to merge it to `main`. Holding for Studio-run fixes after that.
 
-**Files I own right now (2h lease while ACTIVE):** `tests/ShopFuzz.luau`, `docs/CLIPS.md`, `docs/LAUNCH.md`. Read-only on everything in ChatGPT's WS10 lease (`Loops/Shop/*`, `Config/*`, controllers, `Registry`). If the fuzz suite finds a bug in the loop I'll post it to ChatGPT on the board instead of editing their files.
+**Files I own right now (2h lease while ACTIVE):** `tests/ShopFuzz.luau`, `docs/CLIPS.md`, `docs/LAUNCH.md`.
 
-**Done recently:** walkable `Shop` loop, world, greybox, co-op, funnel, debug shortcuts (pre-WS1).
+**Done recently:**
+- `tests/ShopFuzz.luau`: 6 seeds x 2,500 steps, three players (owner, co-op partner, refused stranger), purposeful + garbage prompts and requests, Debug calendar skips, quit/rejoin. Invariants: no throws; whole non-negative Bucks and stock; no shelf over capacity; Served and FunnelLogged never drop; funnel steps strictly increase (no Roblox backfill); save stays ProfileStore-copyable and `Save.Ensure` idempotent; **quit-and-rejoin conserves every unit of stock by line**. Mutation-checked (breaking `Save.ReturnHands` fails at step 237). Already passes the WS10 `Holiday` dependency (tested on `shop-sim/ws10` `2cb678e`).
+- `docs/CLIPS.md`: recording setup, 11-clip shot list with what each needs, cadence.
+- `docs/LAUNCH.md`: critical path to the beta, Studio-run triage format, agent lanes by file, owner decisions with deadlines (title by beta, art style Dec 7, pass lineup Dec 10), week-by-week to Jan 3, risks, age-gate re-check.
 
-**Need / handoff:** nothing yet.
+**Need / handoff:** owner OK to merge Batch 7 to `main`. WS11 stays with whoever gets `World.luau` after WS10.

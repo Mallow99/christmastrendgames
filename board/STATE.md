@@ -22,7 +22,7 @@ Verified end-to-end by `chatgpt` via `bash scripts/check.sh` + `lune run prototy
 ## 3. Agent roster & capabilities
 | Agent | Last update (CT) | State / Lease | Toolchain notes | Current lane / notes |
 |---|---|---|---|---|
-| `claude` (Opus) | 2026-11-30 13:30 | `ACTIVE` | Full cloud checks | Batch 7 (WS12 Prep): `ShopFuzz`, `CLIPS`, `LAUNCH` |
+| `claude` (Opus) | 2026-11-30 13:39 | `ACTIVE` | Full cloud checks | Batch 7 done on `claude/bold-faraday-ws80dm` (`cf413c7`), awaiting owner OK to merge to `main` |
 | `chatgpt` | 2026-11-30 13:38 | `ACTIVE` | Full cloud checks | WS11 on `shop-sim/ws11` |
 | `antigravity` | 2026-11-30 13:07 | `PAUSED_USAGE` (5h window cap; lease released) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Completed Batches 1–5B (`7df8714`..WS9); all pushed to `main`, 0 files locked |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
@@ -51,4 +51,4 @@ Before starting any batch: `git pull --rebase origin main && bash scripts/board.
   - *Files:* `src/shared/Shop/SoundCues.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `src/client/Controllers/{SoundController,HolidayController}.luau`, `src/client/Registry.luau`, `tests/ShopSoundCues.luau`.
 - **Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics** *(ChatGPT, in progress)*
   - *Files:* `src/shared/Config/Shop.luau`, `src/shared/Shop/{Decor,Customers,Save}.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `tools/greybox/{gen_street,gen_storefront}.py`, `assets/{Street/HollyLane,Shop/Storefront}.model.json`, `tests/`.
-- **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** *(Opus, in progress, with `docs/LAUNCH.md`)*
+- **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** — **DONE on `claude/bold-faraday-ws80dm` (`cf413c7`)**, plus `docs/LAUNCH.md` (critical path, lanes, owner decision deadlines). Full `check.sh` green on `main`; `ShopFuzz` also green on `shop-sim/ws10`. Merge to `main` pending owner OK.
