@@ -62,7 +62,7 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 - [ ] Each bubble says who the customer is (Kid, Grandparent, Couple). Kids mostly want toys, grandparents cookies. After adding teddies, more couples come in. Grandparents wait longer than kids.
 - [ ] On Nov 28 a toast says **Black Friday!** and customers come twice as often for the day. On Dec 24 the **Christmas Eve rush** is busier still.
 
-Known greybox gaps (no need to report): customers glide instead of walking, pass through each other and the player, and hold gifts floating in front of them.
+Known greybox gaps (no need to report): customers bob along rather than truly walk (no leg animation), pass through each other and the player, and hold gifts floating in front of them.
 
 ### The computer and deliveries (Dec 2)
 

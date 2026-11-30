@@ -204,5 +204,9 @@ return table.freeze({
 		WrongFlashSeconds = 0.5, -- the bubble shakes after a wrong roll
 		LowPatience = 0.3, -- the patience bar turns red below this share
 		GoldenGlowFill = 0.6, -- how see-through a golden customer's glow is (0 solid, 1 none)
+		-- Walking customers bob and sway a little each step instead of gliding.
+		WalkStepsPerSecond = 2,
+		WalkBob = 0.25, -- studs up at each step
+		WalkSway = 4, -- degrees of side-to-side lean
 	}),
 })

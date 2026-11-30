@@ -813,14 +813,20 @@ local function route(entry: Mounted, from: Vector3, to: Vector3): { Vector3 }
 	return points
 end
 
-local function place(walker: Walker, position: Vector3, direction: Vector3)
+-- Stands a customer at `position` facing `direction`. `stride` (seconds into a walk) adds a step's bob and sway
+-- so they walk rather than glide; the bob is drawn only, never stored in Position.
+local function place(walker: Walker, position: Vector3, direction: Vector3, stride: number?)
 	walker.Position = position
 	local look = flat(direction)
-	if look.Magnitude < 1e-3 then
-		walker.Model:PivotTo(CFrame.new(position) * walker.Model:GetPivot().Rotation)
-	else
-		walker.Model:PivotTo(CFrame.lookAt(position, position + look.Unit))
+	local base = if look.Magnitude < 1e-3
+		then CFrame.new(position) * walker.Model:GetPivot().Rotation
+		else CFrame.lookAt(position, position + look.Unit)
+	if stride then
+		local phase = stride * CONFIG.WalkStepsPerSecond * math.pi
+		local bob = math.abs(math.sin(phase)) * CONFIG.WalkBob
+		base = base * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, math.sin(phase) * math.rad(CONFIG.WalkSway))
 	end
+	walker.Model:PivotTo(base)
 end
 
 local function walk(walker: Walker, points: { Vector3 }, seconds: number, facing: Vector3?)
@@ -856,7 +862,7 @@ local function advance(walker: Walker, clock: number)
 		local segment = (b - a).Magnitude
 		if travelled <= segment or index == #points then
 			local t = if segment > 0 then math.clamp(travelled / segment, 0, 1) else 1
-			place(walker, a:Lerp(b, t), b - a)
+			place(walker, a:Lerp(b, t), b - a, clock - walker.Started)
 			break
 		end
 		travelled -= segment
