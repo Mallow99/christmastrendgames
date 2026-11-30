@@ -467,6 +467,13 @@ runUntil(function()
 end, 20, "the toy reaches the counter")
 assert(counter.Line == "BoxedToy" and not counter.PaperOn, "the toy is on the counter")
 assert(shownCustomers[firstId].Carry == nil and shownCustomers[firstId].Spot == 1, "set down at the counter")
+-- The first-sale guide (Shop/Guide) reads the snapshot, so reaching the counter publishes one (ChatGPT, Nov 30).
+local Guide = require("../src/shared/Shop/Guide")
+local guided = Guide.Target(snapshots[player])
+assert(
+	guided and guided.Kind == "Roll" and guided.RollKind == "Paper" and guided.Material == counter.Paper,
+	"the snapshot shows the counter customer, so the guide points at their paper"
+)
 run(1)
 assert(shownCustomers[firstId].Patience < 1, "patience is running")
 

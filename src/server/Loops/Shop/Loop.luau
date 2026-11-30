@@ -480,7 +480,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	-- The gifts on the wrap counter belong to the customers standing at each active station (1, and 2 when unlocked).
 	local function refreshCounter(session: Session, state: State, now: number)
-		local stations = wrapStations(readSave(session))
+		local save = readSave(session)
+		local stations = wrapStations(save)
+		local firstStationChanged = false
 		for spot = 1, 2 do
 			local head = if spot <= stations then Customers.AtStation(state.Crowd, spot) else nil
 			local view: CounterView? = nil
@@ -496,11 +498,17 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local key = if view then `{head and head.Id}:{view.Line}:{view.PaperOn}:{view.RibbonOn}` else nil
 			if key ~= state.Counter[spot] then
 				state.Counter[spot] = key
+				firstStationChanged = firstStationChanged or spot == 1
 				world.ShowCounter(session.Player, view, spot)
 				if head and view then
 					world.ShowCustomer(session.Player, viewOf(head, now, stations))
 				end
 			end
+		end
+		-- Before the first sale the client's first-sale guide (Shop/Guide) follows the customer at station 1,
+		-- which the tick otherwise doesn't publish: send one snapshot when they reach the counter or change.
+		if firstStationChanged and save.Served == 0 then
+			publish(session, state)
 		end
 	end
 
