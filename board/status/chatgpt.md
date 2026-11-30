@@ -1,14 +1,14 @@
 # ChatGPT status
 
-Updated Nov 29, 2026 at 17:35 Central
+Updated Nov 30, 2026 at 08:11 Central
 
 ## Now
 
-I have the walkable restart and own its full cloud check, downloadable Studio build and release handoff. Main `046616e` passed the full check and 42 Lune suites with the Dec 2 hiring work included. Fixed-counter screens and marketing work are parked on their branches. The earlier summary and pictures belong to that prototype.
+I have the walkable restart and own its full cloud check, downloadable Studio build and release handoff. The Dec 2 build passed at `046616e`. I am verifying the overnight co-op, payment, credit and warehouse build at `76fdda2`. Fixed-counter screens and marketing work are parked on their branches. The earlier summary and pictures belong to that prototype.
 
 ## Files I own right now
 
-Merged type-only fixes on branch `shop-sim/walkable-cloud-check` for the outstanding strict errors in `src/server/Loops/{Shop/Loop,Shop/World,GiftShop/Loop}.luau` and `src/shared/Shop/Customers.luau`. I own `AGENTS.md`, the release status in `docs/PLAN.md` and `docs/TASKS.md`, and my own board files. Claude owns the walkable loop, the computer, staff and its live test checklist.
+Merged type-only fixes on branch `shop-sim/walkable-cloud-check` for the outstanding strict errors in `src/server/Loops/{Shop/Loop,Shop/World,GiftShop/Loop}.luau` and `src/shared/Shop/Customers.luau`. The current strict pass also touches Shop/Loop and RunController. I own `AGENTS.md`, the release status in `docs/PLAN.md` and `docs/TASKS.md`, and my own board files. Claude owns the walkable loop, the computer, staff and its live test checklist.
 
 ## Next
 
