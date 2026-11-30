@@ -1452,6 +1452,35 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
+	-- The free Christmas present (Config/Shop.ChristmasGift): a visit on the day pays Legacy once a year.
+	local function claimChristmasGift(session: Session, state: State)
+		local config = Shop.ChristmasGift
+		if not config or not config.Enabled or not Streak or not Shop.Streak then
+			return
+		end
+		local month, day, year = Streak.DateOf(holiday.Now(), Shop.Streak.DayOffsetHours)
+		if month ~= config.Month or day ~= config.Day then
+			return
+		end
+		local given = false
+		changeRun(session, state, function(run)
+			if run.GiftYear >= year then
+				return false, nil
+			end
+			run.GiftYear = year
+			run.Legacy += config.Legacy
+			given = true
+			return true, nil
+		end)
+		if given then
+			world.Notify(
+				session.Player,
+				`Merry Christmas! A present from Holly Lane: +{config.Legacy} Legacy`
+			)
+			deps.Analytics:Event(session.Player, "ChristmasGift", year)
+		end
+	end
+
 	-- Co-op ---------------------------------------------------------------------------------------------
 
 	-- Defined below; remount binds prompts to it.
@@ -1876,6 +1905,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshPartnerDoor(session, state)
 			step(session, state, "ShopOpened")
 			claimStreak(session, state)
+			claimChristmasGift(session, state)
 			if returning then
 				deps.Analytics:Event(player, "PlayerRejoined")
 			end

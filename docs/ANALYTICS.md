@@ -41,6 +41,7 @@ Steps are logged strictly in order (`FunnelLogged`), so Roblox never backfills a
 | `PaymentMade` / `Late` / `OnTime` vs `Bankrupt` | Bankruptcies should outnumber payments by year 2–3 (the roguelite working); bankruptcies in year 1 mean it's too hard |
 | `RunStarted` (a second time per player) | Players restart after bankruptcy: the Legacy loop works |
 | `StreakClaimed` (value = streak day) | Only with `Config/Shop.Streak.Enabled`. How many players come back on consecutive days; compare day-1 retention before and after switching it on |
+| `ChristmasGift` (value = year) | Only with `Config/Shop.ChristmasGift.Enabled`. Players who came on Dec 25 |
 | `PartnerJoined` | Co-op actually gets used; if it's ~0, stop investing in co-op features |
 | `CreditDrawn`, `UpgradeBought`, `ShopUpgradeBought`, `LineAdded`, `StaffHired`, `SupplyOrdered` | Which systems players touch; unused ones are candidates to simplify, not to extend |
 

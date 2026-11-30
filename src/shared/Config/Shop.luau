@@ -160,6 +160,9 @@ return table.freeze({
 		Rewards = table.freeze({ 1, 1, 2, 2, 3, 3, 5 }),
 		DayOffsetHours = -6,
 	}),
+	-- The free Christmas present (docs/TASKS.md Later, holiday extras): a visit on Dec 25 (Central) pays Legacy
+	-- once a year. Not buyable. Off until the owner decides.
+	ChristmasGift = table.freeze({ Enabled = false, Legacy = 10, Month = 12, Day = 25 }),
 	Tutorial = table.freeze({
 		UpgradeHintUntilSales = 6,
 		-- The guide beam (Shop/Guide, GuideController) also points at an empty shelf's crates for this many sales.

@@ -36,6 +36,7 @@ assert(Streak.Claim({ Day = 0, Count = 0 }, d1, {}) == 0, "no rewards configured
 local function run(enabled: boolean)
 	local patched = table.clone(Shop) :: any
 	patched.Streak = { Enabled = enabled, Rewards = { 1, 2, 5 }, DayOffsetHours = central }
+	patched.ChristmasGift = { Enabled = enabled, Legacy = 10, Month = 12, Day = 25 }
 	local unix = dec1 + 3600
 	local now = 0
 	local notices: { string } = {}
@@ -205,6 +206,25 @@ on.Join()
 assert(on.Snapshot().Run.Streak == 1, "a missed day starts over")
 assert(on.Events.StreakClaimed == 4, "one event per paid day")
 
+-- The Christmas present: once on Dec 25 (Central), on top of that day's streak
+local merry = run(true)
+merry.Days(23) -- Dec 24, 1 AM Central
+merry.Join()
+assert(merry.Legacy() == 1 and (merry.Events.ChristmasGift or 0) == 0, "Christmas Eve: only the streak")
+merry.Leave()
+merry.Days(1) -- Dec 25
+merry.Join()
+assert(
+	merry.Legacy() == 1 + 2 + 10 and merry.Events.ChristmasGift == 1,
+	"Christmas Day: the present and day 2"
+)
+merry.Leave()
+merry.Join()
+assert(merry.Legacy() == 13 and merry.Events.ChristmasGift == 1, "only once")
+assert(Shop.ChristmasGift.Enabled == false, "the present ships switched off")
+local month, day = Streak.DateOf(dec1 + 24 * DAY - 3600, central)
+assert(month == 12 and day == 24, "11 PM Central on Dec 24 is still Christmas Eve")
+
 print(
-	"Streak: Central days, daily Legacy, climbs and loops, resets after a gap, survives bankruptcy, off by default"
+	"Streak: Central days, daily Legacy, loops, resets, survives bankruptcy, Christmas present once; both off"
 )

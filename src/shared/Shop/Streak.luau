@@ -22,4 +22,10 @@ function Streak.Claim(streak: Streak, today: number, rewards: { number }): numbe
 	return rewards[(streak.Count - 1) % #rewards + 1]
 end
 
+-- The local calendar date (month, day, year) for a Unix time, with the same offset as DayOf.
+function Streak.DateOf(unix: number, offsetHours: number): (number, number, number)
+	local date = os.date("!*t", math.floor(unix + offsetHours * 3600)) :: any
+	return date.month, date.day, date.year
+end
+
 return table.freeze(Streak)

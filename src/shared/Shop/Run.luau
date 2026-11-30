@@ -30,6 +30,7 @@ export type Run = {
 	Runs: number, -- businesses started, ever
 	Legacy: number, -- unspent Legacy (kept forever)
 	Streak: { Day: number, Count: number }, -- the daily streak (Shop/Streak), kept forever
+	GiftYear: number, -- the last year the free Christmas present was given (Config/Shop.ChristmasGift)
 	Unlocks: { [string]: boolean }, -- permanent unlocks owned (kept forever)
 	Loan: number, -- this run's opening loan
 	Sales: number, -- gifts sold this run
@@ -71,6 +72,7 @@ function Run.New(): Run
 		Runs = 0,
 		Legacy = 0,
 		Streak = { Day = 0, Count = 0 },
+		GiftYear = 0,
 		Unlocks = {},
 		Loan = 0,
 		Sales = 0,
@@ -97,6 +99,7 @@ function Run.Ensure(raw: any): Run
 	run.IntroSeen = raw.IntroSeen == true
 	run.Runs = whole(raw.Runs, 0)
 	run.Legacy = whole(raw.Legacy, 0)
+	run.GiftYear = whole(raw.GiftYear, 0)
 	local streak = raw.Streak
 	if type(streak) == "table" then
 		run.Streak = { Day = whole(streak.Day, 0), Count = whole(streak.Count, 0) }
