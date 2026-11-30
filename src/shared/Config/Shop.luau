@@ -297,6 +297,9 @@ return table.freeze({
 		-- this is capped below the frame rate to keep a full 6-shop server light on phones' networks; walking
 		-- client-side from a server path is the later fix (docs/LAUNCH.md).
 		WalkerUpdateHz = 20,
+		-- Clients animate customers' walks themselves (WalkerController, from the path the server publishes);
+		-- the server only places each walk's end. Off until it's been checked in Studio (docs/PLAYTEST.md).
+		ClientWalking = false,
 		WalkBob = 0.25, -- studs up at each step
 		WalkSway = 4, -- degrees of side-to-side lean
 	}),

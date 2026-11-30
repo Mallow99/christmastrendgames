@@ -21,6 +21,7 @@ local Recipes = require(ReplicatedStorage.Config.Recipes)
 local Shop = require(ReplicatedStorage.Config.Shop)
 local Store = require(ReplicatedStorage.Config.Store)
 local Theme = require(ReplicatedStorage.Config.Theme)
+local WalkPath = require(ReplicatedStorage.Shop.WalkPath)
 
 type Crate = { Line: string, Units: number }
 type Roll = { Kind: string, Material: string, Uses: number }
@@ -955,11 +956,28 @@ local function place(walker: Walker, position: Vector3, direction: Vector3, stri
 		then CFrame.new(position) * walker.Model:GetPivot().Rotation
 		else CFrame.lookAt(position, position + look.Unit)
 	if stride then
-		local phase = stride * CONFIG.WalkStepsPerSecond * math.pi
-		local bob = math.abs(math.sin(phase)) * CONFIG.WalkBob
-		base = base * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, math.sin(phase) * math.rad(CONFIG.WalkSway))
+		local bob, sway = WalkPath.Stride(stride, CONFIG.WalkStepsPerSecond, CONFIG.WalkBob, CONFIG.WalkSway)
+		base = base * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, sway)
 	end
 	walker.Model:PivotTo(base)
+end
+
+-- With Config/Shop.World.ClientWalking, each walk is published on the customer's model for WalkerController
+-- to animate on every client (WalkP1..WalkP<WalkCount>, WalkStart in server time, WalkSeconds; WalkSeq last,
+-- as the signal). The server then moves the model only once, to the walk's end, so nothing streams per frame.
+-- WalkSeconds 0 cancels a walk in progress.
+local function publishWalk(walker: Walker, points: { Vector3 }?, seconds: number)
+	local model = walker.Model
+	if points then
+		model:SetAttribute("WalkCount", #points)
+		for index, point in points do
+			model:SetAttribute(`WalkP{index}`, point)
+		end
+	end
+	model:SetAttribute("WalkStart", Workspace:GetServerTimeNow())
+	model:SetAttribute("WalkSeconds", seconds)
+	local seq = model:GetAttribute("WalkSeq")
+	model:SetAttribute("WalkSeq", (if type(seq) == "number" then seq else 0) + 1)
 end
 
 local function walk(walker: Walker, points: { Vector3 }, seconds: number, facing: Vector3?)
@@ -970,12 +988,18 @@ local function walk(walker: Walker, points: { Vector3 }, seconds: number, facing
 	end
 	if seconds <= 0 or length < 0.1 then
 		walker.Points = nil
+		if CONFIG.ClientWalking then
+			publishWalk(walker, nil, 0)
+		end
 		place(walker, points[#points], facing or Vector3.zero)
 		return
 	end
 	walker.Points = points
 	walker.Started = os.clock()
 	walker.Duration = seconds
+	if CONFIG.ClientWalking then
+		publishWalk(walker, points, seconds)
+	end
 end
 
 -- Moves every walking customer along their path at an even pace, facing where they're going.
@@ -985,20 +1009,9 @@ local function advance(walker: Walker, clock: number)
 		return
 	end
 	local share = math.clamp((clock - walker.Started) / walker.Duration, 0, 1)
-	local total = 0
-	for index = 2, #points do
-		total += (points[index] - points[index - 1]).Magnitude
-	end
-	local travelled = total * share
-	for index = 2, #points do
-		local a, b = points[index - 1], points[index]
-		local segment = (b - a).Magnitude
-		if travelled <= segment or index == #points then
-			local t = if segment > 0 then math.clamp(travelled / segment, 0, 1) else 1
-			place(walker, a:Lerp(b, t), b - a, clock - walker.Started)
-			break
-		end
-		travelled -= segment
+	if not CONFIG.ClientWalking then
+		local at, direction = WalkPath.Sample(points, share)
+		place(walker, at, direction, clock - walker.Started)
 	end
 	if share >= 1 then
 		walker.Points = nil
@@ -1271,6 +1284,12 @@ function World.ShowCustomer(player: Player, view: CustomerView)
 	local key = `{view.Stage}:{view.Spot or 0}:{view.Stations or 1}`
 	if key ~= walker.Key then
 		walker.Key = key
+		local inProgress = walker.Points
+		if CONFIG.ClientWalking and inProgress then
+			-- The server hasn't been moving them: start the next walk from where the clients show them now.
+			local share = math.clamp((os.clock() - walker.Started) / walker.Duration, 0, 1)
+			walker.Position = WalkPath.Sample(inProgress, share)
+		end
 		local points, face = destination(entry, walker, view)
 		if points then
 			walk(walker, points, view.Seconds, face)

@@ -79,6 +79,7 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 - [ ] On Nov 28 a toast says **Black Friday!** and customers come twice as often for the day. On Dec 24 the **Christmas Eve rush** is busier still.
 
 - [ ] Customers' walking looks smooth enough. The server moves them 20 times a second (`Config/Shop.World.WalkerUpdateHz`) to save network on full servers. If it looks choppy, say so. In a 2-player **Clients and Servers** test, press **Shift+F3** on a client to see network stats, and note the received KB/s while several customers walk.
+- [ ] **Compare client walking** (if there's time): stop Play. In Explorer, open **ReplicatedStorage → Config → Shop**, change `ClientWalking = false` to `true`, and Play the same 2-player test. Customers should walk at least as smoothly (each client animates them), arrive at the same spots, carry their gifts along, and the Shift+F3 received KB/s should drop while they walk. Report both numbers and whether anything looked wrong. Don't save the place with the change; agents flip the flag in code once it's confirmed.
 
 Known greybox gaps (no need to report): customers bob along rather than truly walk (no leg animation), pass through each other and the player, and hold gifts floating in front of them.
 

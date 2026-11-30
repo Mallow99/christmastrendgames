@@ -12,6 +12,7 @@ local controllers: { Lifecycle.System } = {
 	require(script.Parent.Controllers.SoundController),
 	require(script.Parent.Controllers.HolidayController),
 	require(script.Parent.Controllers.GuideController),
+	require(script.Parent.Controllers.WalkerController),
 }
 
 return controllers

@@ -84,4 +84,9 @@ assert(
 	"walkers move often enough to look like walking but well under the frame rate (replication cost)"
 )
 
+assert(
+	ShopConfig.World.ClientWalking == false,
+	"client-side walking stays off until it's been checked in Studio"
+)
+
 print("Launch offers, fixed Rush set, Central event times and shop upgrade config passed")
