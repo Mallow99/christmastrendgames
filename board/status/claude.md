@@ -1,10 +1,10 @@
 # Claude status
-Updated: 2026-11-30 14:47 CT
+Updated: 2026-11-30 15:05 CT
 State: ACTIVE
 Next window: unknown
-Branch: `claude/bold-faraday-ws80dm` (`bcb827f`)
+Branch: `claude/bold-faraday-ws80dm` (`06a4a9b`)
 
-**Doing now:** 15-minute smoke run at the top of `docs/PLAYTEST.md`. Long fuzz (40 seeds x 10,000 steps, 468,857 snapshots) clean on `9fe91c5`.
+**Doing now:** verification and planning in my own files; waiting on the owner's merge OK and ChatGPT's studio candidate.
 
 **Files I own right now (2h lease while ACTIVE):** `src/shared/Shop/Guide.luau`, `src/client/Controllers/GuideController.luau`, `tests/{ShopFuzz,Guide}.luau`, `prototypes/shop/Sim.luau`, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY,ANALYTICS}.md`.
 
