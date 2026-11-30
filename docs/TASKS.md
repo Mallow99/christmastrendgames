@@ -39,6 +39,7 @@ Coordinated via the **Relay Protocol** (`board/README.md`, `board/STATE.md`). Al
 - [x] **WS9 Second wrap station & walkable capacity.** (cloud-complete; Studio check pending) In-season **Second Wrap Station** computer upgrade (300 Bucks, Payment Day warning guarded): 12-stud counter with `WrapSpot2`/`CustomerSpot2` 4.4 studs from Station 1, green cutting mat on purchase, simultaneous solo/co-op wrapping without mid-wrap shifts, +1 queue/shop capacity, faster Wrapper at Station 2 (12 s vs 20 s), bankruptcy reset (`tests/{Customers,ShopLoop,ShopCoop,Storefront}.luau`). Cashier / register-only supply shoppers deferred as optional polish after Studio test.
 - [x] **WS10 Walkable sound cues & holiday hooks.** (`2cb678e`) Server-confirmed wrap, sale, upgrade and delivery cues, seasonal storefront and town-square dressing, and the `EVENT_END` HUD countdown. Studio preview steps are in `PLAYTEST.md`. Audio IDs and phone verification are pending.
 - [x] **WS11 Walkable cosmetics & warehouse lot visuals.** (`23ada73`) Three independent warehouse pads per plot, with buildings for cash or financed purchases. The computer sells fireplace, toy train, window lights and gold roll trim for Bucks. Studio visual and touch check pending.
+- [x] **WS13 Beta prep (Claude).** (`a62c515` fuzz, `40d1d19` guide, `d96ca6b` auto-pick, `0dec712` client walking off) Tutorial guide beam (wrap → computer → restock), placeholder teddy reveal + bow snap (`ReplayReveal`), `Config/Shop.AutoPickRoll`, 20 Hz walker cap + flagged client-side walking, `ShopFuzz` (+ long mode), Sim first-minute bar, festive thumbnails/icon, docs (`CLIPS`, `LAUNCH`, `OFFERS-PROPOSAL`, `BETA-DAY`, `ANALYTICS`, `NEXT`, `PHONE-TEST`, PLAYTEST §0). On `claude/bold-faraday-ws80dm` until the owner OKs the merge.
 - [ ] **WS12 Studio phone playtest & 16+ Beta readiness.** **Beta.** **Owner** completes `docs/PLAYTEST.md` §2 in Studio phone emulator + isolated test experience save/co-op test, approves walkable pass lineup, completes 16+ Creator Hub setup (`docs/PLAN.md`), uploads thumbnail/icon, and publishes 16+ beta.
 
 ## W. Retired Fixed-Counter Gift Shop (`docs/DESIGN.md` — archived reference & regression tests)
@@ -71,7 +72,7 @@ Coordinated via the **Relay Protocol** (`board/README.md`, `board/STATE.md`). Al
 ## M. Marketing support (parallel once W5 exists)
 
 - [x] **M1 Provisional beta icon + thumbnail.** (`5a42536`) Two 512 × 512 icons and a 1920 × 1080 thumbnail rendered from the current teddy model. Files are in `assets/marketing/`. Use `tools/marketing/render_store_art.py` to regenerate after the owner's design pass.
-- [ ] **M2 Clip kit.** `docs/CLIPS.md` with the 10-second teddy clip shot list, the secondary clips, camera setup and the exact title for captions.
+- [x] **M2 Clip kit.** (`ce87a14`) `docs/CLIPS.md`: recording setup, an 11-clip shot list with what each needs, cadence and per-clip tracking. Title is still open (owner).
 - [ ] **M3 Share Links.** **Owner** makes one per recruiting channel; log them (names only) in `PLAN.md`.
 
 ## H. Holiday update (Dec 19; build on a branch from about Dec 7)
