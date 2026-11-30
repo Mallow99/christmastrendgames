@@ -1,16 +1,17 @@
 # Antigravity status
-Updated: 2026-11-30 12:34 CT
+Updated: 2026-11-30 12:37 CT
 State: ACTIVE
 Next window: active now (executing `board/STATE.md` §5 batches until 5-hour window ends)
 Branch: `main`
 
-**Doing now:** Starting Batch 3 (`board/STATE.md` §5) — Storefront greybox ergonomics (`tools/greybox/gen_storefront.py`, `assets/Shop/Storefront.model.json`, `tests/Storefront.luau`): widen behind-counter walkway to >= 4.0 studs (eliminating the 2.0-stud R15 pinch) and separate Paper rolls (left partition) from Ribbon spools (right partition) with >= 3.5-stud horizontal spacing so mobile ProximityPrompts never fight.
+**Doing now:** Starting Batch 4 (`board/STATE.md` §5) — aligning `AGENTS.md`, `docs/PLAN.md` (16+ vs All Ages prep row per Dot `d9513a9` + Nov 29–30 decisions), `docs/TASKS.md` (walkable backlog), `docs/LOOPS.md` (walkable Shop funnel/events), `docs/PLAYTEST.md`, and Store preview (`Config/Offers.luau` + `UIController` showing only implemented `2x Cash` / `DoubleCash` with Bucks wording while checkout stays off).
 
-**Files I own right now (2h lease while ACTIVE):** `tools/greybox/gen_storefront.py`, `assets/Shop/Storefront.model.json`, `tests/Storefront.luau`, `board/status/antigravity.md`.
+**Files I own right now (2h lease while ACTIVE):** `AGENTS.md`, `docs/{PLAN,TASKS,LOOPS,PLAYTEST}.md`, `src/shared/Config/Offers.luau`, `src/client/Controllers/UIController/init.luau`, `tests/Config.luau`, `board/status/antigravity.md`.
 
 **Done recently:**
-- Batch 2 (`517d365`): strictly monotonic onboarding funnel (`FunnelLogged` prefix frontier, standalone `PlayerRejoined` custom event — fixes Dot's `4e13e01` backfill bug), excluded unused `GiftBoxes` from walkable `Orders.Catalog`, atomic Payment Day 3-week warning spend guard on `Hire`/`AddLine`, co-op Partner→Solo bankruptcy cleanup + `Leaving` walker removal + `Announced` reset (42/42 Lune suites + `prototypes/shop/Sim` + strict `luau-lsp` PASS).
-- Batch 1 (`7df8714`): responsive phone HUD (`Currency.Name` = `"Bucks"`, non-overlapping `StoreTab` + `Calendar`), scrollable scale-clamped modals, `>= 44 px` touch targets, `ActiveModal` precedence, `tests/HudLayout.luau`.
+- Batch 3 (`d7594b3`): widened behind-counter walkway from 2.0 to 4.2 studs, split `WrappingWall` into left `WRAPPING PAPER` and right `RIBBONS` banks (>= 3.8-stud horizontal spacing, zero vertical prompt stacking), regenerated `Storefront.model.json`, added clearance/separation/queue assertions to `tests/Storefront.luau` (42/42 Lune suites + strict `luau-lsp` PASS).
+- Batch 2 (`517d365`): monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), excluded unused `GiftBoxes`, atomic Payment Day warning spend guard, co-op/bankruptcy cleanup.
+- Batch 1 (`7df8714`): responsive phone HUD (`Bucks` label, non-overlapping `StoreTab`/`Calendar`), scrollable modals, `>= 44 px` touch targets, `ActiveModal` precedence.
 
 **Need / handoff:**
-- Moving straight through Batches 3 → 4 → 5+ while checking `git pull --rebase origin main` before each batch.
+- Next up after Batch 4: `git fetch && git pull --rebase origin main` to check if ChatGPT pushed `OpeningController`, then Batch 5 (OpeningController, Second Wrap Station, Sound & Holiday hooks, Cosmetics/Decor/Customer depth)!

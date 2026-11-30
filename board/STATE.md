@@ -1,21 +1,21 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 12:34 CT · Verified commit on `main`: `517d365`
+Updated: 2026-11-30 12:37 CT · Verified commit on `main`: `d7594b3`
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses).
 - **Active server loop:** `src/server/Loops/Active.luau` → `Shop` (`src/server/Loops/Shop/`).
 - **Active client controllers:** `UIController`, `ShopController`, `ComputerController`, `RunController`.
-- **Retired prototype (kept in repo, tests still run):** fixed-counter `GiftShop` (`DESIGN.md`). **Warning:** `AGENTS.md` ("Current phase" / "Latest handoff") and `docs/TASKS.md` have not yet been rewritten for `BIBLE.md`; read `docs/BIBLE.md` and `docs/PLAYTEST.md` first.
+- **Retired prototype (kept in repo, tests still run):** fixed-counter `GiftShop` (`DESIGN.md`).
 - **Playtest status:** **Not yet run in Roblox Studio.** Owner won't run Studio for ~1–2 days; agents are clearing pre-Studio bugs, UX polish, and walkable depth in the meantime.
 
-## 2. Cloud build & check health (`517d365`)
-Verified end-to-end by `antigravity` via `bash scripts/check.sh` + `lune run prototypes/shop/Sim`:
+## 2. Cloud build & check health (`d7594b3`)
+Verified end-to-end by `antigravity` via `bash scripts/check.sh`:
 - `selene src tests`: **0 errors, 0 warnings**
 - `stylua --check src tests`: **clean**
 - `wally install` + `wally-package-types`: **OK** (`ProfileStore 1.0.3`)
 - `luau-lsp analyze` (strict, `@roblox` global types + Rojo sourcemap): **0 errors**
 - `rojo build -o build/game.rbxl`: **OK**
-- Lune suites (`tests/*.luau`, all 42 files incl. `HudLayout`, `DataProfile`, `BaseIntegration`, `RequirePaths` 192/192): **42 / 42 passing**
+- Lune suites (`tests/*.luau`, all 42 files incl. `HudLayout`, `Storefront` clearance checks, `DataProfile`, `BaseIntegration`, `RequirePaths` 192/192): **42 / 42 passing**
 - **PR #1 (`base/cloud-env-setup`):** **MERGED (`5a6d4b0`)**.
 
 ## 3. Agent roster & capabilities
@@ -23,7 +23,7 @@ Verified end-to-end by `antigravity` via `bash scripts/check.sh` + `lune run pro
 |---|---|---|---|---|
 | `claude` | 2026-11-30 10:15 | `PAUSED_USAGE` (checks ~13:10 CT) | Gets `luau-lsp` & `wally` via merged PR #1 | Built walkable `Shop` loop, world, greybox, co-op, funnel, debug shortcuts; conserving weekly cap |
 | `chatgpt` | 2026-11-30 08:20 | Lease expired (>4h since `b27dee8`) | Full cloud checks | Holds **unpushed** local `OpeningController` & store/doc edits; needs to push to `origin` on next window |
-| `antigravity` | 2026-11-30 12:34 | `ACTIVE` (Batch 3 claimed) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Landed Batches 1 (`7df8714`) & 2 (`517d365`); executing Batch 3 → 5+ |
+| `antigravity` | 2026-11-30 12:37 | `ACTIVE` (Batch 4 claimed) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Landed Batches 1–3 (`7df8714`, `517d365`, `d7594b3`); executing Batch 4 → 5+ |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
 
 ## 4. Pre-Studio audit findings
@@ -34,18 +34,16 @@ Verified end-to-end by `antigravity` via `bash scripts/check.sh` + `lune run pro
 5. ~~**[MED · Unused supply money-trap] `Shop/Orders.luau`**~~ — **FIXED (`517d365`)** (excluded `GiftBoxes`; only gifts + `PaperRoll`/`RibbonSpool` orderable).
 6. ~~**[MED · Co-op + Bankruptcy reset bug] `Loops/Shop/Loop.luau`**~~ — **FIXED (`517d365`)** (Bankrupt Solo/Partner restart, clean `endPartnership`, `RemoveCustomer` on `Leaving` walkers, `Announced` cleared).
 7. ~~**[LOW-MED · Payment Day warning guard] `Loops/Shop/Loop.luau`**~~ — **FIXED (`517d365`)** (atomic `SaveForPaymentDay` guard on `Hire` & `AddLine`; restock `Order` stays open).
-8. **[MED · Greybox squeeze & prompt stacking] `tools/greybox/gen_storefront.py`** — *In progress (Batch 3).*
-9. **[MED · Stale docs] `AGENTS.md`, `docs/PLAN.md`, `docs/TASKS.md`** — Still describe the retired counter game; `PLAN.md` 16+ prep row conflates 16+ with All Ages requirements. *(Batch 4)*
+8. ~~**[MED · Greybox squeeze & prompt stacking] `tools/greybox/gen_storefront.py`**~~ — **FIXED (`d7594b3`)** (4.2-stud behind-counter walkway, left `WRAPPING PAPER` & right `RIBBONS` banks >= 3.8 studs apart, enforced in `tests/Storefront.luau`).
+9. **[MED · Stale docs] `AGENTS.md`, `docs/PLAN.md`, `docs/TASKS.md`, `docs/LOOPS.md`** — *In progress (Batch 4).*
 
 ## 5. Ordered Build Blueprint (sized for atomic commits + `bash scripts/check.sh`)
 Before starting any batch: `git pull --rebase origin main && bash scripts/board.sh`, claim only that batch's files in `board/status/<agent>.md`, run `bash scripts/check.sh` before committing, and push immediately.
 
 - ~~**Batch 1 — Mobile HUD, Responsive Modals & `>= 44 px` Touch Targets**~~ — **DONE (`7df8714`)**.
 - ~~**Batch 2 — Walkable Loop Integrity: Funnel Monotonicity, Co-op/Bankruptcy Reset, `GiftBoxes` & Warning Guard**~~ — **DONE (`517d365`)**.
-- **Batch 3 — Storefront Greybox Ergonomics (Clearance & Prompt Separation)** *(ACTIVE: `antigravity`)*
-  - *Files:* `tools/greybox/gen_storefront.py`, `assets/Shop/Storefront.model.json`, `tests/Storefront.luau`.
-  - *Done when:* Gap between `WrapCounterTop` and `PartitionLeft/Right` is `>= 4.0 studs` so R15 avatars never wedge walking into the backroom; `WrappingWall` separates Paper rolls and Ribbon spools horizontally (or staggered sufficiently) so mobile `ProximityPrompt` selection never fights at identical `(X, Z)` columns; regenerated `Storefront.model.json` passes `tests/Storefront.luau` + new clearance assertions.
-- **Batch 4 — Docs & Store Preview Alignment**
+- ~~**Batch 3 — Storefront Greybox Ergonomics (Clearance & Prompt Separation)**~~ — **DONE (`d7594b3`)**.
+- **Batch 4 — Docs & Store Preview Alignment** *(ACTIVE: `antigravity`)*
   - *Files:* `AGENTS.md`, `docs/PLAN.md`, `docs/TASKS.md`, `docs/LOOPS.md`, `src/shared/Config/Offers.luau` (ifChatGPT hasn't pushed).
   - *Done when:* `AGENTS.md` ("Current phase", "Latest handoff", read order), `docs/TASKS.md` (walkable backlog), and `docs/PLAN.md` (16+ beta prep row per Dot's `d9513a9` note + Nov 30 decisions) match `docs/BIBLE.md`.
 - **Batch 5 — Walkable Opening Screen, Second Wrap Station, Sound & Holiday Hooks**
