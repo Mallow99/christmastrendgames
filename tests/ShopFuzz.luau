@@ -20,6 +20,7 @@ local Runtime = require("../src/server/Services/LoopService/Runtime")
 local Save = require("../src/shared/Shop/Save")
 local Shop = require("../src/shared/Config/Shop")
 local Store = require("../src/shared/Config/Store")
+local Year = require("../src/shared/GiftShop/Year")
 
 local SEEDS = { 3, 17, 29, 43, 61, 79 }
 local STEPS = 2500
@@ -183,6 +184,7 @@ local function play(seed: number): Stats
 
 	local now = 0
 	local step = 0
+	local holidayOpen = seed % 2 == 1
 	local profiles: { [any]: any } = {}
 	local online: { [any]: boolean } = {}
 	local handlers: { [any]: (string, any, any) -> () } = {}
@@ -268,6 +270,8 @@ local function play(seed: number): Stats
 			partnerOf[who] = nil
 		end,
 		SetStatus = function() end,
+		-- WS10's holiday layer (ignored by builds before it).
+		ShowHoliday = function() end,
 	}
 
 	local data: Runtime.DataService = {
@@ -349,7 +353,19 @@ local function play(seed: number): Stats
 		IsStudio = function()
 			return true
 		end,
-	})
+		-- WS10's holiday window: open for odd seeds, closed for even ones, and flipped now and then.
+		Holiday = {
+			Now = function()
+				return 1_700_000_000 + now
+			end,
+			IsOpen = function(_at: number)
+				return holidayOpen
+			end,
+			EndsAt = 1_800_000_000,
+			PreviewDecor = false,
+			StudioPreviewSeconds = 600,
+		},
+	} :: any)
 	local runtime = Runtime.new(definition, data, function() end, function()
 		return now
 	end)
@@ -511,8 +527,13 @@ local function play(seed: number): Stats
 		elseif roll < 0.96 then
 			-- The off-season: buy or borrow for a big upgrade, choose production, buy unlocks, open the season.
 			local which = random()
+			local nextUpgrade = if save.Run and save.Run.Season
+				then Year.NextUpgrade(save.Run.Season)
+				else nil
 			if which < 0.3 then
-				send(who, "BuyUpgrade", { Key = pick(upgradeKeys), Borrow = random() < 0.5 })
+				-- Mostly the next big buy on offer (they come in order); sometimes one that isn't.
+				local key = if nextUpgrade and random() < 0.8 then nextUpgrade.Key else pick(upgradeKeys)
+				send(who, "BuyUpgrade", { Key = key, Borrow = random() < 0.5 })
 			elseif which < 0.45 then
 				send(
 					who,
@@ -650,6 +671,9 @@ local function play(seed: number): Stats
 			elseif roll < 0.8 then
 				leave(who)
 			else
+				if random() < 0.01 then
+					holidayOpen = not holidayOpen
+				end
 				advance(math.floor(random() * 25))
 			end
 		end)
