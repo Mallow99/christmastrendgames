@@ -533,6 +533,8 @@ assert(hint and hint:find("computer"), "after the first sale: the first upgrade"
 -- The first upgrade: a new product line from the computer
 local firstLine = Shop.Lines[1]
 assert(snapshots[player].NextLine.Line == firstLine.Line, "on offer at the computer")
+local toComputer = Guide.Target(snapshots[player])
+assert(toComputer and toComputer.Kind == "Computer", "the guide points at the computer after the first sale")
 local bucks = coins()
 runtime:Receive(player, "AddLine", Shop.Lines[2].Line)
 assert(coins() == bucks and notices[#notices]:find("isn't on offer"), "only the next line")
@@ -542,6 +544,10 @@ assert(save().Shelves[3] == firstLine.Line and shelvesShown[3].Line == firstLine
 assert(save().Stock[firstLine.Line].Shelf == Store.ShelfCapacity, "stocked")
 assert(hint == nil, "the tutorial is done")
 assert(snapshots[player].NextLine.Line == Shop.Lines[2].Line, "the next line is on offer")
+assert(
+	Guide.Target(snapshots[player]) == nil,
+	"the guide stops pointing at the computer once the line is bought"
+)
 
 -- The onboarding funnel so far (this player's shop was reset to new before the customer section)
 local logged: { [string]: boolean } = {}
@@ -571,6 +577,10 @@ end, 60, "a customer finds the shelf empty")
 assert(save().Reviews[#save().Reviews] == customerConfig.WalkOutStars, "a 1-star review")
 assert(notices[#notices]:find("shelf was empty"), "and the player hears about it")
 assert(save().Served == served, "nobody was served")
+-- The guide beam (Shop/Guide) now points at the crates for the empty shelves, from the published snapshot
+assert(save().Stock.BoxedToy.Backroom > 0 or save().Stock.CookieTin.Backroom > 0, "crates in back")
+local restock = Guide.Target(snapshots[player])
+assert(restock and restock.Kind == "Crates", "the guide points at the crates for an empty shelf")
 
 -- Leaving while a customer holds a gift loses nothing
 save().Stock.BoxedToy.Shelf = Store.ShelfCapacity

@@ -807,12 +807,22 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				world.SetPatience(player, customer.Id, Customers.Patience(customer, now))
 			end
 		end
+		local published = false
 		if changes.SaveChanged then
 			refreshShelves(session)
+			-- While the guide beam still teaches restocking (Shop/Guide), a shelf change is sent at once so an
+			-- empty shelf's crates light up as it empties, not at the player's next action.
+			local served = readSave(session).Served
+			if served > 0 and served < Shop.Tutorial.GuideStockUntilSales then
+				publish(session, state)
+				published = true
+			end
 		end
 		if #changes.WalkedOut > 0 then
 			refreshRating(session, state)
-			publish(session, state)
+			if not published then
+				publish(session, state)
+			end
 		end
 		refreshCounter(session, state, now)
 		refreshHint(session, state, now)

@@ -1,9 +1,9 @@
 --!strict
--- The first-sale guide beam (docs/BIBLE.md pillar 4): until the shop's first sale, a glowing beam runs from the
--- player to the wrapping-wall roll the customer at the counter wants, then to the counter once it's in hand
--- (Shop/Guide decides; this only draws). Everything here is local to this screen and never sent to the server.
--- The wall's rolls are the WrappingWall parts with Kind and Material attributes; the counter is the WrapSpot
--- marker (docs/ASSETS.md, Storefront contract).
+-- The tutorial guide beam (docs/BIBLE.md §7): a glowing beam from the player to where Shop/Guide says to go
+-- next: the wrapping-wall roll the first customer wants, then the counter; the computer for the first new line;
+-- an empty shelf's crates, then the shelf (Shop/Guide decides; this only draws). Everything here is local to this screen and never sent to the server.
+-- Targets follow the Storefront contract (docs/ASSETS.md): WrappingWall parts with Kind and Material attributes,
+-- the WrapSpot, Computer and CratePile markers, and Shelves/Shelf<n>/Front.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,6 +61,15 @@ end
 local function targetPart(shop: Model, target: Guide.Target): BasePart?
 	if target.Kind == "Counter" then
 		return AssetRegistry.Marker(shop, "WrapSpot")
+	elseif target.Kind == "Computer" then
+		return AssetRegistry.Marker(shop, "Computer")
+	elseif target.Kind == "Crates" then
+		return AssetRegistry.Marker(shop, "CratePile")
+	elseif target.Kind == "Shelf" then
+		local shelves = shop:FindFirstChild("Shelves")
+		local shelf = if shelves then shelves:FindFirstChild(`Shelf{target.Slot}`) else nil
+		local front = if shelf then shelf:FindFirstChild("Front") else nil
+		return if front and front:IsA("BasePart") then front else nil
 	end
 	local wall = shop:FindFirstChild("WrappingWall")
 	if not wall then

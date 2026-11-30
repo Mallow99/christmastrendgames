@@ -145,7 +145,11 @@ return table.freeze({
 	}),
 	-- The first-time banner: after the first sale it points at the first new line until it's bought or this
 	-- many gifts have sold.
-	Tutorial = table.freeze({ UpgradeHintUntilSales = 6 }),
+	Tutorial = table.freeze({
+		UpgradeHintUntilSales = 6,
+		-- The guide beam (Shop/Guide, GuideController) also points at an empty shelf's crates for this many sales.
+		GuideStockUntilSales = 12,
+	}),
 	-- Ordering at the backroom computer (docs/BIBLE.md, Dec 2). A gift order is one supplier crate
 	-- (Config/Store.CrateSize units at Stock.CrateCost); the truck leaves it at the loading door for the player
 	-- to carry in. A supply order (paper, ribbon, boxes) is a box that goes straight onto the backroom stock.
