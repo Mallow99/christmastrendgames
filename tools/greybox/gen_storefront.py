@@ -114,27 +114,33 @@ for slot, origin, deg in SHELVES:
                     "children": parts})
 children.append(folder("Shelves", shelves))
 
-# Wrap counter, facing the shop (+Z); the clerk stands behind it
+# Wrap counter, facing the shop (+Z); the clerk stands behind it with 4.2 studs clear to the partition.
 counter = [
-    part("WrapCounter", [10, 3.4, 3], [0, 1.7, -1], "walnut", "Wood"),
-    part("WrapCounterTop", [10.4, 0.3, 3.4], [0, 3.55, -1], "paper", "SmoothPlastic"),
-    part("Register", [1.8, 1.4, 1.4], [4, 4.4, -1.4], "ink", "SmoothPlastic"),
-    part("BoxStack", [1.6, 1.2, 1.6], [-4, 4.3, -1.6], "amber", "Cardboard"),
+    part("WrapCounter", [10, 3.4, 3], [0, 1.7, 1.2], "walnut", "Wood"),
+    part("WrapCounterTop", [10.4, 0.3, 3.4], [0, 3.55, 1.2], "paper", "SmoothPlastic"),
+    part("Register", [1.8, 1.4, 1.4], [4, 4.4, 0.8], "ink", "SmoothPlastic"),
+    part("BoxStack", [1.6, 1.2, 1.6], [-4, 4.3, 0.6], "amber", "Cardboard"),
 ]
 children.append(folder("Counter", counter))
 
-# Wrapping wall on the partition's sales-floor face: paper rolls on top, ribbon spools below
-wall_parts = [part("WrapRack", [10, 6, 0.4], [-11, 4.5, -4.5], "walnut", "Wood")]
+# Wrapping wall on the partition's sales-floor face: paper rolls on the left, ribbon spools on the right,
+# separated horizontally (>= 3.8 studs apart) so mobile ProximityPrompts never compete vertically.
+wall_parts = [
+    part("WrapRack", [12, 4.8, 0.4], [-11.4, 4.2, -4.5], "walnut", "Wood"),
+    part("RibbonRack", [12, 4.8, 0.4], [11.4, 4.2, -4.5], "walnut", "Wood"),
+]
 PAPERS = [("Cranberry", "cranberry"), ("CreamSnow", "ivory"), ("PinePlaid", "pine")]
 RIBBONS = [("GoldStar", "gold"), ("RedBow", "cranberry"), ("WhiteLoop", "white")]
 for i, (key, color) in enumerate(PAPERS):
-    wall_parts.append(part(f"Paper_{key}", [3, 1.1, 1.1], [-14 + i * 3, 6, -3.9], color, "Fabric", rot=IDENT,
-                           shape="Cylinder", attrs={"Kind": "Paper", "Material": key}))
+    wall_parts.append(part(f"Paper_{key}", [2.6, 1.1, 1.1], [-15.2 + i * 3.8, 4.2, -3.9], color, "Fabric",
+                           rot=IDENT, shape="Cylinder", attrs={"Kind": "Paper", "Material": key}))
 for i, (key, color) in enumerate(RIBBONS):
-    wall_parts.append(part(f"Ribbon_{key}", [0.8, 1.6, 1.6], [-14 + i * 3, 3.2, -3.9], color, "Fabric", rot=IDENT,
-                           shape="Cylinder", attrs={"Kind": "Ribbon", "Material": key}))
-wall_parts.append(part("WallLabel", [8, 0.9, 0.1], [-11, 7.6, -4.25], "paper", collide=False,
-                       children=[sign("WRAPPING", face="Back", color="ink", bg="paper")]))
+    wall_parts.append(part(f"Ribbon_{key}", [0.8, 1.6, 1.6], [7.6 + i * 3.8, 4.2, -3.9], color, "Fabric",
+                           rot=IDENT, shape="Cylinder", attrs={"Kind": "Ribbon", "Material": key}))
+wall_parts.append(part("WallLabel", [9, 0.9, 0.1], [-11.4, 7.1, -4.25], "paper", collide=False,
+                       children=[sign("WRAPPING PAPER", face="Back", color="ink", bg="paper")]))
+wall_parts.append(part("RibbonLabel", [9, 0.9, 0.1], [11.4, 7.1, -4.25], "paper", collide=False,
+                       children=[sign("RIBBONS", face="Back", color="ink", bg="paper")]))
 children.append(folder("WrappingWall", wall_parts))
 
 # Backroom: crate pile, order computer, loading dock
@@ -149,22 +155,22 @@ back = [
 children.append(folder("Backroom", back))
 
 markers = [
-    marker("WrapSpot", [4, 5, 2.6], [0, 3.7 + 2.5, -1]),
-    marker("CustomerSpot", [2, 5, 2], [0, 2.5, 1.6], ry(180)),
-    marker("ClerkSpot", [2, 5, 2], [0, 2.5, -3.4]),
-    marker("Queue1", [2, 5, 2], [0, 2.5, 4.4], ry(180)),
-    marker("Queue2", [2, 5, 2], [0, 2.5, 7.2], ry(180)),
-    marker("Queue3", [2, 5, 2], [0, 2.5, 10], ry(180)),
-    marker("Register", [2, 2, 2], [4, 4.4, -1.4]),
+    marker("WrapSpot", [4, 5, 2.6], [0, 3.7 + 2.5, 1.2]),
+    marker("CustomerSpot", [2, 5, 2], [0, 2.5, 3.8], ry(180)),
+    marker("ClerkSpot", [2, 5, 2], [0, 2.5, -2.5]),
+    marker("Queue1", [2, 5, 2], [0, 2.5, 6.1], ry(180)),
+    marker("Queue2", [2, 5, 2], [0, 2.5, 8.4], ry(180)),
+    marker("Queue3", [2, 5, 2], [0, 2.5, 10.7], ry(180)),
+    marker("Register", [2, 2, 2], [4, 4.4, 0.8]),
     marker("CratePile", [10, 4, 6], [-11, 2, -10]),
     marker("Computer", [3, 3, 2], [12, 3.8, -8.2]),
     marker("LoadingDock", [6, 4, 3], [12, 2, -13]),
-    marker("Entrance", [4, 5, 2], [0, 2.5, 12.5], ry(180)),
+    marker("Entrance", [4, 5, 2], [0, 2.5, 12.8], ry(180)),
     marker("Outside", [4, 5, 2], [0, 2.5, 19], ry(180)),
     marker("PlayerSpawn", [2, 1, 2], [7, 0.5, 19.5], ry(180)),
     # hired staff stand here: the stocker by the crate pile, the wrapper behind the counter
     marker("StockerSpot", [2, 5, 2], [-4.5, 2.5, -10], ry(-90)),
-    marker("WrapperSpot", [2, 5, 2], [-3.5, 2.5, -3.4]),
+    marker("WrapperSpot", [2, 5, 2], [-3.5, 2.5, -2.5]),
 ]
 children.append(folder("Markers", markers))
 

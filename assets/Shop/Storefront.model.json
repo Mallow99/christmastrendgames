@@ -1665,7 +1665,7 @@
           "properties": {
             "Anchored": true,
             "Size": [10, 3.4, 3],
-            "CFrame": [0, 1.7, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0, 1.7, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [107, 67, 56]
             },
@@ -1680,7 +1680,7 @@
           "properties": {
             "Anchored": true,
             "Size": [10.4, 0.3, 3.4],
-            "CFrame": [0, 3.55, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0, 3.55, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [255, 248, 236]
             },
@@ -1695,7 +1695,7 @@
           "properties": {
             "Anchored": true,
             "Size": [1.8, 1.4, 1.4],
-            "CFrame": [4, 4.4, -1.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [4, 4.4, 0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [48, 39, 33]
             },
@@ -1710,7 +1710,7 @@
           "properties": {
             "Anchored": true,
             "Size": [1.6, 1.2, 1.6],
-            "CFrame": [-4, 4.3, -1.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-4, 4.3, 0.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [232, 173, 84]
             },
@@ -1730,8 +1730,23 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [10, 6, 0.4],
-            "CFrame": [-11, 4.5, -4.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [12, 4.8, 0.4],
+            "CFrame": [-11.4, 4.2, -4.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [107, 67, 56]
+            },
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "RibbonRack",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [12, 4.8, 0.4],
+            "CFrame": [11.4, 4.2, -4.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [107, 67, 56]
             },
@@ -1745,8 +1760,8 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [3, 1.1, 1.1],
-            "CFrame": [-14, 6, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [2.6, 1.1, 1.1],
+            "CFrame": [-15.2, 4.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [172, 59, 71]
             },
@@ -1765,8 +1780,8 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [3, 1.1, 1.1],
-            "CFrame": [-11, 6, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [2.6, 1.1, 1.1],
+            "CFrame": [-11.4, 4.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [244, 231, 212]
             },
@@ -1785,8 +1800,8 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [3, 1.1, 1.1],
-            "CFrame": [-8, 6, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [2.6, 1.1, 1.1],
+            "CFrame": [-7.6, 4.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [40, 83, 76]
             },
@@ -1806,7 +1821,7 @@
           "properties": {
             "Anchored": true,
             "Size": [0.8, 1.6, 1.6],
-            "CFrame": [-14, 3.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [7.6, 4.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [232, 190, 84]
             },
@@ -1826,7 +1841,7 @@
           "properties": {
             "Anchored": true,
             "Size": [0.8, 1.6, 1.6],
-            "CFrame": [-11, 3.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [11.4, 4.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [172, 59, 71]
             },
@@ -1846,7 +1861,7 @@
           "properties": {
             "Anchored": true,
             "Size": [0.8, 1.6, 1.6],
-            "CFrame": [-8, 3.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [15.2, 4.2, -3.9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [255, 255, 255]
             },
@@ -1865,8 +1880,8 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [8, 0.9, 0.1],
-            "CFrame": [-11, 7.6, -4.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [9, 0.9, 0.1],
+            "CFrame": [-11.4, 7.1, -4.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [255, 248, 236]
             },
@@ -1903,7 +1918,59 @@
                     "TextColor3": {
                       "Color3": [0.1882, 0.1529, 0.1294]
                     },
-                    "Text": "WRAPPING",
+                    "Text": "WRAPPING PAPER",
+                    "TextScaled": true,
+                    "Font": "GothamBold"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "RibbonLabel",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [9, 0.9, 0.1],
+            "CFrame": [11.4, 7.1, -4.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [255, 248, 236]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [1, 0],
+                        [1, 0]
+                      ]
+                    },
+                    "BackgroundColor3": {
+                      "Color3": [1.0, 0.9725, 0.9255]
+                    },
+                    "TextColor3": {
+                      "Color3": [0.1882, 0.1529, 0.1294]
+                    },
+                    "Text": "RIBBONS",
                     "TextScaled": true,
                     "Font": "GothamBold"
                   }
@@ -2044,7 +2111,7 @@
           "properties": {
             "Anchored": true,
             "Size": [4, 5, 2.6],
-            "CFrame": [0, 6.2, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0, 6.2, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2062,7 +2129,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, 1.6, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "CFrame": [0, 2.5, 3.8, -1, 0, 0, 0, 1, 0, 0, 0, -1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2080,7 +2147,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, -3.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0, 2.5, -2.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2098,7 +2165,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, 4.4, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "CFrame": [0, 2.5, 6.1, -1, 0, 0, 0, 1, 0, 0, 0, -1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2116,7 +2183,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, 7.2, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "CFrame": [0, 2.5, 8.4, -1, 0, 0, 0, 1, 0, 0, 0, -1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2134,7 +2201,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, 10, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "CFrame": [0, 2.5, 10.7, -1, 0, 0, 0, 1, 0, 0, 0, -1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2152,7 +2219,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 2, 2],
-            "CFrame": [4, 4.4, -1.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [4, 4.4, 0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2224,7 +2291,7 @@
           "properties": {
             "Anchored": true,
             "Size": [4, 5, 2],
-            "CFrame": [0, 2.5, 12.5, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "CFrame": [0, 2.5, 12.8, -1, 0, 0, 0, 1, 0, 0, 0, -1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2296,7 +2363,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [-3.5, 2.5, -3.4, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-3.5, 2.5, -2.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,

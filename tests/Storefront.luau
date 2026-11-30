@@ -216,6 +216,7 @@ if storefront then
 
 	local wall = storefront:FindFirstChild("WrappingWall")
 	local onWall: { [string]: string } = {}
+	local wallItems: { { Name: string, Pos: any } } = {}
 	if wall then
 		for _, child in wall:GetChildren() do
 			local kind, material = child:GetAttribute("Kind"), child:GetAttribute("Material")
@@ -227,6 +228,12 @@ if storefront then
 					fail(`Storefront/WrappingWall: {child.Name} says {kind} but {material} is {entry.Kind}`)
 				end
 				onWall[material] = kind
+				if child:IsA("BasePart") then
+					table.insert(
+						wallItems,
+						{ Name = child.Name, Pos = pivot:Inverse() * child.CFrame.Position }
+					)
+				end
 			end
 		end
 	end
@@ -238,6 +245,67 @@ if storefront then
 	for _, key in Shop.Ribbons do
 		if onWall[key] ~= "Ribbon" then
 			fail(`Storefront/WrappingWall: no Ribbon part for {key} (Config/Shop.Ribbons)`)
+		end
+	end
+	-- Prompt separation: wrapping wall rolls and spools must never stack at identical (X, Z) columns.
+	local MIN_WALL_GAP = 3.5
+	for i = 1, #wallItems do
+		for j = i + 1, #wallItems do
+			local a, b = wallItems[i], wallItems[j]
+			local dx, dz = a.Pos.X - b.Pos.X, a.Pos.Z - b.Pos.Z
+			local horiz = math.sqrt(dx * dx + dz * dz)
+			if horiz < MIN_WALL_GAP - EPS then
+				fail(
+					`Storefront/WrappingWall: {a.Name} and {b.Name} are only {string.format("%.2f", horiz)} studs apart in (X, Z) (need >= {MIN_WALL_GAP})`
+				)
+			end
+		end
+	end
+
+	-- Behind-counter walkway clearance: enough room (>= 4.0 studs) between WrapCounterTop and backroom partition
+	-- so R15 avatars and co-op partners never wedge walking past the counter.
+	local counterFolder = storefront:FindFirstChild("Counter")
+	local structureFolder = storefront:FindFirstChild("Structure")
+	local counterTop = if counterFolder then counterFolder:FindFirstChild("WrapCounterTop") else nil
+	local partition = if structureFolder then structureFolder:FindFirstChild("PartitionLeft") else nil
+	if counterTop and counterTop:IsA("BasePart") and partition and partition:IsA("BasePart") then
+		local counterLocal = pivot:Inverse() * counterTop.CFrame.Position
+		local partLocal = pivot:Inverse() * partition.CFrame.Position
+		local counterBackZ = counterLocal.Z - counterTop.Size.Z / 2
+		local partitionFrontZ = partLocal.Z + partition.Size.Z / 2
+		local walkway = counterBackZ - partitionFrontZ
+		if walkway < 4.0 - EPS then
+			fail(
+				`Storefront: behind-counter walkway is only {string.format("%.2f", walkway)} studs (need >= 4.0)`
+			)
+		end
+		-- Customer queue stands in front of the counter in strictly increasing Z toward the entrance.
+		local customerSpot = if markers then markers:FindFirstChild("CustomerSpot") else nil
+		local queue1 = if markers then markers:FindFirstChild("Queue1") else nil
+		local queue2 = if markers then markers:FindFirstChild("Queue2") else nil
+		local queue3 = if markers then markers:FindFirstChild("Queue3") else nil
+		local entrance = if markers then markers:FindFirstChild("Entrance") else nil
+		local counterFrontZ = counterLocal.Z + counterTop.Size.Z / 2
+		if customerSpot and queue1 and queue2 and queue3 and entrance then
+			local zs = {
+				(pivot:Inverse() * customerSpot.CFrame.Position).Z,
+				(pivot:Inverse() * queue1.CFrame.Position).Z,
+				(pivot:Inverse() * queue2.CFrame.Position).Z,
+				(pivot:Inverse() * queue3.CFrame.Position).Z,
+				(pivot:Inverse() * entrance.CFrame.Position).Z,
+			}
+			if zs[1] <= counterFrontZ then
+				fail(
+					`Storefront: CustomerSpot (Z {zs[1]}) must be in front of WrapCounterTop (Z {counterFrontZ})`
+				)
+			end
+			for k = 2, #zs do
+				if zs[k] <= zs[k - 1] then
+					fail(
+						"Storefront: CustomerSpot -> Queue1..3 -> Entrance must increase in Z toward the front door"
+					)
+				end
+			end
 		end
 	end
 
