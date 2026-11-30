@@ -32,6 +32,7 @@ export type CustomerView = {
 	Carry: string?, -- "Gift" in hand, "Parcel" wrapped and paid for, nil empty-handed
 	Bubble: boolean, -- show what they want wrapped
 	Outcome: string?,
+	Golden: boolean, -- a rare customer who pays triple: drawn glowing
 }
 -- The gift on the wrap counter.
 export type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
@@ -107,6 +108,7 @@ type State = {
 	Run: any, -- the run (Shop/Run); saved as a copy with every edit
 	LastTick: number,
 	NextRunSave: number, -- when the season clock is next saved
+	BlackFriday: number?, -- the year whose Black Friday was announced
 	Stopped: boolean,
 }
 
@@ -310,6 +312,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Carry = carry,
 			Bubble = customer.Holding and customer.Outcome == nil,
 			Outcome = customer.Outcome,
+			Golden = customer.Golden == true,
 		}
 	end
 
@@ -539,13 +542,24 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		local view = readSave(session)
+		-- Black Friday: twice the customers all day (announced once a year).
+		local date = Run.View(state.Run)
+		local blackFriday = customerConfig.BlackFriday
+		local busy = state.Run.Phase == "Season"
+			and date.Month == blackFriday.Month
+			and date.Day == blackFriday.Day
+		if busy and state.BlackFriday ~= state.Run.Season.Number then
+			state.BlackFriday = state.Run.Season.Number
+			notifyAll(state, "Black Friday! Twice the customers today")
+		end
 		local changes = Customers.Step(
 			state.Crowd,
 			now,
 			view,
 			Rating.Stars(view.Reviews),
 			deps.Random,
-			state.Run.Phase ~= "Season"
+			state.Run.Phase ~= "Season",
+			if busy then blackFriday.Pace else 1
 		)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
 			edit(session, state, function(save)

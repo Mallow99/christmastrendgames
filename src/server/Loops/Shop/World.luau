@@ -36,6 +36,7 @@ type CustomerView = {
 	Carry: string?,
 	Bubble: boolean,
 	Outcome: string?,
+	Golden: boolean,
 }
 type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
 
@@ -1110,6 +1111,15 @@ function World.ShowCustomer(player: Player, view: CustomerView)
 		end
 	end
 	setCarry(walker, view)
+	if view.Golden and not walker.Model:FindFirstChild("GoldenGlow") then
+		local glow = Instance.new("Highlight")
+		glow.Name = "GoldenGlow"
+		glow.FillColor = Theme.Roles.Coin
+		glow.OutlineColor = Theme.Roles.Coin
+		glow.FillTransparency = CONFIG.GoldenGlowFill
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Parent = walker.Model
+	end
 	walker.Bubble.Enabled = view.Bubble
 	paintChip(walker.PaperChip, view.Paper, "Paper", view.PaperOn)
 	paintChip(walker.RibbonChip, view.Ribbon, "Ribbon", view.RibbonOn)

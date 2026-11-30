@@ -35,6 +35,7 @@ export type Customer = {
 	Wrong: number, -- wrong rolls tried on this customer
 	Penalty: number, -- patience seconds lost to wrong rolls
 	Outcome: Outcome?,
+	Golden: boolean, -- pays GoldenPay times the price
 }
 export type Crowd = {
 	Customers: { Customer },
@@ -206,20 +207,23 @@ local function spawn(crowd: Crowd, now: number, save: any, roll: () -> number): 
 		Wrong = 0,
 		Penalty = 0,
 		Outcome = nil,
+		Golden = not inside and roll() < config.GoldenChance,
 	}
 	table.insert(crowd.Customers, customer)
 	return customer
 end
 
 -- Moves everyone along to `now`. `save` is the shop save (Stock and Shelves are changed in place when gifts
--- leave or return to shelves); `stars` is the rounded rating; `roll` returns numbers in [0, 1).
+-- leave or return to shelves); `stars` is the rounded rating; `roll` returns numbers in [0, 1); `closed` stops
+-- arrivals; `pace` (default 1) scales the time between them (Black Friday is busier).
 function Customers.Step(
 	crowd: Crowd,
 	now: number,
 	save: any,
 	stars: number,
 	roll: () -> number,
-	closed: boolean?
+	closed: boolean?,
+	pace: number?
 ): Changes
 	local changes: Changes = { Moved = {}, WalkedOut = {}, Gone = {}, SaveChanged = false }
 	local marked: { [Customer]: boolean } = {}
@@ -338,7 +342,7 @@ function Customers.Step(
 				lines += 1
 			end
 		end
-		crowd.NextArrival = now + Customers.Interval(stars, lines)
+		crowd.NextArrival = now + Customers.Interval(stars, lines) * (pace or 1)
 		local customer = spawn(crowd, now, save, roll)
 		if customer then
 			mark(customer)
@@ -420,6 +424,9 @@ end
 -- shelf when they took it, so only the hand count changes.
 function Customers.Finish(crowd: Crowd, customer: Customer, now: number): (number, number)
 	local stars = Customers.Review(now - (customer.ReadyAt or now), customer.Wrong)
+	if customer.Golden then
+		stars = math.max(stars, config.GoldenMinStars)
+	end
 	if customer.Holding then
 		hold(crowd, customer.Wants, -1)
 		customer.Holding = false
@@ -429,7 +436,8 @@ function Customers.Finish(crowd: Crowd, customer: Customer, now: number): (numbe
 	customer.Stage = "Leaving"
 	customer.Since = now
 	customer.Seconds = config.LeaveSeconds
-	return Stock.Price(customer.Wants) or 0, stars
+	local price = Stock.Price(customer.Wants) or 0
+	return if customer.Golden then price * config.GoldenPay else price, stars
 end
 
 return table.freeze(Customers)

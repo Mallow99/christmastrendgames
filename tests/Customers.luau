@@ -258,4 +258,28 @@ local nobody = Customers.New(0, true)
 step(nobody, 0, empty)
 assert(#nobody.Customers == 0, "no shelves, no customers")
 
+-- Golden customers: rare, pay GoldenPay times the price, never below GoldenMinStars
+local goldSave = newSave()
+local goldCrowd = Customers.New(0, true)
+step(goldCrowd, 0, goldSave, roller({ 0.0 }))
+assert(not goldCrowd.Customers[1].Golden, "the tutorial's first customer is never golden")
+goldCrowd.NextArrival = 1
+step(goldCrowd, 1, goldSave, roller({ 0.0 }))
+local golden = goldCrowd.Customers[2]
+assert(golden and golden.Golden, "a low roll: golden")
+goldCrowd.NextArrival = 2
+step(goldCrowd, 2, goldSave, roller({ 0.9 }))
+assert(goldCrowd.Customers[3] and not goldCrowd.Customers[3].Golden, "usually not")
+golden.Wrong = 3
+golden.ReadyAt = 0
+local goldPrice, goldStars = Customers.Finish(goldCrowd, golden, 100)
+assert(goldPrice == (Stock.Price(golden.Wants) :: number) * config.GoldenPay, "pays triple")
+assert(goldStars == config.GoldenMinStars, "and leaves a glowing review anyway")
+
+-- Black Friday's pace: arrivals come sooner
+local pacedSave = newSave()
+local paced = Customers.New(0, false)
+Customers.Step(paced, 0, pacedSave, 4, roller({ 0.5 }), false, config.BlackFriday.Pace)
+assert(paced.NextArrival == Customers.Interval(4, 2) * config.BlackFriday.Pace, "busier")
+
 print("Customers: first inside, walk/browse/take/queue, wrap paper then ribbon, pay, walk-outs, queue, teddy")

@@ -108,13 +108,15 @@ The report also plays each profile with `TycoonYear` on for an hour. At each Tax
 
 A bot plays the production Shop loop through the real Runtime. It wraps the customer at the counter (fetching the right roll first), restocks low shelves, carries in deliveries, orders stock and supplies, adds product lines and hires staff. Each action costs the profile's walk and wrap seconds. Run `lune run prototypes/shop/Sim`.
 
-| Profile | Walk / wrap | Bankrupt in (5 seeds) | Year 1 (owed 550) | Year 2 (owed 880) |
-|---|---|---|---|---|
-| Quick | 3 s / 1 s | year 3 (all) | had 881 | had 998 (paid) |
-| Average | 5 s / 2 s | year 2 (all) | had 910 | had 781 (89% of it) |
-| Slow | 8 s / 4 s | year 2 (all) | had 676 | had 255 |
+| Profile | Walk / wrap | Bankrupt in (5 seeds) |
+|---|---|---|
+| Quick | 3 s / 1 s | year 4 (all) |
+| Average | 5 s / 2 s | year 3 (4 of 5), year 2 (1 of 5) |
+| Slow | 8 s / 4 s | year 2 (all) |
+
+(With golden customers and Black Friday, added after the first pass. Without them: quick year 3, average and slow year 2.)
 
 **What it says:**
-- Matches the bible's "the first run usually fails around year 2–3". Everyone pays off the opening loan. A typical player falls just short in year 2, so it's beatable with a bit more speed or an unlock. Fast players reach year 3.
+- Matches the bible's "the first run usually fails around year 2–3". Everyone pays off the opening loan. A typical player usually reaches year 3, slow players fail in year 2, and fast players reach year 4, so skill shows.
 - **One change came out of it:** customers used to arrive at a pace set only by the rating, so quick and average bots ended identically (skill didn't matter, and upgrades didn't grow the business). Now each gift line beyond the opening two brings 25% more customers (`Config/Shop.Customers.LineBoost`), so product lines are worth buying and wrapping speed is what limits a shop.
 - **Not modelled yet:** permanent unlocks (they should push each profile a year further) and the bible's credit line. The credit line is also the fix for the cash squeeze right after a big payment, when there's little left to buy stock.

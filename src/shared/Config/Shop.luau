@@ -43,6 +43,13 @@ return table.freeze({
 		WalkOutStars = 1,
 		-- Wraps' worth of paper a gift uses (big gifts take more); anything not listed uses 1. Ribbon is always 1.
 		PaperUses = table.freeze({ OversizedTeddy = 3 } :: { [string]: number }),
+		-- Rare golden customers (docs/BIBLE.md) glow, pay GoldenPay times the price and never leave below
+		-- GoldenMinStars. The tutorial's first customer is never golden.
+		GoldenChance = 0.06,
+		GoldenPay = 3,
+		GoldenMinStars = 4,
+		-- Black Friday (Nov 28): customers come BlackFridayPace times as often all day.
+		BlackFriday = table.freeze({ Month = "Nov", Day = 28, Pace = 0.5 }),
 		-- The first customer of a brand-new shop wants this (if it's on a shelf), so the tutorial is predictable.
 		FirstWish = table.freeze({ Line = "BoxedToy", Paper = "Cranberry", Ribbon = "GoldStar" }),
 	}),
@@ -145,5 +152,6 @@ return table.freeze({
 		PaidSeconds = 2, -- the "+20 ★★★★★" over a paying customer
 		WrongFlashSeconds = 0.5, -- the bubble shakes after a wrong roll
 		LowPatience = 0.3, -- the patience bar turns red below this share
+		GoldenGlowFill = 0.6, -- how see-through a golden customer's glow is (0 solid, 1 none)
 	}),
 })
