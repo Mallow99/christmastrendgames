@@ -13,9 +13,10 @@ Do this first; it covers everything that would block the beta. Keep **View → O
 5. **Teddy reveal.** Serve a teddy customer: the paper sheet rises over the teddy, holds, then the parcel pops. On the sale it pops again and sparkles.
 6. **Saves: not from a local file.** A local `.rbxl` can't reach DataStores, so every Play starts a fresh shop; that's expected (§3). Saves get checked once the build is published to the isolated test experience with Studio API access on (`docs/BETA-DAY.md` Part 2).
 7. **Co-op (2 minutes).** **Test → Clients and Servers**, 2 players. Player 1: Start with a Partner. Player 2: walk to Player 1's door, **Help out**, wrap one customer. Player 1's Bucks go up.
-8. **Report.** One line per problem (`[BLOCKER|MAJOR|MINOR] what you did → what happened → what you expected`, `docs/LAUNCH.md` §2), plus the Output's red text. Paste it to any agent or onto the board.
+8. **Holiday (3 minutes, optional).** In the **Client** command bar: `game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "OpenHoliday" })`. The countdown and street dressing appear. With the teddy line bought, a visitor brings a **Sleigh Parcel**. Wrap it in Cranberry and Gold Star, and a sleigh miniature and bell appear by the front door (§2, holiday preview).
+9. **Report.** One line per problem (`[BLOCKER|MAJOR|MINOR] what you did → what happened → what you expected`, `docs/LAUNCH.md` §2), plus the Output's red text. Paste it to any agent or onto the board.
 
-If steps 1–5, 7 and 8 pass, the rest of this checklist is polish: work through it when there's time.
+If steps 1–5, 7 and 9 pass (8 if you had time), the rest of this checklist is polish: work through it when there's time.
 
 ## 1. Get the latest build (5 minutes)
 
@@ -148,7 +149,7 @@ game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "Open
 - [ ] Storefront windows have lighted garlands, and there is a sleigh in the town square. Walk the entrance and use the stock and wrap prompts to check clearance.
 - [ ] After approved IDs are in `Config/Sounds.luau`, use the wrong roll, complete a wrap and order a supplier delivery. Listen for the rejection sound, then paper, bow and register cues, and the delivery sound with a holiday sting.
 - [ ] Run the same command with `CloseHoliday` to see the countdown and dressing disappear. With `FeatureFlags.HolidayDecor` on, the dressing stays visible for the preview.
-- [ ] For the holiday release build, buy **Oversized Teddy** while the preview is open. After the first shopper, a visitor brings their own **Sleigh Parcel**. Their bubble and countdown identify the order. Grab Cranberry paper and Gold Star ribbon.
+- [ ] Buy **Oversized Teddy** while the preview is open. After the first shopper, a visitor brings their own **Sleigh Parcel**. Their bubble and countdown identify the order. Grab Cranberry paper and Gold Star ribbon.
 - [ ] Close the preview while the parcel is on the counter. Finish wrapping to earn 30 Bucks before tips, a sleigh miniature and a Holiday Bell. Look on the ledge by the front door. Start a new business after bankruptcy and confirm both decorations stay.
 
 ## 3. Saves
