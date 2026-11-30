@@ -50,7 +50,8 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 
 - [ ] Right away, a customer walks from the door to the toy shelf, looks for a few seconds and takes a toy (one disappears from the shelf). The banner says a customer is shopping.
 - [ ] They walk down the middle aisle to the wrap counter, put the toy on it, and a bubble over them shows **Cranberry paper** and **Gold ribbon**, with a patience bar under it.
-- [ ] The banner says to grab those from the wrapping wall. Grab them.
+- [ ] The banner says to grab those from the wrapping wall. An **amber beam** runs from you to the Cranberry paper on the wall. Grab it: the beam swings to the counter. After the paper's on, it points at the Gold ribbon, then at the counter again. It's gone for good after the first sale. (Report if it's hard to see on a phone, clips through walls badly, or points at the wrong roll.)
+- [ ] Grab them.
 - [ ] Equip the paper from the hotbar, then click or tap near the counter (or use the counter's **Wrap** prompt). The toy turns into a cranberry parcel and the paper chip shows a ✓.
 - [ ] Equip the ribbon and use it. The bow turns gold, **+22 ★★★★★** pops over the customer, your Bucks go up, the banner goes away, and the customer walks out with the parcel and off down the sidewalk.
 - [ ] Use a wrong roll on a customer: their bubble shakes, a toast says what they asked for, and the roll's wraps don't go down.
@@ -102,6 +103,7 @@ The other commands are `SkipDays` (with `Amount` days, 7 if left out), `FillStoc
 - [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
 - [ ] At the computer, **Borrow · 100**: Bucks go up by 100 and the badge's amount owed goes up by 110. After 300 it says the limit is reached. Next season the limit is 500.
 - [ ] Buy **New product: Oversized Teddy** at the computer: teddies appear on shelf 3 and customers start asking for them, and more customers come in.
+- [ ] Wrap a teddy: when its paper goes on, a sheet of that paper rises over the teddy on the counter, holds for a moment, then the teddy-shaped parcel pops in. The ribbon then works as usual. (Placeholder: the real reveal waits for the art style.) To replay it for a clip with the counter empty, run in the **Client** command bar: `game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ReplayReveal" })`.
 
 ### Co-op (Dec 4)
 

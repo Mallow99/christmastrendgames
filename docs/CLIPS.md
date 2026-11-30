@@ -17,6 +17,7 @@ Last updated: Nov 30, 2026 (Claude). Placeholder art is fine for the first clips
    game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "SkipDays", Amount = 7 })
    game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "PaymentDay" })
    game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ResetShop" })
+   game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "ReplayReveal" })
    ```
 
 ## Rules for every clip
@@ -42,7 +43,7 @@ Each row says what has to exist in the build first. Post the ready ones; don't w
 | 6 | **Payment Day.** The bank's bill, paid with 3 Bucks to spare (or not). | "can I pay the bank?" | `AddBucks` to just over what's owed, `PaymentDay` | Ready now |
 | 7 | **Bankrupt → Legacy.** The run ends, unlocks bought, the next shop starts stronger. | "I went bankrupt. again." | `PaymentDay` with too little money, then buy an unlock | Ready now |
 | 8 | **Shop glow-up (time-lapse).** Empty shelves to a full shop with staff and two wrap stations. | "day 1 vs day 30" | Record start and a late-season save; cut between them | Ready now; much better after the art pass |
-| 9 | **The giant teddy wrap.** Three wraps' worth of paper over a huge teddy, giant bow snap. | "wrapping a GIANT teddy" | Order the Oversized Teddy line | **Waits for the real teddy reveal** (`docs/TASKS.md` W5, art style) |
+| 9 | **The giant teddy wrap.** Three wraps' worth of paper over a huge teddy, giant bow snap. | "wrapping a GIANT teddy" | Order the Oversized Teddy line, or the `ReplayReveal` Debug command on an empty counter | Placeholder reveal ready now; much better after the art style (`docs/TASKS.md` W5) |
 | 10 | **Warehouse "made in Holly Lane."** Owning a lot on the street. | "I bought a warehouse" | Off-season, `AddBucks`, buy Warehouse1 | **Waits for WS11** (lot visuals) |
 | 11 | **Holiday layer / countdown.** Snow, lights, the Christmas Eve last rush. | "Christmas Eve rush" | Run to Dec 24 in-game | **Waits for WS10** |
 

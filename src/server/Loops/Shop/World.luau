@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local AssetRegistry = require(ReplicatedStorage.AssetRegistry)
@@ -88,6 +89,8 @@ type Mounted = {
 	ReturnPrompt: ProximityPrompt?,
 	Customers: { [number]: Walker },
 	CounterModels: { [number]: Model },
+	CounterKeys: { [number]: string? }, -- "<line>:<paper on>" last drawn per station, to spot the teddy reveal
+	Reveals: { [number]: { Instance } }, -- reveal props (the unwrapped gift, the paper sheet) per station
 	WrapPrompts: { [number]: ProximityPrompt },
 	RatingLabel: TextLabel?,
 	GoldRolls: boolean,
@@ -679,6 +682,8 @@ function World.Mount(player: Player): string
 		ReturnPrompt = nil,
 		Customers = {},
 		CounterModels = {},
+		CounterKeys = {},
+		Reveals = {},
 		WrapPrompts = {},
 		RatingLabel = nil,
 		GoldRolls = false,
@@ -1307,17 +1312,116 @@ function World.SetPatience(player: Player, id: number, share: number)
 		else Theme.Roles.Confirm
 end
 
+-- The big-gift reveal (docs/TASKS.md W5, placeholder until the art style): when a gift that takes more than one
+-- wrap of paper (Config/Shop.Customers.PaperUses, the Oversized Teddy) gets its paper, the unwrapped gift stays
+-- on the counter while a sheet of that paper rises over it, holds, then the parcel pops in. Presentation only:
+-- the parcel is already the station's counter model, so any redraw mid-reveal simply replaces it.
+local REVEAL_SHEET_SECONDS = 0.6
+local REVEAL_HOLD_SECONDS = 0.35
+local REVEAL_POP_SECONDS = 0.2
+local REVEAL_POP_SCALE = 1.15
+local REPLAY_SHOW_SECONDS = 2.5
+
+local function bigGift(line: string): boolean
+	return ((Shop.Customers.PaperUses :: { [string]: number })[line] or 1) > 1
+end
+
+local function clearReveal(entry: Mounted, station: number)
+	local props = entry.Reveals[station]
+	if props then
+		for _, instance in props do
+			instance:Destroy()
+		end
+		entry.Reveals[station] = nil
+	end
+end
+
+-- Plays the reveal at a station's WrapSpot; `parcel` is parented when the sheet is done, if `stillShown` says
+-- it's still wanted then.
+local function playReveal(
+	entry: Mounted,
+	station: number,
+	line: string,
+	paper: string,
+	parcel: Model,
+	spot: BasePart,
+	look: Vector3,
+	stillShown: () -> boolean
+)
+	clearReveal(entry, station)
+	local gift = giftModel(line, false)
+	if not gift then
+		parcel.Parent = entry.Shop
+		return
+	end
+	fit(gift, spot.Size * CONFIG.CounterFill, feet(spot), look)
+	gift.Name = `Reveal{station}`
+	for _, part in gift:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+		end
+	end
+	gift.Parent = entry.Shop
+	local box, size = gift:GetBoundingBox()
+	local full = size + Vector3.new(0.2, 0.2, 0.2)
+	local sheet = Instance.new("Part")
+	sheet.Name = `RevealSheet{station}`
+	sheet:SetAttribute("Placeholder", true)
+	sheet.Anchored = true
+	sheet.CanCollide = false
+	sheet.CanQuery = false
+	sheet.CanTouch = false
+	sheet.Material = Enum.Material.SmoothPlastic
+	local material = Materials.ByKey[paper]
+	if material then
+		sheet.Color = Color3.fromHex(material.Color)
+	end
+	sheet.Size = Vector3.new(full.X, 0.05, full.Z)
+	sheet.CFrame = box * CFrame.new(0, -size.Y / 2, 0)
+	sheet.Transparency = 0.5
+	sheet.Parent = entry.Shop
+	local props: { Instance } = { gift, sheet }
+	entry.Reveals[station] = props
+	TweenService:Create(
+		sheet,
+		TweenInfo.new(REVEAL_SHEET_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = full, CFrame = box, Transparency = 0 }
+	):Play()
+	task.delay(REVEAL_SHEET_SECONDS + REVEAL_HOLD_SECONDS, function()
+		if entry.Reveals[station] ~= props then
+			return -- a redraw already cleared this reveal (and replaced the parcel)
+		end
+		clearReveal(entry, station)
+		if not stillShown() then
+			return
+		end
+		parcel.Parent = entry.Shop
+		local scale = parcel:GetScale()
+		parcel:ScaleTo(scale * REVEAL_POP_SCALE)
+		task.delay(REVEAL_POP_SECONDS, function()
+			if parcel.Parent then
+				parcel:ScaleTo(scale)
+			end
+		end)
+	end)
+end
+
 function World.ShowCounter(player: Player, view: CounterView?, spotIndex: number?)
 	local entry = mounted[player]
 	if not entry then
 		return
 	end
 	local station = spotIndex or 1
+	clearReveal(entry, station)
 	local existing = entry.CounterModels[station]
 	if existing then
 		existing:Destroy()
 		entry.CounterModels[station] = nil
 	end
+	local previousKey = entry.CounterKeys[station]
+	entry.CounterKeys[station] = if view then `{view.Line}:{view.PaperOn}` else nil
 	local prompt = entry.WrapPrompts[station]
 	if prompt then
 		prompt.Enabled = view ~= nil
@@ -1343,8 +1447,52 @@ function World.ShowCounter(player: Player, view: CounterView?, spotIndex: number
 	local look = if customerSpot then customerSpot - spot.Position else -spot.CFrame.LookVector
 	fit(model, spot.Size * fill, feet(spot), look)
 	model.Name = if station == 1 then COUNTER_MODEL else `{COUNTER_MODEL}{station}`
-	model.Parent = entry.Shop
 	entry.CounterModels[station] = model
+	local justPapered = view.PaperOn and not view.RibbonOn and previousKey == `{view.Line}:false`
+	if justPapered and bigGift(view.Line) then
+		local parcel = model
+		playReveal(entry, station, view.Line, view.Paper, parcel, spot, look, function()
+			return mounted[player] == entry and entry.CounterModels[station] == parcel
+		end)
+	else
+		model.Parent = entry.Shop
+	end
+end
+
+-- Studio only (the Debug "ReplayReveal" command, for recording docs/CLIPS.md clip 9): plays the big-gift reveal
+-- on an empty first wrap station with the first big gift and paper in config, then clears it.
+function World.ReplayReveal(player: Player)
+	local entry = mounted[player]
+	local spot = if entry then marker(entry.Shop, wrapSpotName(1)) else nil
+	if not entry or not spot then
+		return
+	end
+	if entry.CounterModels[1] then
+		World.Notify(player, "Serve the customer at the counter first, then replay")
+		return
+	end
+	local line: string? = nil
+	for key, uses in Shop.Customers.PaperUses :: { [string]: number } do
+		if uses > 1 and Recipes.ByKey[key] then
+			line = key
+			break
+		end
+	end
+	local paper, ribbon = "Cranberry", "GoldStar"
+	local parcel = if line then giftModel(line, true, paper, ribbon) else nil
+	if not line or not parcel then
+		return
+	end
+	local customerSpot = markerFeet(entry, customerSpotName(1))
+	local look = if customerSpot then customerSpot - spot.Position else -spot.CFrame.LookVector
+	fit(parcel, spot.Size * CONFIG.CounterFill, feet(spot), look)
+	parcel.Name = "RevealReplay"
+	playReveal(entry, 1, line, paper, parcel, spot, look, function()
+		return mounted[player] == entry and not entry.CounterModels[1]
+	end)
+	task.delay(REVEAL_SHEET_SECONDS + REVEAL_HOLD_SECONDS + REPLAY_SHOW_SECONDS, function()
+		parcel:Destroy()
+	end)
 end
 
 function World.Wrong(player: Player, id: number)

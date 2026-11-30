@@ -652,8 +652,17 @@ local function play(seed: number): Stats
 			send(who, "SeenIntro", nil)
 		elseif roll < 0.91 then
 			-- Studio shortcuts push the calendar along so Payment Days, bankruptcies and off-seasons happen.
-			local command =
-				pick({ "SkipDays", "SkipDays", "PaymentDay", "AddBucks", "FillStock", "ResetShop" })
+			local command = pick({
+				"SkipDays",
+				"SkipDays",
+				"PaymentDay",
+				"AddBucks",
+				"FillStock",
+				"ResetShop",
+				"OpenHoliday",
+				"CloseHoliday",
+				"ReplayReveal",
+			})
 			if command == "ResetShop" then
 				-- The Studio "brand-new player" wipe: lifetime counts and the funnel legitimately start over.
 				servedHigh[host], loggedHigh[host], funnelLast[host] = nil, nil, nil
