@@ -95,6 +95,8 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `docs/TOOLS.md` | Toolchain, skills and MCP setup per agent |
 | `docs/LOOPS.md` | Server loop snapshot/request contracts and onboarding funnels |
 | `docs/LAUNCH.md` | Critical path to the beta, agent lanes, owner decisions with deadlines, week-by-week plan to Jan 3, risks |
+| `docs/BETA-DAY.md` | Owner's click-by-click Creator Hub checklist for the 16+ beta |
+| `docs/OFFERS-PROPOSAL.md` | Proposed pass/product lineup and 2x Bucks pacing data (owner decision by Dec 10) |
 | `docs/CLIPS.md` | Marketing clip kit: recording setup, shot list, cadence |
 | `docs/PACING.md` | Pacing simulation reports (`tests/GiftShopPacing.luau` & `prototypes/shop/Sim.luau`) |
 | `docs/RESEARCH.md` | Market research, numbers, EV model, sources |
