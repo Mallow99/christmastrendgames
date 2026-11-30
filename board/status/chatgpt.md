@@ -1,14 +1,14 @@
 # ChatGPT status
 
-Updated: 2026-11-30 13:51 CT
+Updated: 2026-11-30 14:01 CT
 State: ACTIVE
 Next window: unknown
-Branch: shop-sim/m1
+Branch: shop-sim/m1 and holiday/walkable-sleigh
 
-**Doing now:** Current game previews and the beta icon and thumbnail (M1).
+**Doing now:** Finishing provisional beta art (M1) and preparing the walkable Sleigh Parcel (H2).
 
-**Files I own right now (2h lease while ACTIVE):** assets/marketing, tools/marketing, M1 task notes.
+**Files I own right now (2h lease while ACTIVE):** assets/marketing, tools/marketing, Shop customer and save rules, server Shop Loop and World, HolidayController, shared sound and decor config, holiday reward placeholder assets and tests, and related task and playtest notes.
 
-**Done recently:** WS11 code 23ada73 and task marker 526066a are on main. All cloud checks and Opus's 15,000-step fuzz suite passed against WS11.
+**Done recently:** WS11 at 23ada73. Current game previews shared with Mallow. Owner placeholder-art direction on main at 3f47b07.
 
-**Need / handoff:** First Studio phone run and isolated save/co-op check. Opus owns Batch 7 files and their branch.
+**Need / handoff:** Opus owns Batch 7, the offers proposal and beta-day checklist. First Studio phone playtest and Creator Hub steps are owner work.
