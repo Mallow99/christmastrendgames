@@ -6,6 +6,9 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Services.AnalyticsService)
+local EventWindow = require(ReplicatedStorage.Utils.EventWindow)
+local FeatureFlags = require(ReplicatedStorage.Config.FeatureFlags)
+local Tuning = require(ReplicatedStorage.Config.Tuning)
 local Loop = require(script.Loop)
 local World = require(script.World)
 
@@ -31,6 +34,13 @@ return Loop.Create({
 	World = World,
 	Analytics = Analytics,
 	Now = os.clock,
+	Holiday = {
+		Now = os.time,
+		IsOpen = EventWindow.IsHolidayOpen,
+		EndsAt = Tuning.EVENT_END,
+		PreviewDecor = FeatureFlags.HolidayDecor,
+		StudioPreviewSeconds = Tuning.HolidayPreviewSeconds,
+	},
 	Schedule = function(seconds, callback)
 		task.delay(seconds, callback)
 	end,

@@ -109,7 +109,8 @@ local function positionHint()
 	if not screen or not label then
 		return
 	end
-	local top = HudLayout.HintTop(screen.AbsoluteSize.X)
+	local holidayVisible = Players.LocalPlayer:GetAttribute(HudLayout.HolidayVisibleAttribute) == true
+	local top = HudLayout.HintTop(screen.AbsoluteSize.X, holidayVisible)
 	label.Position = UDim2.new(0.5, 0, 0, top)
 end
 
@@ -220,6 +221,10 @@ local function run()
 		return
 	end
 	build(playerGui)
+	table.insert(
+		connections,
+		player:GetAttributeChangedSignal(HudLayout.HolidayVisibleAttribute):Connect(positionHint)
+	)
 	table.insert(
 		connections,
 		player:GetAttributeChangedSignal("ShopNoticeCount"):Connect(function()

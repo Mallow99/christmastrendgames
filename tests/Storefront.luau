@@ -11,6 +11,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox") :: any
 
+local Decor = require("../src/shared/Config/Decor")
 local Materials = require("../src/shared/Config/Materials")
 local Shop = require("../src/shared/Config/Shop")
 local Store = require("../src/shared/Config/Store")
@@ -384,7 +385,30 @@ for kind, key in CONFIG.RollKeys do
 	prop(key, kind)
 end
 
+for _, key in { Decor.StorefrontHoliday, Decor.HollyLaneHoliday } do
+	local layer = model("Decor", key, false)
+	if layer then
+		if pivotOf(layer).Position.Magnitude > EPS then
+			fail(`Decor/{key}: must share the storefront or street origin`)
+		end
+		local visible = 0
+		for _, item in layer:GetDescendants() do
+			if item:IsA("BasePart") then
+				if item.CanQuery then
+					fail(`Decor/{key}: {item.Name} blocks interaction raycasts`)
+				end
+				if item.Transparency < 1 then
+					visible += 1
+				end
+			end
+		end
+		if visible == 0 then
+			fail(`Decor/{key}: has no visible geometry`)
+		end
+	end
+end
+
 if #failures > 0 then
 	error("Storefront contracts failed:\n  " .. table.concat(failures, "\n  "))
 end
-print("Storefront contracts: street plots and spawns, shop markers, shelves, wrapping wall, props")
+print("Storefront contracts: street, shop markers, shelves, wrapping wall, props and holiday layers")

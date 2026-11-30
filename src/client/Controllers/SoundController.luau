@@ -1,5 +1,5 @@
 --!strict
--- Plays the Gift Shop's sound cues. It watches the snapshot through its own LoopClient connection, asks
+-- Plays the walkable shop's sound cues. It watches the snapshot through its own LoopClient connection, asks
 -- SoundCues which cues the change deserves, and plays each one locally after its delay. Cues whose Id is
 -- 0 in Config/Sounds are silent placeholders, so until the owner picks sounds this does nothing audible.
 
@@ -8,23 +8,23 @@ local SoundService = game:GetService("SoundService")
 
 local config = ReplicatedStorage:WaitForChild("Config")
 config:WaitForChild("Sounds")
-config:WaitForChild("Recipes")
-ReplicatedStorage:WaitForChild("GiftShop"):WaitForChild("SoundCues")
+ReplicatedStorage:WaitForChild("Shop"):WaitForChild("SoundCues")
 ReplicatedStorage:WaitForChild("LoopClient")
 
 local Lifecycle = require(ReplicatedStorage.Lifecycle)
 local LoopClient = require(ReplicatedStorage.LoopClient)
-local SoundCues = require(ReplicatedStorage.GiftShop.SoundCues)
+local SoundCues = require(ReplicatedStorage.Shop.SoundCues)
 local Sounds = require(ReplicatedStorage.Config.Sounds)
 
-local LOOP_ID = "GiftShop"
+local LOOP_ID = "Shop"
 local CONNECT_TIMEOUT_SECONDS = 60
-local FOLDER_NAME = "GiftShopSounds"
+local FOLDER_NAME = "ShopSounds"
 
 local folder: Folder? = nil
 local sounds: { [string]: Sound } = {}
 local connection: LoopClient.Connection? = nil
-local previous: SoundCues.Snapshot? = nil
+local previous: SoundCues.Stamp? = nil
+local revision = 0
 local destroyed = false
 
 local function build()
@@ -44,21 +44,29 @@ local function build()
 	folder = holder
 end
 
-local function play(name: string)
+local function play(name: string, expectedRevision: number)
 	local sound = sounds[name]
-	if sound and not destroyed then
+	if sound and not destroyed and revision == expectedRevision then
 		SoundService:PlayLocalSound(sound)
 	end
 end
 
-local function onSnapshot(snapshot: SoundCues.Snapshot?)
-	local cues = SoundCues.Between(previous, snapshot)
-	previous = snapshot
+local function onSnapshot(snapshot: LoopClient.Snapshot?)
+	local current: SoundCues.Stamp? = if snapshot then snapshot.Sound else nil
+	if not current then
+		previous = nil
+		revision += 1
+		return
+	end
+	local cues = SoundCues.Between(previous, current)
+	if not previous or current.Seq > previous.Seq then
+		previous = current
+	end
 	for _, cue in cues do
 		if cue.Delay > 0 then
-			task.delay(cue.Delay, play, cue.Name)
+			task.delay(cue.Delay, play, cue.Name, revision)
 		else
-			play(cue.Name)
+			play(cue.Name, revision)
 		end
 	end
 end

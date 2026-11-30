@@ -12,6 +12,8 @@ local ProfileSchema = require("../src/server/Data/ProfileSchema")
 local Runtime = require("../src/server/Services/LoopService/Runtime")
 local Store = require("../src/shared/Config/Store")
 local Shop = require("../src/shared/Config/Shop")
+local Tuning = require("../src/shared/Config/Tuning")
+local EventWindow = require("../src/shared/Utils/EventWindow")
 
 local function deepCopy(value: any): any
 	if type(value) ~= "table" then
@@ -27,6 +29,8 @@ end
 local player = { Name = "Tester", UserId = 9 } :: any
 local profiles: { [any]: any } = {}
 local now = 0
+local unixNow = Tuning.EVENT_START - 1
+local holidayShown: { boolean } = {}
 local shelvesShown: { [number]: { Line: string?, Units: number } } = {}
 local backroomShown: { [string]: number } = {}
 local carrying: any = nil
@@ -150,6 +154,9 @@ local world: Loop.World = {
 	ShowUpgrades = function(_player, upgrades)
 		upgradesShown = table.clone(upgrades)
 	end,
+	ShowHoliday = function(_player, shown)
+		table.insert(holidayShown, shown)
+	end,
 	SetStatus = function(_player, status)
 		for key, value in status do
 			statusShown[key] = value
@@ -189,6 +196,18 @@ local data: Runtime.DataService = {
 	end,
 }
 
+local holiday = {
+	Now = function()
+		return unixNow
+	end,
+	IsOpen = function(at: number)
+		return EventWindow.IsOpen(true, Tuning.EVENT_START, Tuning.EVENT_END, at)
+	end,
+	EndsAt = Tuning.EVENT_END,
+	PreviewDecor = false,
+	StudioPreviewSeconds = Tuning.HolidayPreviewSeconds,
+}
+
 local definition = Loop.Create({
 	Shared = {
 		Floor = require("../src/shared/Shop/Floor"),
@@ -207,6 +226,7 @@ local definition = Loop.Create({
 		Year = require("../src/shared/GiftShop/Year"),
 	},
 	World = world,
+	Holiday = holiday,
 	Analytics = {
 		Event = function(_self, _player, name, value)
 			events[name] = (events[name] or 0) + 1
@@ -288,6 +308,8 @@ end
 -- Opening: the shop is mounted, pre-stocked and drawn
 join()
 assert(mounts == 1 and snapshots[player].Plot == "Plot3", "the shop is on a plot")
+assert(snapshots[player].Sound.Seq == 0 and not snapshots[player].Sound.Kind, "no cue stored on join")
+assert(holidayShown[1] == false and not snapshots[player].Holiday.Open, "outside the holiday window")
 assert(
 	shelvesShown[1].Line == "BoxedToy" and shelvesShown[1].Units == Store.ShelfCapacity,
 	"a full toy shelf"
@@ -454,13 +476,16 @@ local paperId, ribbonId, plaidId = rollId("Cranberry"), rollId("GoldStar"), roll
 assert(hint and hint:find("Hold the Cranberry paper"), "then how to use it")
 press("Wrap", ribbonId)
 assert(notices[#notices]:find("Paper first"), "paper first")
+assert(snapshots[player].Sound.Seq == 0, "refusing an out-of-order wrap stays quiet")
 press("Wrap", plaidId)
+assert(snapshots[player].Sound.Seq == 1 and snapshots[player].Sound.Kind == "Wrong", "one wrong-paper cue")
 assert(
 	wrongs[#wrongs] == firstId and notices[#notices]:find("Cranberry paper"),
 	"wrong paper: the bubble shakes"
 )
 assert(tools[plaidId].Uses == Shop.UsesPerRoll, "and nothing is used")
 press("Wrap", paperId)
+assert(snapshots[player].Sound.Seq == 2 and snapshots[player].Sound.Kind == "Paper", "one paper cue")
 assert(counter.PaperOn and not counter.RibbonOn, "the paper's on")
 assert(hint and hint:find("Gold ribbon"), "now the ribbon")
 assert(tools[paperId].Uses == Shop.UsesPerRoll - 1, "one wrap of paper used")
@@ -470,6 +495,7 @@ assert(
 )
 local before = coins()
 press("Wrap", ribbonId)
+assert(snapshots[player].Sound.Seq == 3 and snapshots[player].Sound.Kind == "Sale", "one manual sale cue")
 local price = Stock.Price("BoxedToy") :: number
 local expectedStars = Customers.Review(0, 1)
 local reviews = Rating.Opening()
@@ -570,6 +596,7 @@ assert(
 )
 assert(save().Stock.PaperRoll.Backroom == paperBefore + orderConfig.SupplyUnits, "paper straight to the back")
 assert(#save().Pending == 0 and notices[#notices]:find("Delivery"), "delivered, and the player hears")
+assert(snapshots[player].Sound.Kind == "Delivery", "the loading dock arrival has a cue")
 if carrying then
 	press("ReturnCrate")
 end
@@ -618,6 +645,7 @@ runUntil(function()
 end, 120, "the wrapper serves a customer")
 assert(save().Reviews[#save().Reviews] == staffConfig.Wrapper.Stars, "the wrapper's review")
 assert(events.CustomerServedByStaff == 1, "logged as served by staff")
+assert(snapshots[player].Sound.Kind == "StaffSale", "the staff sale has its own cue")
 local plainSale = paidShown[#paidShown]
 local plainWant = shownCustomers[plainSale.Id] and shownCustomers[plainSale.Id].Wants
 assert(plainWant and plainSale.Amount < 2 * (Stock.Price(plainWant) :: number), "a normal sale")
@@ -924,8 +952,11 @@ assert(
 	"SecondWrapStation purchased and mounted"
 )
 assert(snapshots[player].Upgrades[1].Owned == true, "snapshot marks upgrade owned")
+local upgradeSound = snapshots[player].Sound
+assert(upgradeSound.Kind == "Upgrade", "the completed second-station purchase has a cue")
 runtime:Receive(player, "BuyShopUpgrade", "SecondWrapStation")
 assert(notices[#notices]:find("already have"), "duplicate upgrade buy refused")
+assert(snapshots[player].Sound.Seq == upgradeSound.Seq, "a refused purchase is silent")
 
 -- Two customers fill Station 1 and Station 2 side-by-side; wrapping Station 2 works without disturbing Station 1
 runtime:Receive(player, "Debug", { Command = "FillStock" })
@@ -976,6 +1007,41 @@ assert(
 	"new business resets SecondWrapStation back to 1 station"
 )
 
-print(
-	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders, 2nd station, nothing lost"
+-- Real-time holiday changes reach an existing shop. One event start and end, independent of the season clock.
+local changesBefore = #holidayShown
+unixNow = Tuning.EVENT_START
+run(customerConfig.TickSeconds)
+assert(
+	snapshots[player].Holiday.Open and snapshots[player].Holiday.EndsAt == Tuning.EVENT_END,
+	"opens at start"
 )
+assert(#holidayShown == changesBefore + 1 and holidayShown[#holidayShown], "dressing appears once")
+runtime:Receive(player, "Order", "BoxedToy")
+run(orderConfig.DeliverySeconds + customerConfig.TickSeconds)
+assert(snapshots[player].Sound.Kind == "HolidayDelivery", "trucks arriving during the event have a sting")
+assert(#holidayShown == changesBefore + 1, "ticks do not remount the layer")
+unixNow = Tuning.EVENT_END
+run(customerConfig.TickSeconds)
+assert(not snapshots[player].Holiday.Open, "closes at the configured end")
+assert(#holidayShown == changesBefore + 2 and not holidayShown[#holidayShown], "dressing comes down")
+
+inStudio = false
+runtime:Receive(player, "Debug", { Command = "OpenHoliday" })
+assert(not snapshots[player].Holiday.Open, "live servers refuse the preview")
+inStudio = true
+runtime:Receive(player, "Debug", { Command = "OpenHoliday" })
+assert(snapshots[player].Holiday.Open and holidayShown[#holidayShown], "Studio previews the event off-season")
+assert(snapshots[player].Holiday.EndsAt == unixNow + Tuning.HolidayPreviewSeconds, "usable preview countdown")
+unixNow += Tuning.HolidayPreviewSeconds
+run(customerConfig.TickSeconds)
+assert(not snapshots[player].Holiday.Open and not holidayShown[#holidayShown], "Studio preview expires")
+runtime:Receive(player, "Debug", { Command = "OpenHoliday" })
+runtime:Receive(player, "Debug", { Command = "CloseHoliday" })
+assert(not snapshots[player].Holiday.Open and not holidayShown[#holidayShown], "Studio preview closes early")
+
+holiday.PreviewDecor = true
+local holidaySave = leave()
+join(holidaySave)
+assert(holidayShown[#holidayShown] and not snapshots[player].Holiday.Open, "early dressing without countdown")
+
+print("Shop loop: stock, wrapping, payouts, orders, upgrades, persistence, sounds and holiday edges passed")

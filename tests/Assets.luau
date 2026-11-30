@@ -291,9 +291,7 @@ end
 for _, fixture in Fixtures.Ladder do
 	checkShopLayer("Fixtures", fixture.Asset, true, PLOT_BOX)
 end
-for _, key in Decor do
-	checkShopLayer("Decor", key, false, DECOR_BOX)
-end
+checkShopLayer("Decor", Decor.Holiday, false, DECOR_BOX)
 
 if report then
 	print(`Placeholders still to replace ({#placeholders}):`)

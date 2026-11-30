@@ -1,0 +1,163 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "HollyLaneHoliday.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "HollyLaneHoliday.Pivot"
+      }
+    },
+    {
+      "name": "Seat",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [4, 0.4, 5.5],
+        "CFrame": [11, 1.25, 58, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Backrest",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [4, 1.5, 0.45],
+        "CFrame": [11, 2, 60.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Trim",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [4.2, 0.25, 0.55],
+        "CFrame": [11, 2.75, 60.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "LeftRunner",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.35, 0.45, 6.4],
+        "CFrame": [9.4, 0.3, 58, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "RightRunner",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.35, 0.45, 6.4],
+        "CFrame": [12.6, 0.3, 58, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "Metal",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "Gift",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.8, 1.45, 1.8],
+        "CFrame": [11, 2.15, 57.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "GiftRibbon",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [1.85, 0.1, 0.38],
+        "CFrame": [11, 2.9, 57.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 190, 84]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    }
+  ]
+}

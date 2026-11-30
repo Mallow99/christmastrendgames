@@ -112,6 +112,7 @@ local world: Loop.World = {
 		partners[owner] = nil
 	end,
 	ShowStaff = function() end,
+	ShowHoliday = function() end,
 	SetStatus = function() end,
 }
 
@@ -175,11 +176,25 @@ local definition = Loop.Create({
 	Now = function()
 		return now
 	end,
+	Holiday = {
+		Now = function()
+			return 1000 + now
+		end,
+		IsOpen = function()
+			return false
+		end,
+		EndsAt = 2000,
+		PreviewDecor = false,
+		StudioPreviewSeconds = 600,
+	},
 	Schedule = function(seconds, callback)
 		table.insert(scheduled, { At = now + seconds, Run = callback })
 	end,
 	Random = function()
 		return 0.1
+	end,
+	IsStudio = function()
+		return true
 	end,
 })
 local runtime = Runtime.new(definition, data, function(who, snap)
@@ -265,6 +280,14 @@ assert(
 )
 press(host, stranger, "JoinAsPartner")
 assert(partners[host] == friend and last(stranger):find("isn't looking"), "no second partner")
+runtime:Receive(friend, "Debug", { Command = "OpenHoliday" })
+assert(snapshots[friend].Holiday.Open and snapshots[host].Holiday.Open, "partner sees the host countdown")
+assert(snapshots[stranger].Holiday.Open, "the Studio holiday preview updates the shared street")
+runtime:Receive(friend, "Debug", { Command = "CloseHoliday" })
+assert(
+	not snapshots[friend].Holiday.Open and not snapshots[host].Holiday.Open,
+	"partner sees the event close"
+)
 
 -- The partner works with their own hands
 press(host, friend, "TakeCrate", "BoxedToy")
@@ -295,7 +318,14 @@ while not counter[host] do
 	assert(waited < 30, "a customer reaches the counter")
 end
 press(host, friend, "Wrap", paperId)
+assert(snapshots[friend].Sound.Kind == "Paper" and snapshots[host].Sound.Seq == 0, "paper cue is local")
 press(host, friend, "Wrap", ribbonId)
+assert(
+	snapshots[host].Sound.Kind == "Sale" and snapshots[friend].Sound.Kind == "Sale",
+	"payout cue is shared"
+)
+assert(snapshots[stranger].Sound.Seq == 0, "other shops do not hear the sale")
+local partnerSaleSeq = snapshots[friend].Sound.Seq
 assert(shopSave(host).Served == 1, "served by the partner")
 assert(coins(host) > ownerBucks and coins(friend) == friendBucks, "the sale went to the owner's run")
 assert(toolsOf(friend)[paperId].Uses == Shop.UsesPerRoll - 1, "from the partner's roll")
@@ -327,6 +357,7 @@ assert(
 )
 assert(#shopSave(host).Helpers.Crates == 0 and #shopSave(host).Helpers.Rolls == 0, "nothing of theirs left")
 assert(partnerDoor[host] == true and snapshots[friend].Helping == nil, "the door reopens")
+assert(snapshots[friend].Sound.Seq == partnerSaleSeq, "remount does not reset the viewer's cue sequence")
 assert(handlers[friend] ~= nil, "their own shop's prompts work again")
 
 -- Quitting while helping: the same, from the owner's side

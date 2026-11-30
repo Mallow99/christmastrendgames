@@ -16,6 +16,8 @@ local Runtime = require("../../Services/LoopService/Runtime")
 type Session = Runtime.Session
 type Crate = { Line: string, Units: number }
 type Roll = { Kind: string, Material: string, Uses: number }
+type HolidayView = { Open: boolean, EndsAt: number }
+type SoundStamp = { Seq: number, Kind: string? }
 
 -- What the world draws for a customer. Seconds is how long the walk to this stage's spot has left.
 export type CustomerView = {
@@ -68,6 +70,7 @@ export type World = {
 	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
 	-- In-season shop upgrades (e.g., SecondWrapStation mat on the counter).
 	ShowUpgrades: ((player: Player, upgrades: { [string]: boolean }) -> ())?,
+	ShowHoliday: (player: Player, shown: boolean) -> (),
 	SetPartnerDoor: (player: Player, open: boolean) -> (),
 	AddPartner: (player: Player, partner: Player) -> (),
 	RemovePartner: (player: Player, partner: Player) -> (),
@@ -100,6 +103,13 @@ export type Deps = {
 	Now: () -> number,
 	Schedule: (seconds: number, callback: () -> ()) -> (),
 	Random: () -> number, -- [0, 1)
+	Holiday: {
+		Now: () -> number, -- Unix time, independent of the in-game calendar
+		IsOpen: (now: number) -> boolean,
+		EndsAt: number,
+		PreviewDecor: boolean,
+		StudioPreviewSeconds: number,
+	},
 	-- Studio-only shortcuts (the Debug request) are refused everywhere else.
 	IsStudio: () -> boolean,
 }
@@ -125,6 +135,8 @@ type State = {
 	NextRunSave: number, -- when the season clock is next saved
 	Announced: { [string]: number }, -- calendar event -> the year it was last announced
 	OpenedAt: number, -- when this visit's shop opened (the release bar's timings run from here)
+	Holiday: HolidayView,
+	Sound: SoundStamp,
 	Stopped: boolean,
 }
 
@@ -152,6 +164,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local staffConfig = Shop.Staff
 	local world = deps.World
 	local customerConfig = Shop.Customers
+	local holiday = deps.Holiday
+	local holidayOverride: HolidayView? = nil
 
 	local function readSave(session: Session): any
 		return ShopSave.Ensure(table.clone(session:GetSave() or {}))
@@ -358,6 +372,44 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local theirs = if partner then active[partner] else nil
 		if theirs then
 			theirs.Session:Publish()
+		end
+	end
+
+	local function cue(viewer: Player, kind: string)
+		local entry = active[viewer]
+		if entry then
+			entry.State.Sound = { Seq = entry.State.Sound.Seq + 1, Kind = kind }
+		end
+	end
+
+	local function cueShop(state: State, kind: string)
+		cue(state.Owner, kind)
+		if state.Partner then
+			cue(state.Partner, kind)
+		end
+	end
+
+	local function holidayView(): HolidayView
+		local now = holiday.Now()
+		local override = holidayOverride
+		if override and (not override.Open or now < override.EndsAt) then
+			return override
+		end
+		return { Open = holiday.IsOpen(now), EndsAt = holiday.EndsAt }
+	end
+
+	local function refreshHoliday(session: Session, state: State, mounted: boolean?)
+		local view = holidayView()
+		local previous = state.Holiday
+		local changed = view.Open ~= previous.Open or view.EndsAt ~= previous.EndsAt
+		if changed then
+			state.Holiday = view
+		end
+		if mounted or (view.Open ~= previous.Open and not holiday.PreviewDecor) then
+			world.ShowHoliday(session.Player, view.Open or holiday.PreviewDecor)
+		end
+		if changed and not mounted then
+			publish(session, state)
 		end
 	end
 
@@ -574,6 +626,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end
 				refreshCounter(session, state, now)
 				refreshRating(session, state)
+				cueShop(state, "StaffSale")
 				publish(session, state)
 			end
 		end
@@ -653,6 +706,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if state.Stopped or not session:IsActive() or state.HelpingWith then
 			return -- a partner's own shop is put away while they help elsewhere
 		end
+		refreshHoliday(session, state)
 		local now = deps.Now()
 		runClock(session, state, now)
 		local due = false
@@ -674,6 +728,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				end
 				notifyAll(state, `Delivery! {table.concat(names, ", ")} at the loading door`)
 				refreshDock(session)
+				cueShop(state, if state.Holiday.Open then "HolidayDelivery" else "Delivery")
 				publish(session, state)
 			end
 		end
@@ -790,6 +845,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				else `{wordOf(customer.Ribbon)} ribbon`
 			world.Wrong(owner, customer.Id)
 			world.Notify(actor, `They asked for {want}`)
+			cue(actor, "Wrong")
+			publish(session, state)
 			return
 		elseif result == "RollShort" then
 			local word = if roll.Kind == "Paper" then "paper" else "ribbon"
@@ -833,6 +890,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			world.Paid(owner, customer.Id, paid, stars)
 			deps.Analytics:Event(actor, "CustomerServed", stars)
 			refreshRating(session, state)
+			cueShop(state, "Sale")
+		else
+			cue(actor, "Paper")
 		end
 		step(session, state, "FirstPaper")
 		if result == "Done" then
@@ -1092,6 +1152,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		step(session, state, "FirstProduct")
 		notifyAll(state, `{nameOf(line)} are on shelf {slot}! Customers will start asking for them`)
 		refreshHint(session, state, deps.Now())
+		cueShop(state, "Product")
 		publish(session, state)
 	end
 
@@ -1134,6 +1195,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		refreshUpgrades(session)
 		refreshCounter(session, state, deps.Now())
 		notifyAll(state, `{entry.Name} opened! Two customers can wrap side-by-side`)
+		cueShop(state, "Upgrade")
 		publish(session, state)
 	end
 
@@ -1326,6 +1388,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function remount(session: Session, state: State)
 		local player = session.Player
 		state.Plot = world.Mount(player)
+		refreshHoliday(session, state, true)
 		state.Rating = nil
 		clearCounters(player, state)
 		state.Hint = nil
@@ -1448,6 +1511,19 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end)
 			refreshShelves(session)
 			refreshBackroom(session)
+		elseif command == "OpenHoliday" or command == "CloseHoliday" then
+			local opening = command == "OpenHoliday"
+			holidayOverride = {
+				Open = opening,
+				EndsAt = if opening then holiday.Now() + holiday.StudioPreviewSeconds else holiday.EndsAt,
+			}
+			for _, entry in active do
+				if not entry.State.HelpingWith and not entry.State.Stopped and entry.Session:IsActive() then
+					refreshHoliday(entry.Session, entry.State)
+				end
+			end
+			world.Notify(actor, `Debug: {command} done`)
+			return
 		elseif command == "ResetShop" then
 			-- A brand-new player: an empty save, the start screen, nothing in hand.
 			if state.Partner ~= nil then
@@ -1617,6 +1693,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Upgrades = upgrades,
 			Run = Run.View(state.Run),
 			NextLine = nextLine,
+			Holiday = state.Holiday,
 		}
 	end
 
@@ -1627,6 +1704,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end,
 		Stop = function()
 			purchases = nil
+			holidayOverride = nil
 		end,
 		CreateState = function(session: Session)
 			local player = session.Player
@@ -1668,8 +1746,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				NextRunSave = now + runConfig.SaveSeconds,
 				Announced = {},
 				OpenedAt = now,
+				Holiday = holidayView(),
+				Sound = { Seq = 0 },
 				Stopped = false,
 			}
+			refreshHoliday(session, state, true)
 			refreshShelves(session)
 			refreshBackroom(session)
 			refreshDock(session)
@@ -1706,12 +1787,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		-- A partner sees the shop they're helping in (its stock, its run), plus who they're helping.
 		GetSnapshot = function(session: Session, state: State): Runtime.Snapshot
 			local host = if state.HelpingWith then active[state.HelpingWith] else nil
-			if host then
-				local view = snapshot(host.Session, host.State, session.Player)
-				view.Helping = host.Session.Player.DisplayName
-				return view
-			end
-			return snapshot(session, state, session.Player)
+			local view = if host
+				then snapshot(host.Session, host.State, session.Player)
+				else snapshot(session, state, session.Player)
+			view.Helping = if host then host.Session.Player.DisplayName else nil
+			-- This sequence follows the viewer, including when they switch between their shop and a friend's.
+			view.Sound = state.Sound
+			return view
 		end,
 		-- The computer screen (ShopController) orders through the loop's request channel.
 		Requests = {
@@ -1914,6 +1996,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 						shopState,
 						if request.Borrow then `{name}: bought with a loan` else `{name}: bought!`
 					)
+					cueShop(shopState, "Upgrade")
 					publish(shop, shopState)
 				end,
 			},

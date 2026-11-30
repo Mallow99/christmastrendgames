@@ -3,6 +3,7 @@
 return table.freeze({
 	EVENT_START = 1797660000,
 	EVENT_END = 1799042340,
+	HolidayPreviewSeconds = 600,
 
 	RecipeValues = table.freeze({
 		BoxedToy = 20,

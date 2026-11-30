@@ -1,64 +1,52 @@
 --!strict
--- H3 countdown: a small badge at the top centre while the holiday window is open, reading "Holiday event ·
--- ends in 4d 7h", or "Limited · Sleigh Parcel · ends in …" while the current ticket only exists during the
--- event. It reads the Gift Shop snapshot's Holiday block ({ Open, EndsAt }) through its own LoopClient
--- connection and the synced server clock; the server alone decides what is on offer.
+-- Counts down the walkable holiday window against the synced server clock.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local config = ReplicatedStorage:WaitForChild("Config")
-config:WaitForChild("Recipes")
 config:WaitForChild("Theme")
-ReplicatedStorage:WaitForChild("Utils"):WaitForChild("Countdown")
+local utils = ReplicatedStorage:WaitForChild("Utils")
+utils:WaitForChild("Countdown")
+utils:WaitForChild("HudLayout")
 ReplicatedStorage:WaitForChild("LoopClient")
 
 local Countdown = require(ReplicatedStorage.Utils.Countdown)
+local HudLayout = require(ReplicatedStorage.Utils.HudLayout)
 local Lifecycle = require(ReplicatedStorage.Lifecycle)
 local LoopClient = require(ReplicatedStorage.LoopClient)
-local Recipes = require(ReplicatedStorage.Config.Recipes)
 local Theme = require(ReplicatedStorage.Config.Theme)
 
-local LOOP_ID = "GiftShop"
+local LOOP_ID = "Shop"
 local CONNECT_TIMEOUT_SECONDS = 60
 local REFRESH_SECONDS = 1
-local HOLIDAY_UNLOCK = "Holiday"
-local TOP_OFFSET = 8
-local HEIGHT = 30
 local PADDING = 14
-
-type Snapshot = { [string]: any }
 
 local gui: ScreenGui? = nil
 local badge: TextLabel? = nil
 local connection: LoopClient.Connection? = nil
-local latest: Snapshot? = nil
+local latest: Countdown.Holiday? = nil
+local connections: { RBXScriptConnection } = {}
 local destroyed = false
-
-local function limitedName(snapshot: Snapshot): string?
-	local order = snapshot.Order
-	local recipe = if type(order) == "table" then Recipes.ByKey[order.Recipe] else nil
-	if recipe and recipe.Unlock == HOLIDAY_UNLOCK then
-		return recipe.Name
-	end
-	return nil
-end
 
 local function refresh()
 	local label = badge
 	if not label then
 		return
 	end
-	local snapshot = latest
-	local text = if snapshot
-		then Countdown.Label(snapshot.Holiday, Workspace:GetServerTimeNow(), limitedName(snapshot))
+	local player = Players.LocalPlayer
+	local modal = player:GetAttribute(HudLayout.ModalAttribute)
+	local text = if modal == nil or modal == ""
+		then Countdown.Label(latest, Workspace:GetServerTimeNow())
 		else nil
-	label.Visible = text ~= nil
+	local visible = text ~= nil
+	if label.Visible ~= visible then
+		label.Visible = visible
+		player:SetAttribute(HudLayout.HolidayVisibleAttribute, if visible then true else nil)
+	end
 	if text then
 		label.Text = text
-		local limited = snapshot ~= nil and limitedName(snapshot) ~= nil
-		label.BackgroundColor3 = if limited then Theme.Palette.Cranberry else Theme.Palette.Pine
 	end
 end
 
@@ -67,14 +55,15 @@ local function build(playerGui: Instance)
 	screen.Name = "HolidayCountdown"
 	screen.ResetOnSpawn = false
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screen.ClipToDeviceSafeArea = true
+	screen.DisplayOrder = HudLayout.DisplayOrder.Holiday
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Badge"
 	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position = UDim2.new(0.5, 0, 0, TOP_OFFSET)
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, HEIGHT)
+	label.Size = UDim2.fromOffset(0, HudLayout.HolidayHeight)
 	label.BackgroundColor3 = Theme.Palette.Pine
 	label.TextColor3 = Theme.Roles.ConfirmText
 	label.FontFace = Theme.Fonts.Bold
@@ -100,6 +89,12 @@ local function build(playerGui: Instance)
 	screen.Parent = playerGui
 	gui = screen
 	badge = label
+
+	local function position()
+		label.Position = UDim2.new(0.5, 0, 0, HudLayout.HintTop(screen.AbsoluteSize.X))
+	end
+	position()
+	table.insert(connections, screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(position))
 end
 
 -- Optional feature: everything runs on its own thread, so an error here shows in Output but can't stop the
@@ -111,23 +106,22 @@ local function run()
 		return
 	end
 	build(playerGui)
+	table.insert(connections, player:GetAttributeChangedSignal(HudLayout.ModalAttribute):Connect(refresh))
 
-	task.spawn(function()
-		local joined = LoopClient.Connect(LOOP_ID, function(snapshot)
-			latest = snapshot
-			refresh()
-		end, CONNECT_TIMEOUT_SECONDS)
-		if destroyed then
-			if joined then
-				joined:Disconnect()
-			end
-			return
+	local joined = LoopClient.Connect(LOOP_ID, function(snapshot)
+		latest = if snapshot then snapshot.Holiday else nil
+		refresh()
+	end, CONNECT_TIMEOUT_SECONDS)
+	if destroyed then
+		if joined then
+			joined:Disconnect()
 		end
-		connection = joined
-	end)
+		return
+	end
+	connection = joined
 
 	-- The text counts down between snapshots; snapshots only arrive when something changes.
-	while not destroyed do
+	while connection and not destroyed do
 		refresh()
 		task.wait(REFRESH_SECONDS)
 	end
@@ -143,11 +137,19 @@ local function destroy(_self: any)
 		connection:Disconnect()
 		connection = nil
 	end
+	for _, signal in connections do
+		signal:Disconnect()
+	end
+	table.clear(connections)
+	if badge and badge.Visible then
+		Players.LocalPlayer:SetAttribute(HudLayout.HolidayVisibleAttribute, nil)
+	end
 	if gui then
 		gui:Destroy()
 		gui = nil
 		badge = nil
 	end
+	latest = nil
 end
 
 local HolidayController: Lifecycle.System = {

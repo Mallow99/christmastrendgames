@@ -170,7 +170,8 @@ for name in emitted do
 	assert(Sounds.Cues[name] ~= nil, `cue {name} is missing from Config/Sounds`)
 end
 for name in Sounds.Cues do
-	assert(emitted[name], `cue {name} is never played (remove it or cover it here)`)
+	-- Delivery is specific to the walkable supplier truck and covered in ShopSoundCues.
+	assert(name == "Delivery" or emitted[name], `cue {name} is never played (remove it or cover it here)`)
 end
 
 print(

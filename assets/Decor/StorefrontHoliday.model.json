@@ -1,0 +1,268 @@
+{
+  "className": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "StorefrontHoliday.Pivot",
+    "Placeholder": true
+  },
+  "children": [
+    {
+      "name": "Pivot",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.2, 0.2, 0.2],
+        "CFrame": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Transparency": 1,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "CastShadow": false,
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "SmoothPlastic"
+      },
+      "attributes": {
+        "Rojo_Id": "StorefrontHoliday.Pivot"
+      }
+    },
+    {
+      "name": "GarlandLeft",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [10.5, 0.48, 0.55],
+        "CFrame": [-11, 8.68, 14.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbLeft1",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [-15.2, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbLeft2",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [-13.1, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbLeft3",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [-11, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbLeft4",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [-8.9, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbLeft5",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [-6.8, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "GarlandRight",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [10.5, 0.48, 0.55],
+        "CFrame": [11, 8.68, 14.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [40, 83, 76]
+        },
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbRight1",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [6.8, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbRight2",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [8.9, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbRight3",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [11, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbRight4",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [13.1, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [232, 173, 84]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    },
+    {
+      "name": "BulbRight5",
+      "className": "Part",
+      "properties": {
+        "Anchored": true,
+        "Size": [0.32, 0.32, 0.32],
+        "CFrame": [15.2, 8.56, 13.89, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": {
+          "Color3uint8": [172, 59, 71]
+        },
+        "Material": "Neon",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Ball",
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "CanQuery": false
+      }
+    }
+  ]
+}

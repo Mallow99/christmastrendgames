@@ -154,11 +154,25 @@ local function simulate(profile: Profile, seed: number)
 		Now = function()
 			return now
 		end,
+		Holiday = {
+			Now = function()
+				return now
+			end,
+			IsOpen = function()
+				return false
+			end,
+			EndsAt = 0,
+			PreviewDecor = false,
+			StudioPreviewSeconds = 0,
+		},
 		Schedule = function(seconds, callback)
 			table.insert(scheduled, { At = now + seconds, Run = callback })
 		end,
 		Random = function()
 			return nextNumber()
+		end,
+		IsStudio = function()
+			return false
 		end,
 	})
 	local runtime = Runtime.new(definition, data, function(_, snap)
@@ -170,6 +184,7 @@ local function simulate(profile: Profile, seed: number)
 	profile_ = { Data = { Version = 1, Coins = 0, Charges = {}, Receipts = {}, Loops = {} } }
 	runtime:RefreshPlayer(player)
 	runtime:Receive(player, "StartRun", { Mode = "Solo" })
+	assert(snapshot and snapshot.Run.Phase == "Season", "the simulated shop started a season")
 
 	local function step(seconds: number)
 		local target = now + seconds

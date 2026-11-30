@@ -38,6 +38,7 @@ local CALENDAR_COMPACT_HEIGHT = 36
 local CALENDAR_WIDTH_SCALE = 0.44
 local CALENDAR_MIN_WIDTH = 164
 local CALENDAR_MAX_WIDTH = 360
+local HOLIDAY_HEIGHT = 30
 
 local MODAL_PRIORITY: { [string]: number } = table.freeze({
 	Store = 1,
@@ -61,6 +62,7 @@ HudLayout.CalendarCompactHeight = CALENDAR_COMPACT_HEIGHT
 HudLayout.CalendarWidthScale = CALENDAR_WIDTH_SCALE
 HudLayout.CalendarMinWidth = CALENDAR_MIN_WIDTH
 HudLayout.CalendarMaxWidth = CALENDAR_MAX_WIDTH
+HudLayout.HolidayHeight = HOLIDAY_HEIGHT
 
 -- Distinct ScreenGui layers so toasts always appear above modals and phase panels sit above Store/Computer.
 HudLayout.DisplayOrder = table.freeze({
@@ -73,6 +75,7 @@ HudLayout.DisplayOrder = table.freeze({
 })
 
 HudLayout.ModalAttribute = "ActiveModal"
+HudLayout.HolidayVisibleAttribute = "HolidayCountdownVisible"
 
 HudLayout.RunPanel = table.freeze({
 	WidthScale = 0.92,
@@ -145,11 +148,12 @@ function HudLayout.CalendarRect(viewportWidth: number): CalendarLayout
 	}
 end
 
-function HudLayout.HintTop(viewportWidth: number): number
+function HudLayout.HintTop(viewportWidth: number, holidayVisible: boolean?): number
+	local top = HEADER_TOP + MIN_TOUCH + TOP_GAP
 	if HudLayout.IsCompact(viewportWidth) then
-		return HEADER_TOP + MIN_TOUCH + TOP_GAP + CALENDAR_COMPACT_HEIGHT + TOP_GAP
+		top += CALENDAR_COMPACT_HEIGHT + TOP_GAP
 	end
-	return HEADER_TOP + MIN_TOUCH + TOP_GAP
+	return top + (if holidayVisible then HOLIDAY_HEIGHT + TOP_GAP else 0)
 end
 
 function HudLayout.PanelSize(viewportWidth: number, viewportHeight: number, spec: PanelSpec): (number, number)

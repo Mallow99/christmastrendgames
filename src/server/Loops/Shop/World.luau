@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local AssetRegistry = require(ReplicatedStorage.AssetRegistry)
+local Decor = require(ReplicatedStorage.Config.Decor)
 local Materials = require(ReplicatedStorage.Config.Materials)
 local Recipes = require(ReplicatedStorage.Config.Recipes)
 local Shop = require(ReplicatedStorage.Config.Shop)
@@ -127,6 +128,27 @@ local function street(): Model
 	model.Name = CONFIG.StreetKey
 	model.Parent = Workspace -- authored in world coordinates: the street stays where it was built
 	return model
+end
+
+local function setHolidayLayer(parent: Model, key: string, shown: boolean)
+	local existing = parent:FindFirstChild(key)
+	if shown and not existing then
+		local layer = AssetRegistry.Clone("Decor", key)
+		if layer then
+			layer:PivotTo(parent:GetPivot())
+			layer.Parent = parent
+		end
+	elseif existing and not shown then
+		existing:Destroy()
+	end
+end
+
+function World.ShowHoliday(player: Player, shown: boolean)
+	local entry = mounted[player]
+	if entry then
+		setHolidayLayer(entry.Shop, Decor.StorefrontHoliday, shown)
+		setHolidayLayer(street(), Decor.HollyLaneHoliday, shown)
+	end
 end
 
 -- Street plots in Slot order (Plots/Plot<n>).

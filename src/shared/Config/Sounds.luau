@@ -9,7 +9,7 @@ export type Cue = { Id: number, Volume: number }
 local cues: { [string]: Cue } = {
 	Wrap = { Id = 0, Volume = 0.45 }, -- paper rustle as a hand wrap starts
 	BowSnap = { Id = 0, Volume = 0.6 }, -- the ribbon snaps as the wrap finishes
-	Register = { Id = 0, Volume = 0.5 }, -- small bell as the Coins land
+	Register = { Id = 0, Volume = 0.5 }, -- small bell as the payout lands
 	AutoPayout = { Id = 0, Volume = 0.2 }, -- Auto-wrap or Apprentice delivery (quiet; it repeats)
 	Wrong = { Id = 0, Volume = 0.5 }, -- wrong paper or ribbon
 	Fixture = { Id = 0, Volume = 0.6 }, -- a fixture bought
@@ -17,11 +17,12 @@ local cues: { [string]: Cue } = {
 	RushStart = { Id = 0, Volume = 0.6 },
 	RushEnd = { Id = 0, Volume = 0.6 },
 	SilverBow = { Id = 0, Volume = 0.7 }, -- six of six in Rush
+	Delivery = { Id = 0, Volume = 0.45 }, -- supplier truck at the loading door
 	HolidaySting = { Id = 0, Volume = 0.7 }, -- short music sting on a holiday delivery (H1)
 }
 
 return table.freeze({
 	Cues = table.freeze(cues),
-	-- A reward cue (Unlock) waits this long after the other cues of the same moment, so they don't overlap.
+	-- Space between cues that follow the same action.
 	StaggerSeconds = 0.5,
 })

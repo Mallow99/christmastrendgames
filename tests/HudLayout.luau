@@ -37,6 +37,10 @@ for _, width in { 320, 360, 429, 430, 440, 500, 720, 1024, 1280 } do
 	local hintTop = HudLayout.HintTop(width)
 	assert(hintTop >= ledger.Y + ledger.Height, `ShopHint overlaps CoinLedger at width {width}`)
 	assert(hintTop >= calendar.Y + calendar.Height, `ShopHint overlaps Calendar at width {width}`)
+	assert(
+		HudLayout.HintTop(width, true) >= hintTop + HudLayout.HolidayHeight + HudLayout.TopGap,
+		`ShopHint overlaps the holiday badge at width {width}`
+	)
 end
 
 -- Responsive modals fit inside small landscape phone safe areas (500 x 280 and 720 x 330).
