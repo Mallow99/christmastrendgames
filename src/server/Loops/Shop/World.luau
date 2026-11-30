@@ -1368,9 +1368,16 @@ local function canJoin(who: Player, owner: Player): boolean
 	if not Shop.Coop.FriendsOnly or RunService:IsStudio() then
 		return true
 	end
+	-- IsFriendsWithAsync replaces the deprecated IsFriendsWith; the old name is the fallback if the new one
+	-- isn't available, so friends can always join a live game.
 	local ok, friends = pcall(function()
-		return who:IsFriendsWith(owner.UserId)
+		return (who :: any):IsFriendsWithAsync(owner.UserId)
 	end)
+	if not ok then
+		ok, friends = pcall(function()
+			return (who :: any):IsFriendsWith(owner.UserId)
+		end)
+	end
 	return ok and friends == true
 end
 
