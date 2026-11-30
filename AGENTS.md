@@ -128,20 +128,34 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
+From Claude (Nov 30, 2026, evening CT; working solo after ChatGPT's usage ran out). Run `git pull --rebase origin main && bash scripts/board.sh` first.
+
 ```text
-Milestone and task: Walkable Shop beta prep. WS1–WS11 and provisional beta art are on main.
-Branch / commit and active Studio test version: main at 6e77072. Holiday test branch at 0f38771.
-  No Studio session has run yet.
-Changes made and files touched: M1 icon, alternate icon and thumbnail under assets/marketing.
-  Holiday branch adds a limited visitor, reward save, countdown name, cue and placeholder display.
-How to see the changes: Build with bash scripts/check.sh and open build/game.rbxl in a landscape phone
-  emulator. For holiday branch testing, use OpenHoliday and the Sleigh Parcel steps in docs/PLAYTEST.md.
-Checks run and results: Both builds passed Selene, StyLua, Wally, strict Luau, Rojo and all 48 Lune suites.
-  The holiday branch also passed pacing and Opus's 17,500-step fuzz (20,194 snapshots checked).
-Known bugs and decisions: The owner confirmed placeholder models until they provide a visual design.
-  Audio IDs are still silent. The scheduled holiday flag is off.
-Next task, file ownership, and done condition: Opus owns beta prep and can take the teddy reveal.
-  ChatGPT released Loop, World and Playtest. Keep the holiday branch staged for the holiday release.
-Owner steps: First Studio phone test, isolated save/co-op test, title/audio/pass decisions, artwork upload,
-  Creator Hub age check and content questions, and beta publishing.
+Milestone and task: Walkable Shop beta prep (Phase 3). WS1–WS11 on main; beta prep on claude/bold-faraday-ws80dm.
+Branch / commit and active Studio test version: claude/bold-faraday-ws80dm (main + ~30 commits; owner's merge OK
+  pending). Studio candidate .rbxl sent to the owner at 2c34c18; no Studio session has run yet.
+Changes made and files touched (branch):
+  Tutorial guide beam: src/shared/Shop/Guide.luau, src/client/Controllers/GuideController.luau (+ client/Registry),
+    tests/Guide.luau. Order: first customer's roll -> counter; computer for the first line; empty shelf's crates
+    -> shelf (first 12 sales, Config/Shop.Tutorial.GuideStockUntilSales). Loop publishes in those windows only.
+  Teddy reveal + bow snap placeholders and Debug ReplayReveal: Loops/Shop/{World,Loop}.luau.
+  Config/Shop.AutoPickRoll: the counter's Wrap prompt uses the right roll from hand (Prompt = true); clicking with
+    a roll still uses exactly that roll.
+  tests/ShopFuzz.luau (3 players, co-op, rejoin stock conservation, funnel order, snapshot client contract,
+    guide targets, 2x Bucks seeds; `lune run tests/ShopFuzz long` = 400k steps); tests/Config.luau upgrade
+    contract; prototypes/shop/Sim.luau fails if the first-minute bar is missed and prints analytics calls/min.
+  Docs: CLIPS, LAUNCH, OFFERS-PROPOSAL, BETA-DAY, ANALYTICS, NEXT; PLAYTEST §0 smoke run; PACING, PLAN log.
+  Art: assets/marketing/{thumbnail-festive,thumbnail-festive-bow,icon-festive}.png via
+    tools/marketing/render_festive_art.py (bpy 5.x / Cycles CPU works headless: pip install bpy).
+How to see the change: bash scripts/check.sh, open build/game.rbxl, landscape phone emulator, PLAYTEST §0.
+Checks run: check.sh exit 0 (selene, stylua, wally, luau-lsp strict 0 errors, rojo, every Lune suite);
+  Sim first-minute bar 14-22 s sale / 18-34 s product; long fuzz 400k steps clean on the branch and on the
+  branch merged with holiday/walkable-sleigh (one tick() hunk, resolution on the board).
+Known bugs and decisions: all art is placeholder (owner). FeatureFlags.Holiday must be set true in the Dec 19
+  publish. First-sale timers run from join. Sounds silent until audio IDs are approved.
+Next task, file ownership, and done condition: owner's Studio run fixes first (LAUNCH §2 triage). Then the
+  holiday merge for Dec 19 and offers once the owner picks A/B/C (OFFERS-PROPOSAL, due Dec 10).
+Owner steps: OK the merge to main; AutoPickRoll keep/veto; timer from join vs Start Solo; PLAYTEST §0;
+  BETA-DAY (age check, Manage Audience, server size 6, thumbnails via Thumbnail Personalization, Share Links);
+  title before beta; art style by Dec 7; pass lineup by Dec 10.
 ```
