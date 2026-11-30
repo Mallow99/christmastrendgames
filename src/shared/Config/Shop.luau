@@ -11,6 +11,9 @@ return table.freeze({
 	-- A paper roll or ribbon spool grabbed from the wrapping wall covers this many wraps, taken from the
 	-- backroom's PaperRoll / RibbonSpool stock when grabbed. A player can carry several.
 	UsesPerRoll = 8,
+	-- The counter's Wrap prompt with no roll held out uses the matching roll from the player's hands (phones: no
+	-- hotbar juggling). A roll held out is always used as-is, so a wrong one still costs patience.
+	AutoPickRoll = true,
 	-- Which supply line each tool kind draws from.
 	RollSupply = table.freeze({ Paper = "PaperRoll", Ribbon = "RibbonSpool" }),
 	-- The colours on the wrapping wall (keys of Config/Materials).

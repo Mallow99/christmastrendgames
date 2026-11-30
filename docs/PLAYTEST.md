@@ -67,7 +67,7 @@ Start from a fresh Play. A green banner at the top walks you through the first s
 - [ ] They walk down the middle aisle to the wrap counter, put the toy on it, and a bubble over them shows **Cranberry paper** and **Gold ribbon**, with a patience bar under it.
 - [ ] The banner says to grab those from the wrapping wall. An **amber beam** runs from you to the Cranberry paper on the wall. Grab it: the beam swings to the counter. After the paper's on, it points at the Gold ribbon, then at the counter again. After the first sale it points at the backroom **computer** until you add the first new product, and for your first dozen sales, when a shelf empties, it points at the **crates** in the backroom, then at that shelf once you carry one. (Report if it's hard to see on a phone, clips through walls badly, or points at the wrong roll.)
 - [ ] Grab them.
-- [ ] Equip the paper from the hotbar, then click or tap near the counter (or use the counter's **Wrap** prompt). The toy turns into a cranberry parcel and the paper chip shows a ✓.
+- [ ] Tap the counter's **Wrap** prompt without equipping anything: the cranberry paper from your hands goes on (`Config/Shop.AutoPickRoll`). The toy turns into a cranberry parcel and the paper chip shows a ✓. Equipping a roll from the hotbar first still works, and a wrong one still shakes the bubble.
 - [ ] Equip the ribbon and use it. The bow turns gold, **+22 ★★★★★** pops over the customer, your Bucks go up, the banner goes away, and the customer walks out with the parcel and off down the sidewalk.
 - [ ] Use a wrong roll on a customer: their bubble shakes, a toast says what they asked for, and the roll's wraps don't go down.
 - [ ] The sign over the sidewalk outside your door shows **★ 4.0** and moves with reviews.

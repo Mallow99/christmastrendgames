@@ -480,12 +480,12 @@ assert(shownCustomers[firstId].Patience < 1, "patience is running")
 -- Wrapping with what's in hand
 assert(hint and hint:find("Cranberry paper and Gold ribbon"), `what to grab ({hint})`)
 press("Wrap", nil)
-assert(notices[#notices]:find("Hold a paper roll"), "nothing in hand")
+assert(notices[#notices]:find("They want Cranberry paper"), "nothing in hand: what to grab")
 press("GrabRoll", { Kind = "Paper", Material = "Cranberry" })
 press("GrabRoll", { Kind = "Ribbon", Material = "GoldStar" })
 press("GrabRoll", { Kind = "Paper", Material = "PinePlaid" })
 local paperId, ribbonId, plaidId = rollId("Cranberry"), rollId("GoldStar"), rollId("PinePlaid")
-assert(hint and hint:find("Hold the Cranberry paper"), "then how to use it")
+assert(hint and hint:find("Tap Wrap") and hint:find("Cranberry paper"), "then how to use it")
 press("Wrap", ribbonId)
 assert(notices[#notices]:find("Paper first"), "paper first")
 assert(snapshots[player].Sound.Seq == 0, "refusing an out-of-order wrap stays quiet")
@@ -506,7 +506,9 @@ assert(
 	"saved"
 )
 local before = coins()
-press("Wrap", ribbonId)
+-- The counter's Wrap prompt with nothing held out (Config/Shop.AutoPickRoll) uses the ribbon they want from hand
+assert(hint and hint:find("tap Wrap again"), "the ribbon hint says to tap Wrap")
+press("Wrap", { Spot = 1 })
 assert(snapshots[player].Sound.Seq == 3 and snapshots[player].Sound.Kind == "Sale", "one manual sale cue")
 local price = Stock.Price("BoxedToy") :: number
 local expectedStars = Customers.Review(0, 1)

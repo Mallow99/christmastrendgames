@@ -546,12 +546,16 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local paper, ribbon = wordOf(head.Paper), wordOf(head.Ribbon)
 			if not head.PaperOn then
 				if holding(state, "Paper", head.Paper) then
-					return `Hold the {paper} paper and use it on the gift at the counter`
+					return if Shop.AutoPickRoll
+						then `Tap Wrap at the counter to put the {paper} paper on`
+						else `Hold the {paper} paper and use it on the gift at the counter`
 				end
 				return `They want {paper} paper and {ribbon} ribbon: grab them from the wrapping wall`
 			end
 			if holding(state, "Ribbon", head.Ribbon) then
-				return `Now hold the {ribbon} ribbon and use it on the gift`
+				return if Shop.AutoPickRoll
+					then `Now tap Wrap again for the {ribbon} ribbon`
+					else `Now hold the {ribbon} ribbon and use it on the gift`
 			end
 			return `Now grab the {ribbon} ribbon from the wrapping wall`
 		end
@@ -863,6 +867,35 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		local roll = if type(id) == "number" then hands.Rolls[id] else nil
+		if not roll and id == nil and Shop.AutoPickRoll then
+			-- Nothing held out: use the roll in hand that this station's customer needs next.
+			local customer = Customers.AtStation(state.Crowd, spot)
+			if customer then
+				local kind = if customer.PaperOn then "Ribbon" else "Paper"
+				local material = if customer.PaperOn then customer.Ribbon else customer.Paper
+				local need = if kind == "Paper" then Customers.PaperUses(customer.Wants) else 1
+				local best: number? = nil
+				for rollId, held in hands.Rolls do
+					if
+						held.Kind == kind
+						and held.Material == material
+						and held.Uses >= need
+						and (best == nil or rollId < best)
+					then
+						best = rollId
+					end
+				end
+				if not best then
+					world.Notify(
+						actor,
+						`They want {wordOf(material)} {string.lower(kind)}: grab it from the wrapping wall`
+					)
+					return
+				end
+				id = best
+				roll = hands.Rolls[best]
+			end
+		end
 		if not roll then
 			world.Notify(actor, "Hold a paper roll or ribbon spool from your hotbar, then use it on the gift")
 			return
