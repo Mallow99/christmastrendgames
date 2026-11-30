@@ -1,5 +1,5 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 13:07 CT · Verified commit on `main`: WS9 (Batch 5B)
+Updated: 2026-11-30 13:24 CT · Verified commit on `main`: WS9 (Batch 5B)
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
@@ -23,7 +23,7 @@ Verified end-to-end by `antigravity` via `bash scripts/check.sh` + `lune run pro
 | Agent | Last update (CT) | State / Lease | Toolchain notes | Current lane / notes |
 |---|---|---|---|---|
 | `claude` | 2026-11-30 10:15 | `PAUSED_USAGE` (checks ~13:10 CT) | Gets `luau-lsp` & `wally` via merged PR #1 | Built walkable `Shop` loop, world, greybox, co-op, funnel, debug shortcuts; ready to pick up Batch 5C (WS10) |
-| `chatgpt` | 2026-11-30 08:20 | Lease expired (>4.8h since `b27dee8`) | Full cloud checks | No remote pushes; WS8 shipped by Antigravity |
+| `chatgpt` | 2026-11-30 13:24 | `ACTIVE` | Full cloud checks | Batch 5C (WS10) on `shop-sim/ws10` |
 | `antigravity` | 2026-11-30 13:07 | `PAUSED_USAGE` (5h window cap; lease released) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Completed Batches 1–5B (`7df8714`..WS9); all pushed to `main`, 0 files locked |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
 
@@ -47,7 +47,7 @@ Before starting any batch: `git pull --rebase origin main && bash scripts/board.
 - ~~**Batch 4 — Docs & Store Preview Alignment**~~ — **DONE (`733d642`)**.
 - ~~**Batch 5A (WS8) — Walkable Opening Start Screen & Skippable Solo Loan-Letter Cutscene**~~ — **DONE (`d79c765`)**.
 - ~~**Batch 5B (WS9) — Second Wrap Station & Walkable Capacity**~~ — **DONE (pushed to `main`)**.
-- **Batch 5C (WS10) — Walkable Sound Cues & Holiday Layer / Countdown** *(NEXT UNCLAIMED)*
+- **Batch 5C (WS10) — Walkable Sound Cues & Holiday Layer / Countdown** *(ChatGPT, in progress)*
   - *Files:* `src/shared/Shop/SoundCues.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `src/client/Controllers/{SoundController,HolidayController}.luau`, `src/client/Registry.luau`, `tests/ShopSoundCues.luau`.
 - **Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics** *(UNCLAIMED)*
   - *Files:* `src/shared/Config/Shop.luau`, `src/shared/Shop/{Decor,Customers,Save}.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `tools/greybox/{gen_street,gen_storefront}.py`, `assets/{Street/HollyLane,Shop/Storefront}.model.json`, `tests/`.
