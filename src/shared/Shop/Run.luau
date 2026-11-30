@@ -36,6 +36,7 @@ export type Run = {
 	Mode: string, -- "Solo", or "Partner" (a friend may join the shop: docs/BIBLE.md, Co-op)
 	Drawn: number, -- borrowed on the credit line this season (repaid with interest on Payment Day)
 	Loans: { Loan }, -- expansion loans still being repaid
+	Bill: number, -- what the warehouses made this season, billed on Payment Day
 	Summary: Summary?,
 }
 
@@ -75,6 +76,7 @@ function Run.New(): Run
 		Mode = "Solo",
 		Drawn = 0,
 		Loans = {},
+		Bill = 0,
 		Summary = nil,
 	}
 end
@@ -105,6 +107,7 @@ function Run.Ensure(raw: any): Run
 	run.BestYear = whole(raw.BestYear, 0)
 	run.Mode = if raw.Mode == "Partner" then "Partner" else "Solo"
 	run.Drawn = whole(raw.Drawn, 0)
+	run.Bill = whole(raw.Bill, 0)
 	if type(raw.Loans) == "table" then
 		for _, loan in ipairs(raw.Loans) do
 			if type(loan) == "table" and whole(loan.Left, 0) > 0 and whole(loan.Installment, 0) > 0 then
@@ -172,7 +175,12 @@ function Run.Owed(run: Run, number: number?): number
 	if year ~= run.Season.Number then
 		return Run.Payment(run, year)
 	end
-	return Run.Payment(run, year) + Run.CreditOwed(run) + Run.Installments(run)
+	return Run.Payment(run, year) + Run.CreditOwed(run) + Run.Installments(run) + run.Bill
+end
+
+-- How much busier the shop is for its warehouses (multiplies the time between customers).
+function Run.Draw(run: Run): number
+	return 1 / (1 + config.WarehouseDraw * #Year.Warehouses(run.Season))
 end
 
 -- What borrowing for a big buy costs: the total repaid and each year's installment.
@@ -237,6 +245,7 @@ function Run.Start(run: Run, mode: any): (number?, string?)
 	run.Loan = Run.OpeningLoan(run)
 	run.Drawn = 0
 	run.Loans = {}
+	run.Bill = 0
 	run.Sales = 0
 	run.Summary = nil
 	run.BestYear = math.max(run.BestYear, 1)
@@ -289,6 +298,7 @@ function Run.Settle(run: Run, bucks: number, stars: number): (boolean, number)
 	end
 	run.Season.Phase = "OffSeason"
 	run.Drawn = 0 -- repaid with the year's payment (or lost with the business)
+	run.Bill = 0
 	run.Summary = {
 		Year = run.Season.Number,
 		Owed = owed,
@@ -384,6 +394,7 @@ function Run.View(run: Run): { [string]: any }
 		NextUpgrade = nextUpgrade,
 		Warehouses = warehouses,
 		Installments = Run.Installments(run),
+		Bill = run.Bill,
 		Credit = {
 			Drawn = run.Drawn,
 			Limit = Run.CreditLimit(run),

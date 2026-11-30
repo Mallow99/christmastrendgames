@@ -101,6 +101,88 @@ assert(
 local off = Run.Ensure({ Phase = "OffSeason", Season = { Number = 2, Phase = "Season" } })
 assert(off.Season.Phase == "OffSeason" and not Run.Advance(off, 10), "the calendar follows the run's phase")
 
+-- With a partner
+local together = Run.New()
+assert(Run.Start(together, "Partner") and together.Mode == "Partner", "a run with a partner")
+assert(Run.Ensure({ Phase = "Season", Mode = "Partner" }).Mode == "Partner", "saved")
+assert(Run.Ensure({ Mode = "Gang" }).Mode == "Solo", "unknown modes are solo")
+
+-- The credit line: borrow in steps up to the limit, repaid with interest on Payment Day
+local credit = config.Credit
+local borrower = Run.New()
+assert(select(2, Run.Borrow(borrower)) == "Running", "no credit before the run starts")
+Run.Start(borrower, "Solo")
+local payment = Run.Payment(borrower)
+assert(Run.Owed(borrower) == payment and Run.CreditLimit(borrower) == credit.Limit, "nothing drawn yet")
+for _ = 1, credit.Limit // credit.Step do
+	assert(Run.Borrow(borrower) == credit.Step, "lent")
+end
+assert(select(2, Run.Borrow(borrower)) == "Limit" and borrower.Drawn == credit.Limit, "up to the limit")
+local withInterest = math.ceil(credit.Limit * (1 + credit.Interest))
+assert(Run.Owed(borrower) == payment + withInterest, "owed back with interest on Payment Day")
+assert(Run.Owed(borrower, 2) == Run.Payment(borrower, 2), "next year's figure has no credit in it")
+assert(Run.View(borrower).Credit.Drawn == credit.Limit, "shown")
+Run.Advance(borrower, season)
+assert(select(2, Run.Settle(borrower, payment + withInterest + 5, 4)) == 5, "repaid with the payment")
+assert(
+	borrower.Drawn == 0 and select(2, Run.Borrow(borrower)) == "Running",
+	"cleared; none in the off-season"
+)
+Run.OpenSeason(borrower)
+assert(Run.CreditLimit(borrower) == credit.Limit + credit.LimitPerYear, "the limit grows after a year paid")
+assert(Run.Ensure({ Drawn = 200 }).Drawn == 200, "saved")
+
+-- Off-season big buys: pay, or borrow and repay in installments over the next Payment Days
+local expansion = config.Expansion
+local upgrades = Store.Year.Upgrades
+local builder = Run.New()
+Run.Start(builder, "Solo")
+assert(select(2, Run.BuyUpgrade(builder, upgrades[1].Key, false)) == "Running", "only in the off-season")
+Run.Advance(builder, season)
+Run.Settle(builder, Run.Owed(builder) + 10000, 4)
+assert(select(2, Run.BuyUpgrade(builder, upgrades[2].Key, false)) == "NotNext", "in order")
+assert(Run.View(builder).NextUpgrade.Key == upgrades[1].Key, "the next one is on offer")
+assert(
+	Run.BuyUpgrade(builder, upgrades[1].Key, false) == upgrades[1].Cost,
+	"bought with Bucks: charge the cost"
+)
+assert(builder.Season.Owned[upgrades[1].Key] and #Run.View(builder).Warehouses == 1, "a warehouse")
+assert(Run.BuyUpgrade(builder, upgrades[2].Key, true) == 0, "borrowed: nothing to pay now")
+local total, installment = Run.ExpansionTerms(upgrades[2].Cost)
+assert(total == math.ceil(upgrades[2].Cost * (1 + expansion.Interest)), "the cost plus interest")
+assert(installment == math.ceil(total / expansion.Years) and #builder.Loans == 1, "in equal installments")
+Run.OpenSeason(builder)
+assert(Run.Owed(builder) == Run.Payment(builder) + installment, "this year's bill includes the installment")
+assert(math.abs(Run.Draw(builder) - 1 / (1 + config.WarehouseDraw)) < 1e-9, "a warehouse draws customers")
+for year = 1, expansion.Years do
+	Run.Advance(builder, season)
+	local paidOff = Run.Settle(builder, Run.Owed(builder) + 10000, 4)
+	assert(paidOff, `year {year} paid`)
+	Run.OpenSeason(builder)
+end
+assert(#builder.Loans == 0 and Run.Installments(builder) == 0, "paid off after the installments")
+builder.Bill = 160
+assert(Run.Owed(builder) == Run.Payment(builder) + 160, "the warehouse bill is owed on Payment Day")
+Run.Advance(builder, season)
+Run.Settle(builder, Run.Owed(builder), 4)
+assert(builder.Bill == 0, "and cleared once paid")
+local kept = Run.Ensure({
+	Loans = { { Left = 100, Installment = 40 }, { Left = 0, Installment = 5 }, "x" },
+	Bill = 50,
+})
+assert(#kept.Loans == 1 and kept.Loans[1].Left == 100 and kept.Bill == 50, "saved")
+local broke = Run.New()
+Run.Start(broke, "Solo")
+Run.Advance(broke, season)
+Run.Settle(broke, Run.Owed(broke) + 10000, 4)
+Run.BuyUpgrade(broke, upgrades[1].Key, true)
+Run.OpenSeason(broke)
+Run.Advance(broke, season)
+Run.Settle(broke, 0, 4)
+assert(broke.Phase == "Bankrupt" and #broke.Loans == 0, "a bankruptcy takes the debts with it")
+Run.Start(broke, "Solo")
+assert(next(broke.Season.Owned) == nil, "and a new business starts without the warehouse")
+
 print(
 	"Run: start screen, Solo start, loan and payments, Payment Day, off-season, bankruptcy, Legacy, unlocks, saves"
 )

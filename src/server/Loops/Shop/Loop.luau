@@ -588,7 +588,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Rating.Stars(view.Reviews),
 			deps.Random,
 			state.Run.Phase ~= "Season",
-			pace
+			pace * Run.Draw(state.Run)
 		)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
 			edit(session, state, function(save)
@@ -1448,14 +1448,15 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					-- Bucks go) and the supply machine its supplies, then year N+1 begins.
 					local made: { [string]: number } = {}
 					local spent = 0
-					local opened = edit(shop, shopState, function(save, draft)
+					local opened = edit(shop, shopState, function(save)
 						local run = Run.Ensure(shopState.Run)
 						if run.Phase ~= "OffSeason" then
 							return false, "Running"
 						end
-						spent, made = Year.OpenSeason(run.Season, save.Stock, draft.Coins)
-						draft.Coins -= spent
+						-- Made in full and billed on Payment Day (Run.Bill), so the season starts with cash for stock.
+						spent, made = Year.OpenSeason(run.Season, save.Stock, math.huge)
 						Run.OpenSeason(run)
+						run.Bill += spent
 						shopState.Run = run
 						return true, nil
 					end)
@@ -1470,7 +1471,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 						if #goods > 0 then
 							notifyAll(
 								shopState,
-								`Made over the year: {table.concat(goods, ", ")} (cost {spent})`
+								`Made over the year: {table.concat(goods, ", ")} ({spent} on Payment Day's bill)`
 							)
 						end
 						refreshShelves(shop)

@@ -163,6 +163,10 @@ return table.freeze({
 		-- machines) can be borrowed instead of paid. The cost plus Interest is repaid in equal installments
 		-- over the next Years Payment Days, on top of each year's payment.
 		Expansion = table.freeze({ Interest = 0.15, Years = 3 }),
+		-- What the warehouses make is billed on Payment Day (not paid when the season opens, which would take
+		-- the cash needed for stock), and each warehouse draws WarehouseDraw more customers ("made in Holly
+		-- Lane"), so making your own things grows margin and volume together.
+		WarehouseDraw = 0.5,
 		-- RunController shows a plain "Start Solo" button in the Start phase. Set false once ChatGPT's
 		-- OpeningController (start screen and loan letter) owns that phase.
 		BasicStartButton = true,

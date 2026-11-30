@@ -121,13 +121,18 @@ A bot plays the production Shop loop through the real Runtime. It wraps the cust
 - **One change came out of it:** customers used to arrive at a pace set only by the rating, so quick and average bots ended identically (skill didn't matter, and upgrades didn't grow the business). Now each gift line beyond the opening two brings 25% more customers (`Config/Shop.Customers.LineBoost`), so product lines are worth buying and wrapping speed is what limits a shop.
 - **Not modelled yet:** permanent unlocks (they should push each profile a year further) and the bible's credit line. The credit line is also the fix for the cash squeeze right after a big payment, when there's little left to buy stock.
 
-**Open: warehouses don't pay for themselves yet.** With the bot buying big upgrades (`quick+buys`, `average+buys`), runs go no further and sometimes end sooner. The cause:
-- Customers, not stock, limit sales. A warehouse only replaces supplier crates for 40 units a year, saving about 7 Bucks each (own-made at 20% of the price against the supplier's ~55%). That's ~280 a year against a 1,500 buy, or a 575-a-year expansion-loan installment.
-- More units (tried 120) is worse: production is paid up front when the season opens and eats the cash needed for stock.
+**Warehouses (second pass).**
 
-Options for the next pass:
-1. Pay for production as goods sell, not up front.
-2. Warehouses also bring customers (a "made in Holly Lane" draw), so margin and volume grow together.
-3. Cheaper first warehouse (about 600).
+The first pass showed warehouses didn't pay for themselves:
+- Customers, not stock, limit sales, so a warehouse only saved supplier cost on 40 units (~280 a year against a 1,500 buy or a 575-a-year installment).
+- Production was paid up front, eating the cash needed for stock.
 
-Claude's pick is 1 plus 2. It fits the owner's "making your own things, better margins". It's a design choice, so it's flagged here rather than applied.
+Two changes:
+- What the warehouses make is now **billed on Payment Day** (`Run.Bill`), not paid when the season opens.
+- **Each warehouse draws 50% more customers** (`Config/Shop.Run.WarehouseDraw`, "made in Holly Lane").
+
+With the bot borrowing for the first warehouse after year one:
+- `quick+buys` reaches year 3 on every seed and falls 40 Bucks short of it on seed 7 (2,105 against 2,145).
+- `average+buys` mostly ends in year 2, because the installment lands while income is still small.
+
+So buying on a loan is now roughly break-even for good players, not a trap. Past that, one player's wrapping speed caps income (about 100 customers a season), which is what staff and the Legacy unlocks are for. Still open for a later pass: more wrapping capacity (a second wrap spot, a faster wrapper hire).

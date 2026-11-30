@@ -84,6 +84,7 @@ To reach Payment Day fast, set `SeasonSeconds` in `src/shared/Config/Store.luau`
 - [ ] The date moves through November into December. In the last three weeks the badge turns red.
 - [ ] Payment Day with enough Bucks: customers head out, a **Payment Day!** panel shows what you paid and kept and what next year owes. **Open next season** starts year 2 on Nov 1.
 - [ ] Payment Day without enough Bucks (spend them on crates first): **Bankrupt**. The panel shows the Legacy you earned, the permanent unlocks you can buy with it, and **Start a new business**.
+- [ ] In the off-season panel, the next big buy (the first warehouse) offers **Buy · 1500** or **Borrow it · 575 a year for 3 years**. Borrow it: next year's bill goes up by the installment. **Warehouse makes: …** switches what it makes. Opening the season puts 40 of that gift in the backroom and says what's on Payment Day's bill. More customers come in.
 - [ ] Buy an unlock, then start a new business. The shop is back to its opening stock, staff are gone (except a stocker, if you bought "Stocker from day one"), and the bank lends a new loan.
 - [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
 - [ ] At the computer, **Borrow · 100**: Bucks go up by 100 and the badge's amount owed goes up by 110. After 300 it says the limit is reached. Next season the limit is 500.

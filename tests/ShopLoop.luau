@@ -676,7 +676,9 @@ assert(
 	save().Stock.CookieTin.Backroom == cookiesBefore + yearConfig.WarehouseUnits,
 	"the warehouse made its cookies"
 )
-assert(coins() == 1000 - yearConfig.WarehouseUnits * unitCost, "at its own cost")
+assert(coins() == 1000, "nothing paid up front")
+assert(save().Run.Bill == yearConfig.WarehouseUnits * unitCost, "billed on Payment Day at its own cost")
+assert(runView().Owed >= RunModule.Payment(save().Run) + save().Run.Bill, "on this year's bill")
 assert(notices[#notices - 1]:find("Made over the year"), "the player hears what was made")
 local Orders2 = require("../src/shared/Shop/Orders")
 local crate = snapshots[player].Catalog[1]
