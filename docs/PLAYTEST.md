@@ -2,6 +2,21 @@
 
 For the owner's first run on the PC (and every run after a big change). About 20 minutes. Nothing here touches the live game or your Roblox account. The client side has never run before this, so **expect some errors**: the most useful thing you can bring back is the red text from Studio's Output window.
 
+## 0. Short on time? The 15-minute smoke run
+
+Do this first; it covers everything that would block the beta. Keep **View → Output** open the whole time and copy any red text into your report.
+
+1. **Open the build.** Either the `.rbxl` an agent posted (the board names its commit), or `bash scripts/check.sh` and `build/game.rbxl` (§1). **Test → Device**: a landscape phone. Play.
+2. **Start screen.** Start Solo shows the loan letter. Skip it, or let it run into the camera sweep down Holly Lane to your door.
+3. **First sale (the release bar is under 60 s).** Follow the green banner and the amber beam: grab the paper the customer wants, use it on the gift, grab the ribbon, use it. Bucks go up and the beam disappears. Time it.
+4. **First upgrade (under 90 s).** The beam points at the backroom computer. Add the Oversized Teddy. Teddies appear on shelf 3.
+5. **Teddy reveal.** Serve a teddy customer: the paper sheet rises over the teddy, holds, then the parcel pops. On the sale it pops again and sparkles.
+6. **Saves: not from a local file.** A local `.rbxl` can't reach DataStores, so every Play starts a fresh shop; that's expected (§3). Saves get checked once the build is published to the isolated test experience with Studio API access on (`docs/BETA-DAY.md` Part 2).
+7. **Co-op (2 minutes).** **Test → Clients and Servers**, 2 players. Player 1: Start with a Partner. Player 2: walk to Player 1's door, **Help out**, wrap one customer. Player 1's Bucks go up.
+8. **Report.** One line per problem (`[BLOCKER|MAJOR|MINOR] what you did → what happened → what you expected`, `docs/LAUNCH.md` §2), plus the Output's red text. Paste it to any agent or onto the board.
+
+If steps 1–5, 7 and 8 pass, the rest of this checklist is polish: work through it when there's time.
+
 ## 1. Get the latest build (5 minutes)
 
 In a terminal in the repo folder:
