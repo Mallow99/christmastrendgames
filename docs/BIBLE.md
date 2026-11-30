@@ -47,6 +47,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
 | Nov 29 | Supplier | Ordered from a computer | **Holds** (replaces the depot idea) |
 | Nov 29 | Wrapping | More physical. Pick up a good amount of wrapping at once and bring it with you; maybe staff wrapping in the back | **Holds** |
 | Nov 29 | Process | Write the whole game bible first; keep running, don't stop between tasks | **Holds** |
+| Nov 30 | Models | Keep most new models as replaceable placeholders until the owner provides the visual design | **Holds** |
 
 ## 3. References
 

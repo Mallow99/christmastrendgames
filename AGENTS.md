@@ -45,7 +45,7 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 
 ### Art and assets (style not decided yet)
 - **Every visual asset must stay replaceable without code changes.** Art lives in `assets/`, code reaches it only through `src/shared/AssetRegistry.luau` by kind and key, and code relies only on each kind's contract (pivot, size envelope, named markers, `WrapRole` attributes). UI colours and fonts come from `src/shared/Config/Theme.luau`. Full rules and contracts: `docs/ASSETS.md`.
-- The owner decides the visual style after the playable skeleton exists. Until then build **placeholders** marked `Placeholder = true`, use built-in Roblox materials and fonts, and don't spend effort on polish that a restyle would throw away.
+- On Nov 30 the owner confirmed that most new game models should stay **placeholders** until they provide the visual design. Use built-in materials and fonts, mark stand-ins `Placeholder = true`, and make them easy to replace under the asset contracts.
 
 ### Money and policy
 - **Fixed-price items only.** No paid random items (loot boxes, rolls, packs, luck boosts) and no Coin packs anywhere in Gift Wrap Rush.

@@ -1,10 +1,11 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 13:51 CT · Verified build on `main`: WS11 (`526066a`)
+Updated: 2026-11-30 13:59 CT · Verified build on `main`: WS11 (`526066a`)
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
 - **Active server loop:** `src/server/Loops/Active.luau` → `Shop` (`src/server/Loops/Shop/`).
 - **Active client controllers:** `UIController`, `ShopController`, `ComputerController`, `RunController`, `OpeningController`, `SoundController`, `HolidayController`.
+- **Art direction:** Mallow confirmed that most new models should remain replaceable placeholders until they provide the visual design.
 - **Retired prototype (kept in repo, tests still run):** fixed-counter `GiftShop` (`DESIGN.md`).
 - **Playtest status:** **Not yet run in Roblox Studio.** Owner plans to test in Studio soon; all 9 pre-Studio audit findings and Batches 5A–6 (WS8–WS11) passed cloud verification.
 
