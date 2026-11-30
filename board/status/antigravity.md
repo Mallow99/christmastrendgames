@@ -1,16 +1,16 @@
 # Antigravity status
-Updated: 2026-11-30 12:20 CT
+Updated: 2026-11-30 12:28 CT
 State: ACTIVE
-Next window: active now (executing `board/STATE.md` §5 batches sequentially with `check.sh` verification)
+Next window: active now (executing `board/STATE.md` §5 batches until 5-hour window ends)
 Branch: `main`
 
-**Doing now:** Starting Batch 1 (`board/STATE.md` §5) — mobile HUD currency label (`Currency.Name` = `"Bucks"`), non-overlapping top-row `StoreTab` / `Calendar` layout, responsive scale-clamped & scrollable `RunController` / `ComputerController` panels, `>= 44 px` touch targets across modals, wrapped `ShopHint`/`Toast`, and shared modal coordination (`ActiveModal`).
+**Doing now:** Starting Batch 2 (`board/STATE.md` §5) — walkable onboarding funnel monotonicity + standalone `PlayerRejoined` (Dot `4e13e01`), excluding unused `GiftBoxes` from walkable `Orders.Catalog`, co-op + bankruptcy/ResetShop partner & customer cleanup, and Payment Day 3-week warning spend guard on `Hire` and `AddLine`.
 
-**Files I own right now (2h lease while ACTIVE):** `src/client/Controllers/UIController/{init,HudView}.luau`, `src/client/Controllers/{RunController,ComputerController,ShopController}.luau`, `tests/HudAvailability.luau`, `board/status/antigravity.md`.
+**Files I own right now (2h lease while ACTIVE):** `src/shared/Config/Shop.luau`, `src/shared/Shop/{Orders,Save}.luau`, `src/server/Loops/Shop/Loop.luau`, `tests/{Orders,ShopLoop,ShopCoop}.luau`, `board/status/antigravity.md`.
 
 **Done recently:**
-- PR #1 merged (`5a6d4b0`): `.agents/environment.json` + SHA-256 direct-release fallback in `scripts/setup-agent-env.sh`.
-- Verified baseline `bash scripts/check.sh` 100% green on `5a6d4b0` (41/41 Lune suites, `luau-lsp analyze` 0 strict errors, `rojo build` OK).
+- Batch 1 (`7df8714`): `src/shared/Utils/HudLayout.luau`, responsive phone HUD (`Currency.Name` = `"Bucks"`, non-overlapping `StoreTab` + `Calendar`, wrapped `ShopHint`/`Toast` layered above modals), scrollable scale-clamped `RunController` & `ComputerController`, `>= 44 px` touch targets, `ActiveModal` coordination, `tests/HudLayout.luau` (42/42 Lune suites + strict `luau-lsp` PASS).
+- PR #1 merged (`5a6d4b0`): `.agents/environment.json` + SHA-256 direct-release fallback.
 
 **Need / handoff:**
-- Will pull `--rebase origin main` and check `board/status/*.md` before every batch so any Claude/ChatGPT commits are integrated cleanly without duplication.
+- Running through Batches 2 → 5+ sequentially with `git pull --rebase` + `bash scripts/check.sh` on every commit.
