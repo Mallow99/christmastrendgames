@@ -37,6 +37,7 @@ local mounts, unmounts = 0, 0
 local shownCustomers: { [number]: any } = {}
 local removed: { number } = {}
 local counter: any = nil
+local counters: { [number]: any } = {}
 local wrongs: { number } = {}
 local paidShown: { { Id: number, Amount: number, Stars: number } } = {}
 local ratingShown: number? = nil
@@ -46,6 +47,7 @@ local computerOpened = 0
 local partnerDoor: { [any]: boolean } = {}
 local partners: { [any]: any } = {}
 local staffShown: { [string]: boolean } = {}
+local upgradesShown: { [string]: boolean } = {}
 local statusShown: { [string]: any } = {}
 local passes: { [string]: boolean } = {}
 local inStudio = true
@@ -105,8 +107,12 @@ local world: Loop.World = {
 			shownCustomers[id].Patience = share
 		end
 	end,
-	ShowCounter = function(_player, view)
-		counter = if view then table.clone(view) else nil
+	ShowCounter = function(_player, view, spot)
+		local slot = spot or 1
+		counters[slot] = if view then table.clone(view) else nil
+		if slot == 1 then
+			counter = counters[1]
+		end
 	end,
 	Wrong = function(_player, id)
 		table.insert(wrongs, id)
@@ -140,6 +146,9 @@ local world: Loop.World = {
 	end,
 	ShowStaff = function(_player, hired)
 		staffShown = table.clone(hired)
+	end,
+	ShowUpgrades = function(_player, upgrades)
+		upgradesShown = table.clone(upgrades)
 	end,
 	SetStatus = function(_player, status)
 		for key, value in status do
@@ -879,6 +888,94 @@ assert(next(shownCustomers) ~= nil, "customer is still walking out")
 runtime:Receive(player, "StartRun", { Mode = "Solo" })
 assert(next(shownCustomers) == nil, "starting a new business removes all remaining Leaving customers")
 
+-- Second Wrap Station upgrade (WS9): buy at computer, Payment Day guard, Station 2 wrap, faster Wrapper, reset
+local stationCost = Shop.Upgrades.SecondWrapStation.Cost
+assert(snapshots[player].Stations == 1, "starts with 1 wrap station")
+assert(
+	#snapshots[player].Upgrades >= 1
+		and snapshots[player].Upgrades[1].Key == "SecondWrapStation"
+		and not snapshots[player].Upgrades[1].Owned,
+	"SecondWrapStation listed on computer"
+)
+profiles[player].Data.Coins = stationCost - 1
+runtime:Receive(player, "BuyShopUpgrade", "SecondWrapStation")
+assert(
+	not save().Upgrades.SecondWrapStation and notices[#notices]:find("Not enough Bucks"),
+	"cannot buy SecondWrapStation when short on Bucks"
+)
+-- Payment Day warning blocks BuyShopUpgrade if it would dip below Owed
+runtime:Receive(player, "Debug", { Command = "SkipDays", Amount = warnDays })
+assert(snapshots[player].Run.Warning == true, "in warning window for upgrade guard test")
+local owedForUpgrade = snapshots[player].Run.Owed
+profiles[player].Data.Coins = owedForUpgrade + stationCost - 1
+runtime:Receive(player, "BuyShopUpgrade", "SecondWrapStation")
+assert(
+	not save().Upgrades.SecondWrapStation and notices[#notices]:find("Payment Day"),
+	"BuyShopUpgrade blocked when it would dip below Payment Day owed"
+)
+-- With Owed covered, BuyShopUpgrade succeeds and opens Station 2
+profiles[player].Data.Coins = owedForUpgrade + stationCost
+runtime:Receive(player, "BuyShopUpgrade", "SecondWrapStation")
+assert(
+	save().Upgrades.SecondWrapStation
+		and coins() == owedForUpgrade
+		and snapshots[player].Stations == 2
+		and upgradesShown.SecondWrapStation == true,
+	"SecondWrapStation purchased and mounted"
+)
+assert(snapshots[player].Upgrades[1].Owned == true, "snapshot marks upgrade owned")
+runtime:Receive(player, "BuyShopUpgrade", "SecondWrapStation")
+assert(notices[#notices]:find("already have"), "duplicate upgrade buy refused")
+
+-- Two customers fill Station 1 and Station 2 side-by-side; wrapping Station 2 works without disturbing Station 1
+runtime:Receive(player, "Debug", { Command = "FillStock" })
+runUntil(function()
+	return counters[1] ~= nil and counters[2] ~= nil
+end, 60, "two customers stand at Station 1 and Station 2")
+local st2View = counters[2]
+press("GrabRoll", { Kind = "Paper", Material = st2View.Paper })
+press("GrabRoll", { Kind = "Ribbon", Material = st2View.Ribbon })
+local p2Id, r2Id: number? = nil, nil
+for id, roll in tools do
+	if roll.Kind == "Paper" and roll.Material == st2View.Paper then
+		p2Id = id
+	elseif roll.Kind == "Ribbon" and roll.Material == st2View.Ribbon then
+		r2Id = id
+	end
+end
+local servedBeforeSt2 = save().Served
+press("Wrap", { RollId = assert(p2Id, "station 2 paper roll"), Spot = 2 })
+assert(counters[2] and counters[2].PaperOn == true, "paper applied on Station 2")
+assert(counters[1] and counters[1].PaperOn == false, "Station 1 untouched while wrapping Station 2")
+press("Wrap", { RollId = assert(r2Id, "station 2 ribbon spool"), Spot = 2 })
+assert(save().Served == servedBeforeSt2 + 1, "Station 2 sale recorded")
+
+-- Hired Wrapper serves Station 2 at the faster StationSeconds cadence (12 s < 20 s)
+runUntil(function()
+	return counters[1] ~= nil and counters[2] ~= nil
+end, 60, "two customers stand at stations 1 and 2 for the Wrapper")
+profiles[player].Data.Coins = owedForUpgrade + Shop.Staff.Wrapper.Cost + 100
+runtime:Receive(player, "Hire", "Wrapper")
+assert(save().Staff.Wrapper, "Wrapper hired")
+local servedBeforeWrapper = save().Served
+run(Shop.Staff.Wrapper.StationSeconds + 2)
+assert(
+	save().Served >= servedBeforeWrapper + 1,
+	"Wrapper finishes Station 2 within the faster StationSeconds cadence"
+)
+
+-- Bankruptcy + restart resets SecondWrapStation back to 1 station
+profiles[player].Data.Coins = 0
+runtime:Receive(player, "Debug", { Command = "PaymentDay" })
+assert(snapshots[player].Run.Phase == "Bankrupt", "bankrupt with SecondWrapStation owned")
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(
+	not save().Upgrades.SecondWrapStation
+		and snapshots[player].Stations == 1
+		and not upgradesShown.SecondWrapStation,
+	"new business resets SecondWrapStation back to 1 station"
+)
+
 print(
-	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"
+	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders, 2nd station, nothing lost"
 )

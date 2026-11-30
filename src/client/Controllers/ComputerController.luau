@@ -325,6 +325,47 @@ local function render()
 		end
 	end
 
+	local upgrades = if type(snapshot.Upgrades) == "table" then snapshot.Upgrades else {}
+	if #upgrades > 0 then
+		sectionHeading(rows, "SHOP UPGRADES", order)
+		order += 1
+		for _, upgrade in upgrades do
+			local row = Instance.new("Frame")
+			row.LayoutOrder = order
+			order += 1
+			row.Size = UDim2.new(1, -6, 0, SPEC.RowHeight)
+			row.BackgroundColor3 = Theme.Roles.Card
+			corner(row)
+			text(row, upgrade.Name, UDim2.new(0.66, -12, 0.5, 0), UDim2.new(0, 10, 0.08, 0), 16)
+			if type(upgrade.Description) == "string" and upgrade.Description ~= "" then
+				local detail = text(
+					row,
+					upgrade.Description,
+					UDim2.new(0.64, -12, 0.36, 0),
+					UDim2.new(0, 10, 0.58, 0),
+					13
+				)
+				detail.TextColor3 = Theme.Roles.MutedText
+			end
+			local key = upgrade.Key
+			local canBuy = not upgrade.Owned
+			rowButton(
+				row,
+				if upgrade.Owned then "Owned" else `Buy · {upgrade.Cost}`,
+				if upgrade.Owned then Theme.Roles.MutedText else Theme.Roles.Coin,
+				if upgrade.Owned then Theme.Roles.ConfirmText else Theme.Roles.Text,
+				canBuy,
+				function()
+					local joined = connection
+					if joined then
+						joined:Request("BuyShopUpgrade", key)
+					end
+				end
+			)
+			row.Parent = rows
+		end
+	end
+
 	local pending = if type(snapshot.Pending) == "table" then snapshot.Pending else {}
 	if #pending == 0 then
 		truckLabel.Text = "Nothing on the truck"

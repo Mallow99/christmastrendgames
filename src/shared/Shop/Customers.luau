@@ -183,14 +183,20 @@ function Customers.Review(seconds: number, wrong: number): number
 	return math.clamp(stars, 1, 5)
 end
 
--- The customer at the counter, if any.
-function Customers.Head(crowd: Crowd): Customer?
+-- The customer standing at a given wrap station (spot 1 = primary counter, spot 2 = second station), if any.
+function Customers.AtStation(crowd: Crowd, spot: number?): Customer?
+	local target = spot or 1
 	for _, customer in crowd.Customers do
-		if customer.Spot == 1 and customer.Stage == "Waiting" then
+		if customer.Spot == target and customer.Stage == "Waiting" then
 			return customer
 		end
 	end
 	return nil
+end
+
+-- The customer at the primary counter (spot 1), if any.
+function Customers.Head(crowd: Crowd): Customer?
+	return Customers.AtStation(crowd, 1)
 end
 
 -- Customers inside and not leaving.
@@ -295,7 +301,8 @@ end
 
 -- Moves everyone along to `now`. `save` is the shop save (Stock and Shelves are changed in place when gifts
 -- leave or return to shelves); `stars` is the rounded rating; `roll` returns numbers in [0, 1); `closed` stops
--- arrivals; `pace` (default 1) scales the time between them (Black Friday is busier).
+-- arrivals; `pace` (default 1) scales the time between them (Black Friday is busier); `stations` (default 1)
+-- is the number of active wrap counter spots (2 once SecondWrapStation is unlocked).
 function Customers.Step(
 	crowd: Crowd,
 	now: number,
@@ -303,8 +310,12 @@ function Customers.Step(
 	stars: number,
 	roll: () -> number,
 	closed: boolean?,
-	pace: number?
+	pace: number?,
+	stations: number?
 ): Changes
+	local stationCount = math.max(1, stations or 1)
+	local maxQueue = config.QueueSpots + (stationCount - 1)
+	local maxInShop = config.MaxInShop + (stationCount - 1)
 	local changes: Changes = { Moved = {}, WalkedOut = {}, Gone = {}, SaveChanged = false }
 	local marked: { [Customer]: boolean } = {}
 	local function mark(customer: Customer)
@@ -360,16 +371,16 @@ function Customers.Step(
 					leave(customer, "Empty")
 				end
 			end
-			-- With the gift in hand, join the queue once there's room (otherwise wait by the shelf).
-			if customer.Holding and queued < config.QueueSpots then
+			-- With the gift in hand, join the back of the queue once there's room (otherwise wait by the shelf).
+			if customer.Holding and queued < maxQueue then
 				queued += 1
-				customer.Spot = queued
+				customer.Spot = maxQueue + queued
 				customer.QueuedAt = now
 				enter(customer, "ToQueue", config.ToQueueSeconds)
 			end
 		elseif stage == "ToQueue" and finished then
 			enter(customer, "Waiting", 0)
-			if customer.Spot == 1 then
+			if customer.Spot and customer.Spot <= stationCount then
 				customer.ReadyAt = now
 			end
 		end
@@ -390,22 +401,35 @@ function Customers.Step(
 	end
 	crowd.Customers = staying
 
-	-- Close up the queue: everyone steps forward into the spots that freed up.
-	local line: { Customer } = {}
+	-- Close up the queue: customers already standing at an active wrap station stay put (never shifted mid-wrap),
+	-- while waiting line members fill any empty station first and then pack tightly behind the stations.
+	local stationTaken: { [number]: boolean } = {}
+	local waitingLine: { Customer } = {}
 	for _, customer in staying do
-		if customer.Spot then
-			table.insert(line, customer)
+		local spot = customer.Spot
+		if spot then
+			if spot <= stationCount and not stationTaken[spot] then
+				stationTaken[spot] = true
+				-- If a waiting spot-2 customer just became a station customer (SecondWrapStation bought mid-line),
+				-- let them step up to CustomerSpot2 and become wrappable.
+				if customer.Stage == "Waiting" and customer.ReadyAt == nil then
+					enter(customer, "Waiting", config.QueueStepSeconds)
+					customer.ReadyAt = now + config.QueueStepSeconds
+				end
+			else
+				table.insert(waitingLine, customer)
+			end
 		end
 	end
-	table.sort(line, function(a, b)
+	table.sort(waitingLine, function(a, b)
 		return (a.Spot :: number) < (b.Spot :: number)
 	end)
-	for index, customer in line do
-		if customer.Spot ~= index then
-			customer.Spot = index
+	local function assignSpot(customer: Customer, spot: number)
+		if customer.Spot ~= spot then
+			customer.Spot = spot
 			if customer.Stage == "Waiting" then
 				enter(customer, "Waiting", config.QueueStepSeconds)
-				if index == 1 then
+				if spot <= stationCount then
 					customer.ReadyAt = now + config.QueueStepSeconds
 				end
 			else
@@ -413,9 +437,23 @@ function Customers.Step(
 			end
 		end
 	end
+	local cursor = 1
+	for spot = 1, stationCount do
+		if not stationTaken[spot] and cursor <= #waitingLine then
+			assignSpot(waitingLine[cursor], spot)
+			stationTaken[spot] = true
+			cursor += 1
+		end
+	end
+	local nextQueueSpot = stationCount + 1
+	while cursor <= #waitingLine do
+		assignSpot(waitingLine[cursor], nextQueueSpot)
+		nextQueueSpot += 1
+		cursor += 1
+	end
 
 	-- Arrivals: the next customer comes in once it's time and there's room (never while the shop is closed).
-	if not closed and now >= crowd.NextArrival and Customers.Active(crowd) < config.MaxInShop then
+	if not closed and now >= crowd.NextArrival and Customers.Active(crowd) < maxInShop then
 		local lines = 0
 		for _, shelved in save.Shelves do
 			if save.Stock[shelved] then
@@ -454,10 +492,10 @@ function Customers.Close(crowd: Crowd, now: number, save: any): Changes
 	return changes
 end
 
--- Uses a held roll on the customer at the counter: their paper first, then their ribbon. A wrong roll costs
--- patience and uses nothing. "Done" means the ribbon is on and the customer can be charged (Finish).
-function Customers.Wrap(crowd: Crowd, now: number, roll: Roll): (WrapResult, Customer?)
-	local customer = Customers.Head(crowd)
+-- Uses a held roll on the customer at wrap station `spot` (default 1): their paper first, then their ribbon.
+-- A wrong roll costs patience and uses nothing. "Done" means the ribbon is on and the customer can be charged.
+function Customers.Wrap(crowd: Crowd, now: number, roll: Roll, spot: number?): (WrapResult, Customer?)
+	local customer = Customers.AtStation(crowd, spot or 1)
 	if not customer then
 		return "NoCustomer", nil
 	end

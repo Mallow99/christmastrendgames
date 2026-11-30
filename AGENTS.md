@@ -12,7 +12,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 3 (Walkable Shop Beta Prep), Nov 30, 2026 (Central).** `Loops/Active` runs the walkable `Shop` loop (`docs/BIBLE.md`) on `main` with full cloud checks passing (`selene`, `stylua`, `wally`, `luau-lsp analyze` 0 strict errors, `rojo build`, 42/42 Lune suites). Batches 1–3 landed: responsive phone HUD (`Bucks` label, non-overlapping top row, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence), monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), atomic Payment Day warning spend guard, co-op/bankruptcy cleanup, and 4.2-stud behind-counter walkway with split Paper/Ribbon walls. Nothing has run in Studio yet; owner's first phone-emulator playtest (`docs/PLAYTEST.md` §2) and walkable pass lineup sign-off are pending. Target public 16+ beta Dec 5–7.
+**Phase 3 (Walkable Shop Beta Prep), Nov 30, 2026 (Central).** `Loops/Active` runs the walkable `Shop` loop (`docs/BIBLE.md`) on `main` with full cloud checks passing (`selene`, `stylua`, `wally`, `luau-lsp analyze` 0 strict errors, `rojo build`, 43/43 Lune suites + `prototypes/shop/Sim`). Batches 1–5B (`WS1–WS9`) are complete on `main`: responsive phone HUD (`Bucks`, non-overlapping top row, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence), monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), atomic Payment Day warning guard, co-op/bankruptcy cleanup, 4.2-stud behind-counter walkway with split Paper/Ribbon walls, opening Start Solo/Partner screen with skippable loan letter & Holly Lane camera sweep (`OpeningController`), and the in-season **Second Wrap Station** upgrade (`WrapSpot2`/`CustomerSpot2`, side-by-side solo/co-op wrapping, faster Wrapper). Nothing has run in Studio yet; owner's first phone-emulator playtest (`docs/PLAYTEST.md` §2) and walkable pass lineup sign-off are pending. Target public 16+ beta Dec 5–7.
 
 ## Coordination board
 
@@ -122,19 +122,34 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
-From Antigravity (Nov 30, 2026 CT) to the next Relay Lead. Always run `git pull --rebase origin main && bash scripts/board.sh` first.
+From Antigravity (Nov 30, 2026 ~13:07 CT, pausing for 5-hour usage reset) to the next Relay Lead. Always run `git pull --rebase origin main && bash scripts/board.sh` first.
 
 ```text
-Milestone and task: Phase 3 (Walkable Shop Beta Prep). Batches 1-4 complete on main (mobile HUD/modals, loop integrity, storefront ergonomics, docs/store preview).
-Branch / commit and active Studio test version: main. No Studio run yet (owner tests in 1-2 days).
-Changes made and files touched:
-  Batch 1 (7df8714): src/shared/Utils/HudLayout.luau, UIController/{init,HudView}.luau, Run/Computer/ShopController.luau, tests/HudLayout.luau
+Milestone and task: Phase 3 (Walkable Shop Beta Prep). Batches 1-5B (WS1-WS9) complete and verified on main.
+Branch / commit and active Studio test version: main (WS9 commit pushed). No Studio run yet (owner tests in 1-2 days).
+Changes made and files touched (all on main):
+  PR #1 (5a6d4b0): .agents/environment.json, scripts/setup-agent-env.sh (cloud toolchain SHA-256 fallback)
+  Batch 1 (7df8714): Utils/HudLayout.luau, UIController/{init,HudView}.luau, Run/Computer/ShopController.luau, tests/HudLayout.luau
   Batch 2 (517d365): Config/Shop.luau, Shop/{Orders,Save}.luau, Loops/Shop/Loop.luau, tests/{Orders,ShopLoop,ShopCoop}.luau
   Batch 3 (d7594b3): tools/greybox/gen_storefront.py, assets/Shop/Storefront.model.json, tests/Storefront.luau
-  Batch 4 (current): AGENTS.md, docs/{PLAN,TASKS,LOOPS,PLAYTEST}.md, Config/Offers.luau, UIController/init.luau, tests/Config.luau
-How to see the change in a fresh play session: bash scripts/check.sh, open build/game.rbxl, Play (landscape phone emulator). Follow docs/PLAYTEST.md §2.
-Checks run with expected and observed results: selene 0/0, stylua clean, wally + wally-package-types OK, luau-lsp analyze 0 strict errors, rojo build OK, 42/42 Lune suites PASS + prototypes/shop/Sim PASS.
-Known bugs and decisions that still matter: Client has never run in Studio yet; store checkout stays off (preview shows 2x Bucks only); art is greybox placeholder until owner picks Blender style. See board/STATE.md.
-Next task, file ownership, and done condition: Batch 5+ in board/STATE.md (OpeningController loan letter/start screen, second wrap station, Sound & Holiday hooks for walkable Shop, warehouse lots, cosmetics/decor).
-Owner steps needed: First Studio phone-emulator playtest (docs/PLAYTEST.md §2); decide walkable pass lineup; Creator Hub 16+ beta setup & publishing.
+  Batch 4 (733d642): AGENTS.md, docs/{PLAN,TASKS,LOOPS,PLAYTEST}.md, Config/Offers.luau, UIController/init.luau, tests/Config.luau
+  Batch 5A / WS8 (d79c765): Shop/OpeningFlow.luau, OpeningController.luau, client/Registry.luau, Config/Shop.luau, tests/OpeningFlow.luau
+  Batch 5B / WS9 (this commit): Config/Shop.luau, Shop/{Customers,Save,Staff}.luau, Loops/Shop/{Loop,World}.luau, ComputerController.luau,
+    tools/greybox/gen_storefront.py, assets/Shop/Storefront.model.json, tests/{Customers,ShopLoop,ShopCoop,Storefront}.luau, docs/{ASSETS,TASKS,PLAN,PLAYTEST}.md
+How to see the change in a fresh play session: bash scripts/check.sh, open build/game.rbxl, Play (landscape phone emulator).
+  You open on the Start Solo / Partner screen; Start Solo shows the skippable 500-Buck loan letter and sweeps down Holly Lane
+  to your shop door. Inside, stock/wrap normally, then open the backroom Computer -> SHOP UPGRADES -> Second Wrap Station (300 Bucks)
+  to open Station 2 side-by-side. Full checklist: docs/PLAYTEST.md §2.
+Checks run with expected and observed results: selene 0/0, stylua clean, wally + wally-package-types OK, luau-lsp analyze 0 strict
+  errors, rojo build -o build/game.rbxl OK, 43/43 Lune suites PASS (incl. DataProfile, BaseIntegration, RequirePaths 203/203,
+  HudLayout, OpeningFlow, Storefront, ShopLoop, ShopCoop), plus prototypes/shop/Sim PASS.
+Known bugs and decisions that still matter: Zero Studio playtests yet (camera sweep, mobile HUD touch ergonomics, wrap tool feel,
+  and greybox clearance need first real phone-emulator run). Store checkout stays off (preview shows 2x Bucks only; all IDs 0).
+  Placeholder art until owner picks Blender style. All 9 pre-Studio audit findings are closed; see board/STATE.md.
+Next task, file ownership, and done condition: No files currently locked (Antigravity paused for usage reset).
+  1. Batch 5C (WS10): Walkable Sound Cues (Shop/SoundCues + SoundController) & Holiday Layer/Countdown (HolidayController + Shop/Loop/World + client/Registry).
+  2. Batch 6 (WS11): Holly Lane Warehouse lot visuals (gen_street + World.ShowWarehouses) & walkable shop decor (fireplace/train/lights).
+  3. Batch 7 (WS12 Prep): Walkable multi-seed fuzz suite (tests/ShopFuzz.luau) & marketing clip kit (docs/CLIPS.md).
+Owner steps needed: First Studio phone-emulator playtest (docs/PLAYTEST.md §2); decide walkable pass lineup; Creator Hub 16+ beta
+  setup (age check + content questionnaire), icon/thumbnail upload, and publishing when ready.
 ```

@@ -1664,7 +1664,7 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [10, 3.4, 3],
+            "Size": [12, 3.4, 3],
             "CFrame": [0, 1.7, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [107, 67, 56]
@@ -1679,7 +1679,7 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [10.4, 0.3, 3.4],
+            "Size": [12.4, 0.3, 3.4],
             "CFrame": [0, 3.55, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [255, 248, 236]
@@ -1695,7 +1695,7 @@
           "properties": {
             "Anchored": true,
             "Size": [1.8, 1.4, 1.4],
-            "CFrame": [4, 4.4, 0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [5.1, 4.4, 0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [48, 39, 33]
             },
@@ -1710,7 +1710,7 @@
           "properties": {
             "Anchored": true,
             "Size": [1.6, 1.2, 1.6],
-            "CFrame": [-4, 4.3, 0.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-5.1, 4.3, 0.6, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [232, 173, 84]
             },
@@ -2110,8 +2110,26 @@
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [4, 5, 2.6],
-            "CFrame": [0, 6.2, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [3.6, 5, 2.6],
+            "CFrame": [-2.2, 6.2, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "WrapSpot2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [3.6, 5, 2.6],
+            "CFrame": [2.2, 6.2, 1.2, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2129,7 +2147,25 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, 3.8, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "CFrame": [-2.2, 2.5, 3.8, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+            "Transparency": 1,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "name": "CustomerSpot2",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [2, 5, 2],
+            "CFrame": [2.2, 2.5, 3.8, -1, 0, 0, 0, 1, 0, 0, 0, -1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2147,7 +2183,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [0, 2.5, -2.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-2.2, 2.5, -2.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2219,7 +2255,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 2, 2],
-            "CFrame": [4, 4.4, 0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [5.1, 4.4, 0.8, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,
@@ -2363,7 +2399,7 @@
           "properties": {
             "Anchored": true,
             "Size": [2, 5, 2],
-            "CFrame": [-3.5, 2.5, -2.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [2.2, 2.5, -2.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Transparency": 1,
             "CanCollide": false,
             "CanTouch": false,

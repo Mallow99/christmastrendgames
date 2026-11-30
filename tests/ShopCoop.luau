@@ -40,6 +40,7 @@ local notices: { [any]: { string } } = {}
 local partnerDoor: { [any]: boolean } = {}
 local partners: { [any]: any } = {}
 local counter: { [any]: any } = {}
+local counters: { [any]: { [number]: any } } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
 local function toolsOf(who: any): { [number]: any }
@@ -87,8 +88,13 @@ local world: Loop.World = {
 	ShowCustomer = function() end,
 	RemoveCustomer = function() end,
 	SetPatience = function() end,
-	ShowCounter = function(owner, view)
-		counter[owner] = view
+	ShowCounter = function(owner, view, spot)
+		local slot = spot or 1
+		counters[owner] = counters[owner] or {}
+		counters[owner][slot] = view
+		if slot == 1 then
+			counter[owner] = view
+		end
 	end,
 	Wrong = function() end,
 	Paid = function() end,
@@ -359,6 +365,34 @@ runtime:Receive(host, "StartRun", { Mode = "Partner" })
 assert(partners[host] == friend and not mounted[friend], "partner stays connected in Partner restart")
 assert(snapshots[host].Run.Phase == "Season" and snapshots[friend].Helping == "Holly", "both see new season")
 
+-- Second Wrap Station in co-op (WS9): partner buys the upgrade and both wrap side-by-side at stations 1 & 2
+profiles[host].Data.Coins = Shop.Upgrades.SecondWrapStation.Cost
+runtime:Receive(friend, "BuyShopUpgrade", "SecondWrapStation")
+assert(snapshots[host].Stations == 2 and snapshots[friend].Stations == 2, "both partners see Station 2 open")
+local waitedDual = 0
+while not (counters[host] and counters[host][1] and counters[host][2]) do
+	run(Shop.Customers.TickSeconds)
+	waitedDual += Shop.Customers.TickSeconds
+	assert(waitedDual < 60, "two customers stand at stations 1 and 2 in co-op")
+end
+local view1, view2 = counters[host][1], counters[host][2]
+press(host, host, "GrabRoll", { Kind = "Paper", Material = view1.Paper })
+press(host, host, "GrabRoll", { Kind = "Ribbon", Material = view1.Ribbon })
+press(host, friend, "GrabRoll", { Kind = "Paper", Material = view2.Paper })
+press(host, friend, "GrabRoll", { Kind = "Ribbon", Material = view2.Ribbon })
+local hostPaper, hostRibbon = idOf(host, view1.Paper), idOf(host, view1.Ribbon)
+local friendPaper, friendRibbon = idOf(friend, view2.Paper), idOf(friend, view2.Ribbon)
+local servedBeforeDual = shopSave(host).Served
+press(host, host, "Wrap", { RollId = hostPaper, Spot = 1 })
+press(host, friend, "Wrap", { RollId = friendPaper, Spot = 2 })
+assert(
+	counters[host][1] and counters[host][1].PaperOn and counters[host][2] and counters[host][2].PaperOn,
+	"host and partner wrap stations 1 & 2 simultaneously"
+)
+press(host, host, "Wrap", { RollId = hostRibbon, Spot = 1 })
+press(host, friend, "Wrap", { RollId = friendRibbon, Spot = 2 })
+assert(shopSave(host).Served == servedBeforeDual + 2, "both side-by-side co-op sales count")
+
 -- Bankruptcy again, then switching to Solo cleanly sends the partner back to their own shop
 profiles[host].Data.Coins = 0
 run(Store.Year.SeasonSeconds + 1)
@@ -368,4 +402,4 @@ assert(partners[host] == nil and mounted[friend], "switching to Solo ends partne
 assert(snapshots[host].Run.Phase == "Season" and snapshots[host].Run.Mode == "Solo", "host starts Solo run")
 assert(snapshots[friend].Helping == nil, "partner is back in their own shop")
 
-print("Co-op: partner door, joining, own hands, shared Bucks, outsiders, leaving by door or quitting, Legacy")
+print("Co-op: partner door, joining, own hands, shared Bucks, dual stations, outsiders, leaving, Legacy")

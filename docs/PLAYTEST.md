@@ -73,6 +73,7 @@ Known greybox gaps (no need to report): customers bob along rather than truly wa
 - [ ] Order something, then stop Play before it arrives. Next Play, it's waiting at the loading door.
 - [ ] Hire a **stocker** at the computer (150 Bucks): every few seconds the emptiest shelf refills from the backroom by itself.
 - [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds, or waiting second in line that long while you wrap, gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom.
+- [ ] Buy **Second Wrap Station** (300 Bucks) under **SHOP UPGRADES** at the computer: a green cutting mat appears on the right side of the counter, two customers can stand side-by-side (`WrapSpot` and `WrapSpot2`) for simultaneous solo/co-op wrapping, and a hired wrapper works faster (12 s) at Station 2.
 - [ ] Hired staff stand in the shop with a name tag: the stocker by the crate pile, the wrapper behind the counter. (They stand still for now.)
 
 ### The run: loan, Payment Day, bankruptcy (Dec 3)

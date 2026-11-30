@@ -87,9 +87,15 @@ end
 -- The wrapper takes this customer if they've waited long enough (at the counter since ReadyAt, or in line since
 -- QueuedAt) and the supplies are there. Uses the supplies and marks the gift wrapped; the caller then charges
 -- with Customers.Finish.
-function Staff.TryWrap(stock: Stock.Stock, customer: Customers.Customer, now: number): boolean
+function Staff.TryWrap(
+	stock: Stock.Stock,
+	customer: Customers.Customer,
+	now: number,
+	seconds: number?
+): boolean
+	local waitSeconds = seconds or config.Wrapper.Seconds
 	local ready = customer.ReadyAt or customer.QueuedAt
-	if not ready or now - ready < config.Wrapper.Seconds or customer.Outcome ~= nil then
+	if not ready or now - ready < waitSeconds or customer.Outcome ~= nil then
 		return false
 	end
 	if not Staff.CanWrap(stock, customer.Wants) then

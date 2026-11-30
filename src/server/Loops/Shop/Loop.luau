@@ -34,6 +34,7 @@ export type CustomerView = {
 	Outcome: string?,
 	Golden: boolean, -- a rare customer who pays triple: drawn glowing
 	Type: string?, -- who they are (Config/Shop.Customers.Types key)
+	Stations: number?, -- active wrap stations (1 or 2) so the world maps Spot 2 to CustomerSpot2 vs Queue1
 }
 -- The gift on the wrap counter.
 export type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
@@ -53,7 +54,7 @@ export type World = {
 	ShowCustomer: (player: Player, customer: CustomerView) -> (),
 	RemoveCustomer: (player: Player, id: number) -> (),
 	SetPatience: (player: Player, id: number, share: number) -> (),
-	ShowCounter: (player: Player, counter: CounterView?) -> (),
+	ShowCounter: (player: Player, counter: CounterView?, spot: number?) -> (),
 	Wrong: (player: Player, id: number) -> (),
 	Paid: (player: Player, id: number, amount: number, stars: number) -> (),
 	ShowRating: (player: Player, average: number) -> (),
@@ -65,6 +66,8 @@ export type World = {
 	OpenComputer: (player: Player) -> (),
 	-- Hired staff standing in the shop.
 	ShowStaff: (player: Player, hired: { [string]: boolean }) -> (),
+	-- In-season shop upgrades (e.g., SecondWrapStation mat on the counter).
+	ShowUpgrades: ((player: Player, upgrades: { [string]: boolean }) -> ())?,
 	SetPartnerDoor: (player: Player, open: boolean) -> (),
 	AddPartner: (player: Player, partner: Player) -> (),
 	RemovePartner: (player: Player, partner: Player) -> (),
@@ -112,7 +115,7 @@ type State = {
 	Partner: Player?, -- a co-op partner helping in this shop
 	HelpingWith: Player?, -- this player is helping in that player's shop (their own shop is put away)
 	Crowd: any,
-	Counter: string?, -- what the counter shows, to redraw only on change
+	Counter: { [number]: string? }, -- what each wrap station shows, to redraw only on change
 	Rating: number?,
 	Hint: string?,
 	Pending: { any }, -- orders on the truck, with Due times on deps.Now's clock
@@ -199,8 +202,24 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		world.ShowBackroom(session.Player, crates)
 	end
 
+	local function wrapStations(save: any): number
+		return if save.Upgrades and save.Upgrades.SecondWrapStation then 2 else 1
+	end
+
 	local function refreshStaff(session: Session)
 		world.ShowStaff(session.Player, table.clone(readSave(session).Staff))
+	end
+
+	local function refreshUpgrades(session: Session)
+		if world.ShowUpgrades then
+			world.ShowUpgrades(session.Player, table.clone(readSave(session).Upgrades))
+		end
+	end
+
+	local function clearCounters(player: Player, state: State)
+		state.Counter = {}
+		world.ShowCounter(player, nil, 1)
+		world.ShowCounter(player, nil, 2)
 	end
 
 	local function refreshDock(session: Session)
@@ -367,8 +386,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 
 	-- Customers ------------------------------------------------------------------------------------------
 
-	local function viewOf(customer: any, now: number): CustomerView
-		local atCounter = customer.Spot == 1 and customer.Stage == "Waiting" and customer.ReadyAt ~= nil
+	local function viewOf(customer: any, now: number, stations: number?): CustomerView
+		local activeStations = stations or 1
+		local atCounter = customer.Spot ~= nil
+			and customer.Spot <= activeStations
+			and customer.Stage == "Waiting"
+			and customer.ReadyAt ~= nil
 		local carry = if customer.Outcome == "Paid"
 			then "Parcel"
 			elseif customer.Holding and not atCounter then "Gift"
@@ -389,28 +412,32 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Outcome = customer.Outcome,
 			Golden = customer.Golden == true,
 			Type = customer.Type,
+			Stations = activeStations,
 		}
 	end
 
-	-- The gift on the counter belongs to the customer standing there (once they've reached it).
+	-- The gifts on the wrap counter belong to the customers standing at each active station (1, and 2 when unlocked).
 	local function refreshCounter(session: Session, state: State, now: number)
-		local head = Customers.Head(state.Crowd)
-		local view: CounterView? = nil
-		if head and head.ReadyAt and now >= head.ReadyAt then
-			view = {
-				Line = head.Wants,
-				Paper = head.Paper,
-				Ribbon = head.Ribbon,
-				PaperOn = head.PaperOn,
-				RibbonOn = head.RibbonOn,
-			}
-		end
-		local key = if view then `{head and head.Id}:{view.Line}:{view.PaperOn}:{view.RibbonOn}` else nil
-		if key ~= state.Counter then
-			state.Counter = key
-			world.ShowCounter(session.Player, view)
-			if head and view then
-				world.ShowCustomer(session.Player, viewOf(head, now))
+		local stations = wrapStations(readSave(session))
+		for spot = 1, 2 do
+			local head = if spot <= stations then Customers.AtStation(state.Crowd, spot) else nil
+			local view: CounterView? = nil
+			if head and head.ReadyAt and now >= head.ReadyAt then
+				view = {
+					Line = head.Wants,
+					Paper = head.Paper,
+					Ribbon = head.Ribbon,
+					PaperOn = head.PaperOn,
+					RibbonOn = head.RibbonOn,
+				}
+			end
+			local key = if view then `{head and head.Id}:{view.Line}:{view.PaperOn}:{view.RibbonOn}` else nil
+			if key ~= state.Counter[spot] then
+				state.Counter[spot] = key
+				world.ShowCounter(session.Player, view, spot)
+				if head and view then
+					world.ShowCustomer(session.Player, viewOf(head, now, stations))
+				end
 			end
 		end
 	end
@@ -476,9 +503,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
-	-- Hired staff: the stocker fills a shelf now and then; the wrapper serves a customer left at the counter.
+	-- Hired staff: the stocker fills a shelf now and then; the wrapper serves a customer left at the counter
+	-- (working faster at Station 2 once the SecondWrapStation upgrade is unlocked).
 	local function workStaff(session: Session, state: State, now: number)
-		local hired = readSave(session).Staff
+		local saveRead = readSave(session)
+		local hired = saveRead.Staff
+		local stations = wrapStations(saveRead)
 		local player = session.Player
 		if hired.Stocker and now >= state.NextStock then
 			state.NextStock = now + staffConfig.Stocker.Seconds
@@ -494,19 +524,21 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				publish(session, state)
 			end
 		end
-		-- The wrapper works from the line too: the second customer (once they've waited long enough) while the
-		-- player works the counter, or the one at the counter if they're left there.
+		-- The wrapper works from station 2 / second in line first while the player works station 1.
 		local head: any = nil
+		local waitSeconds = if stations >= 2
+			then staffConfig.Wrapper.StationSeconds
+			else staffConfig.Wrapper.Seconds
 		if hired.Wrapper then
 			for _, spot in { 2, 1 } do
 				for _, customer in state.Crowd.Customers do
-					local since = if spot == 1 then customer.ReadyAt else customer.QueuedAt
+					local since = if spot <= stations then customer.ReadyAt else customer.QueuedAt
 					if
 						not head
 						and customer.Spot == spot
 						and customer.Stage == "Waiting"
 						and since
-						and now - since >= staffConfig.Wrapper.Seconds
+						and now - since >= waitSeconds
 					then
 						head = customer
 					end
@@ -516,7 +548,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if hired.Wrapper and head then
 			local paid = 0
 			local ok = edit(session, state, function(save)
-				if not Staff.TryWrap(save.Stock, head, now) then
+				if not Staff.TryWrap(save.Stock, head, now, waitSeconds) then
 					return false, "CantWrap"
 				end
 				local price = Customers.Finish(state.Crowd, head, now)
@@ -533,7 +565,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					session:AwardCoins(paid)
 				end
 				refreshStore(session)
-				world.ShowCustomer(player, viewOf(head, now))
+				world.ShowCustomer(player, viewOf(head, now, stations))
 				world.Paid(player, head.Id, paid, staffConfig.Wrapper.Stars)
 				deps.Analytics:Event(player, "CustomerServedByStaff", staffConfig.Wrapper.Stars)
 				step(session, state, "FirstSale")
@@ -566,9 +598,11 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if not ok or not summary then
 			return
 		end
+		local stations = wrapStations(readSave(session))
 		for _, customer in moved do
-			world.ShowCustomer(player, viewOf(customer, now))
+			world.ShowCustomer(player, viewOf(customer, now, stations))
 		end
+		refreshCounter(session, state, now)
 		refreshShelves(session)
 		step(session, state, "FirstPaymentDay")
 		if summary.Paid then
@@ -644,6 +678,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		local view = readSave(session)
+		local stations = wrapStations(view)
 		-- Busy days on the calendar (Black Friday, Christmas Eve): more customers, announced once a year.
 		local date = Run.View(state.Run)
 		local pace = 1
@@ -665,7 +700,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Rating.Stars(view.Reviews),
 			deps.Random,
 			state.Run.Phase ~= "Season",
-			pace * Run.Draw(state.Run)
+			pace * Run.Draw(state.Run),
+			stations
 		)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
 			edit(session, state, function(save)
@@ -678,7 +714,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		local player = session.Player
 		for _, customer in changes.Moved do
-			world.ShowCustomer(player, viewOf(customer, now))
+			world.ShowCustomer(player, viewOf(customer, now, stations))
 		end
 		for _, customer in changes.Gone do
 			world.RemoveCustomer(player, customer.Id)
@@ -726,16 +762,28 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		PaperFirst = "Paper first, then the ribbon",
 	}
 
-	local function wrap(session: Session, state: State, id: any, actor: Player)
+	local function wrap(session: Session, state: State, payload: any, actor: Player)
 		local owner = session.Player
 		local hands = handsOf(state, actor)
+		local id: any = payload
+		local spot = 1
+		if type(payload) == "table" then
+			id = payload.RollId
+			if type(payload.Spot) == "number" then
+				spot = math.floor(payload.Spot)
+			end
+		end
+		local stations = wrapStations(readSave(session))
+		if spot < 1 or spot > stations then
+			return
+		end
 		local roll = if type(id) == "number" then hands.Rolls[id] else nil
 		if not roll then
 			world.Notify(actor, "Hold a paper roll or ribbon spool from your hotbar, then use it on the gift")
 			return
 		end
 		local now = deps.Now()
-		local result, customer = Customers.Wrap(state.Crowd, now, roll)
+		local result, customer = Customers.Wrap(state.Crowd, now, roll, spot)
 		if result == "WrongPaper" or result == "WrongRibbon" then
 			local want = if result == "WrongPaper"
 				then `{wordOf(customer.Paper)} paper`
@@ -780,7 +828,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		if roll.Uses < 1 then
 			hands.Rolls[id] = nil
 		end
-		world.ShowCustomer(owner, viewOf(customer, now))
+		world.ShowCustomer(owner, viewOf(customer, now, stations))
 		if result == "Done" then
 			world.Paid(owner, customer.Id, paid, stars)
 			deps.Analytics:Event(actor, "CustomerServed", stars)
@@ -1047,6 +1095,48 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		publish(session, state)
 	end
 
+	-- In-season shop upgrades (such as SecondWrapStation) bought at the computer, guarded by Payment Day warning.
+	local function buyShopUpgrade(session: Session, state: State, key: string, actor: Player)
+		local entry = (Shop.Upgrades :: any)[key]
+		if type(entry) ~= "table" or type(entry.Cost) ~= "number" then
+			return
+		end
+		local cost: number = entry.Cost
+		local why: string? = nil
+		local ok = edit(session, state, function(save, draft)
+			if save.Upgrades[key] then
+				why = "Owned"
+				return false, why
+			end
+			if draft.Coins < cost then
+				why = "Coins"
+				return false, why
+			end
+			if paymentGuardBlocks(state, draft.Coins, cost) then
+				why = "SaveForPaymentDay"
+				return false, why
+			end
+			draft.Coins -= cost
+			save.Upgrades[key] = true
+			return true, nil
+		end)
+		if not ok then
+			if why == "Owned" then
+				world.Notify(actor, `You already have {string.lower(entry.Name)}`)
+			elseif why == "Coins" then
+				world.Notify(actor, `Not enough Bucks: {entry.Name} costs {cost}`)
+			elseif why == "SaveForPaymentDay" then
+				world.Notify(actor, `Save {Run.Owed(state.Run)} Bucks for Payment Day first`)
+			end
+			return
+		end
+		deps.Analytics:Event(actor, "ShopUpgradeBought", cost)
+		refreshUpgrades(session)
+		refreshCounter(session, state, deps.Now())
+		notifyAll(state, `{entry.Name} opened! Two customers can wrap side-by-side`)
+		publish(session, state)
+	end
+
 	local function takeDock(session: Session, state: State, slot: number, actor: Player)
 		local hands = handsOf(state, actor)
 		if hands.Carrying then
@@ -1131,12 +1221,12 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				world.RemoveCustomer(player, id)
 			end
 			table.clear(state.Announced)
-			state.Counter = nil
-			world.ShowCounter(player, nil)
+			clearCounters(player, state)
 			refreshShelves(session)
 			refreshBackroom(session)
 			refreshDock(session)
 			refreshRating(session, state)
+			refreshUpgrades(session)
 		end
 		refreshStaff(session)
 		state.Crowd.NextArrival = deps.Now()
@@ -1237,13 +1327,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		local player = session.Player
 		state.Plot = world.Mount(player)
 		state.Rating = nil
-		state.Counter = nil
+		clearCounters(player, state)
 		state.Hint = nil
 		refreshShelves(session)
 		refreshBackroom(session)
 		refreshDock(session)
 		refreshRating(session, state)
 		refreshStaff(session)
+		refreshUpgrades(session)
 		world.Bind(player, function(action, payload, actor)
 			interact(session, state, action, payload, actor or player)
 		end)
@@ -1376,8 +1467,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			table.clear(state.Announced)
 			state.Crowd = Customers.New(deps.Now(), true)
 			state.Run = Run.New()
-			state.Counter = nil
-			world.ShowCounter(session.Player, nil)
+			clearCounters(session.Player, state)
 			edit(session, state, function(save)
 				for key in save do
 					save[key] = nil
@@ -1389,6 +1479,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshBackroom(session)
 			refreshDock(session)
 			refreshStaff(session)
+			refreshUpgrades(session)
 			state.Rating = nil
 			refreshRating(session, state)
 			refreshPartnerDoor(session, state)
@@ -1469,6 +1560,20 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				{ Role = role, Name = entry.Name, Cost = entry.Cost, Hired = save.Staff[role] == true }
 			)
 		end
+		local upgrades = {}
+		for _, key in Shop.Upgrades.Order do
+			local entry = (Shop.Upgrades :: any)[key]
+			if type(entry) == "table" then
+				table.insert(upgrades, {
+					Key = key,
+					Name = entry.Name,
+					Description = entry.Description,
+					Cost = entry.Cost,
+					Owned = save.Upgrades[key] == true,
+				})
+			end
+		end
+		local stations = wrapStations(save)
 		local catalog = {}
 		for _, item in Orders.Catalog(save.Stock) do
 			local entry = save.Stock[item.Line]
@@ -1491,7 +1596,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 		local customers = {}
 		for _, customer in state.Crowd.Customers do
-			table.insert(customers, viewOf(customer, now))
+			table.insert(customers, viewOf(customer, now, stations))
 		end
 		return {
 			Plot = state.Plot,
@@ -1502,12 +1607,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Rolls = rolls,
 			Rating = Rating.Average(save.Reviews),
 			Served = save.Served,
+			Stations = stations,
 			Customers = customers,
 			Catalog = catalog,
 			Pending = pending,
 			Dock = #save.Dock,
 			MaxPending = Shop.Orders.MaxPending,
 			Staff = staff,
+			Upgrades = upgrades,
 			Run = Run.View(state.Run),
 			NextLine = nextLine,
 		}
@@ -1551,7 +1658,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Partner = nil,
 				HelpingWith = nil,
 				Crowd = Customers.New(now, served == 0),
-				Counter = nil,
+				Counter = {},
 				Rating = nil,
 				Hint = nil,
 				Pending = pending,
@@ -1568,6 +1675,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			refreshDock(session)
 			refreshRating(session, state)
 			refreshStaff(session)
+			refreshUpgrades(session)
 			refreshStore(session)
 			world.Bind(player, function(action, payload, actor)
 				interact(session, state, action, payload, actor or player)
@@ -1626,6 +1734,18 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					local shop, shopState = route(session, state)
 					if not shopState.Stopped then
 						hire(shop, shopState, role, session.Player)
+					end
+				end,
+			},
+			BuyShopUpgrade = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "string" and table.find(Shop.Upgrades.Order, payload) ~= nil,
+						payload
+				end,
+				Handle = function(session: Session, state: State, key: string)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						buyShopUpgrade(shop, shopState, key, session.Player)
 					end
 				end,
 			},

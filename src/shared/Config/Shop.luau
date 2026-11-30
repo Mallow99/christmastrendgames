@@ -168,7 +168,18 @@ return table.freeze({
 	Staff = table.freeze({
 		Roles = table.freeze({ "Stocker", "Wrapper" }),
 		Stocker = table.freeze({ Name = "Stocker", Cost = 150, Seconds = 8 }),
-		Wrapper = table.freeze({ Name = "Wrapper", Cost = 250, Seconds = 20, Stars = 4 }),
+		Wrapper = table.freeze({ Name = "Wrapper", Cost = 250, Seconds = 20, StationSeconds = 12, Stars = 4 }),
+	}),
+	-- In-season shop upgrades bought at the backroom computer (reset on bankruptcy like staff and product lines;
+	-- guarded by the Payment Day 3-week warning spend guard).
+	Upgrades = table.freeze({
+		Order = table.freeze({ "SecondWrapStation" }),
+		SecondWrapStation = table.freeze({
+			Key = "SecondWrapStation",
+			Name = "Second wrap station",
+			Description = "Serve two customers side-by-side; hired wrapper works faster",
+			Cost = 300,
+		}),
 	}),
 	-- The run (docs/BIBLE.md, Dec 3): a roguelite business. The bank lends the opening loan; each Payment Day
 	-- (the end of each season, on the calendar of Config/Store.Year) takes that year's payment. Can't pay:

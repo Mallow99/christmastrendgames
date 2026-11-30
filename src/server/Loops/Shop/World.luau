@@ -38,6 +38,7 @@ type CustomerView = {
 	Outcome: string?,
 	Golden: boolean,
 	Type: string?,
+	Stations: number?,
 }
 type CounterView = { Line: string, Paper: string, Ribbon: string, PaperOn: boolean, RibbonOn: boolean }
 
@@ -84,8 +85,8 @@ type Mounted = {
 	DockPrompts: { ProximityPrompt },
 	ReturnPrompt: ProximityPrompt?,
 	Customers: { [number]: Walker },
-	CounterModel: Model?,
-	WrapPrompt: ProximityPrompt?,
+	CounterModels: { [number]: Model },
+	WrapPrompts: { [number]: ProximityPrompt },
 	RatingLabel: TextLabel?,
 }
 
@@ -268,14 +269,38 @@ local function label(parent: Instance, text: string)
 	gui.Parent = parent
 end
 
-local function nearCounter(player: Player, entry: Mounted): boolean
-	local spot = marker(entry.Shop, "WrapSpot")
+local function wrapSpotName(spot: number): string
+	return if spot == 2 then "WrapSpot2" else "WrapSpot"
+end
+
+local function customerSpotName(spot: number): string
+	return if spot == 2 then "CustomerSpot2" else "CustomerSpot"
+end
+
+local function nearCounter(player: Player, entry: Mounted): number?
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if not spot or not root or not root:IsA("BasePart") then
-		return false
+	if not root or not root:IsA("BasePart") then
+		return nil
 	end
-	return (root.Position - spot.Position).Magnitude <= CONFIG.PromptDistance
+	local bestSpot: number? = nil
+	local bestOccupied = false
+	local bestDist = math.huge
+	for spot = 1, 2 do
+		local spotPart = marker(entry.Shop, wrapSpotName(spot))
+		if spotPart then
+			local dist = (root.Position - spotPart.Position).Magnitude
+			if dist <= CONFIG.PromptDistance then
+				local occupied = (entry.CounterModels[spot] :: Model?) ~= nil
+				if (occupied and not bestOccupied) or (occupied == bestOccupied and dist < bestDist) then
+					bestSpot = spot
+					bestOccupied = occupied
+					bestDist = dist
+				end
+			end
+		end
+	end
+	return bestSpot
 end
 
 -- The roll the player has equipped, if it's one of theirs.
@@ -338,12 +363,11 @@ local function makeTool(member: Member, entry: Mounted, id: number, roll: Roll):
 	-- Equip the roll and click (or tap) near the wrap counter to use it on the gift there.
 	tool.Activated:Connect(function()
 		local player = member.Player
-		if
-			mounted[entry.Owner] == entry
-			and entry.Members[player] == member
-			and nearCounter(player, entry)
-		then
-			raise(entry, player, "Wrap", id)
+		if mounted[entry.Owner] == entry and entry.Members[player] == member then
+			local spot = nearCounter(player, entry)
+			if spot then
+				raise(entry, player, "Wrap", { RollId = id, Spot = spot })
+			end
 		end
 	end)
 	return tool
@@ -494,20 +518,23 @@ local function buildPrompts(player: Player, entry: Mounted)
 			raise(entry, who, "Computer")
 		end)
 	end
-	local wrapSpot = marker(shop, "WrapSpot")
-	if wrapSpot then
-		local wrapPrompt = ownerPrompt(
-			player,
-			entry,
-			wrapSpot,
-			"Wrap",
-			"Use the roll in your hand",
-			function(who)
-				raise(entry, who, "Wrap", equippedRoll(who))
-			end
-		)
-		wrapPrompt.Enabled = false
-		entry.WrapPrompt = wrapPrompt
+	for spot = 1, 2 do
+		local wrapSpot = marker(shop, wrapSpotName(spot))
+		if wrapSpot then
+			local station = spot
+			local wrapPrompt = ownerPrompt(
+				player,
+				entry,
+				wrapSpot,
+				"Wrap",
+				"Use the roll in your hand",
+				function(who)
+					raise(entry, who, "Wrap", { RollId = equippedRoll(who), Spot = station })
+				end
+			)
+			wrapPrompt.Enabled = false
+			entry.WrapPrompts[station] = wrapPrompt
+		end
 	end
 	local pile = marker(shop, "CratePile")
 	if pile then
@@ -568,8 +595,8 @@ function World.Mount(player: Player): string
 		DockPrompts = {},
 		ReturnPrompt = nil,
 		Customers = {},
-		CounterModel = nil,
-		WrapPrompt = nil,
+		CounterModels = {},
+		WrapPrompts = {},
 		RatingLabel = nil,
 	}
 	mounted[player] = entry
@@ -791,8 +818,16 @@ local function streetPoint(entry: Mounted, side: number): Vector3?
 	return outside + entry.Shop:GetPivot().RightVector * side * CONFIG.SidewalkApproach
 end
 
-local function spotPoint(entry: Mounted, spot: number): Vector3?
-	return markerFeet(entry, if spot <= 1 then "CustomerSpot" else `Queue{spot - 1}`)
+local function spotPoint(entry: Mounted, spot: number, stations: number?): Vector3?
+	local count = math.max(1, stations or 1)
+	if spot <= 1 then
+		return markerFeet(entry, "CustomerSpot")
+	end
+	if spot == 2 and count >= 2 then
+		return markerFeet(entry, "CustomerSpot2") or markerFeet(entry, "Queue1")
+	end
+	local queueIndex = math.clamp(spot - count, 1, 3)
+	return markerFeet(entry, `Queue{queueIndex}`)
 end
 
 -- Walks inside the shop go along the centre aisle (the line through the door), so customers never cut through
@@ -1094,8 +1129,10 @@ local function destination(entry: Mounted, walker: Walker, view: CustomerView): 
 		local front, face = shelfPoints(entry, view.Slot)
 		return if front then route(entry, here, front) else nil, face
 	elseif (stage == "ToQueue" or stage == "Waiting") and view.Spot then
-		local spot = spotPoint(entry, view.Spot)
-		local counter = marker(entry.Shop, "WrapSpot")
+		local count = view.Stations or 1
+		local spot = spotPoint(entry, view.Spot, count)
+		local targetWrap = if view.Spot <= count then wrapSpotName(view.Spot) else "WrapSpot"
+		local counter = marker(entry.Shop, targetWrap) or marker(entry.Shop, "WrapSpot")
 		local face = if spot and counter then counter.Position - spot else nil
 		return if spot then route(entry, here, spot) else nil, face
 	elseif stage == "Leaving" then
@@ -1127,7 +1164,7 @@ function World.ShowCustomer(player: Player, view: CustomerView)
 		entry.Customers[view.Id] = created
 		walker = created
 	end
-	local key = `{view.Stage}:{view.Spot or 0}`
+	local key = `{view.Stage}:{view.Spot or 0}:{view.Stations or 1}`
 	if key ~= walker.Key then
 		walker.Key = key
 		local points, face = destination(entry, walker, view)
@@ -1177,23 +1214,26 @@ function World.SetPatience(player: Player, id: number, share: number)
 		else Theme.Roles.Confirm
 end
 
-function World.ShowCounter(player: Player, view: CounterView?)
+function World.ShowCounter(player: Player, view: CounterView?, spotIndex: number?)
 	local entry = mounted[player]
 	if not entry then
 		return
 	end
-	if entry.CounterModel then
-		entry.CounterModel:Destroy()
-		entry.CounterModel = nil
+	local station = spotIndex or 1
+	local existing = entry.CounterModels[station]
+	if existing then
+		existing:Destroy()
+		entry.CounterModels[station] = nil
 	end
-	if entry.WrapPrompt then
-		entry.WrapPrompt.Enabled = view ~= nil
-		entry.WrapPrompt.ObjectText = if view
+	local prompt = entry.WrapPrompts[station]
+	if prompt then
+		prompt.Enabled = view ~= nil
+		prompt.ObjectText = if view
 			then `{if view.PaperOn then "Ribbon" else "Paper"} for {nameOf(view.Line)}`
 			else ""
 	end
-	local spot = marker(entry.Shop, "WrapSpot")
-	local customerSpot = markerFeet(entry, "CustomerSpot")
+	local spot = marker(entry.Shop, wrapSpotName(station))
+	local customerSpot = markerFeet(entry, customerSpotName(station))
 	if not view or not spot then
 		return
 	end
@@ -1209,9 +1249,9 @@ function World.ShowCounter(player: Player, view: CounterView?)
 	local fill = CONFIG.CounterFill
 	local look = if customerSpot then customerSpot - spot.Position else -spot.CFrame.LookVector
 	fit(model, spot.Size * fill, feet(spot), look)
-	model.Name = COUNTER_MODEL
+	model.Name = if station == 1 then COUNTER_MODEL else `{COUNTER_MODEL}{station}`
 	model.Parent = entry.Shop
-	entry.CounterModel = model
+	entry.CounterModels[station] = model
 end
 
 function World.Wrong(player: Player, id: number)
@@ -1490,6 +1530,48 @@ function World.ShowStaff(player: Player, hired: { [string]: boolean })
 			end
 		end
 	end
+end
+
+local UPGRADES_FOLDER = "Upgrades"
+
+-- Physical shop upgrades (for example the cutting mat for the second wrap station on the counter).
+function World.ShowUpgrades(player: Player, upgrades: { [string]: boolean })
+	local entry = mounted[player]
+	if not entry then
+		return
+	end
+	local folder = folderIn(entry.Shop, UPGRADES_FOLDER)
+	local existing = folder:FindFirstChild("SecondWrapStation")
+	if not upgrades.SecondWrapStation then
+		if existing then
+			existing:Destroy()
+		end
+		return
+	end
+	if existing then
+		return
+	end
+	local spot = marker(entry.Shop, "WrapSpot2")
+	if not spot then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "SecondWrapStation"
+	model:SetAttribute("Placeholder", true)
+	local mat = Instance.new("Part")
+	mat.Name = "CuttingMat"
+	mat.Anchored = true
+	mat.CanCollide = false
+	mat.CanQuery = false
+	mat.CanTouch = false
+	mat.Material = Enum.Material.SmoothPlastic
+	mat.Color = Theme.Roles.Confirm
+	mat.Size = Vector3.new(math.max(2.6, spot.Size.X * 1.15), 0.08, math.max(1.8, spot.Size.Z * 0.9))
+	local base = feet(spot)
+	mat.CFrame = CFrame.new(base + Vector3.new(0, mat.Size.Y / 2, 0)) * spot.CFrame.Rotation
+	mat.Parent = model
+	model.PrimaryPart = mat
+	model.Parent = folder
 end
 
 -- Player attributes the HUD reads.

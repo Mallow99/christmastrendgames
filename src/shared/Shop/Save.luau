@@ -25,6 +25,7 @@ export type Save = {
 	Dock: { Floor.Crate }, -- delivered crates waiting at the loading door
 	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
 	Staff: Staff.Hired, -- who's hired
+	Upgrades: { [string]: boolean }, -- in-season shop upgrades (SecondWrapStation)
 	Run: Run.Run, -- the roguelite run, Legacy and permanent unlocks (survives a new business)
 	Funnel: { [string]: boolean }, -- onboarding milestones reached (Config/Shop.Funnel)
 	FunnelLogged: number, -- highest contiguous step emitted to AnalyticsService (prevents backfill)
@@ -127,6 +128,15 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 	raw.Served = count(raw.Served)
 	raw.Pending, raw.Dock = Orders.Ensure(raw.Pending, raw.Dock, raw.Stock, 0)
 	raw.Staff = Staff.Ensure(raw.Staff)
+	local upgrades: { [string]: boolean } = {}
+	if type(raw.Upgrades) == "table" then
+		for _, key in Shop.Upgrades.Order do
+			if raw.Upgrades[key] == true then
+				upgrades[key] = true
+			end
+		end
+	end
+	raw.Upgrades = upgrades
 	raw.Run = Run.Ensure(raw.Run)
 	local funnel: { [string]: boolean } = {}
 	if type(raw.Funnel) == "table" then
@@ -162,6 +172,7 @@ function ShopSave.Reset(save: Save)
 	save.Dock = {}
 	save.Pending = {}
 	save.Staff = {}
+	save.Upgrades = {}
 end
 
 -- Readies a save for storing: ProfileStore keeps only dense arrays, so the shelves become a full list of

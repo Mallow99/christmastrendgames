@@ -114,12 +114,12 @@ for slot, origin, deg in SHELVES:
                     "children": parts})
 children.append(folder("Shelves", shelves))
 
-# Wrap counter, facing the shop (+Z); the clerk stands behind it with 4.2 studs clear to the partition.
+# Wrap counter, facing the shop (+Z); 12 studs wide for two wrap stations with 4.2 studs clear to the partition.
 counter = [
-    part("WrapCounter", [10, 3.4, 3], [0, 1.7, 1.2], "walnut", "Wood"),
-    part("WrapCounterTop", [10.4, 0.3, 3.4], [0, 3.55, 1.2], "paper", "SmoothPlastic"),
-    part("Register", [1.8, 1.4, 1.4], [4, 4.4, 0.8], "ink", "SmoothPlastic"),
-    part("BoxStack", [1.6, 1.2, 1.6], [-4, 4.3, 0.6], "amber", "Cardboard"),
+    part("WrapCounter", [12, 3.4, 3], [0, 1.7, 1.2], "walnut", "Wood"),
+    part("WrapCounterTop", [12.4, 0.3, 3.4], [0, 3.55, 1.2], "paper", "SmoothPlastic"),
+    part("Register", [1.8, 1.4, 1.4], [5.1, 4.4, 0.8], "ink", "SmoothPlastic"),
+    part("BoxStack", [1.6, 1.2, 1.6], [-5.1, 4.3, 0.6], "amber", "Cardboard"),
 ]
 children.append(folder("Counter", counter))
 
@@ -155,22 +155,24 @@ back = [
 children.append(folder("Backroom", back))
 
 markers = [
-    marker("WrapSpot", [4, 5, 2.6], [0, 3.7 + 2.5, 1.2]),
-    marker("CustomerSpot", [2, 5, 2], [0, 2.5, 3.8], ry(180)),
-    marker("ClerkSpot", [2, 5, 2], [0, 2.5, -2.5]),
+    marker("WrapSpot", [3.6, 5, 2.6], [-2.2, 3.7 + 2.5, 1.2]),
+    marker("WrapSpot2", [3.6, 5, 2.6], [2.2, 3.7 + 2.5, 1.2]),
+    marker("CustomerSpot", [2, 5, 2], [-2.2, 2.5, 3.8], ry(180)),
+    marker("CustomerSpot2", [2, 5, 2], [2.2, 2.5, 3.8], ry(180)),
+    marker("ClerkSpot", [2, 5, 2], [-2.2, 2.5, -2.5]),
     marker("Queue1", [2, 5, 2], [0, 2.5, 6.1], ry(180)),
     marker("Queue2", [2, 5, 2], [0, 2.5, 8.4], ry(180)),
     marker("Queue3", [2, 5, 2], [0, 2.5, 10.7], ry(180)),
-    marker("Register", [2, 2, 2], [4, 4.4, 0.8]),
+    marker("Register", [2, 2, 2], [5.1, 4.4, 0.8]),
     marker("CratePile", [10, 4, 6], [-11, 2, -10]),
     marker("Computer", [3, 3, 2], [12, 3.8, -8.2]),
     marker("LoadingDock", [6, 4, 3], [12, 2, -13]),
     marker("Entrance", [4, 5, 2], [0, 2.5, 12.8], ry(180)),
     marker("Outside", [4, 5, 2], [0, 2.5, 19], ry(180)),
     marker("PlayerSpawn", [2, 1, 2], [7, 0.5, 19.5], ry(180)),
-    # hired staff stand here: the stocker by the crate pile, the wrapper behind the counter
+    # hired staff stand here: the stocker by the crate pile, the wrapper behind station 2
     marker("StockerSpot", [2, 5, 2], [-4.5, 2.5, -10], ry(-90)),
-    marker("WrapperSpot", [2, 5, 2], [-3.5, 2.5, -2.5]),
+    marker("WrapperSpot", [2, 5, 2], [2.2, 2.5, -2.5]),
 ]
 children.append(folder("Markers", markers))
 

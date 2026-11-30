@@ -327,4 +327,94 @@ local tutorial = Customers.New(0, true)
 step(tutorial, 0, newSave())
 assert(tutorial.Customers[1].Type == "Kid", "the tutorial's toy customer is a kid")
 
-print("Customers: first inside, walk/browse/take/queue, wrap paper then ribbon, pay, walk-outs, queue, teddy")
+-- Second wrap station (WS9): two customers stand side-by-side at stations 1 and 2, neither shifts mid-wrap
+local dualSave = newSave()
+local dual = Customers.New(0, false)
+local dt = 0
+for _ = 1, 20 do
+	dual.NextArrival = dt
+	Customers.Step(dual, dt, dualSave, 4, roller({ 0.4 }), false, 1, 2)
+	dualSave.Stock.BoxedToy.Shelf = Store.ShelfCapacity
+	dualSave.Stock.CookieTin.Shelf = Store.ShelfCapacity
+	dt += config.TickSeconds
+	if Customers.Active(dual) == config.MaxInShop + 1 then
+		break
+	end
+end
+assert(Customers.Active(dual) == config.MaxInShop + 1, "2 stations raise shop capacity by 1")
+dual.NextArrival = math.huge
+local dualSettle = dt
+	+ config.WalkInSeconds
+	+ config.ToShelfSeconds
+	+ config.BrowseSeconds
+	+ config.ToQueueSeconds
+	+ 1
+while dt <= dualSettle do
+	Customers.Step(dual, dt, dualSave, 4, roller({ 0.4 }), false, 1, 2)
+	dt += config.TickSeconds
+end
+local st1 = Customers.AtStation(dual, 1)
+local st2 = Customers.AtStation(dual, 2)
+local queued3: any = nil
+for _, c in dual.Customers do
+	if c.Spot == 3 then
+		queued3 = c
+	end
+end
+assert(st1 and st2 and queued3, "stations 1 & 2 and queue spot 3 are all occupied")
+assert(st1.ReadyAt and st2.ReadyAt, "both station 1 and station 2 customers are ready to wrap")
+local p2 = { Kind = "Paper", Material = st2.Paper, Uses = 8 }
+assert(Customers.Wrap(dual, dt + 1, p2, 2) == "Paper" and st2.PaperOn, "wrap paper on station 2")
+-- Finish station 1 while station 2 is mid-wrap: station 2 must stay put and spot 3 steps into station 1.
+local p1 = { Kind = "Paper", Material = st1.Paper, Uses = 8 }
+local r1 = { Kind = "Ribbon", Material = st1.Ribbon, Uses = 8 }
+assert(Customers.Wrap(dual, dt + 1, p1, 1) == "Paper", "station 1 paper")
+assert(Customers.Wrap(dual, dt + 1, r1, 1) == "Done", "station 1 ribbon")
+Customers.Finish(dual, st1, dt + 1)
+Customers.Step(dual, dt + 1, dualSave, 4, roller({ 0.4 }), false, 1, 2)
+assert(st2.Spot == 2 and st2.PaperOn, "station 2 stays put mid-wrap when station 1 finishes")
+assert(queued3.Spot == 1, "queue spot 3 steps straight into free station 1")
+local r2 = { Kind = "Ribbon", Material = st2.Ribbon, Uses = 8 }
+assert(Customers.Wrap(dual, dt + 1, r2, 2) == "Done", "finish station 2 without interruption")
+
+-- Mid-line upgrade from 1 station to 2 promotes waiting spot-2 customer to wrappable
+local upgSave = newSave()
+local upg = Customers.New(0, false)
+local ut = 0
+for _ = 1, 4 do
+	upg.NextArrival = ut
+	Customers.Step(upg, ut, upgSave, 4, roller({ 0.4 }), false, 1, 1)
+	upgSave.Stock.BoxedToy.Shelf = Store.ShelfCapacity
+	upgSave.Stock.CookieTin.Shelf = Store.ShelfCapacity
+	ut += config.TickSeconds
+end
+upg.NextArrival = math.huge
+for _ = 1, 200 do
+	Customers.Step(upg, ut, upgSave, 4, roller({ 0.4 }), false, 1, 1)
+	ut += config.TickSeconds
+	local has2 = false
+	for _, c in upg.Customers do
+		if c.Spot == 2 and c.Stage == "Waiting" then
+			has2 = true
+		end
+	end
+	if has2 then
+		break
+	end
+end
+local waitedSpot2: any = nil
+for _, c in upg.Customers do
+	if c.Spot == 2 and c.Stage == "Waiting" then
+		waitedSpot2 = c
+	end
+end
+assert(waitedSpot2 and waitedSpot2.ReadyAt == nil, "spot 2 waits in line under 1 station")
+Customers.Step(upg, ut, upgSave, 4, roller({ 0.4 }), false, 1, 2)
+assert(
+	waitedSpot2.Spot == 2 and waitedSpot2.ReadyAt == ut + config.QueueStepSeconds,
+	"buying station 2 steps spot 2 forward and makes them wrappable"
+)
+
+print(
+	"Customers: first inside, walk/browse/take/queue, wrap paper then ribbon, pay, walk-outs, queue, teddy, 2 stations"
+)

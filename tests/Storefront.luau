@@ -25,8 +25,10 @@ local STOREFRONT_MARKERS = {
 	"Entrance",
 	"Outside",
 	"CustomerSpot",
+	"CustomerSpot2",
 	"ClerkSpot",
 	"WrapSpot",
+	"WrapSpot2",
 	"Register",
 	"Queue1",
 	"CratePile",
@@ -305,6 +307,18 @@ if storefront then
 						"Storefront: CustomerSpot -> Queue1..3 -> Entrance must increase in Z toward the front door"
 					)
 				end
+			end
+		end
+		local wrap1 = if markers then markers:FindFirstChild("WrapSpot") else nil
+		local wrap2 = if markers then markers:FindFirstChild("WrapSpot2") else nil
+		if wrap1 and wrap1:IsA("BasePart") and wrap2 and wrap2:IsA("BasePart") then
+			local p1 = pivot:Inverse() * wrap1.CFrame.Position
+			local p2 = pivot:Inverse() * wrap2.CFrame.Position
+			local gap = math.sqrt((p1.X - p2.X) ^ 2 + (p1.Z - p2.Z) ^ 2)
+			if gap < MIN_WALL_GAP - EPS then
+				fail(
+					`Storefront: WrapSpot and WrapSpot2 are only {string.format("%.2f", gap)} studs apart (need >= {MIN_WALL_GAP})`
+				)
 			end
 		end
 	end
