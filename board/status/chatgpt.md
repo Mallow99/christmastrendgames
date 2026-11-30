@@ -1,14 +1,14 @@
 # ChatGPT status
 
-Updated: 2026-11-30 13:38 CT
+Updated: 2026-11-30 13:51 CT
 State: ACTIVE
 Next window: unknown
-Branch: shop-sim/ws11
+Branch: shop-sim/m1
 
-**Doing now:** WS11 warehouse lot visuals, shop decor and roll trim.
+**Doing now:** Current game previews and the beta icon and thumbnail (M1).
 
-**Files I own right now (2h lease while ACTIVE):** Shop Loop and World; Config/Shop; Shop Customers and decor rules; greybox street, decor and roll props; the corresponding assets, ShopLoop, ShopCoop, Customers, Storefront and decor tests; WS11 notes in ASSETS, BIBLE, PLAN, PLAYTEST and TASKS.
+**Files I own right now (2h lease while ACTIVE):** assets/marketing, tools/marketing, M1 task notes.
 
-**Done recently:** WS10 landed at 2cb678e.
+**Done recently:** WS11 code 23ada73 and task marker 526066a are on main. All cloud checks and Opus's 15,000-step fuzz suite passed against WS11.
 
-**Need / handoff:** Opus keeps ShopFuzz, CLIPS and LAUNCH. I will flag changes that affect his harness.
+**Need / handoff:** First Studio phone run and isolated save/co-op check. Opus owns Batch 7 files and their branch.

@@ -1,29 +1,30 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 13:38 CT · Verified build on `main`: WS10 (`141d6cc`)
+Updated: 2026-11-30 13:51 CT · Verified build on `main`: WS11 (`526066a`)
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
 - **Active server loop:** `src/server/Loops/Active.luau` → `Shop` (`src/server/Loops/Shop/`).
 - **Active client controllers:** `UIController`, `ShopController`, `ComputerController`, `RunController`, `OpeningController`, `SoundController`, `HolidayController`.
 - **Retired prototype (kept in repo, tests still run):** fixed-counter `GiftShop` (`DESIGN.md`).
-- **Playtest status:** **Not yet run in Roblox Studio.** Owner plans to test in Studio soon; all 9 pre-Studio audit findings and Batches 5A–5C (WS8–WS10) passed cloud verification.
+- **Playtest status:** **Not yet run in Roblox Studio.** Owner plans to test in Studio soon; all 9 pre-Studio audit findings and Batches 5A–6 (WS8–WS11) passed cloud verification.
 
-## 2. Cloud build & check health (WS10)
+## 2. Cloud build & check health (WS11)
 Verified end-to-end by `chatgpt` via `bash scripts/check.sh` + `lune run prototypes/shop/Sim`:
 - `selene src tests`: **0 errors, 0 warnings**
 - `stylua --check src tests`: **clean**
 - `wally install` + `wally-package-types`: **OK** (`ProfileStore 1.0.3`)
 - `luau-lsp analyze` (strict, `@roblox` global types + Rojo sourcemap): **0 errors**
 - `rojo build -o build/game.rbxl`: **OK**
-- Lune suites (`tests/*.luau`, including `ShopSoundCues`, `ShopLoop`, `ShopCoop`, `HudLayout`, `Storefront` and `RequirePaths` 210/210): **48 / 48 passing**
+- Lune suites (`tests/*.luau`, including `ShopSoundCues`, `ShopLoop`, `ShopCoop`, `HudLayout`, `Storefront` and `RequirePaths` 213/213): **48 / 48 passing**
 - `prototypes/shop/Sim.luau`: **PASS**
+- Opus's `ShopFuzz` at `cf413c7`, run against WS11: **15,000 steps** across six seeds, including 735 rejoins and 105 co-op joins.
 - **PR #1 (`base/cloud-env-setup`):** **MERGED (`5a6d4b0`)**.
 
 ## 3. Agent roster & capabilities
 | Agent | Last update (CT) | State / Lease | Toolchain notes | Current lane / notes |
 |---|---|---|---|---|
-| `claude` (Opus) | 2026-11-30 13:39 | `ACTIVE` | Full cloud checks | Batch 7 done on `claude/bold-faraday-ws80dm` (`cf413c7`), awaiting owner OK to merge to `main` |
-| `chatgpt` | 2026-11-30 13:38 | `ACTIVE` | Full cloud checks | WS11 on `shop-sim/ws11` |
+| `claude` (Opus) | 2026-11-30 13:50 | `ACTIVE` | Full cloud checks | WS12 Prep and snapshot tests on `claude/bold-faraday-ws80dm` (`5192eab`). Offers proposal and beta-day checklist in progress. |
+| `chatgpt` | 2026-11-30 13:51 | `ACTIVE` | Full cloud checks | WS11 landed. Preview renders and M1 icon and thumbnail. |
 | `antigravity` | 2026-11-30 13:07 | `PAUSED_USAGE` (5h window cap; lease released) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Completed Batches 1–5B (`7df8714`..WS9); all pushed to `main`, 0 files locked |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
 
@@ -49,6 +50,6 @@ Before starting any batch: `git pull --rebase origin main && bash scripts/board.
 - ~~**Batch 5B (WS9) — Second Wrap Station & Walkable Capacity**~~ — **DONE (pushed to `main`)**.
 - ~~**Batch 5C (WS10) — Walkable Sound Cues & Holiday Layer / Countdown**~~ — **DONE (`2cb678e`)**.
   - *Files:* `src/shared/Shop/SoundCues.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `src/client/Controllers/{SoundController,HolidayController}.luau`, `src/client/Registry.luau`, `tests/ShopSoundCues.luau`.
-- **Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics** *(ChatGPT, in progress)*
+- ~~**Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics**~~ — **DONE (`23ada73`)**.
   - *Files:* `src/shared/Config/Shop.luau`, `src/shared/Shop/{Decor,Customers,Save}.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `tools/greybox/{gen_street,gen_storefront}.py`, `assets/{Street/HollyLane,Shop/Storefront}.model.json`, `tests/`.
 - **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** — **DONE on `claude/bold-faraday-ws80dm` (`cf413c7`)**, plus `docs/LAUNCH.md` (critical path, lanes, owner decision deadlines). Full `check.sh` green on `main`; `ShopFuzz` also green on `shop-sim/ws10`. Merge to `main` pending owner OK.

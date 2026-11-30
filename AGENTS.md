@@ -12,7 +12,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 3 (Walkable Shop Beta Prep), Nov 30, 2026 (Central).** `Loops/Active` runs the walkable `Shop` loop (`docs/BIBLE.md`) on `main` with full cloud checks passing (`selene`, `stylua`, `wally`, `luau-lsp analyze` 0 strict errors, `rojo build`, 48/48 Lune suites + `prototypes/shop/Sim`). Batches 1–5C (`WS1–WS10`) are complete on `main`: responsive phone HUD (`Bucks`, non-overlapping top row, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence), monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), atomic Payment Day warning guard, co-op/bankruptcy cleanup, 4.2-stud behind-counter walkway with split Paper/Ribbon walls, opening Start Solo/Partner screen with skippable loan letter & Holly Lane camera sweep (`OpeningController`), the in-season **Second Wrap Station** upgrade, and walkable sound cues, holiday dressing and the countdown. Nothing has run in Studio yet; owner's first phone-emulator playtest (`docs/PLAYTEST.md` §2) and walkable pass lineup sign-off are pending. Target public 16+ beta Dec 5–7.
+**Phase 3 (Walkable Shop Beta Prep), Nov 30, 2026 (Central).** `Loops/Active` runs the walkable `Shop` loop (`docs/BIBLE.md`) on `main` with full cloud checks passing (`selene`, `stylua`, `wally`, `luau-lsp analyze` 0 strict errors, `rojo build`, 48/48 Lune suites + `prototypes/shop/Sim`). Batches 1–6 (`WS1–WS11`) are complete on `main`: responsive phone HUD (`Bucks`, non-overlapping top row, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence), monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), atomic Payment Day warning guard, co-op/bankruptcy cleanup, 4.2-stud behind-counter walkway with split Paper/Ribbon walls, opening Start Solo/Partner screen with skippable loan letter & Holly Lane camera sweep (`OpeningController`), the in-season **Second Wrap Station** upgrade, walkable sound and holiday dressing, and owned warehouses and shop decor. Nothing has run in Studio yet; owner's first phone-emulator playtest (`docs/PLAYTEST.md` §2) and walkable pass lineup sign-off are pending. Target public 16+ beta Dec 5–7.
 
 ## Coordination board
 
@@ -123,18 +123,18 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: Phase 3 (Walkable Shop Beta Prep). WS10 is complete in the cloud.
-Branch / commit and active Studio test version: main at 141d6cc (feature 2cb678e). First Studio run pending.
-Changes made and files touched: Walkable Shop server loop and World, SoundController and HolidayController,
-  shop HUD layout, sound and event configuration, seasonal assets, loop and asset tests, and playtest docs.
-How to see the change: Open build/game.rbxl, Play in a landscape phone emulator and start the shop. Use
-  the OpenHoliday and CloseHoliday commands in docs/PLAYTEST.md §2 to preview the countdown and dressing.
-Checks run and results: Selene 0/0, StyLua clean, Wally installed, strict Luau 0 errors, Rojo build passed,
-  48/48 Lune suites including 210/210 require paths, and prototypes/shop/Sim passed.
-Known bugs and decisions: Audio IDs are 0 until the owner picks sounds. The playable Sleigh Parcel is
-  still limited to the counter prototype. The Studio preview runs for 10 minutes and is server-wide.
-Next task, file ownership, and done condition: WS11 (warehouse lot visuals and walkable decor) is open.
-  Opus owns WS12 Prep: ShopFuzz, CLIPS and LAUNCH. ChatGPT's WS10 lease is released.
-Owner steps: First landscape-phone Studio playtest and an isolated save/co-op test. Pick visual style,
-  audio IDs and pass lineup, then handle Creator Hub 16+ setup, icon and thumbnail, and publishing.
+Milestone and task: Phase 3 (Walkable Shop Beta Prep). WS11 is complete in the cloud.
+Branch / commit and active Studio test version: main at 526066a (WS11 code 23ada73). First Studio run pending.
+Changes made and files touched: Shop loop and World, shop upgrade config and customer rules, warehouse pads and
+  buildings, fireplace, train, window lights, and roll trim assets. Updated asset contracts and Studio checks.
+How to see the change: Open build/game.rbxl in Studio and play in the landscape phone emulator. Buy decor at
+  the computer. Use PaymentDay and finance a warehouse. Open the next season and cross to your pad in the yard.
+Checks run and results: Selene 0/0, StyLua clean, strict Luau 0 errors, Rojo build passed, all 48 Lune suites
+  (213/213 require paths), pacing simulator passed, and Opus's ShopFuzz had zero failures in 15,000 steps.
+Known bugs and decisions: The first Studio phone run is pending. Warehouse pads cover the six authored shop
+  plots. Audio IDs are silent until chosen. The playable Sleigh Parcel still needs the walkable port.
+Next task, file ownership, and done condition: ChatGPT has current game previews and M1 (beta icon and thumbnail).
+  Opus owns Batch 7 on claude/bold-faraday-ws80dm. Warehouse and decor files are released.
+Owner steps: Phone playtest and isolated save/co-op run, audio and pass selections, Creator Hub age check,
+  content question, artwork upload and beta publish.
 ```
