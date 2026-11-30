@@ -180,6 +180,7 @@ local definition = Loop.Create({
 		Orders = require("../src/shared/Shop/Orders"),
 		Staff = require("../src/shared/Shop/Staff"),
 		Run = require("../src/shared/Shop/Run"),
+		Lines = require("../src/shared/Shop/Lines"),
 	},
 	World = world,
 	Analytics = {
@@ -449,7 +450,20 @@ assert(
 )
 assert(tools[ribbonId].Uses == Shop.UsesPerRoll - 1, "one wrap of ribbon used")
 assert(events.CustomerServed == 1, "logged")
-assert(hint == nil, "the tutorial ends with the first sale")
+assert(hint and hint:find("computer"), "after the first sale: the first upgrade")
+
+-- The first upgrade: a new product line from the computer
+local firstLine = Shop.Lines[1]
+assert(snapshots[player].NextLine.Line == firstLine.Line, "on offer at the computer")
+local bucks = coins()
+runtime:Receive(player, "AddLine", Shop.Lines[2].Line)
+assert(coins() == bucks and notices[#notices]:find("isn't on offer"), "only the next line")
+runtime:Receive(player, "AddLine", firstLine.Line)
+assert(coins() == bucks - firstLine.Cost, "paid")
+assert(save().Shelves[3] == firstLine.Line and shelvesShown[3].Line == firstLine.Line, "on shelf 3")
+assert(save().Stock[firstLine.Line].Shelf == Store.ShelfCapacity, "stocked")
+assert(hint == nil, "the tutorial is done")
+assert(snapshots[player].NextLine.Line == Shop.Lines[2].Line, "the next line is on offer")
 runUntil(function()
 	return table.find(removed, firstId) ~= nil
 end, 20, "the customer leaves")

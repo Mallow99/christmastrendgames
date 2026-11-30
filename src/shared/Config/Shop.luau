@@ -24,6 +24,9 @@ return table.freeze({
 		-- Seconds between arrivals by the rounded star rating (1 to 5): a better shop is busier. The first
 		-- customer of each visit is already inside when the player arrives.
 		ArrivalSeconds = table.freeze({ 40, 30, 22, 16, 12 }),
+		-- Each gift line on the shelves beyond the opening two brings this share more customers, so new
+		-- product lines grow the business (and wrapping speed becomes what limits it).
+		LineBoost = 0.25,
 		WalkInSeconds = 6, -- along the sidewalk and in through the door
 		ToShelfSeconds = 3,
 		BrowseSeconds = 4,
@@ -43,6 +46,18 @@ return table.freeze({
 		-- The first customer of a brand-new shop wants this (if it's on a shelf), so the tutorial is predictable.
 		FirstWish = table.freeze({ Line = "BoxedToy", Paper = "Cranberry", Ribbon = "GoldStar" }),
 	}),
+	-- New product lines, bought at the computer in this order during a run (the first upgrade: docs/BIBLE.md
+	-- §4, "first upgrade within 90 seconds"). Each arrives stocked (a full shelf plus Config/Store.StarterCrates
+	-- crates) on the first empty shelf. A new business starts without them.
+	Lines = table.freeze({
+		table.freeze({ Line = "OversizedTeddy", Cost = 60 }),
+		table.freeze({ Line = "SledKit", Cost = 180 }),
+		table.freeze({ Line = "ScarfBox", Cost = 320 }),
+		table.freeze({ Line = "RibbonTower", Cost = 500 }),
+	}),
+	-- The first-time banner: after the first sale it points at the first new line until it's bought or this
+	-- many gifts have sold.
+	Tutorial = table.freeze({ UpgradeHintUntilSales = 6 }),
 	-- Ordering at the backroom computer (docs/BIBLE.md, Dec 2). A gift order is one supplier crate
 	-- (Config/Store.CrateSize units at Stock.CrateCost); the truck leaves it at the loading door for the player
 	-- to carry in. A supply order (paper, ribbon, boxes) is a box that goes straight onto the backroom stock.

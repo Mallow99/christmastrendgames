@@ -101,6 +101,34 @@ local function render()
 		end)
 		row.Parent = rows
 	end
+	local nextLine = snapshot.NextLine
+	if type(nextLine) == "table" then
+		local row = Instance.new("Frame")
+		row.LayoutOrder = 0
+		row.Size = UDim2.new(1, -PADDING, 0, ROW_HEIGHT)
+		row.BackgroundColor3 = Theme.Roles.Card
+		corner(row)
+		text(row, `New product: {nextLine.Name}`, UDim2.fromScale(0.6, 0.6), UDim2.fromScale(0.04, 0.2))
+		local button = Instance.new("TextButton")
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -6, 0.5, 0)
+		button.Size = UDim2.new(0.26, 0, 1, -8)
+		button.BackgroundColor3 = Theme.Roles.Coin
+		button.TextColor3 = Theme.Roles.Text
+		button.FontFace = Theme.Fonts.Bold
+		button.TextScaled = true
+		button.Text = `Add · {nextLine.Cost}`
+		corner(button)
+		button.Parent = row
+		local line = nextLine.Line
+		button.Activated:Connect(function()
+			local joined = connection
+			if joined then
+				joined:Request("AddLine", line)
+			end
+		end)
+		row.Parent = rows
+	end
 	local staff = if type(snapshot.Staff) == "table" then snapshot.Staff else {}
 	for index, member in staff do
 		local row = Instance.new("Frame")

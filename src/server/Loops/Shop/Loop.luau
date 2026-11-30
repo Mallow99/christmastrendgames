@@ -77,6 +77,7 @@ export type Deps = {
 		Orders: any,
 		Staff: any,
 		Run: any,
+		Lines: any,
 	},
 	World: World,
 	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
@@ -124,6 +125,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Orders = shared.Orders
 	local Staff = shared.Staff
 	local Run = shared.Run
+	local Lines = shared.Lines
 	local runConfig = Shop.Run
 	local staffConfig = Shop.Staff
 	local world = deps.World
@@ -340,8 +342,20 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	-- What the first-time player should do next, following the shop's first customer until the first sale.
-	local function hintFor(state: State, served: number, now: number): string?
+	local function hintFor(state: State, save: any, now: number): string?
+		local served = save.Served
 		if served > 0 then
+			-- Then the first upgrade (docs/BIBLE.md §4: within 90 seconds).
+			local offer = Lines.Next(save.Stock)
+			local first = Shop.Lines[1]
+			if
+				offer
+				and first
+				and offer.Line == first.Line
+				and served < Shop.Tutorial.UpgradeHintUntilSales
+			then
+				return `Nice! Use the computer in the back to add {nameOf(first.Line)} ({first.Cost} Bucks)`
+			end
 			return nil
 		end
 		local head = Customers.Head(state.Crowd)
@@ -370,7 +384,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	end
 
 	local function refreshHint(session: Session, state: State, now: number)
-		local text = hintFor(state, readSave(session).Served, now)
+		local text = hintFor(state, readSave(session), now)
 		if text ~= state.Hint then
 			state.Hint = text
 			world.Hint(session.Player, text)
@@ -812,6 +826,37 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		publish(session, state)
 	end
 
+	-- A new product line from the computer: paid, then stocked on the first empty shelf.
+	local function addLine(session: Session, state: State, line: string, actor: Player)
+		local offer = Lines.Next(readSave(session).Stock)
+		if not offer or offer.Line ~= line then
+			world.Notify(actor, "That isn't on offer right now")
+			return
+		end
+		if not session:TrySpendCoins(offer.Cost) then
+			world.Notify(actor, `Not enough Bucks: {nameOf(line)} costs {offer.Cost}`)
+			return
+		end
+		local slot: number? = nil
+		local why: string? = nil
+		local ok = edit(session, state, function(save)
+			local added, reason, at = Lines.Add(save.Stock, save.Shelves, line)
+			why, slot = reason, at
+			return added, reason
+		end)
+		if not ok then
+			session:AwardCoins(offer.Cost) -- refund
+			world.Notify(actor, if why == "NoShelf" then "Every shelf is taken" else "That didn't work")
+			return
+		end
+		refreshShelves(session)
+		refreshBackroom(session)
+		deps.Analytics:Event(actor, "LineAdded", offer.Cost)
+		notifyAll(state, `{nameOf(line)} are on shelf {slot}! Customers will start asking for them`)
+		refreshHint(session, state, deps.Now())
+		publish(session, state)
+	end
+
 	local function takeDock(session: Session, state: State, slot: number, actor: Player)
 		local hands = handsOf(state, actor)
 		if hands.Carrying then
@@ -1095,6 +1140,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		for slot = 1, Shop.ShelfSlots do
 			shelves[slot] = save.Shelves[slot] or false
 		end
+		local offer = Lines.Next(save.Stock)
+		local nextLine = if offer
+			then { Line = offer.Line, Name = nameOf(offer.Line), Cost = offer.Cost }
+			else nil
 		local staff = {}
 		for _, role in staffConfig.Roles do
 			local entry = (staffConfig :: any)[role]
@@ -1143,6 +1192,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			MaxPending = Shop.Orders.MaxPending,
 			Staff = staff,
 			Run = Run.View(state.Run),
+			NextLine = nextLine,
 		}
 	end
 
@@ -1243,6 +1293,17 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					local shop, shopState = route(session, state)
 					if not shopState.Stopped then
 						hire(shop, shopState, role, session.Player)
+					end
+				end,
+			},
+			AddLine = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "string" and Stock.Kind(payload) == "Gift", payload
+				end,
+				Handle = function(session: Session, state: State, line: string)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						addLine(shop, shopState, line, session.Player)
 					end
 				end,
 			},

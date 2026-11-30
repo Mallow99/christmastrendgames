@@ -79,9 +79,12 @@ function Customers.New(now: number, firstWish: boolean): Crowd
 	}
 end
 
--- Seconds between arrivals for a rounded star rating.
-function Customers.Interval(stars: number): number
-	return config.ArrivalSeconds[math.clamp(math.floor(stars + 0.5), 1, #config.ArrivalSeconds)]
+-- Seconds between arrivals for a rounded star rating and the number of gift lines on the shelves (more lines,
+-- more customers; the opening two are the baseline).
+function Customers.Interval(stars: number, lines: number?): number
+	local base = config.ArrivalSeconds[math.clamp(math.floor(stars + 0.5), 1, #config.ArrivalSeconds)]
+	local extra = math.max(0, (lines or #Shop.OpeningShelves) - #Shop.OpeningShelves)
+	return base / (1 + config.LineBoost * extra)
 end
 
 -- Wraps' worth of paper a gift line takes.
@@ -329,7 +332,13 @@ function Customers.Step(
 
 	-- Arrivals: the next customer comes in once it's time and there's room (never while the shop is closed).
 	if not closed and now >= crowd.NextArrival and Customers.Active(crowd) < config.MaxInShop then
-		crowd.NextArrival = now + Customers.Interval(stars)
+		local lines = 0
+		for _, line in save.Shelves do
+			if save.Stock[line] then
+				lines += 1
+			end
+		end
+		crowd.NextArrival = now + Customers.Interval(stars, lines)
 		local customer = spawn(crowd, now, save, roll)
 		if customer then
 			mark(customer)

@@ -47,6 +47,11 @@ assert(
 	"pace"
 )
 assert(Customers.Interval(0) == config.ArrivalSeconds[1], "a terrible shop still gets someone")
+assert(Customers.Interval(4, 2) == config.ArrivalSeconds[4], "the opening two lines are the baseline")
+assert(
+	math.abs(Customers.Interval(4, 4) - config.ArrivalSeconds[4] / (1 + 2 * config.LineBoost)) < 1e-9,
+	"two more lines: more customers"
+)
 assert(
 	Customers.PaperUses("OversizedTeddy") == 3 and Customers.PaperUses("BoxedToy") == 1,
 	"big gifts, more paper"
