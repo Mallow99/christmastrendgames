@@ -122,7 +122,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
 - Drives customer numbers and tips.
 
 ### Money: loans **(owner idea, built on real seasonal-business finance)**
-- **The opening loan:** 500 Bucks, paid back by the first Payment Day. It's the first quota.
+- **The opening loan:** 500 Bucks, paid back with simple interest (550) by the first Payment Day. It's the first quota. Later years' payments grow 1.6× each (`Config/Shop.Run`), so a first run usually ends around year 2–3.
 - **Credit line:** before or during a season, borrow against a limit to buy stock; repay from sales. Real seasonal shops do exactly this. Interest is small and simple.
 - **Expansion loans:** off-season, borrow big for a warehouse or machine; repay in yearly installments.
 - **Payment Day:** each year's bill is what you owe (the installments plus whatever's still drawn on the credit line). Borrowing to grow raises next year's bill: that's the roguelite risk.

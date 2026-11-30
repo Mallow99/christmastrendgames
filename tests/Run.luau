@@ -33,6 +33,7 @@ assert(Run.Owed(run, 3) > Run.Owed(run, 2), "and more")
 -- The calendar runs to Payment Day
 local view = Run.View(run)
 assert(view.Month == "Nov" and view.Day == 1 and not view.Warning and view.Owed == first, "Nov 1")
+assert(view.NextOwed == Run.Owed(run, 2), "and what next year will owe")
 assert(not Run.Advance(run, season * 0.6), "most of November gone")
 assert(Run.View(run).Month == "Dec", "into December")
 assert(Run.Advance(run, season), "Payment Day")

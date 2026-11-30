@@ -71,6 +71,18 @@ Known greybox gaps (no need to report): customers glide instead of walking, pass
 - [ ] Hire a **stocker** at the computer (150 Bucks): every few seconds the emptiest shelf refills from the backroom by itself.
 - [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom. (Staff don't appear as characters yet.)
 
+### The run: loan, Payment Day, bankruptcy (Dec 3)
+
+To reach Payment Day fast, set `SeasonSeconds` in `src/shared/Config/Store.luau` (under `Year`) to 120 for the test, and set it back afterwards.
+
+- [ ] A fresh Play opens on a **Start Solo** panel (a plain placeholder until ChatGPT's start screen and loan letter land). No customers come and no date shows until you press it.
+- [ ] **Start Solo**: Bucks go up by 500, a toast says what to pay back (550), and a badge at the top right shows the date and what's owed ("Nov 1 · owe 550 by Payment Day"). Customers start coming.
+- [ ] The date moves through November into December. In the last three weeks the badge turns red.
+- [ ] Payment Day with enough Bucks: customers head out, a **Payment Day!** panel shows what you paid and kept and what next year owes. **Open next season** starts year 2 on Nov 1.
+- [ ] Payment Day without enough Bucks (spend them on crates first): **Bankrupt**. The panel shows the Legacy you earned, the permanent unlocks you can buy with it, and **Start a new business**.
+- [ ] Buy an unlock, then start a new business. The shop is back to its opening stock, staff are gone (except a stocker, if you bought "Stocker from day one"), and the bank lends a new loan.
+- [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
+
 ## 3. Saves
 
 **Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop. That's expected, not a bug.

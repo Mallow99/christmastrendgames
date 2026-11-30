@@ -76,6 +76,7 @@ export type Deps = {
 		Rating: any,
 		Orders: any,
 		Staff: any,
+		Run: any,
 	},
 	World: World,
 	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
@@ -95,6 +96,9 @@ type State = {
 	Hint: string?,
 	Pending: { any }, -- orders on the truck, with Due times on deps.Now's clock
 	NextStock: number, -- when the stocker moves next
+	Run: any, -- the run (Shop/Run); saved as a copy with every edit
+	LastTick: number,
+	NextRunSave: number, -- when the season clock is next saved
 	Stopped: boolean,
 }
 
@@ -114,6 +118,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Rating = shared.Rating
 	local Orders = shared.Orders
 	local Staff = shared.Staff
+	local Run = shared.Run
+	local runConfig = Shop.Run
 	local staffConfig = Shop.Staff
 	local world = deps.World
 	local customerConfig = Shop.Customers
@@ -186,16 +192,18 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			table.insert(pending, { Line = order.Line, Units = order.Units })
 		end
 		save.Pending = pending
+		save.Run = Run.Ensure(state.Run)
 	end
 
+	-- One save transaction. `change` gets the shop save and the whole profile draft (for Bucks on Payment Day).
 	local function edit(
 		session: Session,
 		state: State,
-		change: (save: any) -> (boolean, string?)
+		change: (save: any, draft: any) -> (boolean, string?)
 	): (boolean, string?)
-		return session:Update(function(_draft, rawSave)
+		return session:Update(function(draft, rawSave)
 			local save = ShopSave.Ensure(rawSave)
-			local ok, reason = change(save)
+			local ok, reason = change(save, draft)
 			if ok then
 				persistHands(save, state)
 				ShopSave.Pack(save)
@@ -327,6 +335,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				local price = Customers.Finish(state.Crowd, head, now)
 				Rating.Add(save.Reviews, staffConfig.Wrapper.Stars)
 				save.Served += 1
+				state.Run.Sales += 1
 				paid = price + Rating.Tip(price, save.Reviews)
 				return true, nil
 			end)
@@ -344,11 +353,72 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
+	-- Payment Day: the shop closes (customers head out, gifts go back on shelves) and the year's payment is taken
+	-- from the player's Bucks, or the business goes bankrupt and the run ends.
+	local function paymentDay(session: Session, state: State, now: number)
+		local player = session.Player
+		local moved = {}
+		local summary: any = nil
+		local ok = edit(session, state, function(save, draft)
+			local closed = Customers.Close(state.Crowd, now, save)
+			moved = closed.Moved
+			local run = Run.Ensure(state.Run)
+			local _, after = Run.Settle(run, draft.Coins, Rating.Stars(save.Reviews))
+			draft.Coins = after
+			summary = run.Summary
+			state.Run = run
+			return true, nil
+		end)
+		if not ok or not summary then
+			return
+		end
+		for _, customer in moved do
+			world.ShowCustomer(player, viewOf(customer, now))
+		end
+		refreshShelves(session)
+		if summary.Paid then
+			world.Notify(
+				player,
+				`Payment Day! You paid the bank {summary.Owed} and kept {summary.After} Bucks`
+			)
+			deps.Analytics:Event(player, "PaymentMade", summary.Year)
+		else
+			world.Notify(player, `Payment Day: the bank wanted {summary.Owed} Bucks. Bankrupt!`)
+			deps.Analytics:Event(player, "Bankrupt", summary.Year)
+		end
+		session:Publish()
+	end
+
+	-- The season clock runs only in Season. It's saved every few seconds, and the screens redraw each new day.
+	local function runClock(session: Session, state: State, now: number)
+		local elapsed = math.clamp(now - state.LastTick, 0, customerConfig.TickSeconds * 4)
+		state.LastTick = now
+		local run = state.Run
+		if run.Phase ~= "Season" then
+			return
+		end
+		local dayBefore = Run.View(run).Day
+		if Run.Advance(run, elapsed) then
+			paymentDay(session, state, now)
+			return
+		end
+		if now >= state.NextRunSave then
+			state.NextRunSave = now + runConfig.SaveSeconds
+			edit(session, state, function()
+				return true, nil
+			end)
+		end
+		if Run.View(run).Day ~= dayBefore then
+			session:Publish()
+		end
+	end
+
 	local function tick(session: Session, state: State)
 		if state.Stopped or not session:IsActive() then
 			return
 		end
 		local now = deps.Now()
+		runClock(session, state, now)
 		local due = false
 		for _, order in state.Pending do
 			if order.Due <= now then
@@ -372,7 +442,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 		end
 		local view = readSave(session)
-		local changes = Customers.Step(state.Crowd, now, view, Rating.Stars(view.Reviews), deps.Random)
+		local changes = Customers.Step(
+			state.Crowd,
+			now,
+			view,
+			Rating.Stars(view.Reviews),
+			deps.Random,
+			state.Run.Phase ~= "Season"
+		)
 		if changes.SaveChanged or #changes.WalkedOut > 0 then
 			edit(session, state, function(save)
 				save.Stock = view.Stock
@@ -467,6 +544,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			edit(session, state, function(save)
 				Rating.Add(save.Reviews, review)
 				save.Served += 1
+				state.Run.Sales += 1
 				paid = price + Rating.Tip(price, save.Reviews)
 				return true, nil
 			end)
@@ -569,7 +647,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function grabRoll(session: Session, state: State, kind: string, material: string)
 		local roll: Roll? = nil
 		local ok = edit(session, state, function(save)
-			roll = Floor.GrabRoll(save.Stock, kind, material)
+			local size = Shop.UsesPerRoll + (if Run.Has(state.Run, "Rolls") then runConfig.RollBonus else 0)
+			roll = Floor.GrabRoll(save.Stock, kind, material, size)
 			if not roll then
 				return false, "OutOfSupply"
 			end
@@ -671,6 +750,93 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		end
 	end
 
+	-- The run's requests (the start screen, the off-season and bankruptcy screens).
+	local RUN_NOTICES: { [string]: string } = {
+		Running = "Your business is already open",
+		Mode = "Playing with a partner is coming soon",
+		Unknown = "That unlock doesn't exist",
+		Owned = "You already have that",
+		Legacy = "Not enough Legacy yet",
+	}
+
+	local function startRun(session: Session, state: State, mode: any)
+		local player = session.Player
+		local loan, fresh, why = 0, false, nil
+		local oldRolls = state.Rolls
+		local ok = edit(session, state, function(save, draft)
+			local run = Run.Ensure(state.Run)
+			local wasBankrupt = run.Phase == "Bankrupt"
+			local lent, reason = Run.Start(run, mode)
+			if not lent then
+				why = reason
+				return false, reason
+			end
+			if wasBankrupt then
+				-- A new business: the shop goes back to its opening stock; nothing carries over but Legacy.
+				ShopSave.Reset(save)
+				draft.Coins = 0
+				state.Carrying = nil
+				state.Rolls = {}
+				state.Pending = {}
+				state.Crowd = Customers.New(deps.Now(), false)
+				fresh = true
+			end
+			if Run.Has(run, "Stocker") then
+				save.Staff.Stocker = true
+			end
+			draft.Coins += lent
+			loan = lent
+			state.Run = run
+			return true, nil
+		end)
+		if not ok then
+			world.Notify(player, RUN_NOTICES[why or ""] or "That didn't work")
+			return
+		end
+		if fresh then
+			world.ShowCarry(player, nil)
+			for id in oldRolls do
+				world.UpdateRoll(player, id, 0)
+			end
+			state.Counter = nil
+			world.ShowCounter(player, nil)
+			refreshShelves(session)
+			refreshBackroom(session)
+			refreshDock(session)
+			refreshRating(session, state)
+		end
+		state.Crowd.NextArrival = deps.Now()
+		state.LastTick = deps.Now()
+		world.Notify(player, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
+		deps.Analytics:Event(player, "RunStarted", state.Run.Runs)
+		session:Publish()
+	end
+
+	local function changeRun(
+		session: Session,
+		state: State,
+		change: (run: any) -> (boolean, string?)
+	): boolean
+		local why = nil
+		local ok = edit(session, state, function()
+			local run = Run.Ensure(state.Run)
+			local done, reason = change(run)
+			if not done then
+				why = reason
+				return false, reason
+			end
+			state.Run = run
+			return true, nil
+		end)
+		if not ok and why then
+			world.Notify(session.Player, RUN_NOTICES[why] or "That didn't work")
+		end
+		if ok then
+			session:Publish()
+		end
+		return ok
+	end
+
 	local function interact(session: Session, state: State, action: string, payload: any)
 		if not session:IsActive() or state.Stopped then
 			return
@@ -764,6 +930,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			Dock = #save.Dock,
 			MaxPending = Shop.Orders.MaxPending,
 			Staff = staff,
+			Run = Run.View(state.Run),
 		}
 	end
 
@@ -775,12 +942,14 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			-- Opening store on the first visit; anything left in hand last time goes back to the backroom.
 			local served = 0
 			local pending = {}
+			local run: any = nil
 			local now = deps.Now()
 			session:Update(function(_draft, rawSave)
 				local save = ShopSave.Ensure(rawSave)
 				ShopSave.ReturnHands(save)
 				ShopSave.Pack(save)
 				served = save.Served
+				run = Run.Ensure(save.Run)
 				-- Orders still on the truck from last time arrive on the first tick.
 				for _, saved in save.Pending do
 					table.insert(pending, { Line = saved.Line, Units = saved.Units, Due = now })
@@ -798,6 +967,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Hint = nil,
 				Pending = pending,
 				NextStock = now + staffConfig.Stocker.Seconds,
+				Run = run or Run.New(),
+				LastTick = now,
+				NextRunSave = now + runConfig.SaveSeconds,
 				Stopped = false,
 			}
 			refreshShelves(session)
@@ -834,6 +1006,64 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Handle = function(session: Session, state: State, role: string)
 					if not state.Stopped then
 						hire(session, state, role)
+					end
+				end,
+			},
+			-- { Mode = "Solo" } from the start screen or after a bankruptcy.
+			StartRun = {
+				Validate = function(payload: unknown): (boolean, any)
+					local mode = if type(payload) == "table" then (payload :: any).Mode else nil
+					return type(mode) == "string", mode
+				end,
+				Handle = function(session: Session, state: State, mode: string)
+					if not state.Stopped then
+						startRun(session, state, mode)
+					end
+				end,
+			},
+			SeenIntro = {
+				Validate = function(_payload: unknown): (boolean, any)
+					return true, nil
+				end,
+				Handle = function(session: Session, state: State)
+					if not state.Stopped and not state.Run.IntroSeen then
+						changeRun(session, state, function(run)
+							run.IntroSeen = true
+							return true, nil
+						end)
+					end
+				end,
+			},
+			OpenSeason = {
+				Validate = function(_payload: unknown): (boolean, any)
+					return true, nil
+				end,
+				Handle = function(session: Session, state: State)
+					if state.Stopped then
+						return
+					end
+					local opened = changeRun(session, state, function(run)
+						return Run.OpenSeason(run), "Running"
+					end)
+					if opened then
+						state.Crowd.NextArrival = deps.Now()
+						state.LastTick = deps.Now()
+						world.Notify(
+							session.Player,
+							`Year {state.Run.Season.Number}: pay the bank {Run.Owed(state.Run)} by Payment Day`
+						)
+					end
+				end,
+			},
+			BuyUnlock = {
+				Validate = function(payload: unknown): (boolean, any)
+					return type(payload) == "string", payload
+				end,
+				Handle = function(session: Session, state: State, key: string)
+					if not state.Stopped then
+						changeRun(session, state, function(run)
+							return Run.Buy(run, key)
+						end)
 					end
 				end,
 			},

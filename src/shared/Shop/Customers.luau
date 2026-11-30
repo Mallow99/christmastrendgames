@@ -16,7 +16,7 @@ local Stock = require("../GiftShop/Stock")
 local Store = require("../Config/Store")
 
 export type Stage = "Arriving" | "ToShelf" | "Browsing" | "ToQueue" | "Waiting" | "Leaving"
-export type Outcome = "Paid" | "Empty" | "GaveUp"
+export type Outcome = "Paid" | "Empty" | "GaveUp" | "Closed"
 export type Customer = {
 	Id: number,
 	Stage: Stage,
@@ -210,7 +210,14 @@ end
 
 -- Moves everyone along to `now`. `save` is the shop save (Stock and Shelves are changed in place when gifts
 -- leave or return to shelves); `stars` is the rounded rating; `roll` returns numbers in [0, 1).
-function Customers.Step(crowd: Crowd, now: number, save: any, stars: number, roll: () -> number): Changes
+function Customers.Step(
+	crowd: Crowd,
+	now: number,
+	save: any,
+	stars: number,
+	roll: () -> number,
+	closed: boolean?
+): Changes
 	local changes: Changes = { Moved = {}, WalkedOut = {}, Gone = {}, SaveChanged = false }
 	local marked: { [Customer]: boolean } = {}
 	local function mark(customer: Customer)
@@ -320,12 +327,35 @@ function Customers.Step(crowd: Crowd, now: number, save: any, stars: number, rol
 		end
 	end
 
-	-- Arrivals: the next customer comes in once it's time and there's room.
-	if now >= crowd.NextArrival and Customers.Active(crowd) < config.MaxInShop then
+	-- Arrivals: the next customer comes in once it's time and there's room (never while the shop is closed).
+	if not closed and now >= crowd.NextArrival and Customers.Active(crowd) < config.MaxInShop then
 		crowd.NextArrival = now + Customers.Interval(stars)
 		local customer = spawn(crowd, now, save, roll)
 		if customer then
 			mark(customer)
+		end
+	end
+	return changes
+end
+
+-- Closing time (Payment Day): everyone still shopping heads out without a review, and gifts they were holding
+-- go back on their shelves. Returns the changes, like Step.
+function Customers.Close(crowd: Crowd, now: number, save: any): Changes
+	local changes: Changes = { Moved = {}, WalkedOut = {}, Gone = {}, SaveChanged = false }
+	for _, customer in crowd.Customers do
+		if customer.Stage ~= "Leaving" then
+			if customer.Holding then
+				putBack(save.Stock, customer.Wants)
+				hold(crowd, customer.Wants, -1)
+				customer.Holding = false
+				changes.SaveChanged = true
+			end
+			customer.Outcome = "Closed"
+			customer.Spot = nil
+			customer.Stage = "Leaving"
+			customer.Since = now
+			customer.Seconds = config.LeaveSeconds
+			table.insert(changes.Moved, customer)
 		end
 	end
 	return changes

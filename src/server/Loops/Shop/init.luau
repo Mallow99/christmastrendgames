@@ -23,6 +23,7 @@ return Loop.Create({
 		Rating = require(ReplicatedStorage.GiftShop.Rating),
 		Orders = require(ReplicatedStorage.Shop.Orders),
 		Staff = require(ReplicatedStorage.Shop.Staff),
+		Run = require(ReplicatedStorage.Shop.Run),
 	},
 	World = World,
 	Analytics = Analytics,

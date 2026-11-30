@@ -103,14 +103,15 @@ end
 
 -- Grabs a paper roll or ribbon spool from the wrapping wall: it covers Shop.UsesPerRoll wraps, taken from the
 -- backroom's supply now. Nil when that supply has run out (or the colour isn't on the wall).
-function Floor.GrabRoll(stock: Stock.Stock, kind: string, material: string): Roll?
+-- `size` is how many wraps a full roll covers (Shop.UsesPerRoll unless an unlock makes rolls longer).
+function Floor.GrabRoll(stock: Stock.Stock, kind: string, material: string, size: number?): Roll?
 	local valid = (kind == "Paper" and papers[material]) or (kind == "Ribbon" and ribbons[material])
 	local supply = (Shop.RollSupply :: { [string]: string })[kind]
 	local entry = if supply then stock[supply] else nil
 	if not valid or not entry or entry.Backroom < 1 then
 		return nil
 	end
-	local uses = math.min(Shop.UsesPerRoll, entry.Backroom)
+	local uses = math.min(size or Shop.UsesPerRoll, entry.Backroom)
 	entry.Backroom -= uses
 	return { Kind = kind, Material = material, Uses = uses }
 end

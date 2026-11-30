@@ -168,6 +168,7 @@ local definition = Loop.Create({
 		Rating = require("../src/shared/GiftShop/Rating"),
 		Orders = require("../src/shared/Shop/Orders"),
 		Staff = require("../src/shared/Shop/Staff"),
+		Run = require("../src/shared/Shop/Run"),
 	},
 	World = world,
 	Analytics = {
@@ -353,6 +354,19 @@ table.clear(scheduled)
 table.clear(notices)
 join()
 assert(ratingShown == Rating.Average(Rating.Opening()), "the sign shows the opening rating")
+-- The start screen: no customers and no clock until the run starts
+assert(snapshots[player].Run.Phase == "Start", "a new player starts at the start screen")
+run(5)
+assert(next(shownCustomers) == nil and save().Run.Season.Elapsed == 0, "the shop waits")
+runtime:Receive(player, "StartRun", { Mode = "Partner" })
+assert(snapshots[player].Run.Phase == "Start" and notices[#notices]:find("partner"), "co-op isn't here yet")
+local coinsAtStart = coins()
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(snapshots[player].Run.Phase == "Season", "the run is on")
+assert(coins() == coinsAtStart + Shop.Run.OpeningLoan, "the bank lent the opening loan")
+assert(notices[#notices]:find("Pay back"), "and says what's owed")
+runtime:Receive(player, "SeenIntro")
+assert(save().Run.IntroSeen and snapshots[player].Run.IntroSeen, "the letter shows once")
 run(customerConfig.TickSeconds)
 local firstId = next(shownCustomers)
 local first = firstId and shownCustomers[firstId]
@@ -523,6 +537,72 @@ runUntil(function()
 end, 120, "the wrapper serves a customer")
 assert(save().Reviews[#save().Reviews] == staffConfig.Wrapper.Stars, "the wrapper's review")
 assert(coins() > 0 and events.CustomerServedByStaff == 1, "paid, logged")
+
+-- Payment Day, the off-season, bankruptcy, Legacy and a new business
+local RunModule = require("../src/shared/Shop/Run")
+local seasonSeconds = Store.Year.SeasonSeconds
+local function runView(): any
+	return snapshots[player].Run
+end
+local year = runView().Year
+local owed = runView().Owed
+local elapsed = save().Run.Season.Elapsed
+assert(elapsed > 0 and runView().Phase == "Season", "the calendar has been running and is saved")
+run(seasonSeconds - elapsed - 2)
+profiles[player].Data.Coins = owed + 100
+run(4)
+assert(runView().Phase == "OffSeason" and runView().Summary.Paid, "Payment Day: paid")
+assert(coins() == 100 and runView().Summary.After == 100, "the payment taken, the rest kept")
+assert(notices[#notices]:find("Payment Day"), "the player hears")
+run(10)
+local shoppers = 0
+for _, view in shownCustomers do
+	if view.Stage ~= "Leaving" then
+		shoppers += 1
+	end
+end
+assert(shoppers == 0 and next(save().Held) == nil, "the shop closed: everyone left, gifts back on shelves")
+runtime:Receive(player, "BuyUnlock", "HeadStart")
+assert(notices[#notices]:find("already open") or notices[#notices]:find("Legacy"), "no unlocks mid-run")
+runtime:Receive(player, "OpenSeason")
+assert(runView().Phase == "Season" and runView().Year == year + 1, "the next year")
+assert(runView().Owed > owed, "owes more this year")
+
+-- Year two: short of the payment, bankrupt
+local save2 = save()
+save2.Run.Sales = save2.Run.Sales -- (sales counted since the run began)
+run(seasonSeconds - 1)
+profiles[player].Data.Coins = runView().Owed - 1
+run(2)
+assert(runView().Phase == "Bankrupt" and not runView().Summary.Paid, "bankrupt")
+assert(
+	coins() == 0 and runView().Legacy > 0 and runView().Summary.Legacy == runView().Legacy,
+	"Legacy earned"
+)
+assert(notices[#notices]:find("Bankrupt"), "the player hears")
+
+-- Spend Legacy, then a new business with the unlock
+local legacy = runView().Legacy
+local headStart = Shop.Run.Unlocks[1]
+assert(headStart.Key == "HeadStart", "setup: the first unlock is the day-one stocker")
+save().Run.Legacy = math.max(legacy, headStart.Cost)
+local restored = deepCopy(profiles[player].Data)
+leave()
+join(restored)
+assert(runView().Phase == "Bankrupt", "a rejoin keeps the bankruptcy screen")
+runtime:Receive(player, "BuyUnlock", headStart.Key)
+assert(save().Run.Unlocks.HeadStart and runView().Unlocks[1].Owned, "unlocked")
+save().Stock.BoxedToy.Shelf = 0
+save().Staff.Wrapper = true
+runtime:Receive(player, "StartRun", { Mode = "Solo" })
+assert(runView().Phase == "Season" and runView().Year == 1, "a new business, year one")
+assert(coins() == RunModule.OpeningLoan(save().Run), "a fresh loan, nothing else carried over")
+assert(
+	save().Stock.BoxedToy.Shelf == Store.ShelfCapacity and save().Shelves[1] == "BoxedToy",
+	"opening stock"
+)
+assert(save().Staff.Stocker and not save().Staff.Wrapper, "the unlock's stocker; other staff gone")
+assert(save().Run.Runs == 2 and save().Run.Unlocks.HeadStart, "Legacy and unlocks kept")
 
 print(
 	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"

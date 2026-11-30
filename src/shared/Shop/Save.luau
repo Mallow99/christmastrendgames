@@ -7,6 +7,7 @@ local Floor = require("./Floor")
 local Orders = require("./Orders")
 local Staff = require("./Staff")
 local Rating = require("../GiftShop/Rating")
+local Run = require("./Run")
 local Shop = require("../Config/Shop")
 local Stock = require("../GiftShop/Stock")
 
@@ -22,6 +23,7 @@ export type Save = {
 	Dock: { Floor.Crate }, -- delivered crates waiting at the loading door
 	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
 	Staff: Staff.Hired, -- who's hired
+	Run: Run.Run, -- the roguelite run, Legacy and permanent unlocks (survives a new business)
 }
 
 local ShopSave = {}
@@ -80,7 +82,22 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 	raw.Served = count(raw.Served)
 	raw.Pending, raw.Dock = Orders.Ensure(raw.Pending, raw.Dock, raw.Stock, 0)
 	raw.Staff = Staff.Ensure(raw.Staff)
+	raw.Run = Run.Ensure(raw.Run)
 	return raw :: any
+end
+
+-- A new business after a bankruptcy: the shop goes back to its opening stock and layout with no staff, no
+-- deliveries and fresh reviews. The run (Legacy, unlocks, records) and the lifetime served count stay.
+function ShopSave.Reset(save: Save)
+	save.Stock = Stock.Opening()
+	save.Shelves = Floor.OpeningShelves()
+	save.Carrying = nil
+	save.Rolls = {}
+	save.Held = {}
+	save.Reviews = Rating.Opening()
+	save.Dock = {}
+	save.Pending = {}
+	save.Staff = {}
 end
 
 -- Readies a save for storing: ProfileStore keeps only dense arrays, so the shelves become a full list of

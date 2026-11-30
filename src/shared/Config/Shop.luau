@@ -90,6 +90,9 @@ return table.freeze({
 		}),
 		LoanBonus = 250,
 		RollBonus = 4,
+		-- RunController shows a plain "Start Solo" button in the Start phase. Set false once ChatGPT's
+		-- OpeningController (start screen and loan letter) owns that phase.
+		BasicStartButton = true,
 	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({

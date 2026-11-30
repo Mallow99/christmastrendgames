@@ -253,6 +253,7 @@ function Run.View(run: Run): { [string]: any }
 		Day = day,
 		DaysLeft = Year.DaysLeft(run.Season.Elapsed),
 		Owed = Run.Owed(run),
+		NextOwed = Run.Owed(run, run.Season.Number + 1),
 		Warning = run.Phase == "Season" and Year.TaxWarning(run.Season.Elapsed),
 		IntroSeen = run.IntroSeen,
 		Summary = run.Summary,
