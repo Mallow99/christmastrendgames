@@ -67,6 +67,30 @@ return table.freeze({
 		Stocker = table.freeze({ Name = "Stocker", Cost = 150, Seconds = 8 }),
 		Wrapper = table.freeze({ Name = "Wrapper", Cost = 250, Seconds = 20, Stars = 4 }),
 	}),
+	-- The run (docs/BIBLE.md, Dec 3): a roguelite business. The bank lends the opening loan; each Payment Day
+	-- (the end of each season, on the calendar of Config/Store.Year) takes that year's payment. Can't pay:
+	-- bankrupt, and the run is over. Payments grow each year so a first run usually ends around year 2–3.
+	-- Legacy, earned from how far a run got, buys permanent unlocks that make the next run go further.
+	Run = table.freeze({
+		OpeningLoan = 500, -- Bucks lent when a run starts
+		Interest = 0.1, -- year one's payment is the loan plus this share, rounded to 10
+		PaymentGrowth = 1.6, -- each later year's payment is this times the last, rounded to 10
+		SaveSeconds = 5, -- how often the season clock is saved while it runs
+		-- Legacy earned at the end of a run: per year paid off, per gift sold this run, per star of the rating.
+		LegacyPerYear = 10,
+		LegacyPerSale = 0.2,
+		LegacyPerStar = 2,
+		-- Permanent unlocks, bought with Legacy between runs. Effects (read by the loop):
+		--   Stocker: the run starts with a stocker hired. Loan: the opening loan is LoanBonus bigger.
+		--   Rolls: each roll or spool grabbed covers RollBonus more wraps.
+		Unlocks = table.freeze({
+			table.freeze({ Key = "HeadStart", Name = "Stocker from day one", Cost = 25, Effect = "Stocker" }),
+			table.freeze({ Key = "BigLoan", Name = "A bigger first loan", Cost = 20, Effect = "Loan" }),
+			table.freeze({ Key = "DeepRolls", Name = "Longer paper rolls", Cost = 30, Effect = "Rolls" }),
+		}),
+		LoanBonus = 250,
+		RollBonus = 4,
+	}),
 	-- The Roblox side (src/server/Loops/Shop/World.luau and ShopController). Distances are in studs.
 	World = table.freeze({
 		StreetKey = "HollyLane", -- assets/Street/<key>

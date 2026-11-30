@@ -1,0 +1,267 @@
+--!strict
+-- The run (docs/BIBLE.md, Dec 3): a roguelite business on top of the season calendar in GiftShop/Year. Pure: the
+-- loop keeps the table in the shop save and does the Bucks.
+--
+--   Start     before the first run: the start screen and opening letter (ChatGPT's OpeningController).
+--   Season    Nov 1 → Dec 24; customers come. The end of the season is Payment Day.
+--   OffSeason the year's payment is made; open the next season when ready.
+--   Bankrupt  the payment couldn't be made: the run is over. Legacy is earned; spend it on permanent unlocks
+--             and start a new business.
+--
+-- Year one's payment is the opening loan plus interest; each later year's is bigger (Config/Shop.Run).
+
+local Shop = require("../Config/Shop")
+local Year = require("../GiftShop/Year")
+
+export type Phase = "Start" | "Season" | "OffSeason" | "Bankrupt"
+export type Summary = {
+	Year: number,
+	Owed: number,
+	Paid: boolean,
+	Before: number, -- Bucks on hand on Payment Day
+	After: number, -- Bucks kept
+	Legacy: number, -- earned, if this ended the run
+}
+export type Run = {
+	Phase: Phase,
+	Season: Year.State, -- the calendar: Number (year of this run), Elapsed, Bankruptcies
+	IntroSeen: boolean,
+	Runs: number, -- businesses started, ever
+	Legacy: number, -- unspent Legacy (kept forever)
+	Unlocks: { [string]: boolean }, -- permanent unlocks owned (kept forever)
+	Loan: number, -- this run's opening loan
+	Sales: number, -- gifts sold this run
+	BestYear: number, -- furthest year reached in any run
+	Summary: Summary?,
+}
+
+local config = Shop.Run
+
+local Run = {}
+
+local unlocksByKey: { [string]: any } = {}
+for _, unlock in config.Unlocks do
+	unlocksByKey[unlock.Key] = unlock
+end
+
+local function whole(value: any, default: number): number
+	return if type(value) == "number"
+			and value == value
+			and value >= 0
+			and value < math.huge
+		then math.floor(value)
+		else default
+end
+
+local function roundTen(value: number): number
+	return math.floor(value / 10 + 0.5) * 10
+end
+
+function Run.New(): Run
+	return {
+		Phase = "Start",
+		Season = Year.New(),
+		IntroSeen = false,
+		Runs = 0,
+		Legacy = 0,
+		Unlocks = {},
+		Loan = 0,
+		Sales = 0,
+		BestYear = 0,
+		Summary = nil,
+	}
+end
+
+-- A clean copy from saved data. No saved run means the start screen.
+function Run.Ensure(raw: any): Run
+	local run = Run.New()
+	if type(raw) ~= "table" then
+		return run
+	end
+	local phase = raw.Phase
+	run.Phase = if phase == "Season" or phase == "OffSeason" or phase == "Bankrupt" then phase else "Start"
+	run.Season = Year.Ensure(raw.Season)
+	-- Year's own phase follows the run's: the calendar only runs in Season.
+	run.Season.Phase = if run.Phase == "Season" then "Season" else "OffSeason"
+	run.IntroSeen = raw.IntroSeen == true
+	run.Runs = whole(raw.Runs, 0)
+	run.Legacy = whole(raw.Legacy, 0)
+	if type(raw.Unlocks) == "table" then
+		for key, owned in raw.Unlocks do
+			if type(key) == "string" and unlocksByKey[key] and owned == true then
+				run.Unlocks[key] = true
+			end
+		end
+	end
+	run.Loan = whole(raw.Loan, 0)
+	run.Sales = whole(raw.Sales, 0)
+	run.BestYear = whole(raw.BestYear, 0)
+	local summary = raw.Summary
+	if type(summary) == "table" then
+		run.Summary = {
+			Year = math.max(1, whole(summary.Year, 1)),
+			Owed = whole(summary.Owed, 0),
+			Paid = summary.Paid == true,
+			Before = whole(summary.Before, 0),
+			After = whole(summary.After, 0),
+			Legacy = whole(summary.Legacy, 0),
+		}
+	end
+	return run
+end
+
+-- Whether a permanent unlock with this effect is owned.
+function Run.Has(run: Run, effect: string): boolean
+	for _, unlock in config.Unlocks do
+		if unlock.Effect == effect and run.Unlocks[unlock.Key] then
+			return true
+		end
+	end
+	return false
+end
+
+-- The opening loan a new run gets with these unlocks.
+function Run.OpeningLoan(run: Run): number
+	return config.OpeningLoan + (if Run.Has(run, "Loan") then config.LoanBonus else 0)
+end
+
+-- What's owed on a year's Payment Day: the loan plus interest in year one, then PaymentGrowth times more each
+-- year.
+function Run.Owed(run: Run, number: number?): number
+	local year = math.max(1, number or run.Season.Number)
+	local first = roundTen(math.max(run.Loan, config.OpeningLoan) * (1 + config.Interest))
+	return roundTen(first * config.PaymentGrowth ^ (year - 1))
+end
+
+-- Starts a business from the start screen or after a bankruptcy. Returns the loan to lend, or nil and why
+-- ("Running" while a run is on, "Mode" for anything but Solo until co-op exists).
+function Run.Start(run: Run, mode: any): (number?, string?)
+	if run.Phase ~= "Start" and run.Phase ~= "Bankrupt" then
+		return nil, "Running"
+	end
+	if mode ~= "Solo" then
+		return nil, "Mode"
+	end
+	local bankruptcies = run.Season.Bankruptcies
+	run.Season = Year.New()
+	run.Season.Bankruptcies = bankruptcies
+	run.Phase = "Season"
+	run.Runs += 1
+	run.Loan = Run.OpeningLoan(run)
+	run.Sales = 0
+	run.Summary = nil
+	run.BestYear = math.max(run.BestYear, 1)
+	return run.Loan, nil
+end
+
+-- Plays the calendar forward. Returns true when that reaches Payment Day.
+function Run.Advance(run: Run, seconds: number): boolean
+	if run.Phase ~= "Season" then
+		return false
+	end
+	return Year.Advance(run.Season, seconds)
+end
+
+-- Legacy a run earns for how far it got: years paid off, gifts sold, and the rating's stars.
+function Run.LegacyFor(run: Run, stars: number): number
+	local years = math.max(0, run.Season.Number - 1)
+	return math.floor(
+		years * config.LegacyPerYear
+			+ run.Sales * config.LegacyPerSale
+			+ math.clamp(stars, 0, 5) * config.LegacyPerStar
+	)
+end
+
+-- Payment Day with `bucks` on hand: pay and keep the rest (OffSeason), or go bankrupt and earn Legacy.
+-- Returns whether it was paid and the Bucks left.
+function Run.Settle(run: Run, bucks: number, stars: number): (boolean, number)
+	local owed = Run.Owed(run)
+	local paid = bucks >= owed
+	local after = if paid then bucks - owed else 0
+	local legacy = 0
+	if paid then
+		run.Phase = "OffSeason"
+		run.BestYear = math.max(run.BestYear, run.Season.Number + 1)
+	else
+		legacy = Run.LegacyFor(run, stars)
+		run.Legacy += legacy
+		run.Phase = "Bankrupt"
+		run.Season.Bankruptcies += 1
+	end
+	run.Season.Phase = "OffSeason"
+	run.Summary = {
+		Year = run.Season.Number,
+		Owed = owed,
+		Paid = paid,
+		Before = bucks,
+		After = after,
+		Legacy = legacy,
+	}
+	return paid, after
+end
+
+-- From the off-season, the next year's season begins.
+function Run.OpenSeason(run: Run): boolean
+	if run.Phase ~= "OffSeason" then
+		return false
+	end
+	run.Season.Number += 1
+	run.Season.Elapsed = 0
+	run.Season.Phase = "Season"
+	run.Phase = "Season"
+	run.Summary = nil
+	return true
+end
+
+-- Buys a permanent unlock with Legacy (between runs only). Returns false and why ("Unknown", "Owned",
+-- "Legacy", "Running").
+function Run.Buy(run: Run, key: string): (boolean, string?)
+	local unlock = unlocksByKey[key]
+	if not unlock then
+		return false, "Unknown"
+	end
+	if run.Unlocks[key] then
+		return false, "Owned"
+	end
+	if run.Phase ~= "Bankrupt" and run.Phase ~= "Start" then
+		return false, "Running"
+	end
+	if run.Legacy < unlock.Cost then
+		return false, "Legacy"
+	end
+	run.Legacy -= unlock.Cost
+	run.Unlocks[key] = true
+	return true, nil
+end
+
+-- What the screens show.
+function Run.View(run: Run): { [string]: any }
+	local month, day = Year.Date(run.Season.Elapsed)
+	local unlocks = {}
+	for _, unlock in config.Unlocks do
+		table.insert(unlocks, {
+			Key = unlock.Key,
+			Name = unlock.Name,
+			Cost = unlock.Cost,
+			Owned = run.Unlocks[unlock.Key] == true,
+		})
+	end
+	return {
+		Phase = run.Phase,
+		Year = run.Season.Number,
+		Month = month,
+		Day = day,
+		DaysLeft = Year.DaysLeft(run.Season.Elapsed),
+		Owed = Run.Owed(run),
+		Warning = run.Phase == "Season" and Year.TaxWarning(run.Season.Elapsed),
+		IntroSeen = run.IntroSeen,
+		Summary = run.Summary,
+		Legacy = run.Legacy,
+		Unlocks = unlocks,
+		Runs = run.Runs,
+		BestYear = run.BestYear,
+		Loan = run.Loan,
+	}
+end
+
+return table.freeze(Run)
