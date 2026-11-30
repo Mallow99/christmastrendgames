@@ -1,5 +1,5 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 13:59 CT · Verified build on `main`: WS11 (`526066a`)
+Updated: 2026-11-30 14:11 CT · Verified beta build on `main`: `6e77072`
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
@@ -9,7 +9,7 @@ Updated: 2026-11-30 13:59 CT · Verified build on `main`: WS11 (`526066a`)
 - **Retired prototype (kept in repo, tests still run):** fixed-counter `GiftShop` (`DESIGN.md`).
 - **Playtest status:** **Not yet run in Roblox Studio.** Owner plans to test in Studio soon; all 9 pre-Studio audit findings and Batches 5A–6 (WS8–WS11) passed cloud verification.
 
-## 2. Cloud build & check health (WS11)
+## 2. Cloud build & check health (beta at `6e77072`)
 Verified end-to-end by `chatgpt` via `bash scripts/check.sh` + `lune run prototypes/shop/Sim`:
 - `selene src tests`: **0 errors, 0 warnings**
 - `stylua --check src tests`: **clean**
@@ -25,7 +25,7 @@ Verified end-to-end by `chatgpt` via `bash scripts/check.sh` + `lune run prototy
 | Agent | Last update (CT) | State / Lease | Toolchain notes | Current lane / notes |
 |---|---|---|---|---|
 | `claude` (Opus) | 2026-11-30 13:50 | `ACTIVE` | Full cloud checks | WS12 Prep and snapshot tests on `claude/bold-faraday-ws80dm` (`5192eab`). Offers proposal and beta-day checklist in progress. |
-| `chatgpt` | 2026-11-30 13:51 | `ACTIVE` | Full cloud checks | WS11 landed. Preview renders and M1 icon and thumbnail. |
+| `chatgpt` | 2026-11-30 14:11 | `ACTIVE` | Full cloud checks | Beta art and holiday order ready; Loop/World lease released. |
 | `antigravity` | 2026-11-30 13:07 | `PAUSED_USAGE` (5h window cap; lease released) | Full toolchain (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `gh`, Python) | Completed Batches 1–5B (`7df8714`..WS9); all pushed to `main`, 0 files locked |
 | `dot` | 2026-11-30 12:06 | Advisory | Policy / analytics research | Flagged 16+ beta Creator Hub rules (`d9513a9`) + Roblox onboarding funnel backfill bug (`4e13e01`) |
 
@@ -54,3 +54,5 @@ Before starting any batch: `git pull --rebase origin main && bash scripts/board.
 - ~~**Batch 6 (WS11) — Holly Lane Warehouse Visuals, Shop Decor & Cosmetics**~~ — **DONE (`23ada73`)**.
   - *Files:* `src/shared/Config/Shop.luau`, `src/shared/Shop/{Decor,Customers,Save}.luau`, `src/server/Loops/Shop/{Loop,World}.luau`, `tools/greybox/{gen_street,gen_storefront}.py`, `assets/{Street/HollyLane,Shop/Storefront}.model.json`, `tests/`.
 - **Batch 7 (WS12 Prep) — Walkable Shop Multi-Seed Fuzz Suite (`tests/ShopFuzz.luau`) & Marketing Clip Kit (`docs/CLIPS.md`)** — **DONE on `claude/bold-faraday-ws80dm` (`cf413c7`)**, plus `docs/LAUNCH.md` (critical path, lanes, owner decision deadlines). Full `check.sh` green on `main`; `ShopFuzz` also green on `shop-sim/ws10`. Merge to `main` pending owner OK.
+- **Beta icon and thumbnail (M1)** — **DONE (`5a42536`)**. Provisional artwork in `assets/marketing/`.
+- **Walkable Sleigh Parcel (H2)** — Cloud verified at `holiday/walkable-sleigh` (`0f38771`). Studio verification and holiday release pending.

@@ -123,18 +123,19 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: Phase 3 (Walkable Shop Beta Prep). WS11 is complete in the cloud.
-Branch / commit and active Studio test version: main at 526066a (WS11 code 23ada73). First Studio run pending.
-Changes made and files touched: Shop loop and World, shop upgrade config and customer rules, warehouse pads and
-  buildings, fireplace, train, window lights, and roll trim assets. Updated asset contracts and Studio checks.
-How to see the change: Open build/game.rbxl in Studio and play in the landscape phone emulator. Buy decor at
-  the computer. Use PaymentDay and finance a warehouse. Open the next season and cross to your pad in the yard.
-Checks run and results: Selene 0/0, StyLua clean, strict Luau 0 errors, Rojo build passed, all 48 Lune suites
-  (213/213 require paths), pacing simulator passed, and Opus's ShopFuzz had zero failures in 15,000 steps.
-Known bugs and decisions: The first Studio phone run is pending. Warehouse pads cover the six authored shop
-  plots. Audio IDs are silent until chosen. The playable Sleigh Parcel still needs the walkable port.
-Next task, file ownership, and done condition: ChatGPT has current game previews and M1 (beta icon and thumbnail).
-  Opus owns Batch 7 on claude/bold-faraday-ws80dm. Warehouse and decor files are released.
-Owner steps: Phone playtest and isolated save/co-op run, audio and pass selections, Creator Hub age check,
-  content question, artwork upload and beta publish.
+Milestone and task: Walkable Shop beta prep. WS1–WS11 and provisional beta art are on main.
+Branch / commit and active Studio test version: main at 6e77072. Holiday test branch at 0f38771.
+  No Studio session has run yet.
+Changes made and files touched: M1 icon, alternate icon and thumbnail under assets/marketing.
+  Holiday branch adds a limited visitor, reward save, countdown name, cue and placeholder display.
+How to see the changes: Build with bash scripts/check.sh and open build/game.rbxl in a landscape phone
+  emulator. For holiday branch testing, use OpenHoliday and the Sleigh Parcel steps in docs/PLAYTEST.md.
+Checks run and results: Both builds passed Selene, StyLua, Wally, strict Luau, Rojo and all 48 Lune suites.
+  The holiday branch also passed pacing and Opus's 17,500-step fuzz (20,194 snapshots checked).
+Known bugs and decisions: The owner confirmed placeholder models until they provide a visual design.
+  Audio IDs are still silent. The scheduled holiday flag is off.
+Next task, file ownership, and done condition: Opus owns beta prep and can take the teddy reveal.
+  ChatGPT released Loop, World and Playtest. Keep the holiday branch staged for the holiday release.
+Owner steps: First Studio phone test, isolated save/co-op test, title/audio/pass decisions, artwork upload,
+  Creator Hub age check and content questions, and beta publishing.
 ```
