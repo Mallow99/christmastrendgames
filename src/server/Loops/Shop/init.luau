@@ -30,6 +30,7 @@ return Loop.Create({
 		Run = require(ReplicatedStorage.Shop.Run),
 		Lines = require(ReplicatedStorage.Shop.Lines),
 		Year = require(ReplicatedStorage.GiftShop.Year),
+		Streak = require(ReplicatedStorage.Shop.Streak),
 	},
 	World = World,
 	Analytics = Analytics,

@@ -98,6 +98,7 @@ export type Deps = {
 		Run: any,
 		Lines: any,
 		Year: any,
+		Streak: any?, -- Shop/Streak (optional: tests' fake worlds may leave it out)
 	},
 	World: World,
 	Analytics: {
@@ -1427,6 +1428,30 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		return ok
 	end
 
+	-- The daily streak (Config/Shop.Streak): the first visit of the day pays Legacy, kept with the run.
+	local Streak = shared.Streak
+	local function claimStreak(session: Session, state: State)
+		local config = Shop.Streak
+		if not config or not config.Enabled or not Streak then
+			return
+		end
+		local today = Streak.DayOf(holiday.Now(), config.DayOffsetHours)
+		local reward, count = 0, 0
+		changeRun(session, state, function(run)
+			reward = Streak.Claim(run.Streak, today, config.Rewards)
+			if reward <= 0 then
+				return false, nil
+			end
+			run.Legacy += reward
+			count = run.Streak.Count
+			return true, nil
+		end)
+		if reward > 0 then
+			world.Notify(session.Player, `Day {count} streak: +{reward} Legacy for coming back`)
+			deps.Analytics:Event(session.Player, "StreakClaimed", count)
+		end
+	end
+
 	-- Co-op ---------------------------------------------------------------------------------------------
 
 	-- Defined below; remount binds prompts to it.
@@ -1850,6 +1875,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			active[player] = { Session = session, State = state }
 			refreshPartnerDoor(session, state)
 			step(session, state, "ShopOpened")
+			claimStreak(session, state)
 			if returning then
 				deps.Analytics:Event(player, "PlayerRejoined")
 			end

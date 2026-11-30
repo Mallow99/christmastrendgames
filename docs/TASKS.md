@@ -94,7 +94,7 @@ Don't start these before H5 ships unless the owner says so.
 - [ ] Cosmetic passes: Candy Cane Counter 79, Signature Display Papers 129, Gallery Shelf 149, Gingerbread Workshop 249; Confetti Refills 19
 - [ ] Extra Tips 50 (59) and Extra Tips 120 (119), only if Extra Tips 20 sees repeat use
 - [ ] Optional holiday extras if ahead of schedule: Santa rare customer, Christmas Eve rush, a free (non-buyable) Dec 25 present
-- [ ] Daily reward streak
+- [ ] Daily reward streak: **built, switched off** (`Config/Shop.Streak.Enabled = false`). The first visit each Central day pays Legacy (1, 1, 2, 2, 3, 3, 5, looping); a missed day resets it; it's kept on the run (`tests/Streak.luau`). The owner decides whether to switch it on and the amounts.
 - [ ] Repeatable prestige ladder
 - [ ] Card packs as a second game on the same base (`prompts/chat3-card-packs.md`), odds and `ArePaidRandomItemsRestricted` rules apply
 

@@ -151,6 +151,15 @@ return table.freeze({
 	}),
 	-- The first-time banner: after the first sale it points at the first new line until it's bought or this
 	-- many gifts have sold.
+	-- Daily streak (docs/TASKS.md Later: "Daily reward streak"): the first visit each day pays Legacy (between-runs
+	-- currency, so it speeds up permanent unlocks without easing a run's loans). Consecutive days climb the
+	-- Rewards list and loop at the end; a missed day starts over. Days turn at local midnight UTC+DayOffsetHours
+	-- (US Central). Off until the owner decides.
+	Streak = table.freeze({
+		Enabled = false,
+		Rewards = table.freeze({ 1, 1, 2, 2, 3, 3, 5 }),
+		DayOffsetHours = -6,
+	}),
 	Tutorial = table.freeze({
 		UpgradeHintUntilSales = 6,
 		-- The guide beam (Shop/Guide, GuideController) also points at an empty shelf's crates for this many sales.
