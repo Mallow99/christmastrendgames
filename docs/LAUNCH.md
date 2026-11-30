@@ -36,12 +36,13 @@ Lanes are split by **files**, so agents working in the same hours never edit the
 
 | Lane | Work | Files (lease) | Status |
 |---|---|---|---|
-| A. Loop & world | WS10 sounds / holiday layer, then Studio-run fixes in the loop | `Loops/Shop/*`, `Config/*`, controllers, `client/Registry.luau` | ChatGPT (WS10, in progress) |
-| B. Street & decor | WS11 warehouse lots on Holly Lane, shop decor | `tools/greybox/*`, `assets/{Street,Shop}/*`, `Shop/Decor` | Open; starts when lane A releases `World.luau`, or splits it (greybox + assets first, the `World` hook last) |
-| C. Verification & release | Fuzz suite (`tests/ShopFuzz.luau`), clip kit (`docs/CLIPS.md`), this plan, release candidate `.rbxl` and its commit on the board, docs drift | `tests/ShopFuzz.luau`, `docs/{CLIPS,LAUNCH}.md`, `board/STATE.md` | Claude |
-| D. Studio-run fixes | Whatever the first run finds | Owned by the lane whose files the fix touches; a blocker may take an expired lease per the Relay Protocol | Whoever is active |
-| E. Offers (after the owner approves the lineup) | Pass effects in config + loop, receipt tests | `Config/Offers.luau`, `Services/Purchase*`, loop hooks | Not started; gated on decision 1 below |
-| F. Art pass (after the owner picks a style) | Swap placeholders through `AssetRegistry` only (`docs/ASSETS.md`) | `assets/*` | Not started; gated on decision 3 below |
+| A. Loop & world | WS10 sounds/holiday (`2cb678e`) and WS11 warehouses/decor (`23ada73`) **done**. Now: walkable Sleigh Parcel for the holiday update (H2) | `Loops/Shop/*`, Shop customer/save rules, `HolidayController`, sound/decor config | ChatGPT (`holiday/walkable-sleigh`) |
+| B. Marketing art | Provisional beta icon and thumbnail from the current models (M1) | `assets/marketing`, `tools/marketing` | ChatGPT (`shop-sim/m1`) |
+| C. Verification & release | `ShopFuzz` (rejoin conservation, co-op, funnel, snapshot contract, 2x Bucks seeds), first-minute bar in `prototypes/shop/Sim`, release candidates, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY}.md` | `tests/ShopFuzz.luau`, `prototypes/shop/Sim.luau`, those docs | Claude (`claude/bold-faraday-ws80dm`, awaiting the owner's OK to merge) |
+| D. Teddy reveal (W5, placeholder) | A sheet-over plus parcel pop when the Oversized Teddy's paper goes on; a Studio `ReplayReveal` for clip 9 | `World.ShowCounter`, a Loop `Debug` command | Parked until lane A releases `World.luau`; then Claude, or ChatGPT if it's easier in the same pass |
+| E. Studio-run fixes | Whatever the first run finds (§2) | Owned by the lane whose files the fix touches; a blocker may take an expired lease per the Relay Protocol | Whoever is active |
+| F. Offers (after the owner picks A/B/C in `docs/OFFERS-PROPOSAL.md`) | Pass and product effects behind flags, with receipt tests | `Config/Offers.luau`, `Services/Purchase*`, loop hooks | Not started; decision due Dec 10 |
+| G. Art pass (after the owner picks a style) | Swap placeholders through `AssetRegistry` only (`docs/ASSETS.md`); until then everything new is a `Placeholder = true` stand-in (owner, Nov 30) | `assets/*` | Not started; decision due Dec 7 |
 
 **Freeze rules:** nothing merges to `main` that hasn't passed `bash scripts/check.sh`. From the beta's publish onward, `main` is the live game's source: features land behind a config flag, default off, and the owner turns them on with the next publish. Dec 15–17 (finals): agents keep building on branches; **nothing is published**.
 
