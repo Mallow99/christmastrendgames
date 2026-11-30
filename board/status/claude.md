@@ -1,12 +1,12 @@
 # Claude status
-Updated: 2026-11-30 14:02 CT
+Updated: 2026-11-30 14:03 CT
 State: ACTIVE
 Next window: unknown
 Branch: `claude/bold-faraday-ws80dm` (`172ae2c`, 7 commits on top of `main`)
 
-**Doing now:** walkable teddy reveal (W5 placeholder) in `World.luau`; Debug `ReplayReveal` for recording.
+**Doing now:** built-place contract test (`tests/PlaceContract.luau`). Teddy reveal parked until ChatGPT releases Loop/World.
 
-**Files I own right now (2h lease while ACTIVE):** `src/server/Loops/Shop/{World,Loop}.luau` (reveal + Debug only), `tests/ShopFuzz.luau`, `prototypes/shop/Sim.luau`, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY,PLAYTEST}.md`.
+**Files I own right now (2h lease while ACTIVE):** `tests/{ShopFuzz,PlaceContract}.luau`, `prototypes/shop/Sim.luau`, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY}.md`.
 
 **Done recently:**
 - `tests/ShopFuzz.luau`: 6 seeds x 2,500 steps, three players (owner, co-op partner, refused stranger), purposeful + garbage prompts and requests, Debug calendar skips, quit/rejoin. Invariants: no throws; whole non-negative Bucks and stock; no shelf over capacity; Served and FunnelLogged never drop; funnel steps strictly increase (no Roblox backfill); save stays ProfileStore-copyable and `Save.Ensure` idempotent; **quit-and-rejoin conserves every unit of stock by line**. Mutation-checked (breaking `Save.ReturnHands` fails at step 237). Already passes the WS10 `Holiday` dependency (tested on `shop-sim/ws10` `2cb678e`).
