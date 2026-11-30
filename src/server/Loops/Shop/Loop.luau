@@ -198,6 +198,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local ok, reason = change(save)
 			if ok then
 				persistHands(save, state)
+				ShopSave.Pack(save)
 			end
 			return ok, reason
 		end)
@@ -778,6 +779,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			session:Update(function(_draft, rawSave)
 				local save = ShopSave.Ensure(rawSave)
 				ShopSave.ReturnHands(save)
+				ShopSave.Pack(save)
 				served = save.Served
 				-- Orders still on the truck from last time arrive on the first tick.
 				for _, saved in save.Pending do

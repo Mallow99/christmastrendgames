@@ -63,7 +63,9 @@ walls = [
     wall("PartitionRight", 4, 20, 0, H, -5, "ivory"),
     wall("PartitionLintel", -4, 4, 9, H, -5, "ivory"),
     part("Ceiling", [40, 0.6, 30], [0, H + 0.3, 0], "ivory", "Plaster"),
-    part("Wainscot", [39, 3, 0.2], [0, 1.5, 15 - T - 0.1], "cranberry", "SmoothPlastic", collide=False),
+    # wainscot trim along the inside of the front wall, split at the door (X -3..3) so the entrance stays open
+    part("WainscotLeft", [16.5, 3, 0.2], [-11.25, 1.5, 15 - T - 0.1], "cranberry", "SmoothPlastic", collide=False),
+    part("WainscotRight", [16.5, 3, 0.2], [11.25, 1.5, 15 - T - 0.1], "cranberry", "SmoothPlastic", collide=False),
 ]
 signboard = part("SignBoard", [16, 2.4, 0.4], [0, 10.4, 15.3], "cranberry", "SmoothPlastic",
                  children=[sign("GIFT SHOP", face="Back", color="paper", bg="cranberry")])

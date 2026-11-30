@@ -83,6 +83,16 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 	return raw :: any
 end
 
+-- Readies a save for storing: ProfileStore keeps only dense arrays, so the shelves become a full list of
+-- ShelfSlots entries with "" for an empty shelf (Ensure reads that back). Call it last in every edit.
+function ShopSave.Pack(save: Save)
+	local shelves: { [number]: string } = {}
+	for slot = 1, Shop.ShelfSlots do
+		shelves[slot] = save.Shelves[slot] or ""
+	end
+	save.Shelves = shelves
+end
+
 -- On joining: a crate, rolls or customers' gifts still in hand from last time go back to the backroom.
 function ShopSave.ReturnHands(save: Save)
 	local carrying = save.Carrying

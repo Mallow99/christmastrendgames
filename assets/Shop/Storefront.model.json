@@ -348,12 +348,29 @@
           }
         },
         {
-          "name": "Wainscot",
+          "name": "WainscotLeft",
           "className": "Part",
           "properties": {
             "Anchored": true,
-            "Size": [39, 3, 0.2],
-            "CFrame": [0, 1.5, 14.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Size": [16.5, 3, 0.2],
+            "CFrame": [-11.25, 1.5, 14.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": {
+              "Color3uint8": [172, 59, 71]
+            },
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CanTouch": false
+          }
+        },
+        {
+          "name": "WainscotRight",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [16.5, 3, 0.2],
+            "CFrame": [11.25, 1.5, 14.3, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": {
               "Color3uint8": [172, 59, 71]
             },

@@ -8,6 +8,7 @@
 -- and the counter drawn; an empty shelf sends a customer out with 1 star; leaving mid-visit loses nothing.
 
 local Loop = require("../src/server/Loops/Shop/Loop")
+local ProfileSchema = require("../src/server/Data/ProfileSchema")
 local Runtime = require("../src/server/Services/LoopService/Runtime")
 local Store = require("../src/shared/Config/Store")
 local Shop = require("../src/shared/Config/Shop")
@@ -144,7 +145,8 @@ local data: Runtime.DataService = {
 	end,
 	Update = function(_, who, edit)
 		local profile = profiles[who]
-		local draft = deepCopy(profile.Data)
+		-- The real profile copy: it refuses anything ProfileStore can't save (sparse arrays, mixed tables).
+		local draft = assert(ProfileSchema.Copy(profile.Data), "the profile must stay saveable") :: any
 		local ok, reason = edit(draft)
 		if ok then
 			profile.Data = draft
@@ -274,6 +276,18 @@ press("TakeCrate", "CookieTin")
 press("StockShelf", 4)
 assert(notices[#notices]:find("own shelf"), "cookies already have a shelf")
 press("ReturnCrate")
+
+-- A new line on a shelf past an empty one (slot 4 with 3 empty) still saves (ProfileStore needs dense arrays)
+save().Stock.SledKit = { Shelf = 0, Backroom = Store.CrateSize }
+press("TakeCrate", "SledKit")
+press("StockShelf", 4)
+assert(shelvesShown[4].Line == "SledKit" and shelvesShown[3].Line == nil, "the sled kit takes shelf 4")
+assert(
+	save().Shelves[3] == "" and save().Shelves[4] == "SledKit" and #save().Shelves == Shop.ShelfSlots,
+	"dense"
+)
+press("ReturnCrate")
+assert(ProfileSchema.Copy(profiles[player].Data), "and it saves")
 
 -- Wrapping rolls: tools with uses, from the backroom's supply
 local paper = save().Stock.PaperRoll.Backroom
