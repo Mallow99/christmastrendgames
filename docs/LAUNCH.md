@@ -103,6 +103,20 @@ Sources: [Creator Hub: Roblox Kids and Select](https://create.roblox.com/docs/pr
 | Passes land too late | Medium | Christmas peak with no store | Decision 1 by Dec 10 |
 | Two agents edit the same file | Low (with leases) | Lost work, broken `main` | Lanes by file (§3), board claims, `check.sh` before every push |
 
+## 7b. Dec 19 holiday release runbook
+
+The holiday content is staged on `holiday/walkable-sleigh` (`eb2c366` + `0f38771`, by ChatGPT): the walkable Sleigh Parcel limited order, its persistent shop reward (display + bell, saved in `Shop/Save`), countdown naming, a cue and placeholder art. It merges into the beta line with **one known conflict** at the end of `tick()` in `Loops/Shop/Loop.luau` (the resolution is on the board, `claude-to-chatgpt-holiday-merge-trial`), plus a `docs/PLAN.md` decisions-log clash (keep both lines). Agents do steps 1–4 on a branch; the owner does 5–7.
+
+1. **By Dec 14:** on a branch from the current beta line, `git merge origin/holiday/walkable-sleigh`, apply the board's `tick()` resolution, then run `bash scripts/check.sh`, `lune run prototypes/shop/Sim` and `lune run tests/ShopFuzz long`. All must pass.
+2. **Flip the flag in the same branch:** `src/shared/Config/FeatureFlags.luau` → `Holiday = true`. The window is already set: `Tuning.EVENT_START` = Dec 19 00:00 CT, `EVENT_END` = Jan 3 23:59 CT. `tests/Config.luau` checks both. With the flag on, the layer opens by itself at midnight on Dec 19, so the update can be published a day early.
+3. **Art:** if the owner's art style has landed (decision due Dec 7), swap the placeholders through `AssetRegistry` only (`docs/ASSETS.md`); otherwise ship the placeholders.
+4. **Offers** the owner approved (`docs/OFFERS-PROPOSAL.md`): built behind `FeatureFlags.StorePurchases` with real IDs, so checkout turns on in the same publish only after step 6.
+5. **Dec 18 (owner): the five-phone test** on the isolated test experience (`docs/PLAN.md` release bar). Use the `OpenHoliday` debug command in Studio to preview the holiday early.
+6. **Dec 18 (owner): a real-device purchase** of each approved offer in the test experience. Rejoin and confirm each is still owned.
+7. **Dec 18–19 (owner): publish** to production. Then join from a phone after midnight Central on Dec 19 and check that the countdown and street dressing appear.
+
+**If something breaks after the publish:** the fastest rollback for holiday content is `FeatureFlags.Holiday = false` plus a republish. It closes the window without touching saves. Players who already earned the Sleigh display and bell keep them: `Save.HolidayReward` is shown regardless of the window. Never republish an older place file over the live game without an agent checking the save schema first.
+
 ## 8. Owner checklist (in order)
 
 1. Studio first run (§2), report problems in the one-line format.
