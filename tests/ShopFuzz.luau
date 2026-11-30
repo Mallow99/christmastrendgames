@@ -493,6 +493,12 @@ local function play(seed: number): Stats
 				problem = `Guide.Target threw: {target}`
 			elseif target and target.Kind == "Roll" and not Materials.ByKey[target.Material :: string] then
 				problem = `the guide points at an unknown material {target.Material}`
+			elseif
+				target
+				and target.Kind == "Shelf"
+				and (type(target.Slot) ~= "number" or target.Slot < 1 or target.Slot > Shop.ShelfSlots)
+			then
+				problem = `the guide points at shelf {target.Slot}`
 			end
 		end
 		if problem then

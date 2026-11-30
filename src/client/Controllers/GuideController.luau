@@ -11,12 +11,14 @@ local Workspace = game:GetService("Workspace")
 
 local config = ReplicatedStorage:WaitForChild("Config")
 config:WaitForChild("Theme")
+ReplicatedStorage:WaitForChild("Utils"):WaitForChild("HudLayout")
 ReplicatedStorage:WaitForChild("Shop"):WaitForChild("Guide")
 ReplicatedStorage:WaitForChild("LoopClient")
 ReplicatedStorage:WaitForChild("AssetRegistry")
 
 local AssetRegistry = require(ReplicatedStorage.AssetRegistry)
 local Guide = require(ReplicatedStorage.Shop.Guide)
+local HudLayout = require(ReplicatedStorage.Utils.HudLayout)
 local Lifecycle = require(ReplicatedStorage.Lifecycle)
 local LoopClient = require(ReplicatedStorage.LoopClient)
 local Theme = require(ReplicatedStorage.Config.Theme)
@@ -134,7 +136,9 @@ local function ensureBeam(root: BasePart): (Beam, Attachment)
 end
 
 local function redraw()
-	local target = latest
+	-- Hidden while a screen is up (the computer, the run panel, the opening): the beam is for walking.
+	local modal = Players.LocalPlayer:GetAttribute(HudLayout.ModalAttribute)
+	local target = if type(modal) == "string" and modal ~= "" then nil else latest
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local shop = myShop()
@@ -173,6 +177,14 @@ end
 -- Optional feature: runs on its own thread so an error shows in Output without stopping the Lifecycle.
 local function run()
 	local player = Players.LocalPlayer
+	table.insert(
+		connections,
+		player:GetAttributeChangedSignal(HudLayout.ModalAttribute):Connect(function()
+			if not destroyed then
+				redraw()
+			end
+		end)
+	)
 	table.insert(
 		connections,
 		player.CharacterAdded:Connect(function(character)
