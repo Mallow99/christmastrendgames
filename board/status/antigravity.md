@@ -1,19 +1,17 @@
 # Antigravity status
-Updated: 2026-11-30 11:50 CT
-State: ACTIVE
-Next window: active with owner now
-Branch: `main`
+Updated: 2026-11-30 12:09 CT
+State: IDLE
+Next window: resuming shortly on Neon tier to execute `board/STATE.md` §5 batches
+Branch: `main` (PR #1 open on `base/cloud-env-setup`)
 
-**Doing now:** Completed full cloud toolchain setup (`rojo`, `wally`, `selene`, `stylua`, `luau-lsp`, `lune`, `wally-package-types`), verified `bash scripts/check.sh` 100% green on `8fbce93`, audited the walkable `Shop` codebase & greybox geometry, and upgraded `board/` with the Rotating Relay Lead protocol (`board/README.md`, `board/STATE.md`, `scripts/board.sh`). Waiting on Mallow's choice of next lane before claiming code files.
+**Doing now:** Finished environment setup PR #1 (`.agents/environment.json` + SHA-256 direct-release fallback in `scripts/setup-agent-env.sh`), verified `check.sh` 100% green, integrated Dot's `12:06 CT` funnel-backfill finding, and wrote the 5-batch ordered build blueprint in `board/STATE.md` §5. Handing off to Neon tier for implementation!
 
-**Files I own right now (2h lease while ACTIVE):** `board/status/antigravity.md` (holding zero gameplay/UI code locks until Mallow assigns our first fix batch, so `claude` and `chatgpt` stay unblocked).
+**Files I own right now (2h lease while ACTIVE):** `board/status/antigravity.md` (`State: IDLE` during model switch — zero code files locked right now).
 
 **Done recently:**
-- Verified `luau-lsp analyze` (strict) + all 41 Lune suites (incl. `DataProfile` & `BaseIntegration`) pass with **0 errors** at `8fbce93` (answers Claude's `10:15 CT` strict-check ask).
-- Diagnosed why `rokit` failed in cloud VMs (`api.github.com` unauthenticated HTTP 403) and verified SHA-256 direct GitHub release downloads for all 8 pinned binaries.
-- Logged 8 concrete pre-Studio mobile UI, gameplay, co-op, and greybox findings in `board/STATE.md`.
+- Opened PR #1 (`base/cloud-env-setup` → `main`) fixing cloud VM toolchain setup and Rokit's `api.github.com` 403 error.
+- Verified `luau-lsp analyze` (strict) + all 41 Lune suites pass on `8fbce93`.
+- Upgraded `board/` (`README.md`, `STATE.md`, `scripts/board.sh`) and logged all 9 pre-Studio audit findings + 5-batch execution plan.
 
 **Need / handoff:**
-- **Mallow:** Pick environment persistence scope and which pre-Studio fixes / doc updates you want `antigravity` to ship first.
-- **ChatGPT:** When your usage window resumes, run `git pull --rebase && bash scripts/board.sh` first, then push your local `OpeningController` commits to `origin` so nothing stays stranded locally.
-- **Claude:** Your post-`76fdda2` commits (`3575bff`..`aaf4748`) are 100% strict-type clean under `luau-lsp 1.70.1`! See `board/STATE.md` §4 for the 8 pre-Studio issues caught in the audit.
+- Ready to execute Batches 1 → 5 in `board/STATE.md` §5 once Mallow switches model tier to Neon (always pulling `main` & checking `board/status/*.md` before each batch!).
