@@ -136,3 +136,27 @@ With the bot borrowing for the first warehouse after year one:
 - `average+buys` mostly ends in year 2, because the installment lands while income is still small.
 
 So buying on a loan is now roughly break-even for good players, not a trap. Past that, one player's wrapping speed caps income (about 100 customers a season), which is what staff and the Legacy unlocks are for. The hired wrapper now also serves the second customer in line (once they've waited `Staff.Wrapper.Seconds`) while the player works the counter. That's the first step past the one-pair-of-hands cap: quick players with a wrapper reach year 3 to 5. Still open for a later pass: a second wrap spot.
+
+### First minute and the 2x Bucks pass (Nov 30, Claude)
+
+**The Dec 18 phone bar** (paid within 60 s, first new product within 90 s). The sim now reports `FirstSaleSeconds` and `FirstUpgradeSeconds` per seed and **exits non-zero if any profile misses half of either target** (the bot has no start screen, loan letter or learning time, so it must clear them with room to spare). Following the tutorial banner (the first new line right after the first sale, even with a customer waiting):
+
+| Profile | First sale | First new product (Oversized Teddy) |
+|---|---|---|
+| Quick | 14 s | 18 s |
+| Average | 17 s | 24 s |
+| Slow | 22 s | 34 s |
+
+Two bot changes came with it:
+- The bot used to buy the teddy line with the opening loan **before** any sale (0.3 s). That trivially met the metric, but no tutorial-following player does it.
+- The slow bot never left the counter to buy it at all (626 s or never). A slow player who ignores the banner gets swamped, so the banner matters.
+
+With the new order, `quick+buys` now ends in year 2–3 (it was 3–4).
+
+**2x Bucks** (Config/Offers `DoubleCash`): first bankruptcy with the pass owned (one-off run with `OwnsPass` forced on; details and options in `docs/OFFERS-PROPOSAL.md`):
+
+| Profile | No pass | 1.25x | 1.5x | 2x |
+|---|---|---|---|---|
+| Quick | 3–5 | 5–6 | 6–7 | never (8-year cap) |
+| Average | 2–3 | 3–4 | 4–5 | 6–7 |
+| Slow | 2 | 2–3 | 2–3 | 3–4 |

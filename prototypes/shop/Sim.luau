@@ -54,6 +54,9 @@ local function simulate(profile: Profile, seed: number)
 	local carrying: any = nil
 	local scheduled: { { At: number, Run: () -> () } } = {}
 	local events: { [string]: number } = {}
+	-- The first value of each timed analytics event (FirstSaleSeconds, FirstUpgradeSeconds): the Dec 18 phone bar.
+	local firsts: { [string]: number } = {}
+	local boughtFirstLine = false
 
 	local world: any = setmetatable({
 		Mount = function()
@@ -143,8 +146,11 @@ local function simulate(profile: Profile, seed: number)
 		},
 		World = world,
 		Analytics = {
-			Event = function(_, _, name)
+			Event = function(_, _, name, value)
 				events[name] = (events[name] or 0) + 1
+				if value ~= nil and firsts[name] == nil then
+					firsts[name] = value
+				end
 				return true
 			end,
 			Step = function()
@@ -253,6 +259,20 @@ local function simulate(profile: Profile, seed: number)
 		local function busy(seconds: number)
 			busyUntil = now + seconds
 		end
+		-- The tutorial banner points at the first new line right after the first sale; a first-time player goes
+		-- to the computer then, even with a customer waiting.
+		local firstLine = snapshot.NextLine
+		if
+			not boughtFirstLine
+			and firstLine
+			and (snapshot.Served or 0) > 0
+			and coins() - firstLine.Cost >= stockReserve
+		then
+			boughtFirstLine = true
+			runtime:Receive(player, "AddLine", firstLine.Line)
+			busy(profile.Walk * 2)
+			return
+		end
 		if counter then
 			local kind = if counter.PaperOn then "Ribbon" else "Paper"
 			local material = if counter.PaperOn then counter.Ribbon else counter.Paper
@@ -312,8 +332,9 @@ local function simulate(profile: Profile, seed: number)
 				return
 			end
 		end
+		-- Like a first-time player following the tutorial banner: a new line only after the first sale.
 		local nextLine = snapshot.NextLine
-		if nextLine and coins() - nextLine.Cost >= reserve then
+		if nextLine and (snapshot.Served or 0) > 0 and coins() - nextLine.Cost >= reserve then
 			runtime:Receive(player, "AddLine", nextLine.Line)
 			busy(profile.Walk)
 			return
@@ -372,11 +393,12 @@ local function simulate(profile: Profile, seed: number)
 			lastPhase = "Season"
 		end
 	end
-	return years, events
+	return years, events, firsts
 end
 
 local wanted = process.args[1]
 local SEEDS = { 7, 11, 23, 42, 99 }
+local misses: { string } = {}
 for _, profile in PROFILES do
 	if wanted == nil or wanted == profile.Name then
 		local years, events = simulate(profile, SEEDS[1])
@@ -400,12 +422,45 @@ for _, profile in PROFILES do
 		print(
 			`  walk-outs {events.CustomerWalkedOut or 0}, served by staff {events.CustomerServedByStaff or 0}`
 		)
-		local ends = {}
+		local ends, sales, products = {}, {}, {}
 		for _, seed in SEEDS do
-			local runYears = simulate(profile, seed)
+			local runYears, _, firsts = simulate(profile, seed)
 			local final = runYears[#runYears]
 			table.insert(ends, if final and not final.Paid then `year {final.Year}` else "survived")
+			table.insert(sales, if firsts.FirstSaleSeconds then `{firsts.FirstSaleSeconds}s` else "never")
+			-- The Dec 18 phone bar (docs/PLAN.md): the bot has no start screen or learning time, so it must
+			-- clear the targets with room to spare.
+			local saleTarget, productTarget =
+				Shop.Funnel.Timed.FirstSale.Target, Shop.Funnel.Timed.FirstProduct.Target
+			if (firsts.FirstSaleSeconds or math.huge) > saleTarget / 2 then
+				table.insert(
+					misses,
+					`{profile.Name} seed {seed}: first sale {firsts.FirstSaleSeconds or "never"}`
+				)
+			end
+			if (firsts.FirstUpgradeSeconds or math.huge) > productTarget / 2 then
+				table.insert(
+					misses,
+					`{profile.Name} seed {seed}: first new product {firsts.FirstUpgradeSeconds or "never"}`
+				)
+			end
+			table.insert(
+				products,
+				if firsts.FirstUpgradeSeconds then `{firsts.FirstUpgradeSeconds}s` else "never"
+			)
 		end
 		print(`  bankrupt in, over {#SEEDS} seeds: {table.concat(ends, ", ")}`)
+		-- Seconds from the shop opening (the start screen and loan letter come before, in the real game).
+		print(
+			`  first sale: {table.concat(sales, ", ")} (target {Shop.Funnel.Timed.FirstSale.Target}s); first new product: {table.concat(
+				products,
+				", "
+			)} (target {Shop.Funnel.Timed.FirstProduct.Target}s)`
+		)
 	end
 end
+if #misses > 0 then
+	print(`\nFIRST-MINUTE BAR MISSED (needs half the target or better):\n  {table.concat(misses, "\n  ")}`)
+	process.exit(1)
+end
+print("\nFirst-minute bar: every profile and seed under half the 60 s / 90 s targets")
