@@ -166,7 +166,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
 - Loans are a game system, never sold.
 
 ### Live events
-The holiday update (Dec 19) brings the Sleigh Parcel, holiday dressing and the countdown, already built. It ends Jan 3.
+The holiday update opens Dec 19 and ends Jan 3. The walkable shop has storefront garlands, a town-square sleigh, a countdown and a holiday supplier arrival cue. The playable Sleigh Parcel order still needs to move over from the fixed-counter prototype.
 
 ## 6. What's built and what changes
 

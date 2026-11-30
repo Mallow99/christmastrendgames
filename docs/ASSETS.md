@@ -21,7 +21,7 @@ If an art change forces a code change, the contract was too loose. Fix the contr
 | `assets/Parcels/<Key>` | `ReplicatedStorage.Assets.Parcels.<Key>` | The wrapped shape that replaces it |
 | `assets/Characters/<Key>` | `ReplicatedStorage.Assets.Characters.<Key>` | Customers and other non-player figures |
 | `assets/Fixtures/<Key>` | `ReplicatedStorage.Assets.Fixtures.<Key>` | Upgrades that appear in the shop (Stock Rack and so on) |
-| `assets/Decor/<Key>` | `ReplicatedStorage.Assets.Decor.<Key>` | Seasonal dressing layered onto every shop (`HolidayLayer`); keys listed in `src/shared/Config/Decor.luau` |
+| `assets/Decor/<Key>` | `ReplicatedStorage.Assets.Decor.<Key>` | Seasonal shop and street dressing. Keys are in `src/shared/Config/Decor.luau`. |
 
 `default.project.json` maps `assets/` to `ReplicatedStorage.Assets`, so both the server (which clones shops) and clients (which clone presentation models) can reach the templates. The file name is the key: `assets/Gifts/BoxedToy.model.json` and `assets/Gifts/BoxedToy.rbxm` both become `Assets.Gifts.BoxedToy`. Never keep both at once.
 
@@ -64,6 +64,7 @@ Three more kinds, used by `src/server/Loops/Shop/World.luau`. Keys are in `Confi
 | `Street/HollyLane` | Authored in world coordinates (placed as built) | Any | `Plots/Plot<n>`: invisible Parts with `Slot = n`, at least 6, not overlapping. Each is a shop's pivot (sidewalk height, front toward +Z). `Markers/CustomerSpawnWest` and `CustomerSpawnEast`. |
 | `Shop/Storefront` | Floor's top, plot centre, front toward +Z | Inside its plot (40 × 30). Signs and awnings may overhang the sidewalk by 1 stud. | `Markers/` (invisible, non-colliding): `PlayerSpawn` (outside the front wall), `Entrance`, `Outside`, `CustomerSpot`, `CustomerSpot2`, `ClerkSpot`, `WrapSpot`, `WrapSpot2`, `Register`, `Queue1`–`3`, `CratePile` (crates stand on its bottom face), `Computer`, `LoadingDock`, `StockerSpot` and `WrapperSpot` (where hired staff stand). `Shelves/Shelf1`–`6` models, each with a `Display` Part (attributes `Rows` and `Columns`; gifts fill it as a grid, bottom row first, resting on each row's bottom face) and a `Front` Part (where the Stock prompt sits and customers will stand). `WrappingWall/`: one Part per paper and ribbon in `Config/Shop`, with attributes `Kind` (`Paper` or `Ribbon`) and `Material` (a `Config/Materials` key). |
 | `Props/Crate`, `Props/PaperRoll`, `Props/RibbonSpool` | Bottom centre | Crate about 2.6 × 1.8 × 2.6. Rolls are hand-held. | Nothing inside but the PrimaryPart. Rolls mark the coloured parts with `WrapRole = "Paper"` or `"Ribbon"`. Every part is non-colliding; code unanchors and welds props when they are carried or held. |
+| `Decor/StorefrontHoliday`, `Decor/HollyLaneHoliday` | Match `Storefront` and `HollyLane` respectively | Storefront wall and window trim, and town-square display. Keep the entrance, prompt markers, sidewalks and road clear. | All parts are anchored and have `CanCollide`, `CanTouch` and `CanQuery` off. |
 
 Gifts on shelves are the same `Gifts/<key>` models as before, scaled down to fit a cell.
 
@@ -75,9 +76,9 @@ Paper and ribbon are **data**, not models: `src/shared/Config/Materials.luau` gi
 
 ## Sounds
 
-Sounds are **data** too. `src/shared/Config/Sounds.luau` lists every cue (paper rustle, bow snap, register bell, wrong wrap, fixture, unlock, Rush start, end and Silver Bow, quiet automatic delivery, holiday sting) with an `Id` and a `Volume`. `Id = 0` means silent, and every cue is 0 until the owner picks sounds. To add one, paste its asset ID into that cue. Nothing else changes.
+Sounds are **data** too. `src/shared/Config/Sounds.luau` lists the cues with an `Id` and a `Volume`. `Id = 0` means silent. To add a sound, paste an asset ID the experience is allowed to play into the corresponding cue.
 
-`src/shared/GiftShop/SoundCues.luau` decides when each cue plays, from server-confirmed snapshot changes (`tests/SoundCues.luau`), and `SoundController` plays it locally. Picking or uploading audio is the owner's call: use sounds the experience is allowed to play. If an ID can't load, Studio's Output says so. Per `DESIGN.md`, sound only reinforces what the screen already shows, so the game must stay fully playable muted.
+`src/shared/Shop/SoundCues.luau` maps confirmed actions to paper rustle, wrong roll, bow snap, register, quiet staff payout, upgrades, product unlocks, truck deliveries and the holiday sting. `SoundController` plays them locally. Studio's Output reports asset load failures. Sound reinforces visual feedback so the shop is playable muted.
 
 ## Swapping in final art
 

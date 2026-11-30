@@ -252,7 +252,12 @@ Analytics: `TaxPaid` and `Bankrupt` (value = quota), `SeasonOpened` (value = yea
 
 **Other events:** `PlayerRejoined`, `RunStarted`, `CustomerServed` (stars), `CustomerServedByStaff`, `CustomerWalkedOut`, `ShelfStocked`, `SupplyOrdered`, `LineAdded`, `StaffHired`, `CreditDrawn`, `UpgradeBought`, `PaymentMade`, `Bankrupt`, `PartnerJoined`.
 
-## Testing in Studio
+## Walkable sound and holiday snapshots
+
+- `Sound = { Seq, Kind? }` carries the latest confirmed cue for each viewer. The sequence lasts for that player's session, including when they join or leave a partner's shop. The sound controller ignores the first snapshot and repeats of the same sequence.
+- `Holiday = { Open, EndsAt }` uses the real-time `EVENT_START` and `EVENT_END` window with `FeatureFlags.Holiday`. Both shop members see the same countdown. The server mounts or removes the storefront and town-square layers as the window changes. `FeatureFlags.HolidayDecor` can show the dressing early with the countdown hidden.
+
+## Counter prototype shortcuts in Studio
 
 Studio-only shortcuts so a playtest doesn't need ten minutes of wrapping. The server ignores them outside Studio (`RunService:IsStudio()`), and `tests/GiftShopDebug.luau` checks that. In Play mode, switch Studio's view to **Client**, then paste a line into the command bar:
 

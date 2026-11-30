@@ -114,6 +114,19 @@ The other commands are `SkipDays` (with `Amount` days, 7 if left out), `FillStoc
 - [ ] Join again, then close Player 2's window: Player 1 gets a toast and the **Help out** door reopens.
 - [ ] With Player 2 helping, close Player 1's window: Player 2 is back in their own shop.
 
+### Holiday preview and sound
+
+Start a shop, then run this in the **Client** command bar during Play:
+
+```lua
+game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "OpenHoliday" })
+```
+
+- [ ] The 10-minute countdown appears below the date and above the tutorial hint. It hides while the Computer, Store, or run panel is open, then returns with the current time.
+- [ ] Storefront windows have lighted garlands, and there is a sleigh in the town square. Walk the entrance and use the stock and wrap prompts to check clearance.
+- [ ] After approved IDs are in `Config/Sounds.luau`, use the wrong roll, complete a wrap and order a supplier delivery. Listen for the rejection sound, then paper, bow and register cues, and the delivery sound with a holiday sting.
+- [ ] Run the same command with `CloseHoliday` to see the countdown and dressing disappear. With `FeatureFlags.HolidayDecor` on, the dressing stays visible for the preview.
+
 ## 3. Saves
 
 **Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop. That's expected, not a bug.
@@ -124,7 +137,7 @@ The save logic itself is covered by Lune tests (`tests/DataProfile.luau`, rejoin
 
 ## 4. Counter-game checks (retired)
 
-The fixed-counter game, its shortcuts and its switched-off features (Rush, New Season, Apprentice, the holiday dressing) no longer run. `src/server/Loops/Active.luau` now points at the walkable shop. Their logic and tests stay in the repo until each part moves over or is dropped. The old checklist is in git history (`git log -p docs/PLAYTEST.md`).
+The active walkable shop has its own holiday dressing and shortcuts as described above. The fixed-counter game, Rush, New Season, Apprentice and the Sleigh Parcel order are covered by the historical checklist in Git (`git log -p docs/PLAYTEST.md`).
 
 ## 5. What to send back
 
