@@ -9,7 +9,7 @@ Written Nov 30, 2026 by Claude. Event names below are the code's (`src/server/Lo
 - **Studio sends no analytics.** Only the published experience (test or production) reports.
 - **The dashboard lags about 24 hours.** For a same-day check that events arrive at all, use the **View Events** tool on the analytics pages (near real time). ([Creator Hub: Funnel events](https://create.roblox.com/docs/production/analytics/funnel-events))
 - **Small numbers lie.** Under ~50 players at a step, one friend's session swings the percentage. Read the absolute counts as well as the rates. Some extra analytics pages reportedly need 10+ daily players for a week before they appear (a forum report, unverified).
-- **Budget:** Roblox throttles analytics at about 120 + 20 × CCU calls per minute ([Creator Hub: Event types](https://create.roblox.com/docs/production/analytics/event-types)). The loop logs per-sale events, so if a busy server ever shows dropped events, `CustomerServed` and `ShelfStocked` are the first to cut.
+- **Budget:** Roblox throttles analytics at about 120 + 20 × CCU calls per minute ([Creator Hub: Event types](https://create.roblox.com/docs/production/analytics/event-types)). The pacing sim measures **4–7 calls a minute per player**, so a full 6-player server uses about 24–44 of its ~240 (`lune run prototypes/shop/Sim` prints it). There's plenty of room, but if a new feature logs per-tick events, re-check this line.
 
 ## 2. The onboarding funnel (10 steps, `Config/Shop.Funnel`)
 

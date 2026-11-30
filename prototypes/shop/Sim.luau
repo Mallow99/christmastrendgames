@@ -154,6 +154,7 @@ local function simulate(profile: Profile, seed: number)
 				return true
 			end,
 			Step = function()
+				events.FunnelStep = (events.FunnelStep or 0) + 1
 				return true
 			end,
 		},
@@ -393,6 +394,7 @@ local function simulate(profile: Profile, seed: number)
 			lastPhase = "Season"
 		end
 	end
+	firsts.SimSeconds = now
 	return years, events, firsts
 end
 
@@ -421,6 +423,19 @@ for _, profile in PROFILES do
 		end
 		print(
 			`  walk-outs {events.CustomerWalkedOut or 0}, served by staff {events.CustomerServedByStaff or 0}`
+		)
+		-- Roblox throttles analytics at about 120 + 20 x CCU calls a minute per server (docs/ANALYTICS.md).
+		local calls = 0
+		for _, count in events do
+			calls += count
+		end
+		local _, _, timing = simulate(profile, SEEDS[1])
+		print(
+			string.format(
+				"  analytics: %.1f calls a minute per player (a full 6-player server: %.0f of its ~240 budget)",
+				calls / (timing.SimSeconds / 60),
+				6 * calls / (timing.SimSeconds / 60)
+			)
 		)
 		local ends, sales, products = {}, {}, {}
 		for _, seed in SEEDS do
