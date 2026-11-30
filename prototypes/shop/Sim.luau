@@ -147,6 +147,9 @@ local function simulate(profile: Profile, seed: number)
 				events[name] = (events[name] or 0) + 1
 				return true
 			end,
+			Step = function()
+				return true
+			end,
 		},
 		Now = function()
 			return now

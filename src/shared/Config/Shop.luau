@@ -2,6 +2,8 @@
 -- The walkable shop (docs/BIBLE.md): shelf slots, wrapping rolls and the opening layout. Placeholder numbers,
 -- tuned once the owner has walked it in Studio.
 
+local Tuning = require("./Tuning")
+
 return table.freeze({
 	ShelfSlots = 6, -- shelf units on the sales floor (Storefront.Shelves.Shelf1..6)
 	-- Each shelf holds one gift line; the store opens with these on the first shelves.
@@ -104,6 +106,45 @@ return table.freeze({
 		table.freeze({ Line = "SledKit", Cost = 180 }),
 		table.freeze({ Line = "ScarfBox", Cost = 320 }),
 		table.freeze({ Line = "RibbonTower", Cost = 500 }),
+	}),
+	-- The walkable shop's onboarding funnel (AnalyticsService steps, once per player, in this order) and the
+	-- Dec 18 release bar's timings (docs/PLAN.md): the first sale within PhoneTestPayoutSeconds of the shop
+	-- opening, the first upgrade (a new product line) within PhoneTestRackSeconds. Each timed step logs
+	-- <Name>Seconds and <Name>OnTime or <Name>Late.
+	Funnel = table.freeze({
+		Steps = table.freeze({
+			"ShopOpened",
+			"RunStarted",
+			"FirstRoll",
+			"FirstPaper",
+			"FirstSale",
+			"FirstProduct",
+			"SecondSale",
+			"FirstStock",
+			"FirstOrder",
+			"FirstPaymentDay",
+			"Rejoined",
+		}),
+		Names = table.freeze({
+			"Shop opened",
+			"Run started",
+			"First roll grabbed",
+			"First paper on a gift",
+			"First sale",
+			"First new product",
+			"Second sale",
+			"First shelf stocked",
+			"First supplier order",
+			"First Payment Day",
+			"Rejoined",
+		}),
+		Timed = table.freeze({
+			FirstSale = table.freeze({ Name = "FirstSale", Target = Tuning.Targets.PhoneTestPayoutSeconds }),
+			FirstProduct = table.freeze({
+				Name = "FirstUpgrade",
+				Target = Tuning.Targets.PhoneTestRackSeconds,
+			}),
+		}),
 	}),
 	-- The first-time banner: after the first sale it points at the first new line until it's bought or this
 	-- many gifts have sold.

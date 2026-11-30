@@ -162,6 +162,9 @@ local definition = Loop.Create({
 		Event = function()
 			return true
 		end,
+		Step = function()
+			return true
+		end,
 	},
 	Now = function()
 		return now

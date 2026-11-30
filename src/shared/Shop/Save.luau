@@ -26,6 +26,7 @@ export type Save = {
 	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
 	Staff: Staff.Hired, -- who's hired
 	Run: Run.Run, -- the roguelite run, Legacy and permanent unlocks (survives a new business)
+	Funnel: { [string]: boolean }, -- onboarding funnel steps already logged (Config/Shop.Funnel)
 }
 
 local ShopSave = {}
@@ -126,6 +127,15 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 	raw.Pending, raw.Dock = Orders.Ensure(raw.Pending, raw.Dock, raw.Stock, 0)
 	raw.Staff = Staff.Ensure(raw.Staff)
 	raw.Run = Run.Ensure(raw.Run)
+	local funnel: { [string]: boolean } = {}
+	if type(raw.Funnel) == "table" then
+		for _, key in Shop.Funnel.Steps do
+			if raw.Funnel[key] == true then
+				funnel[key] = true
+			end
+		end
+	end
+	raw.Funnel = funnel
 	return raw :: any
 end
 

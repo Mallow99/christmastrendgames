@@ -87,7 +87,10 @@ export type Deps = {
 		Year: any,
 	},
 	World: World,
-	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
+	Analytics: {
+		Event: (self: any, player: Player, name: string, value: number?) -> boolean,
+		Step: (self: any, player: Player, index: number, name: string) -> boolean,
+	},
 	Now: () -> number,
 	Schedule: (seconds: number, callback: () -> ()) -> (),
 	Random: () -> number, -- [0, 1)
@@ -115,6 +118,7 @@ type State = {
 	LastTick: number,
 	NextRunSave: number, -- when the season clock is next saved
 	Announced: { [string]: number }, -- calendar event -> the year it was last announced
+	OpenedAt: number, -- when this visit's shop opened (the release bar's timings run from here)
 	Stopped: boolean,
 }
 
@@ -275,6 +279,37 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end
 			return ok, reason
 		end)
+	end
+
+	-- The onboarding funnel (Config/Shop.Funnel): each step logs once per player, saved so a rejoin doesn't
+	-- repeat it. The timed steps also log the release bar's seconds-since-opening and on time or late.
+	local funnelIndex: { [string]: number } = {}
+	for index, key in Shop.Funnel.Steps do
+		funnelIndex[key] = index
+	end
+	local function step(session: Session, state: State, key: string)
+		local index = funnelIndex[key]
+		if not index or readSave(session).Funnel[key] then
+			return
+		end
+		local ok = edit(session, state, function(save)
+			if save.Funnel[key] then
+				return false, "Logged"
+			end
+			save.Funnel[key] = true
+			return true, nil
+		end)
+		if not ok then
+			return
+		end
+		local player = session.Player
+		deps.Analytics:Step(player, index, Shop.Funnel.Names[index])
+		local timed = (Shop.Funnel.Timed :: any)[key]
+		if timed then
+			local seconds = math.floor((deps.Now() - state.OpenedAt) * 10 + 0.5) / 10
+			deps.Analytics:Event(player, `{timed.Name}Seconds`, seconds)
+			deps.Analytics:Event(player, `{timed.Name}{if seconds <= timed.Target then "OnTime" else "Late"}`)
+		end
 	end
 
 	-- Co-op (docs/BIBLE.md): every live shop by player, so a partner's requests reach the shop they help in and
@@ -485,6 +520,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				world.ShowCustomer(player, viewOf(head, now))
 				world.Paid(player, head.Id, paid, staffConfig.Wrapper.Stars)
 				deps.Analytics:Event(player, "CustomerServedByStaff", staffConfig.Wrapper.Stars)
+				step(session, state, "FirstSale")
+				if readSave(session).Served >= 2 then
+					step(session, state, "SecondSale")
+				end
 				refreshCounter(session, state, now)
 				refreshRating(session, state)
 				publish(session, state)
@@ -515,6 +554,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			world.ShowCustomer(player, viewOf(customer, now))
 		end
 		refreshShelves(session)
+		step(session, state, "FirstPaymentDay")
 		if summary.Paid then
 			notifyAll(state, `Payment Day! You paid the bank {summary.Owed} and kept {summary.After} Bucks`)
 			deps.Analytics:Event(player, "PaymentMade", summary.Year)
@@ -730,6 +770,13 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			deps.Analytics:Event(actor, "CustomerServed", stars)
 			refreshRating(session, state)
 		end
+		step(session, state, "FirstPaper")
+		if result == "Done" then
+			step(session, state, "FirstSale")
+			if readSave(session).Served >= 2 then
+				step(session, state, "SecondSale")
+			end
+		end
 		refreshCounter(session, state, now)
 		refreshHint(session, state, now)
 		publish(session, state)
@@ -789,6 +836,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		world.ShowCarry(session.Player, hands.Carrying, actor)
 		refreshShelves(session)
 		deps.Analytics:Event(actor, "ShelfStocked", moved)
+		step(session, state, "FirstStock")
 		publish(session, state)
 	end
 
@@ -832,6 +880,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return
 		end
 		world.GiveRoll(session.Player, id, grabbed, actor)
+		step(session, state, "FirstRoll")
 		refreshHint(session, state, deps.Now())
 		publish(session, state)
 	end
@@ -869,6 +918,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			return true, nil
 		end)
 		deps.Analytics:Event(player, "SupplyOrdered", cost)
+		step(session, state, "FirstOrder")
 		world.Notify(player, `Ordered {nameOf(line)}: the truck's on its way`)
 		publish(session, state)
 	end
@@ -927,6 +977,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		refreshShelves(session)
 		refreshBackroom(session)
 		deps.Analytics:Event(actor, "LineAdded", offer.Cost)
+		step(session, state, "FirstProduct")
 		notifyAll(state, `{nameOf(line)} are on shelf {slot}! Customers will start asking for them`)
 		refreshHint(session, state, deps.Now())
 		publish(session, state)
@@ -1016,6 +1067,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		state.LastTick = deps.Now()
 		notifyAll(state, `The bank lent you {loan} Bucks. Pay back {Run.Owed(state.Run)} by Payment Day`)
 		deps.Analytics:Event(player, "RunStarted", state.Run.Runs)
+		step(session, state, "RunStarted")
 		refreshPartnerDoor(session, state)
 		publish(session, state)
 	end
@@ -1397,7 +1449,9 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			local pending = {}
 			local run: any = nil
 			local now = deps.Now()
+			local returning = false
 			session:Update(function(_draft, rawSave)
+				returning = rawSave.Opened == true
 				local save = ShopSave.Ensure(rawSave)
 				ShopSave.ReturnHands(save)
 				ShopSave.Pack(save)
@@ -1426,6 +1480,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				LastTick = now,
 				NextRunSave = now + runConfig.SaveSeconds,
 				Announced = {},
+				OpenedAt = now,
 				Stopped = false,
 			}
 			refreshShelves(session)
@@ -1439,6 +1494,10 @@ function Loop.Create(deps: Deps): Runtime.Definition
 			end)
 			active[player] = { Session = session, State = state }
 			refreshPartnerDoor(session, state)
+			step(session, state, "ShopOpened")
+			if returning then
+				step(session, state, "Rejoined")
+			end
 			startTicking(session, state)
 			return state
 		end,

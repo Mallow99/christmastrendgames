@@ -231,6 +231,26 @@ Off by default; with it off nothing below exists. With it on, the one-time New S
 
 Analytics: `TaxPaid` and `Bankrupt` (value = quota), `SeasonOpened` (value = year), `Bought<UpgradeKey>`. Tests: `tests/Year.luau`, `tests/GiftShopYear.luau`, and the year seed in `tests/GiftShopFuzz.luau`. Numbers: `src/shared/Config/Store.luau` → `Year`.
 
+## The walkable shop's funnel (Shop loop)
+
+`Config/Shop.Funnel` replaces the counter game's steps for the walkable shop. Each step logs once per player (saved in the shop save's `Funnel`):
+
+1. Shop opened
+2. Run started
+3. First roll grabbed
+4. First paper on a gift
+5. First sale
+6. First new product
+7. Second sale
+8. First shelf stocked
+9. First supplier order
+10. First Payment Day
+11. Rejoined
+
+**Release-bar timings:** `FirstSaleSeconds` with `FirstSaleOnTime` or `FirstSaleLate` (against 60 s), and `FirstUpgradeSeconds` with `FirstUpgradeOnTime` or `FirstUpgradeLate` (against 90 s, the first product line). Both run from when the shop opened on that visit.
+
+**Other events:** `RunStarted`, `CustomerServed` (stars), `CustomerServedByStaff`, `CustomerWalkedOut`, `ShelfStocked`, `SupplyOrdered`, `LineAdded`, `StaffHired`, `CreditDrawn`, `UpgradeBought`, `PaymentMade`, `Bankrupt`, `PartnerJoined`.
+
 ## Testing in Studio
 
 Studio-only shortcuts so a playtest doesn't need ten minutes of wrapping. The server ignores them outside Studio (`RunService:IsStudio()`), and `tests/GiftShopDebug.luau` checks that. In Play mode, switch Studio's view to **Client**, then paste a line into the command bar:

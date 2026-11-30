@@ -50,6 +50,8 @@ local statusShown: { [string]: any } = {}
 local passes: { [string]: boolean } = {}
 local inStudio = true
 local events: { [string]: number } = {}
+local eventValues: { [string]: number? } = {}
+local funnel: { { Index: number, Name: string } } = {}
 local scheduled: { { At: number, Run: () -> () } } = {}
 
 local world: Loop.World = {
@@ -197,8 +199,13 @@ local definition = Loop.Create({
 	},
 	World = world,
 	Analytics = {
-		Event = function(_self, _player, name)
+		Event = function(_self, _player, name, value)
 			events[name] = (events[name] or 0) + 1
+			eventValues[name] = value
+			return true
+		end,
+		Step = function(_self, _player, index, name)
+			table.insert(funnel, { Index = index, Name = name })
 			return true
 		end,
 	},
@@ -488,6 +495,21 @@ assert(save().Shelves[3] == firstLine.Line and shelvesShown[3].Line == firstLine
 assert(save().Stock[firstLine.Line].Shelf == Store.ShelfCapacity, "stocked")
 assert(hint == nil, "the tutorial is done")
 assert(snapshots[player].NextLine.Line == Shop.Lines[2].Line, "the next line is on offer")
+
+-- The onboarding funnel so far (this player's shop was reset to new before the customer section)
+local logged: { [string]: boolean } = {}
+for _, entry in funnel do
+	logged[entry.Name] = true
+end
+for _, key in { "ShopOpened", "RunStarted", "FirstRoll", "FirstPaper", "FirstSale", "FirstProduct" } do
+	local index = table.find(Shop.Funnel.Steps, key) :: number
+	assert(logged[Shop.Funnel.Names[index]], `funnel step {key}`)
+end
+assert(
+	events.FirstSaleSeconds == 1 and (events.FirstSaleOnTime or 0) + (events.FirstSaleLate or 0) == 1,
+	"timed"
+)
+assert(events.FirstUpgradeSeconds == 1 and eventValues.FirstUpgradeSeconds, "the first upgrade is timed too")
 runUntil(function()
 	return table.find(removed, firstId) ~= nil
 end, 20, "the customer leaves")
@@ -762,6 +784,15 @@ assert(
 runtime:Receive(player, "Debug", { Command = "Nope" })
 assert(notices[#notices]:find("Unknown debug command"), "unknown commands say so")
 assert(ProfileSchema.Copy(profiles[player].Data), "still saveable")
+
+-- Funnel steps log once per player (saved): rejoining again logs nothing new. (The ResetShop shortcut above
+-- wiped the funnel with the rest of the save, so the first rejoin logs "Shop opened" and "Rejoined" afresh.)
+local firstRejoin = leave()
+join(firstRejoin)
+local stepCount = #funnel
+local secondRejoin = leave()
+join(secondRejoin)
+assert(#funnel == stepCount, "no step logs twice")
 
 print(
 	"Shop loop: stock, rolls, customers, wrapping, pay and review, walk-outs, orders and the dock, nothing lost"
