@@ -167,7 +167,7 @@ Read top to bottom; later lines override earlier ones on the same topic.
 - Loans are a game system, never sold.
 
 ### Live events
-The holiday update opens Dec 19 and ends Jan 3. The walkable shop has storefront garlands, a town-square sleigh, a countdown and a holiday supplier arrival cue. The playable Sleigh Parcel order still needs to move over from the fixed-counter prototype.
+The holiday update opens Dec 19 and ends Jan 3. The walkable shop has storefront garlands, a town-square sleigh, a countdown and holiday sound cues. Once the first new product is on display, a visitor can bring a Sleigh Parcel to the wrap counter. The order takes Cranberry paper and Gold Star ribbon, pays 30 Bucks before tips, and earns the sleigh display and Holiday Bell for the shop. Both rewards carry into future businesses.
 
 ## 6. What's built and what changes
 

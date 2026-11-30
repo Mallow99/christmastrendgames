@@ -95,7 +95,7 @@ function Staff.TryWrap(
 ): boolean
 	local waitSeconds = seconds or config.Wrapper.Seconds
 	local ready = customer.ReadyAt or customer.QueuedAt
-	if not ready or now - ready < waitSeconds or customer.Outcome ~= nil then
+	if customer.Holiday or not ready or now - ready < waitSeconds or customer.Outcome ~= nil then
 		return false
 	end
 	if not Staff.CanWrap(stock, customer.Wants) then

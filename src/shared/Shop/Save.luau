@@ -26,6 +26,7 @@ export type Save = {
 	Pending: { Orders.Order }, -- paid-for orders still on the truck (they arrive on the next visit)
 	Staff: Staff.Hired, -- who's hired
 	Upgrades: { [string]: boolean }, -- in-season shop upgrades (SecondWrapStation)
+	HolidayReward: boolean, -- earned sleigh display and bell, kept across businesses
 	Run: Run.Run, -- the roguelite run, Legacy and permanent unlocks (survives a new business)
 	Funnel: { [string]: boolean }, -- onboarding milestones reached (Config/Shop.Funnel)
 	FunnelLogged: number, -- highest contiguous step emitted to AnalyticsService (prevents backfill)
@@ -137,6 +138,7 @@ function ShopSave.Ensure(raw: { [string]: any }): Save
 		end
 	end
 	raw.Upgrades = upgrades
+	raw.HolidayReward = raw.HolidayReward == true
 	raw.Run = Run.Ensure(raw.Run)
 	local funnel: { [string]: boolean } = {}
 	if type(raw.Funnel) == "table" then

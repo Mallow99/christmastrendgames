@@ -256,6 +256,7 @@ Analytics: `TaxPaid` and `Bankrupt` (value = quota), `SeasonOpened` (value = yea
 
 - `Sound = { Seq, Kind? }` carries the latest confirmed cue for each viewer. The sequence lasts for that player's session, including when they join or leave a partner's shop. The sound controller ignores the first snapshot and repeats of the same sequence.
 - `Holiday = { Open, EndsAt }` uses the real-time `EVENT_START` and `EVENT_END` window with `FeatureFlags.Holiday`. Both shop members see the same countdown. The server mounts or removes the storefront and town-square layers as the window changes. `FeatureFlags.HolidayDecor` can show the dressing early with the countdown hidden.
+- In the holiday release build, `Holiday.LimitedName` names the limited visitor's order while the event is open. `Holiday.Reward` reflects the shop's saved display and bell. The visitor brings the gift from the street, joins the standard queue and can finish after cutoff. The server commits the reward and Bucks together.
 
 ## Counter prototype shortcuts in Studio
 

@@ -5,4 +5,5 @@ return table.freeze({
 	Holiday = "HolidayLayer",
 	StorefrontHoliday = "StorefrontHoliday",
 	HollyLaneHoliday = "HollyLaneHoliday",
+	SleighReward = "ShopSleighReward",
 })

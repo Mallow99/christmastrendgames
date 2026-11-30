@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from kit import light, marker, model, part, rid, write
+from kit import RZ90, light, marker, model, part, rid, write
 
 
 def detail(name, size, pos, color, material="SmoothPlastic", **props):
@@ -54,3 +54,16 @@ for window in (-11, 11):
     bulbs.append(detail("WindowGlow", [0.3, 0.3, 0.3], [window, 7.9, 13.98], "amber", "Neon",
                         children=[light("PointLight", 0.85, 11)]))
 save("ShopWindowLights", bulbs)
+
+# Keep the earned display on the front pier, above the floor and beside the entrance.
+save("ShopSleighReward", [
+    detail("Ledge", [2.3, 0.19, 0.85], [-4.6, 4.95, 14.03], "walnut", "Wood"),
+    detail("Sleigh", [1.33, 0.38, 0.56], [-4.92, 5.28, 13.95], "cranberry", "Wood"),
+    detail("SleighBack", [0.22, 0.62, 0.56], [-5.48, 5.51, 13.95], "cranberry", "Wood"),
+    detail("FrontRunner", [1.43, 0.08, 0.1], [-4.92, 5.08, 13.72], "gold", "Metal"),
+    detail("BackRunner", [1.43, 0.08, 0.1], [-4.92, 5.08, 14.18], "gold", "Metal"),
+    detail("BellFoot", [0.14, 0.46, 0.46], [-3.83, 5.12, 13.94], "gold", "Metal",
+           rot=RZ90, shape="Cylinder"),
+    detail("BellBody", [0.39, 0.44, 0.38], [-3.83, 5.29, 13.94], "gold", "Metal", shape="Ball"),
+    detail("BellHandle", [0.1, 0.13, 0.1], [-3.83, 5.52, 13.94], "walnut", "Wood"),
+])
