@@ -384,12 +384,25 @@ local function placeCharacter(member: Member, entry: Mounted, character: Model)
 	local function stillHere(): boolean
 		return mounted[entry.Owner] == entry and entry.Members[player] == member
 	end
+	-- CharacterAdded can fire just before the character is parented: give it a moment.
+	local waited = 0
+	while character.Parent == nil and waited < CONFIG.SpawnWaitSeconds do
+		waited += task.wait()
+	end
 	if not stillHere() or character.Parent == nil then
 		return
 	end
 	if spawn then
+		-- Feet on the spawn marker, facing the shop's front door, so the first thing in view is the shop.
 		local lift = humanoid.HipHeight + root.Size.Y / 2
-		character:PivotTo(spawn.CFrame * CFrame.new(0, -spawn.Size.Y / 2 + lift, 0))
+		local at = (spawn.CFrame * CFrame.new(0, -spawn.Size.Y / 2 + lift, 0)).Position
+		local door = marker(entry.Shop, "Entrance")
+		local toward = if door
+			then Vector3.new(door.Position.X, at.Y, door.Position.Z)
+			else at + spawn.CFrame.LookVector
+		character:PivotTo(
+			if (toward - at).Magnitude > 1e-3 then CFrame.lookAt(at, toward) else CFrame.new(at)
+		)
 	end
 	-- The backpack is new after a respawn: hand back the rolls and the crate.
 	table.clear(member.Tools)

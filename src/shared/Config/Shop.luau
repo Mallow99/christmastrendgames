@@ -126,6 +126,7 @@ return table.freeze({
 		RollKeys = table.freeze({ Paper = "PaperRoll", Ribbon = "RibbonSpool" }), -- assets/Props/<key>
 		PromptDistance = 8, -- how close a walk-up prompt shows
 		RespawnSeconds = 3, -- after a fall or reset, back outside the shop
+		SpawnWaitSeconds = 2, -- how long to wait for a new character to be parented before placing it
 		-- Plots beyond the street's (more players than Plots/Plot<n>) go in rows behind it, this far apart.
 		OverflowRowSpacing = 60,
 		-- A gift on a shelf fills this share of its cell in the shelf's Display grid.
