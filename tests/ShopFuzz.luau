@@ -23,6 +23,7 @@ local Save = require("../src/shared/Shop/Save")
 local Shop = require("../src/shared/Config/Shop")
 local Store = require("../src/shared/Config/Store")
 local Year = require("../src/shared/GiftShop/Year")
+local Guide = require("../src/shared/Shop/Guide")
 
 local SEEDS = { 3, 17, 29, 43, 61, 79, 90 }
 local STEPS = 2500
@@ -484,6 +485,16 @@ local function play(seed: number): Stats
 	local runtime = Runtime.new(definition, data, function(who, snap)
 		-- nil clears the client's view when a player leaves.
 		local problem = if snap == nil then nil else checkSnapshot(snap)
+		-- The first-sale guide (GuideController) reads every snapshot too: it must never throw, and a roll it
+		-- points at must be a real material.
+		if not problem and snap ~= nil then
+			local ok, target = pcall(Guide.Target, snap)
+			if not ok then
+				problem = `Guide.Target threw: {target}`
+			elseif target and target.Kind == "Roll" and not Materials.ByKey[target.Material :: string] then
+				problem = `the guide points at an unknown material {target.Material}`
+			end
+		end
 		if problem then
 			fail(`{who.Name}'s snapshot breaks the client contract: {problem}`)
 		end
