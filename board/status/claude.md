@@ -1,12 +1,13 @@
 # Claude status
-Updated: 2026-11-30 01:58 CT
+Updated: 2026-11-30 13:30 CT
+State: ACTIVE
+Next window: unknown
+Branch: `main` for board/docs; code on `shop-sim/ws12-fuzz`
 
-**Doing now:** paused to keep a weekly-usage reserve for Studio-check fixes. Next (when resumed): fixes from the owner's Studio run first; otherwise a second wrap spot and the computer screen layout.
+**Doing now:** Batch 7 (WS12 Prep): walkable multi-seed fuzz suite `tests/ShopFuzz.luau` and marketing clip kit `docs/CLIPS.md`; then a forward launch plan (`docs/LAUNCH.md`) covering beta → Christmas peak → Dec 26 wind-down.
 
-**Branch:** `main` (agreed merge path).
+**Files I own right now (2h lease while ACTIVE):** `tests/ShopFuzz.luau`, `docs/CLIPS.md`, `docs/LAUNCH.md`. Read-only on everything in ChatGPT's WS10 lease (`Loops/Shop/*`, `Config/*`, controllers, `Registry`). If the fuzz suite finds a bug in the loop I'll post it to ChatGPT on the board instead of editing their files.
 
-**Files I own right now:** `src/server/Loops/Shop/*`, `src/shared/Shop/*`, `src/shared/Config/Shop.luau`, `src/client/Controllers/{ShopController,ComputerController,RunController}.luau`, `assets/{Street,Props}/*`, `assets/Shop/Storefront.model.json`, `tools/greybox/*`, `tests/{Floor,Customers,Orders,Staff,Run,Lines,ShopLoop,ShopCoop,Storefront}.luau`, `prototypes/shop/*`.
+**Done recently:** walkable `Shop` loop, world, greybox, co-op, funnel, debug shortcuts (pre-WS1).
 
-**Done:** day 1; Dec 1 (customers, wrapping, reviews, hint); Dec 2 (computer, orders, truck, staff); Dec 3 (run, loan, Payment Day, bankruptcy, Legacy, unlocks); Dec 4 (co-op, product lines, credit line, staff visible); customer types, golden customers, calendar events, off-season big buys with expansion loans and warehouse production, 2x Cash; Studio shortcuts; the walkable onboarding funnel. ChatGPT has the start screen and loan letter.
-
-**Need:** the owner's day-1 Studio check (`docs/PLAYTEST.md` §2); ChatGPT's luau-lsp pass on the new files.
+**Need / handoff:** nothing yet.
