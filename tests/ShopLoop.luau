@@ -192,6 +192,7 @@ local definition = Loop.Create({
 		Staff = require("../src/shared/Shop/Staff"),
 		Run = require("../src/shared/Shop/Run"),
 		Lines = require("../src/shared/Shop/Lines"),
+		Year = require("../src/shared/GiftShop/Year"),
 	},
 	World = world,
 	Analytics = {
@@ -652,8 +653,38 @@ end
 assert(shoppers == 0 and next(save().Held) == nil, "the shop closed: everyone left, gifts back on shelves")
 runtime:Receive(player, "BuyUnlock", "HeadStart")
 assert(notices[#notices]:find("already open") or notices[#notices]:find("Legacy"), "no unlocks mid-run")
+-- Off-season big buys: a warehouse with Bucks, then the bulk deal on an expansion loan
+local yearConfig = Store.Year
+local warehouse = yearConfig.Upgrades[1]
+assert(runView().NextUpgrade.Key == warehouse.Key, "the first warehouse is on offer")
+profiles[player].Data.Coins = warehouse.Cost - 1
+runtime:Receive(player, "BuyUpgrade", { Key = warehouse.Key })
+assert(notices[#notices]:find("borrow it"), "not enough Bucks: the bank can lend it")
+profiles[player].Data.Coins = warehouse.Cost + 1000
+runtime:Receive(player, "BuyUpgrade", { Key = warehouse.Key })
+assert(coins() == 1000 and #runView().Warehouses == 1, "a warehouse, paid for")
+runtime:Receive(player, "SetProduction", { Warehouse = warehouse.Key, Line = "CookieTin" })
+assert(runView().Warehouses[1].Line == "CookieTin", "it'll make cookies")
+local deal = yearConfig.Upgrades[2]
+runtime:Receive(player, "BuyUpgrade", { Key = deal.Key, Borrow = true })
+assert(coins() == 1000 and #save().Run.Loans == 1, "the bulk deal on a loan: nothing paid now")
+local cookiesBefore = save().Stock.CookieTin.Backroom
 runtime:Receive(player, "OpenSeason")
 assert(runView().Phase == "Season" and runView().Year == year + 1, "the next year")
+local unitCost = math.floor((Stock.Price("CookieTin") :: number) * yearConfig.OwnCostShare)
+assert(
+	save().Stock.CookieTin.Backroom == cookiesBefore + yearConfig.WarehouseUnits,
+	"the warehouse made its cookies"
+)
+assert(coins() == 1000 - yearConfig.WarehouseUnits * unitCost, "at its own cost")
+assert(notices[#notices - 1]:find("Made over the year"), "the player hears what was made")
+local Orders2 = require("../src/shared/Shop/Orders")
+local crate = snapshots[player].Catalog[1]
+assert(
+	crate.Cost == math.floor((Orders2.Cost(crate.Line) :: number) * yearConfig.BulkDealShare),
+	"crates cost less"
+)
+assert(runView().Installments > 0, "the loan's installment is on this year's bill")
 assert(runView().Owed > RunModule.Payment(save().Run, year), "this year's payment is bigger")
 
 -- Year two: short of the payment, bankrupt

@@ -22,6 +22,7 @@ export type Summary = {
 	After: number, -- Bucks kept
 	Legacy: number, -- earned, if this ended the run
 }
+export type Loan = { Left: number, Installment: number }
 export type Run = {
 	Phase: Phase,
 	Season: Year.State, -- the calendar: Number (year of this run), Elapsed, Bankruptcies
@@ -34,6 +35,7 @@ export type Run = {
 	BestYear: number, -- furthest year reached in any run
 	Mode: string, -- "Solo", or "Partner" (a friend may join the shop: docs/BIBLE.md, Co-op)
 	Drawn: number, -- borrowed on the credit line this season (repaid with interest on Payment Day)
+	Loans: { Loan }, -- expansion loans still being repaid
 	Summary: Summary?,
 }
 
@@ -72,6 +74,7 @@ function Run.New(): Run
 		BestYear = 0,
 		Mode = "Solo",
 		Drawn = 0,
+		Loans = {},
 		Summary = nil,
 	}
 end
@@ -102,6 +105,16 @@ function Run.Ensure(raw: any): Run
 	run.BestYear = whole(raw.BestYear, 0)
 	run.Mode = if raw.Mode == "Partner" then "Partner" else "Solo"
 	run.Drawn = whole(raw.Drawn, 0)
+	if type(raw.Loans) == "table" then
+		for _, loan in ipairs(raw.Loans) do
+			if type(loan) == "table" and whole(loan.Left, 0) > 0 and whole(loan.Installment, 0) > 0 then
+				table.insert(
+					run.Loans,
+					{ Left = whole(loan.Left, 0), Installment = whole(loan.Installment, 0) }
+				)
+			end
+		end
+	end
 	local summary = raw.Summary
 	if type(summary) == "table" then
 		run.Summary = {
@@ -143,12 +156,48 @@ function Run.CreditOwed(run: Run): number
 	return math.ceil(run.Drawn * (1 + config.Credit.Interest))
 end
 
--- Everything owed on a year's Payment Day: the year's payment, plus this season's credit line with interest
--- (a later year's figure has no credit yet).
+-- This Payment Day's installments on expansion loans.
+function Run.Installments(run: Run): number
+	local total = 0
+	for _, loan in run.Loans do
+		total += math.min(loan.Installment, loan.Left)
+	end
+	return total
+end
+
+-- Everything owed on a year's Payment Day: the year's payment, plus this season's credit line with interest and
+-- the expansion-loan installments (a later year's figure is just its payment).
 function Run.Owed(run: Run, number: number?): number
 	local year = number or run.Season.Number
-	local credit = if year == run.Season.Number then Run.CreditOwed(run) else 0
-	return Run.Payment(run, year) + credit
+	if year ~= run.Season.Number then
+		return Run.Payment(run, year)
+	end
+	return Run.Payment(run, year) + Run.CreditOwed(run) + Run.Installments(run)
+end
+
+-- What borrowing for a big buy costs: the total repaid and each year's installment.
+function Run.ExpansionTerms(cost: number): (number, number)
+	local total = math.ceil(cost * (1 + config.Expansion.Interest))
+	return total, math.ceil(total / config.Expansion.Years)
+end
+
+-- Buys the next big upgrade (off-season only, in order: Store.Year.Upgrades). With `borrow`, the bank pays and
+-- it's repaid in installments; otherwise the caller charges the returned cost. Returns the Bucks to charge, or
+-- nil and why ("Running", "NotNext").
+function Run.BuyUpgrade(run: Run, key: string, borrow: boolean): (number?, string?)
+	if run.Phase ~= "OffSeason" then
+		return nil, "Running"
+	end
+	local upgrade = Year.NextUpgrade(run.Season)
+	if not upgrade or upgrade.Key ~= key or not Year.Buy(run.Season, key) then
+		return nil, "NotNext"
+	end
+	if borrow then
+		local total, installment = Run.ExpansionTerms(upgrade.Cost)
+		table.insert(run.Loans, { Left = total, Installment = installment })
+		return 0, nil
+	end
+	return upgrade.Cost, nil
 end
 
 -- How much the credit line can hold: more each year the payments were made.
@@ -187,6 +236,7 @@ function Run.Start(run: Run, mode: any): (number?, string?)
 	run.Runs += 1
 	run.Loan = Run.OpeningLoan(run)
 	run.Drawn = 0
+	run.Loans = {}
 	run.Sales = 0
 	run.Summary = nil
 	run.BestYear = math.max(run.BestYear, 1)
@@ -221,11 +271,21 @@ function Run.Settle(run: Run, bucks: number, stars: number): (boolean, number)
 	if paid then
 		run.Phase = "OffSeason"
 		run.BestYear = math.max(run.BestYear, run.Season.Number + 1)
+		-- This year's installments are paid: the loans shrink, and paid-off ones go.
+		local left = {}
+		for _, loan in run.Loans do
+			loan.Left -= math.min(loan.Installment, loan.Left)
+			if loan.Left > 0 then
+				table.insert(left, loan)
+			end
+		end
+		run.Loans = left
 	else
 		legacy = Run.LegacyFor(run, stars)
 		run.Legacy += legacy
 		run.Phase = "Bankrupt"
 		run.Season.Bankruptcies += 1
+		run.Loans = {} -- the business is gone, and its debts with it
 	end
 	run.Season.Phase = "OffSeason"
 	run.Drawn = 0 -- repaid with the year's payment (or lost with the business)
@@ -277,6 +337,24 @@ end
 -- What the screens show.
 function Run.View(run: Run): { [string]: any }
 	local month, day = Year.Date(run.Season.Elapsed)
+	local upgrade = Year.NextUpgrade(run.Season)
+	local nextUpgrade = nil
+	if upgrade then
+		local total, installment = Run.ExpansionTerms(upgrade.Cost)
+		nextUpgrade = {
+			Key = upgrade.Key,
+			Name = upgrade.Name,
+			Kind = upgrade.Kind,
+			Cost = upgrade.Cost,
+			LoanTotal = total,
+			Installment = installment,
+			Years = config.Expansion.Years,
+		}
+	end
+	local warehouses = {}
+	for _, key in Year.Warehouses(run.Season) do
+		table.insert(warehouses, { Key = key, Line = run.Season.Production[key] })
+	end
 	local unlocks = {}
 	for _, unlock in config.Unlocks do
 		table.insert(unlocks, {
@@ -303,6 +381,9 @@ function Run.View(run: Run): { [string]: any }
 		BestYear = run.BestYear,
 		Loan = run.Loan,
 		Mode = run.Mode,
+		NextUpgrade = nextUpgrade,
+		Warehouses = warehouses,
+		Installments = Run.Installments(run),
 		Credit = {
 			Drawn = run.Drawn,
 			Limit = Run.CreditLimit(run),

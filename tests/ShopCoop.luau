@@ -155,6 +155,7 @@ local definition = Loop.Create({
 		Staff = require("../src/shared/Shop/Staff"),
 		Run = require("../src/shared/Shop/Run"),
 		Lines = require("../src/shared/Shop/Lines"),
+		Year = require("../src/shared/GiftShop/Year"),
 	},
 	World = world,
 	Analytics = {

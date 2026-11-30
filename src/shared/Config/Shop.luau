@@ -159,6 +159,10 @@ return table.freeze({
 		-- from sales). Borrow Step Bucks at a time during a season, up to the limit; it's repaid with simple
 		-- interest on Payment Day, on top of the year's payment. The limit grows each year paid on time.
 		Credit = table.freeze({ Step = 100, Limit = 300, LimitPerYear = 200, Interest = 0.1 }),
+		-- Expansion loans (docs/BIBLE.md): off-season, a big buy (Config/Store.Year.Upgrades: warehouses,
+		-- machines) can be borrowed instead of paid. The cost plus Interest is repaid in equal installments
+		-- over the next Years Payment Days, on top of each year's payment.
+		Expansion = table.freeze({ Interest = 0.15, Years = 3 }),
 		-- RunController shows a plain "Start Solo" button in the Start phase. Set false once ChatGPT's
 		-- OpeningController (start screen and loan letter) owns that phase.
 		BasicStartButton = true,

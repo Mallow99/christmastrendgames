@@ -120,3 +120,14 @@ A bot plays the production Shop loop through the real Runtime. It wraps the cust
 - Matches the bible's "the first run usually fails around year 2–3". Everyone pays off the opening loan. A typical player usually reaches year 3, slow players fail in year 2, and fast players reach year 4, so skill shows.
 - **One change came out of it:** customers used to arrive at a pace set only by the rating, so quick and average bots ended identically (skill didn't matter, and upgrades didn't grow the business). Now each gift line beyond the opening two brings 25% more customers (`Config/Shop.Customers.LineBoost`), so product lines are worth buying and wrapping speed is what limits a shop.
 - **Not modelled yet:** permanent unlocks (they should push each profile a year further) and the bible's credit line. The credit line is also the fix for the cash squeeze right after a big payment, when there's little left to buy stock.
+
+**Open: warehouses don't pay for themselves yet.** With the bot buying big upgrades (`quick+buys`, `average+buys`), runs go no further and sometimes end sooner. The cause:
+- Customers, not stock, limit sales. A warehouse only replaces supplier crates for 40 units a year, saving about 7 Bucks each (own-made at 20% of the price against the supplier's ~55%). That's ~280 a year against a 1,500 buy, or a 575-a-year expansion-loan installment.
+- More units (tried 120) is worse: production is paid up front when the season opens and eats the cash needed for stock.
+
+Options for the next pass:
+1. Pay for production as goods sell, not up front.
+2. Warehouses also bring customers (a "made in Holly Lane" draw), so margin and volume grow together.
+3. Cheaper first warehouse (about 600).
+
+Claude's pick is 1 plus 2. It fits the owner's "making your own things, better margins". It's a design choice, so it's flagged here rather than applied.

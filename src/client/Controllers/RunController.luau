@@ -22,7 +22,7 @@ local Theme = require(ReplicatedStorage.Config.Theme)
 
 local LOOP_ID = "Shop"
 local CONNECT_TIMEOUT_SECONDS = 60
-local PANEL_SIZE = UDim2.fromOffset(440, 380)
+local PANEL_SIZE = UDim2.fromOffset(440, 470)
 local BADGE_SIZE = UDim2.fromOffset(380, 34)
 local ROW_HEIGHT = 40
 local PADDING = 14
@@ -118,7 +118,51 @@ local function render(snapshot: Snapshot)
 		line(content, "Payment Day!", 1, 40).FontFace = Theme.Fonts.Title
 		line(content, `You paid the bank {summary.Owed} Bucks and kept {summary.After}.`, 2)
 		line(content, `Year {runView.Year + 1} will owe {runView.NextOwed}.`, 3)
-		button(content, "Open next season", 4, true, function()
+		local order = 4
+		-- The big buy on offer: pay now, or borrow it from the bank.
+		local upgrade = runView.NextUpgrade
+		if type(upgrade) == "table" then
+			local key = upgrade.Key
+			line(content, `Next big buy: {upgrade.Name}`, order)
+			button(content, `Buy · {upgrade.Cost} Bucks`, order + 1, true, function()
+				request("BuyUpgrade", { Key = key })
+			end)
+			button(
+				content,
+				`Borrow it · {upgrade.Installment} a year for {upgrade.Years} years`,
+				order + 2,
+				true,
+				function()
+					request("BuyUpgrade", { Key = key, Borrow = true })
+				end
+			)
+			order += 3
+		end
+		-- What each warehouse makes next year: press to switch to the next gift line.
+		local gifts = {}
+		for _, entry in snapshot.Lines or {} do
+			if entry.Kind == "Gift" then
+				table.insert(gifts, entry)
+			end
+		end
+		for _, warehouse in runView.Warehouses or {} do
+			local current = 0
+			for index, entry in gifts do
+				if entry.Key == warehouse.Line then
+					current = index
+				end
+			end
+			local name = if current > 0 then gifts[current].Name else "best seller"
+			local nextGift = gifts[current % math.max(1, #gifts) + 1]
+			local key = warehouse.Key
+			button(content, `Warehouse makes: {name} ▸`, order, nextGift ~= nil, function()
+				if nextGift then
+					request("SetProduction", { Warehouse = key, Line = nextGift.Key })
+				end
+			end)
+			order += 1
+		end
+		button(content, "Open next season", order, true, function()
 			request("OpenSeason")
 		end)
 		frame.Visible = true

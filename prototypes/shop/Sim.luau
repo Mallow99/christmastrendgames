@@ -17,12 +17,21 @@ local Shop = require("../../src/shared/Config/Shop")
 local Store = require("../../src/shared/Config/Store")
 local Orders = require("../../src/shared/Shop/Orders")
 
-type Profile = { Name: string, Walk: number, Wrap: number, RestockAt: number, MaxYears: number }
+type Profile = {
+	Name: string,
+	Walk: number,
+	Wrap: number,
+	RestockAt: number,
+	MaxYears: number,
+	BigBuys: boolean?, -- buys warehouses and machines in the off-season
+}
 
 local PROFILES: { Profile } = {
 	{ Name = "quick", Walk = 3, Wrap = 1, RestockAt = 2, MaxYears = 8 },
 	{ Name = "average", Walk = 5, Wrap = 2, RestockAt = 1, MaxYears = 8 },
 	{ Name = "slow", Walk = 8, Wrap = 4, RestockAt = 0, MaxYears = 8 },
+	{ Name = "quick+buys", Walk = 3, Wrap = 1, RestockAt = 2, MaxYears = 8, BigBuys = true },
+	{ Name = "average+buys", Walk = 5, Wrap = 2, RestockAt = 1, MaxYears = 8, BigBuys = true },
 }
 
 local function simulate(profile: Profile, seed: number)
@@ -130,6 +139,7 @@ local function simulate(profile: Profile, seed: number)
 			Staff = require("../../src/shared/Shop/Staff"),
 			Run = require("../../src/shared/Shop/Run"),
 			Lines = require("../../src/shared/Shop/Lines"),
+			Year = require("../../src/shared/GiftShop/Year"),
 		},
 		World = world,
 		Analytics = {
@@ -203,6 +213,18 @@ local function simulate(profile: Profile, seed: number)
 		end
 		local run = snapshot.Run
 		if run.Phase == "OffSeason" then
+			-- Big buys: with Bucks when there's a buffer left for next year, else on a loan when the
+			-- installment is a modest share of next year's payment.
+			local upgrade = run.NextUpgrade
+			if upgrade and profile.BigBuys then
+				if coins() - upgrade.Cost >= run.NextOwed * 0.3 then
+					runtime:Receive(player, "BuyUpgrade", { Key = upgrade.Key })
+					return
+				elseif upgrade.Installment <= run.NextOwed * 0.7 and #(shopSave().Run.Loans or {}) == 0 then
+					runtime:Receive(player, "BuyUpgrade", { Key = upgrade.Key, Borrow = true })
+					return
+				end
+			end
 			runtime:Receive(player, "OpenSeason")
 			return
 		end
@@ -256,6 +278,19 @@ local function simulate(profile: Profile, seed: number)
 			if low and not pendingLines[item.Line] and coins() - item.Cost >= stockReserve then
 				runtime:Receive(player, "Order", item.Line)
 				busy(profile.Walk)
+				return
+			end
+			-- Short of Bucks for stock the shop needs: the credit line (repaid on Payment Day).
+			local credit = run.Credit
+			if
+				low
+				and not pendingLines[item.Line]
+				and coins() < item.Cost
+				and credit
+				and credit.Drawn + credit.Step <= credit.Limit
+				and not run.Warning
+			then
+				runtime:Receive(player, "Borrow")
 				return
 			end
 		end

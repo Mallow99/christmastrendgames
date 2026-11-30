@@ -84,6 +84,7 @@ export type Deps = {
 		Staff: any,
 		Run: any,
 		Lines: any,
+		Year: any,
 	},
 	World: World,
 	Analytics: { Event: (self: any, player: Player, name: string, value: number?) -> boolean },
@@ -133,6 +134,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local Staff = shared.Staff
 	local Run = shared.Run
 	local Lines = shared.Lines
+	local Year = shared.Year
 	local runConfig = Shop.Run
 	local staffConfig = Shop.Staff
 	local world = deps.World
@@ -449,6 +451,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Rating.Add(save.Reviews, staffConfig.Wrapper.Stars)
 				save.Served += 1
 				state.Run.Sales += 1
+				Year.NoteSale(state.Run.Season, head.Wants, price)
 				paid = price + Rating.Tip(price, save.Reviews)
 				return true, nil
 			end)
@@ -680,6 +683,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Rating.Add(save.Reviews, review)
 				save.Served += 1
 				state.Run.Sales += 1
+				Year.NoteSale(state.Run.Season, customer.Wants, price)
 				paid = price + Rating.Tip(price, save.Reviews)
 				return true, nil
 			end)
@@ -819,7 +823,8 @@ function Loop.Create(deps: Deps): Runtime.Definition
 	local function placeOrder(session: Session, state: State, line: string, actor: Player)
 		local player = actor
 		local save = readSave(session)
-		local cost = Orders.Cost(line)
+		local base = Orders.Cost(line)
+		local cost = if base then Year.CrateCost(state.Run.Season, base) else nil -- the bulk deal, once bought
 		if not save.Stock[line] or not cost then
 			world.Notify(player, ORDER_NOTICES.Unknown)
 			return
@@ -935,6 +940,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 		Owned = "You already have that",
 		Legacy = "Not enough Legacy yet",
 		Limit = "The bank won't lend more this season",
+		NotNext = "That isn't on offer right now",
 	}
 
 	local function startRun(session: Session, state: State, mode: any, actor: Player)
@@ -1236,7 +1242,7 @@ function Loop.Create(deps: Deps): Runtime.Definition
 				Name = nameOf(item.Line),
 				Kind = item.Kind,
 				Units = item.Units,
-				Cost = item.Cost,
+				Cost = Year.CrateCost(state.Run.Season, item.Cost),
 				InStock = entry.Shelf + entry.Backroom,
 			})
 		end
@@ -1438,16 +1444,110 @@ function Loop.Create(deps: Deps): Runtime.Definition
 					if shopState.Stopped then
 						return
 					end
-					local opened = changeRun(shop, shopState, function(run)
-						return Run.OpenSeason(run), "Running"
-					end, session.Player)
+					-- The season opens: the warehouses make their lines (at their own cost, as far as the
+					-- Bucks go) and the supply machine its supplies, then year N+1 begins.
+					local made: { [string]: number } = {}
+					local spent = 0
+					local opened = edit(shop, shopState, function(save, draft)
+						local run = Run.Ensure(shopState.Run)
+						if run.Phase ~= "OffSeason" then
+							return false, "Running"
+						end
+						spent, made = Year.OpenSeason(run.Season, save.Stock, draft.Coins)
+						draft.Coins -= spent
+						Run.OpenSeason(run)
+						shopState.Run = run
+						return true, nil
+					end)
 					if opened then
 						shopState.Crowd.NextArrival = deps.Now()
 						shopState.LastTick = deps.Now()
+						local goods = {}
+						for line, units in made do
+							table.insert(goods, `{units} {nameOf(line)}`)
+						end
+						table.sort(goods)
+						if #goods > 0 then
+							notifyAll(
+								shopState,
+								`Made over the year: {table.concat(goods, ", ")} (cost {spent})`
+							)
+						end
+						refreshShelves(shop)
+						refreshBackroom(shop)
 						notifyAll(
 							shopState,
 							`Year {shopState.Run.Season.Number}: pay the bank {Run.Owed(shopState.Run)} by Payment Day`
 						)
+						publish(shop, shopState)
+					end
+				end,
+			},
+			-- { Key, Borrow } in the off-season: a warehouse or machine, paid now or on an expansion loan.
+			BuyUpgrade = {
+				Validate = function(payload: unknown): (boolean, any)
+					local raw = if type(payload) == "table" then payload :: any else nil
+					if not raw or type(raw.Key) ~= "string" then
+						return false, nil
+					end
+					return true, { Key = raw.Key, Borrow = raw.Borrow == true }
+				end,
+				Handle = function(session: Session, state: State, request: any)
+					local shop, shopState = route(session, state)
+					if shopState.Stopped then
+						return
+					end
+					local name = ""
+					local why: string? = nil
+					local ok = edit(shop, shopState, function(_save, draft)
+						local run = Run.Ensure(shopState.Run)
+						local upgrade = Year.NextUpgrade(run.Season)
+						name = if upgrade then upgrade.Name else ""
+						if upgrade and not request.Borrow and draft.Coins < upgrade.Cost then
+							why = "Bucks"
+							return false, why
+						end
+						local charge, reason = Run.BuyUpgrade(run, request.Key, request.Borrow)
+						if not charge then
+							why = reason
+							return false, reason
+						end
+						draft.Coins -= charge
+						shopState.Run = run
+						return true, nil
+					end)
+					if not ok then
+						world.Notify(
+							session.Player,
+							if why == "Bucks"
+								then "Not enough Bucks: borrow it from the bank instead?"
+								else "That isn't on offer right now"
+						)
+						return
+					end
+					deps.Analytics:Event(session.Player, "UpgradeBought", if request.Borrow then 1 else 0)
+					notifyAll(
+						shopState,
+						if request.Borrow then `{name}: bought with a loan` else `{name}: bought!`
+					)
+					publish(shop, shopState)
+				end,
+			},
+			-- { Warehouse, Line } in the off-season: what a warehouse makes next year.
+			SetProduction = {
+				Validate = function(payload: unknown): (boolean, any)
+					local raw = if type(payload) == "table" then payload :: any else nil
+					local valid = raw ~= nil
+						and type(raw.Warehouse) == "string"
+						and type(raw.Line) == "string"
+					return valid, raw
+				end,
+				Handle = function(session: Session, state: State, request: any)
+					local shop, shopState = route(session, state)
+					if not shopState.Stopped then
+						changeRun(shop, shopState, function(run)
+							return Year.SetProduction(run.Season, request.Warehouse, request.Line), "NotNext"
+						end, session.Player)
 					end
 				end,
 			},
