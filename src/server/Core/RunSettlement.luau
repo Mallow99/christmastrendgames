@@ -12,8 +12,27 @@ local GroupBonusService = require("./GroupBonusService")
 local RunSettlement = {}
 local lastNights: { [Player]: { runId: string, number: number } } = {}
 
+local checkpoints: { [Player]: string } = {}
+
+local function saveCheckpoint(player: Player, receiptId: string)
+	local saved = DataService.SaveUntil(player, function(snapshot)
+		return snapshot.ProcessedRuns[receiptId] == true
+	end)
+	if saved and checkpoints[player] == receiptId then
+		checkpoints[player] = nil
+	end
+end
+
+DataService.BecameWritable:Connect(function(player: Player)
+	local receiptId = checkpoints[player]
+	if receiptId then
+		task.spawn(saveCheckpoint, player, receiptId)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	lastNights[player] = nil
+	checkpoints[player] = nil
 end)
 
 local function finite(value: number): boolean
@@ -63,13 +82,14 @@ function RunSettlement.Finish(
 	then
 		return false
 	end
+	local profile = DataService.Get(player)
+	if profile and profile.ProcessedRuns[receiptId] then
+		return true
+	end
 	local distance = math.min(result.distanceKm, GameConfig.RouteDistanceKm)
 	local kids = math.floor(result.kidsRescued)
 	local payout = 0
 	local accepted = DataService.EditEarned(player, function(data)
-		if data.ProcessedRuns[receiptId] then
-			return false
-		end
 		payout = math.floor(
 			result.ornamentsEarned
 					* (if data.Entitlements.DoubleOrnaments then 2 else 1)
@@ -88,6 +108,11 @@ function RunSettlement.Finish(
 		return true
 	end)
 	lastNights[player] = nil
+	if accepted then
+		-- Keep the lobby return responsive while requesting a checkpoint for the just-finished run.
+		checkpoints[player] = receiptId
+		task.spawn(saveCheckpoint, player, receiptId)
+	end
 	Remotes.Get().ShopAction:FireClient(player, {
 		kind = "RunResult",
 		rewardRecorded = accepted,
