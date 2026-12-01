@@ -6,6 +6,7 @@ local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClientState = require("./ClientState")
 local Ui = require("./Ui")
+local ShopButton = require("./ShopButton")
 local GiftUiClient = {}
 
 local choices = {
@@ -28,7 +29,6 @@ function GiftUiClient.Start(screen: Ui.Screen)
 			local data = ClientState.Get()
 			local credits = data.giftCredits[selected.id] or 0
 			local productKey = "Gift" .. selected.id
-			local product = Config.DevProducts[productKey]
 			Ui.Label(
 				body,
 				string.format("%s  ·  %d gift credits", selected.name, credits),
@@ -74,12 +74,7 @@ function GiftUiClient.Start(screen: Ui.Screen)
 					draft = string.sub(input.Text, 1, 24)
 				end)
 				local buttons = Ui.Row(body, "GiftActions", 44)
-				Ui.Split(
-					Ui.Button(buttons, string.format("Buy credit · %d Robux", product.Robux), function()
-						shop:FireServer({ action = "BuyProduct", key = productKey })
-					end),
-					2
-				)
+				Ui.Split(ShopButton.Create(buttons, "BuyProduct", productKey, "Buy credit"), 2)
 				Ui.Split(
 					Ui.Button(buttons, "Send gift", function()
 						if credits > 0 then

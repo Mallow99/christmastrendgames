@@ -5,6 +5,7 @@ local Config = require(ReplicatedStorage.Contracts.ClassConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClientState = require("./ClientState")
 local Ui = require("./Ui")
+local ShopButton = require("./ShopButton")
 local ClassShopUiClient = {}
 
 function ClassShopUiClient.Start(screen: Ui.Screen)
@@ -26,27 +27,23 @@ function ClassShopUiClient.Start(screen: Ui.Screen)
 			for _, key in Config.Order do
 				local class = Config.ById[key]
 				Ui.Label(body, class.Name, 27, 17)
-				Ui.Label(body, class.Description, 30, 14, Ui.Color.Muted)
+				local description = Ui.Label(body, class.Description, 0, 14, Ui.Color.Muted)
+				description.AutomaticSize = Enum.AutomaticSize.Y
 				if data.selectedClass == key then
 					Ui.Label(body, "Equipped", 25, 14, Ui.Color.Ice)
 				elseif data.ownedClasses[key] then
 					Ui.Button(body, "Equip " .. class.Name, function()
 						remote:FireServer({ action = "EquipClass", key = key })
-					end, true)
+					end, true, data.status == "Ready")
 				else
 					local row = Ui.Row(body, key, 44)
 					Ui.Split(
 						Ui.Button(row, string.format("%d Ornaments", class.Ornaments), function()
 							remote:FireServer({ action = "UnlockClass", key = key })
-						end, true),
+						end, true, data.status == "Ready" and data.ornaments >= class.Ornaments),
 						2
 					)
-					Ui.Split(
-						Ui.Button(row, string.format("%d Robux", class.Robux), function()
-							remote:FireServer({ action = "BuyPass", key = key })
-						end),
-						2
-					)
+					Ui.Split(ShopButton.Create(row, "BuyPass", key), 2)
 				end
 			end
 		end)

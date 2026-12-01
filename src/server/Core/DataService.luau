@@ -34,6 +34,7 @@ type State = {
 	loading: boolean,
 	retryable: boolean,
 	nextSave: number,
+	writable: boolean,
 }
 
 local DataService = {}
@@ -42,6 +43,8 @@ local loaded = Instance.new("BindableEvent")
 DataService.Loaded = loaded.Event
 local saved = Instance.new("BindableEvent")
 DataService.Saved = saved.Event
+local writableChanged = Instance.new("BindableEvent")
+DataService.BecameWritable = writableChanged.Event
 local store: Store? = nil
 local profileStore: any = nil
 local closing = false
@@ -79,6 +82,8 @@ function DataService.Publish(player: Player)
 	end
 	local data = DataService.Get(player)
 	local writable = DataService.IsWritable(player)
+	local becameWritable = writable and not state.writable
+	state.writable = writable
 	player:SetAttribute("ExpressDataReady", writable)
 	if data then
 		player:SetAttribute("ExpressSelectedClass", data.SelectedClass)
@@ -110,6 +115,9 @@ function DataService.Publish(player: Player)
 		giftCredits = if data then data.GiftCredits else {},
 		pendingGifts = pendingGifts,
 	})
+	if becameWritable then
+		writableChanged:Fire(player)
+	end
 end
 
 local function edit(
@@ -284,6 +292,7 @@ function DataService.Start()
 			loading = true,
 			retryable = true,
 			nextSave = 0,
+			writable = false,
 		}
 		states[player] = state
 		DataService.Publish(player)
@@ -332,7 +341,7 @@ function DataService.Start()
 				state.profile = profile
 				state.status = "Ready"
 				profile.OnAfterSave:Connect(function(snapshot)
-					saved:Fire(player.UserId, snapshot.Stats)
+					saved:Fire(player.UserId, snapshot.Stats, player)
 				end)
 				profile.OnSessionEnd:Connect(function()
 					if states[player] == state then

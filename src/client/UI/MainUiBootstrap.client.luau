@@ -121,6 +121,8 @@ end)
 Remotes.Get().ShopAction.OnClientEvent:Connect(function(payload)
 	if payload.kind == "Message" and type(payload.text) == "string" then
 		screen.Notice(payload.text)
+	elseif payload.kind == "ProductGranted" then
+		screen.Notice("Purchase added to your balance.")
 	end
 end)
 ClientState.Changed:Connect(refresh)

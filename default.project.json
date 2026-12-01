@@ -4,6 +4,7 @@
   "globIgnorePaths": [
     "src/server/Bootstrap.server.luau",
     "src/server/Gameplay/ExpressBootstrap.server.luau",
+    "src/server/Core/tests",
     "src/client/Bootstrap.client.luau",
     "src/server/Data",
     "src/server/Loops",

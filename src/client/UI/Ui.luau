@@ -99,7 +99,13 @@ function Ui.Label(parent: Instance, text: string, height: number, size: number?,
 	return label
 end
 
-function Ui.Button(parent: Instance, text: string, callback: () -> (), bright: boolean?): TextButton
+function Ui.Button(
+	parent: Instance,
+	text: string,
+	callback: () -> (),
+	bright: boolean?,
+	enabled: boolean?
+): TextButton
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, 0, 0, 44)
 	button.BackgroundColor3 = if bright then Ui.Color.Pine else Ui.Color.Panel
@@ -114,6 +120,13 @@ function Ui.Button(parent: Instance, text: string, callback: () -> (), bright: b
 	Ui.Trim(button, 8)
 	local outline = Ui.Outline(button, Ui.Color.Ice)
 	outline.Transparency = 0.72
+	if enabled == false then
+		button.Interactable = false
+		button.Selectable = false
+		button.BackgroundColor3 = Ui.Color.Panel
+		button.TextColor3 = Ui.Color.Muted
+		return button
+	end
 	local tween: Tween? = nil
 	local hovered = false
 	local selected = false

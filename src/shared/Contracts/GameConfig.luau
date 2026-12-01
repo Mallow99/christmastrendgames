@@ -13,4 +13,6 @@ return table.freeze({
 	ProfileStoreName = "NorthPoleExpress_Player_v1",
 	ProfileLoadTimeoutSec = 20,
 	ReceiptSaveTimeoutSec = 8,
+	PurchasePromptTimeoutSec = 120,
+	PassLookupRetrySec = 5,
 })
