@@ -6,6 +6,7 @@
 --   * Dry furnace: if the train sits with an empty furnace and nothing burnable in reach, an elf courier drops
 --     emergency coal beside the locomotive (on a cooldown), so the run costs time instead of ending in limbo.
 
+local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
@@ -147,12 +148,35 @@ function RecoveryService._stepFuel(self: RecoveryService, dt: number)
 	)
 end
 
+function RecoveryService._stepRejoin(self: RecoveryService)
+	local run = self.run
+	local delay = Recovery.EliminatedRespawnSeconds
+	if delay <= 0 then
+		return
+	end
+	local spawns = run.train:GetSpawnCFrames()
+	if #spawns == 0 then
+		return
+	end
+	local now = os.clock()
+	local index = 0
+	for player, state in run.players do
+		if state.state == "Eliminated" and now - state.eliminatedAt >= delay then
+			index += 1
+			if CrewService.RespawnPlayer(run, player, spawns[(index - 1) % #spawns + 1]) then
+				RunUtil.Toast(run, `{player.DisplayName} rejoined the Express!`, "Good")
+			end
+		end
+	end
+end
+
 function RecoveryService.Step(self: RecoveryService, dt: number)
 	if self.run.ended then
 		return
 	end
 	self:_stepSeparation(dt)
 	self:_stepFuel(dt)
+	self:_stepRejoin()
 end
 
 function RecoveryService.Destroy(self: RecoveryService)

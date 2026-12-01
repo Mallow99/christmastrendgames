@@ -16,6 +16,7 @@
 local BuildUtil = require(script.Parent.BuildUtil)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
+local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
 
 local Palette = BuildUtil.Palette
@@ -114,6 +115,18 @@ local function enemyRecord(run: RunUtil.Run, model: Model): any
 	return run.enemies and run.enemies:GetEnemy(model)
 end
 
+-- Spills ammo boxes around a boss so a long fight never runs the crew dry.
+function BossMechanics._dropAmmo(self: BossMechanics, origin: Vector3, count: number)
+	for index = 1, count do
+		local angle = index / count * math.pi * 2 + self.run.rng:NextNumber(0, 1)
+		ItemFactory.Spawn(
+			self.run,
+			"AmmoBox",
+			CFrame.new(origin.X + math.cos(angle) * 9, 1, origin.Z + math.sin(angle) * 9)
+		)
+	end
+end
+
 -- Damages crew, cars and turrets inside a circle on the ground.
 function BossMechanics._impact(
 	self: BossMechanics,
@@ -174,7 +187,12 @@ function BossMechanics._stepSnowman(self: BossMechanics, state: BossState, now: 
 	if not state.enraged and humanoid.Health <= humanoid.MaxHealth * SnowmanConfig.EnrageAt then
 		state.enraged = true
 		enemy.speedBoost = SnowmanConfig.EnrageSpeed
-		RunUtil.Toast(run, "The Abominable Snowman ROARS — he's enraged!", "Danger")
+		RunUtil.Toast(
+			run,
+			"The Abominable Snowman ROARS — he's enraged! Ammo crates tumble loose!",
+			"Danger"
+		)
+		self:_dropAmmo(root.Position, SnowmanConfig.EnrageAmmoDrops)
 		RunUtil.Fx(run, { kind = "Explosion", position = root.Position, radius = 12 })
 	end
 	if now < enemy.busyUntil then
@@ -359,9 +377,12 @@ function BossMechanics._filterDamage(
 			local root = bossRoot(model)
 			RunUtil.Toast(
 				self.run,
-				`KRAMPUS IS STUNNED for {KrampusConfig.StunSeconds}s — unload everything!`,
+				`KRAMPUS IS STUNNED for {KrampusConfig.StunSeconds}s — his sack spills ammo!`,
 				"Good"
 			)
+			if root then
+				self:_dropAmmo(root.Position, KrampusConfig.StunAmmoDrops)
+			end
 			RunUtil.Fx(self.run, {
 				kind = "Stun",
 				position = if root then root.Position else nil,

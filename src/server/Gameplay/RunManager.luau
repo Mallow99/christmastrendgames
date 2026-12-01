@@ -615,6 +615,17 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 	detail.jingleBucks = run.jingleBucks
 	detail.enemiesKilled = run.enemiesKilled
 	detail.difficulty = run.difficulty
+	-- Per-player highlights for results screens and quests, keyed by user ID.
+	local stats: { [number]: { [string]: any } } = {}
+	for player, state in run.players do
+		stats[player.UserId] = {
+			className = state.className,
+			kills = state.kills,
+			rescues = state.rescues,
+			revives = state.revives,
+		}
+	end
+	detail.stats = stats
 	for _, callback in endedCallbacks do
 		task.spawn(function()
 			local ok, message = pcall(function()
