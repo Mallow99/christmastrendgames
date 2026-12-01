@@ -179,6 +179,7 @@ ExpressConfig.BossMechanics = table.freeze({
 		EnrageAt = 0.5,
 		EnrageSpeed = 1.25,
 		EnrageIntervalScale = 0.7,
+		EnrageAmmoDrops = 2, -- ammo boxes knocked loose when he enrages
 	}),
 	Krampus = table.freeze({
 		SummonInterval = table.freeze({ 14, 10 }), -- phase 1, phase 2
@@ -190,6 +191,7 @@ ExpressConfig.BossMechanics = table.freeze({
 		StunWindow = 6,
 		StunSeconds = 5,
 		StunnedDamageMultiplier = 2,
+		StunAmmoDrops = 2, -- ammo boxes spilled from his sack each time he is stunned
 		ChainRadius = 12, -- phase 2 chain sweep
 		ChainDamage = 28,
 		ChainTelegraph = 1,
@@ -556,6 +558,9 @@ ExpressConfig.Recovery = table.freeze({
 	SupplyDropCooldown = 120,
 	SupplyDropSearchRadius = 160,
 	SupplyDropFreeCount = 3, -- the first drops bring 2 coal sacks, later ones 1
+	-- Eliminated crew rejoin aboard after this long instead of spectating until the next Safe Zone (0 = off).
+	-- A full-crew wipe still ends the run: defeat is checked before anyone could rejoin.
+	EliminatedRespawnSeconds = 90,
 })
 
 ExpressConfig.Combat = table.freeze({

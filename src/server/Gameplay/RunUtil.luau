@@ -16,6 +16,9 @@ export type PlayerState = {
 	reviveDeadline: number,
 	characterCleaner: any,
 	kills: number,
+	rescues: number,
+	revives: number,
+	eliminatedAt: number,
 	joinedAt: number,
 }
 

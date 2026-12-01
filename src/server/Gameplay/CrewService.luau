@@ -143,6 +143,9 @@ function CrewService.AddPlayer(run: RunUtil.Run, player: Player, className: stri
 		reviveDeadline = 0,
 		characterCleaner = nil,
 		kills = 0,
+		rescues = 0,
+		revives = 0,
+		eliminatedAt = 0,
 		joinedAt = os.clock(),
 	}
 	run.players[player] = state
@@ -368,6 +371,10 @@ function CrewService.Revive(run: RunUtil.Run, player: Player, reviver: Player?):
 	humanoid.WalkSpeed = 16
 	humanoid.JumpHeight = 7.2
 	humanoid.JumpPower = 50
+	local reviverState = if reviver then run.players[reviver] else nil
+	if reviverState then
+		reviverState.revives += 1
+	end
 	local by = if reviver then ` by {reviver.DisplayName}` else ""
 	RunUtil.Toast(run, `{player.DisplayName} was revived{by}!`, "Good")
 	return true
@@ -379,6 +386,7 @@ function CrewService.Eliminate(run: RunUtil.Run, player: Player, reason: string)
 		return
 	end
 	state.state = "Eliminated"
+	state.eliminatedAt = os.clock()
 	state.downedToken += 1
 	removeRevivePrompt(player)
 	setCharacterState(player, false)
@@ -390,7 +398,9 @@ function CrewService.Eliminate(run: RunUtil.Run, player: Player, reason: string)
 	if humanoid and humanoid.Health > 0 then
 		humanoid.Health = 0
 	end
-	RunUtil.Toast(run, `{player.DisplayName} {reason}. They'll rejoin at the next Safe Zone.`, "Danger")
+	local rejoin = ExpressConfig.Recovery.EliminatedRespawnSeconds
+	local when = if rejoin > 0 then `in {rejoin}s or at the next Safe Zone` else "at the next Safe Zone"
+	RunUtil.Toast(run, `{player.DisplayName} {reason}. They'll rejoin {when}.`, "Danger")
 end
 
 function CrewService._onDied(run: RunUtil.Run, player: Player)
@@ -402,21 +412,34 @@ function CrewService._onDied(run: RunUtil.Run, player: Player)
 end
 
 -- Respawns every eliminated player at `cframe` (a Safe Zone platform).
+-- Respawns one eliminated player at `cframe` (a Safe Zone platform or a train spawn point).
+function CrewService.RespawnPlayer(run: RunUtil.Run, player: Player, cframe: CFrame): boolean
+	local state = run.players[player]
+	if not state or state.state ~= "Eliminated" or player.Parent ~= Players or run.ended then
+		return false
+	end
+	pendingRespawn[player] = cframe
+	state.state = "Spawning"
+	task.spawn(function()
+		local ok, message = pcall(function()
+			player:LoadCharacterAsync()
+		end)
+		if not ok then
+			warn(`[CrewService] respawn failed for {player.Name}: {message}`)
+		end
+	end)
+	return true
+end
+
+-- Respawns every eliminated player at `cframe` (a Safe Zone platform).
 function CrewService.RespawnEliminated(run: RunUtil.Run, cframe: CFrame): number
 	local count = 0
 	for player, state in run.players do
-		if state.state == "Eliminated" and player.Parent == Players then
+		if
+			state.state == "Eliminated"
+			and CrewService.RespawnPlayer(run, player, cframe * CFrame.new(count * 3, 0, 0))
+		then
 			count += 1
-			pendingRespawn[player] = cframe * CFrame.new((count - 1) * 3, 0, 0)
-			state.state = "Spawning"
-			task.spawn(function()
-				local ok, message = pcall(function()
-					player:LoadCharacterAsync()
-				end)
-				if not ok then
-					warn(`[CrewService] respawn failed for {player.Name}: {message}`)
-				end
-			end)
 		end
 	end
 	if count > 0 then

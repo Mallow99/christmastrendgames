@@ -600,6 +600,10 @@ function PassengerRescueService.Board(self: PassengerRescueService, player: Play
 		return false
 	end
 	self:_seat(passenger, car, seatIndex, attachment)
+	local rescuerState = run.players[player]
+	if rescuerState then
+		rescuerState.rescues += 1
+	end
 	local seats, onboard = self:GetCapacity()
 	RunUtil.Toast(
 		run,

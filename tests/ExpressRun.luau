@@ -1810,6 +1810,89 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- rejoin timer, boss ammo, run stats
+do
+	local pr = Engine.newPlayer(game, 891, "Rae")
+	local ps = Engine.newPlayer(game, 892, "Sol")
+	local endedDetail
+	local unsubscribe = RunManager.OnRunEnded(function(_, detail)
+		endedDetail = detail
+	end)
+	local id = RunManager.StartRun({ pr, ps }, { difficulty = "Normal" })
+	local rj = RunUtil.GetRun(id)
+	rj.enemies.spawnClock = -1e9 -- no ambient enemies: this section measures timers and counters
+	frames(3)
+	-- Eliminated crew rejoin aboard after the timer (no Safe Zone needed).
+	CrewService.Eliminate(rj, ps, "test")
+	frames(30 * 60)
+	check(rj.players[ps].state == "Eliminated", "eliminated crew wait out the rejoin timer")
+	frames(30 * (ExpressConfig.Recovery.EliminatedRespawnSeconds - 55))
+	check(rj.players[ps].state == "Up", "eliminated crew rejoin aboard after the timer")
+	local _, gap = rj.train:GetNearestCar(root(ps).Position)
+	check(gap < 10, "they rejoin on the train")
+	-- Revive and rescue stats.
+	CrewService.DamagePlayer(rj, ps, 1e6, nil)
+	pr.Character:PivotTo(root(ps).CFrame * CFrame.new(2, 0, 0))
+	root(ps).ExpressRevivePrompt.Triggered:Fire(pr)
+	root(ps).ExpressRevivePrompt.Triggered:Fire(pr)
+	check(rj.players[pr].revives == 1, "revives are counted per reviver")
+	-- Boss ammo spills.
+	rj.enemies:ClearNonBosses()
+	local function ammoCount()
+		local n = 0
+		for _, loot in rj.itemsFolder:GetChildren() do
+			if loot:GetAttribute("ItemId") == "AmmoBox" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local yeti = rj.enemies:Spawn(
+		"AbominableSnowman",
+		CFrame.new(rj.laneX + 40, 0, rj.train:FrontZ() + 60),
+		{ boss = true }
+	)
+	rj.bossMechanics:_onSpawned("Snowman", yeti)
+	local ammoBefore = ammoCount()
+	rj.enemies:Damage(yeti, yeti.Humanoid.MaxHealth * 0.55, pr, "CandyCaneRifle")
+	rj.bossMechanics:_stepBoss(yeti)
+	check(
+		ammoCount() == ammoBefore + ExpressConfig.BossMechanics.Snowman.EnrageAmmoDrops,
+		"the Snowman's enrage knocks ammo loose"
+	)
+	rj.enemies:Damage(yeti, 1e7, pr, "CandyCaneRifle")
+	local horned =
+		rj.enemies:Spawn("Krampus", CFrame.new(rj.laneX + 40, 0, rj.train:FrontZ() + 90), { boss = true })
+	rj.bossMechanics:_onSpawned("Krampus", horned)
+	rj.enemies:Damage(horned, horned.Humanoid.MaxHealth * 0.52, pr, "CandyCaneRifle")
+	rj.bossMechanics:_stepBoss(horned)
+	local weak = rj.bossMechanics:GetState(horned).weakPoint
+	ammoBefore = ammoCount()
+	for _ = 1, 3 do
+		rj.enemies:Damage(horned, 10, pr, "CandyCaneRifle", weak)
+	end
+	check(
+		ammoCount() == ammoBefore + ExpressConfig.BossMechanics.Krampus.StunAmmoDrops,
+		"stunning Krampus spills ammo"
+	)
+	rj.enemies:Damage(horned, 1e7, pr, "CandyCaneRifle")
+	frames(3)
+	check(rj.players[pr].kills >= 2, "kills are counted per player")
+	RunManager.EndRun(id, false, "stats test")
+	task.wait()
+	local mine = endedDetail and endedDetail.stats and endedDetail.stats[891]
+	check(
+		mine and mine.revives == 1 and mine.kills >= 2 and mine.className ~= nil,
+		"run end detail carries per-player stats"
+	)
+	unsubscribe()
+	for _, player in { pr, ps } do
+		Players.PlayerRemoving:Fire(player)
+		player.Parent = nil
+	end
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do
