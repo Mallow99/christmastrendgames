@@ -1,57 +1,35 @@
 {
-  "name": "Gift Wrap Rush",
+  "name": "[🎄] North Pole Express",
   "servePort": 34873,
+  "globIgnorePaths": [
+    "src/server/Bootstrap.server.luau",
+    "src/client/Bootstrap.client.luau"
+  ],
   "tree": {
     "$className": "DataModel",
-    "$ignoreUnknownInstances": true,
     "ReplicatedStorage": {
-      "$ignoreUnknownInstances": true,
       "$path": "src/shared",
       "Packages": { "$path": { "optional": "Packages" } },
       "Assets": { "$path": "assets" }
     },
     "ServerScriptService": {
-      "$ignoreUnknownInstances": true,
-      "$path": "src/server",
-      "ServerPackages": { "$path": "ServerPackages" }
+      "Server": { "$path": "src/server" },
+      "ServerPackages": { "$path": { "optional": "ServerPackages" } }
     },
     "Players": {
       "$properties": { "CharacterAutoLoads": false }
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 18.3,
-        "Brightness": 1.2,
-        "Ambient": { "Color3": [0.42, 0.36, 0.34] },
-        "OutdoorAmbient": { "Color3": [0.36, 0.4, 0.54] },
-        "EnvironmentDiffuseScale": 0.6,
-        "EnvironmentSpecularScale": 0.5,
-        "GlobalShadows": true,
-        "Technology": "Future"
-      },
-      "Atmosphere": {
-        "$className": "Atmosphere",
-        "$properties": {
-          "Density": 0.3,
-          "Offset": 0.1,
-          "Color": { "Color3": [0.6, 0.62, 0.78] },
-          "Decay": { "Color3": [0.45, 0.32, 0.46] },
-          "Glare": 0.15,
-          "Haze": 1.4
-        }
+        "ClockTime": 0,
+        "Brightness": 1.4,
+        "Ambient": { "Color3": [0.33, 0.36, 0.46] },
+        "OutdoorAmbient": { "Color3": [0.34, 0.43, 0.60] },
+        "GlobalShadows": true
       }
     },
     "StarterPlayer": {
-      "$ignoreUnknownInstances": true,
-      "$properties": {
-        "DevTouchMovementMode": "UserChoice",
-        "DevComputerMovementMode": "UserChoice",
-        "EnableMouseLockOption": true
-      },
-      "StarterPlayerScripts": {
-        "$ignoreUnknownInstances": true,
-        "$path": "src/client"
-      }
+      "StarterPlayerScripts": { "$path": "src/client" }
     }
   }
 }
