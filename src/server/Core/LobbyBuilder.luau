@@ -532,9 +532,9 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 			for index = 1, 8 do
 				local angle = index * math.pi / 4 + tier * 0.35
 				local offset = Vector3.new(
-					math.cos(angle) * width * 0.44,
+					math.cos(angle) * width * 0.52,
 					-height * 0.02,
-					math.sin(angle) * width * 0.44
+					math.sin(angle) * width * 0.52
 				)
 				local isLight = index % 2 == 0
 				local bauble = festiveProp(
@@ -908,8 +908,8 @@ local function buildScenery(town: Model)
 	for _, z in { 20, -16 } do
 		stringLights(scenery, Vector3.new(-7.4, 8.56, z), Vector3.new(7.4, 8.56, z), 1.25, 10)
 	end
-	local townTree = Vector3.new(-12.5, 0, 1)
-	fir(scenery, townTree, 24, true)
+	local townTree = Vector3.new(-11.6, 0, -2.5)
+	fir(scenery, townTree, 22, true)
 	presents(scenery, townTree)
 	fir(scenery, Vector3.new(22.5, 0, -23.5), 16, true)
 
