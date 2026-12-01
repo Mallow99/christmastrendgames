@@ -122,16 +122,15 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: North Pole Express — Parallel lane split: Claude resumes 60 km route overhaul when usage resets (docs/HANDOFF-CHATGPT-ROUTE.md); ChatGPT executes beta content/lobby/story/gear/wiki lane right now (docs/HANDOFF-CHATGPT-BETA.md).
-Branch / commit and active Studio test version: integrate/express. Lobby updates at origin/feat/lobby-monetization-ui (87cf5cb). No Studio session has run yet.
-Changes made and files touched: Added docs/HANDOFF-CHATGPT-BETA.md, updated docs/HANDOFF-CHATGPT-ROUTE.md and AGENTS.md on integrate/express.
-How to see the change in a fresh play session: Docs-only handoff & lane split; gameplay build unchanged on integrate/express.
-Checks run with expected and observed results: Docs-only edit; git status and push to origin/integrate/express clean.
+Milestone and task: North Pole Express — Claude (Dec 1, late): Task 5 of docs/HANDOFF-CHATGPT-ROUTE.md done — Hired Hands, in-run Side Quests, Rare Finds. Tasks 1–4 and 6 (60 km spine, biome variants, themed safe zones, enemy roster/elites/Nutcracker King, 2h retune) still wait on the other Claude session's unpushed WIP.
+Branch / commit and active Studio test version: integrate/express (fast-forward of feat/train-world-core). No Studio session has run yet.
+Changes made and files touched: NEW src/server/Gameplay/{ExpeditionConfig,HiredHandService,SideQuestService}.luau, src/server/World/RareFindService.luau; small hooks in RunManager, RunUtil, CrewService (Medic revive speed), SafeZoneService (Quartermaster sell bonus), DebugCommands (/hire /quest /rare); ExpressConfig.Items gains StarlightCoal and FragileParcel; tests in tests/ExpressRun.luau. Details: CLAUDE_HANDOFF_REPORT.md "Hired Hands, Side Quests, Rare Finds".
+How to see the change in a fresh play session: dock at Candy Cane Junction — the Quest Board and Hired Hand Post stand on the platform before the station sign; /rare jumps to the run's Rare Find.
+Checks run with expected and observed results: bash scripts/check.sh exit 0 (ExpressRun 437 checks, ExpressRoute 379k checks / 3000 seeds, pacing targets met, all other suites green). Dry-run merge with origin/feat/express-advent-and-offers: no conflicts.
 Known bugs and decisions that still matter:
-  - Claude's in-progress 60 km / biome-variant / themed-safe-zone work stays untouched until Claude's usage resets so zero work is remade.
-  - ChatGPT MUST stay in its non-overlapping file lane (docs/HANDOFF-CHATGPT-BETA.md) and put new weapons/tools/lore in additive Contracts modules so merging with Claude's 60 km branch stays conflict-free.
-  - Mandatory product rule: build enough data-driven depth for a community Trello/Wiki + Discord carry-over loop (docs/BETA-ROADMAP.md).
-Next task, file ownership, and done condition: ChatGPT runs docs/HANDOFF-CHATGPT-BETA.md (Tasks 1–5) on a feature branch off integrate/express and passes bash scripts/check.sh. Claude resumes docs/HANDOFF-CHATGPT-ROUTE.md when usage resets.
-Owner steps needed: Resume Claude's 60 km session when usage resets; later: Studio phone/co-op playtest, audio IDs, Creator Hub IDs, studio-branded Roblox Group + minimal Discord + Trello setup.
+  - Ride-request frequency now comes from the route plan (12–18 stops per run, about the old flare-stop rate); the owner asked for occasional requests — lower the Stop weights in ExpressConfig.Route if that holds.
+  - Ornament economy still generous (about 180 per Normal win vs. class prices 30–400): owner call.
+  - HUD for quests/hands is attributes-only (QuestName/Text/Progress/Goal/State, HiredHands, HiredHandCount) — ChatGPT's HudClient should render them; add ExpeditionConfig to scripts/export-wiki.luau.
+Next task, file ownership, and done condition: ChatGPT continues HANDOFF-CHATGPT-BETA.md in its lane. Claude resumes Tasks 1–4/6 once the 60 km WIP is pushed (or the owner says to rebuild them).
+Owner steps needed: push the other Claude session's 60 km WIP if it still exists; Studio phone/co-op playtest; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
 ```
-
