@@ -10,7 +10,7 @@ local LeaderboardService = require("./LeaderboardService")
 local LobbyBuilder = require("./LobbyBuilder")
 local MonetizationService = require("./MonetizationService")
 local PartyService = require("./PartyService")
-local RunSettlement = require("./RunSettlement")
+local RunBridge = require("./RunBridge")
 
 Remotes.Get()
 local lobby = LobbyBuilder.Build()
@@ -25,7 +25,7 @@ local returnToLobby = PartyService.Start(lobby, function(player)
 	end
 	return nil
 end)
-RunSettlement.SetLobbyReturn(returnToLobby)
+RunBridge.Start(returnToLobby)
 LeaderboardService.Start(lobby)
 GroupBonusService.Start()
 DailyRewardService.Start()

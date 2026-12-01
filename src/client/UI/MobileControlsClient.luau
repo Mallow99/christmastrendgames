@@ -10,7 +10,6 @@ local MobileControlsClient = {}
 function MobileControlsClient.Start(screen: Ui.Screen)
 	local player = Players.LocalPlayer
 	local events = Remotes.Get()
-	local throttle = 0
 	local panel = Ui.Frame(screen.Gui, "TouchControls", UDim2.new(0.78, 0, 0, 98))
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -12)
@@ -26,9 +25,6 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 		panel.Visible = active
 			and screen.Active() == nil
 			and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		if not active then
-			throttle = 0
-		end
 	end
 
 	local function aim(): (Ray?, RaycastResult?)
@@ -75,19 +71,15 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	)
 
 	local train = Ui.Row(panel, "Train", 44)
-	local function changeThrottle(delta: number)
-		throttle = math.clamp(throttle + delta, 0, 1)
-		events.TrainControl:FireServer({ action = "Throttle", value = throttle })
-	end
 	Ui.Split(
 		Ui.Button(train, "Brake", function()
-			changeThrottle(-0.25)
+			events.TrainControl:FireServer({ action = "Throttle", value = "DOWN" })
 		end),
 		4
 	)
 	Ui.Split(
 		Ui.Button(train, "Throttle", function()
-			changeThrottle(0.25)
+			events.TrainControl:FireServer({ action = "Throttle", value = "UP" })
 		end, true),
 		4
 	)

@@ -177,10 +177,18 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 		buy.BackgroundColor3 = if full then Ui.Color.Pine else Ui.Color.Panel
 	end)
 
-	events.RunEnded.OnClientEvent:Connect(function(result: Types.RunEnded)
+	local function clearRunHud()
 		panel.Visible = false
 		subtitle.Visible = false
 		clearAlerts()
+	end
+	events.RunEnded.OnClientEvent:Connect(clearRunHud)
+	events.ShopAction.OnClientEvent:Connect(function(payload)
+		if payload.kind ~= "RunResult" then
+			return
+		end
+		local result: Types.RunEnded = payload.result
+		clearRunHud()
 		screen.Open(
 			"Results",
 			if result.victory then "Sanctuary reached" else "End of the line",
@@ -189,7 +197,9 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 				Ui.Label(body, string.format("%d kids rescued", result.kidsRescued), 32, 18)
 				Ui.Label(
 					body,
-					string.format("%d Ornaments earned", result.ornamentsEarned),
+					if payload.rewardRecorded
+						then string.format("%d Ornaments earned", result.ornamentsEarned)
+						else "Run rewards could not be saved.",
 					32,
 					18,
 					Ui.Color.Gold

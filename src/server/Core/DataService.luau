@@ -81,7 +81,7 @@ function DataService.Publish(player: Player)
 	local writable = DataService.IsWritable(player)
 	player:SetAttribute("ExpressDataReady", writable)
 	if data then
-		player:SetAttribute("ExpressClass", data.SelectedClass)
+		player:SetAttribute("ExpressSelectedClass", data.SelectedClass)
 		player:SetAttribute("ExpressTitle", data.Title)
 	end
 	local today = DailyRewardConfig.Day(os.time())

@@ -10,15 +10,11 @@ local QuestService = require("./QuestService")
 local GroupBonusService = require("./GroupBonusService")
 
 local RunSettlement = {}
-local returnToLobby: ((Player) -> ())? = nil
 local lastNights: { [Player]: { runId: string, number: number } } = {}
 
-function RunSettlement.SetLobbyReturn(callback: (Player) -> ())
-	returnToLobby = callback
-	Players.PlayerRemoving:Connect(function(player)
-		lastNights[player] = nil
-	end)
-end
+Players.PlayerRemoving:Connect(function(player)
+	lastNights[player] = nil
+end)
 
 local function finite(value: number): boolean
 	return type(value) == "number" and value >= 0 and value < math.huge
@@ -49,8 +45,13 @@ function RunSettlement.RecordNight(player: Player, runId: string, nightNumber: n
 	return recorded
 end
 
-function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEnded): boolean
-	if player.Parent ~= Players or player:GetAttribute("ExpressRunId") ~= runId or not returnToLobby then
+function RunSettlement.Finish(
+	player: Player,
+	runId: string,
+	receiptId: string,
+	result: Types.RunEnded
+): boolean
+	if player.Parent ~= Players or player:GetAttribute("ExpressRunId") ~= runId then
 		return false
 	end
 	if
@@ -66,7 +67,7 @@ function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEn
 	local kids = math.floor(result.kidsRescued)
 	local payout = 0
 	local accepted = DataService.EditEarned(player, function(data)
-		if data.ProcessedRuns[runId] then
+		if data.ProcessedRuns[receiptId] then
 			return false
 		end
 		payout = math.floor(
@@ -75,7 +76,7 @@ function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEn
 					* GroupBonusService.Multiplier(player)
 				+ 1e-9
 		)
-		data.ProcessedRuns[runId] = true
+		data.ProcessedRuns[receiptId] = true
 		data.Ornaments += payout
 		data.Stats.kidsRescued += kids
 		data.Stats.farthestKm = math.max(distance, data.Stats.farthestKm)
@@ -86,18 +87,18 @@ function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEn
 		QuestService.Record(data, "farthestKm", distance)
 		return true
 	end)
-	if not accepted then
-		return false
-	end
 	lastNights[player] = nil
-	Remotes.Get().RunEnded:FireClient(player, {
-		victory = result.victory,
-		distanceKm = distance,
-		kidsRescued = kids,
-		ornamentsEarned = payout,
+	Remotes.Get().ShopAction:FireClient(player, {
+		kind = "RunResult",
+		rewardRecorded = accepted,
+		result = {
+			victory = result.victory,
+			distanceKm = distance,
+			kidsRescued = kids,
+			ornamentsEarned = if accepted then payout else 0,
+		},
 	})
-	returnToLobby(player)
-	return true
+	return accepted
 end
 
 return table.freeze(RunSettlement)

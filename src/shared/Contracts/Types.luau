@@ -28,8 +28,6 @@ export type RunOptions = {
 	classes: { [number]: string },
 	startingPassengerCars: number,
 	armoredCaboose: boolean,
-	finish: (Player, RunEnded) -> boolean,
-	recordNight: (Player, number) -> boolean,
 }
 export type PartyView = {
 	id: number,

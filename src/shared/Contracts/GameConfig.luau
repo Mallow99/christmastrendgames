@@ -5,7 +5,7 @@ return table.freeze({
 	RouteDistanceKm = 20,
 	ArrivalSeconds = 5,
 	ReviveWindowSec = 15,
-	BasePassengerSeats = 4,
+	BasePassengerSeats = 2,
 	PartySizes = table.freeze({ 1, 2, 4 }),
 	Difficulties = table.freeze({ "Normal", "Hard" }),
 	LobbyX = -240,

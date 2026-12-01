@@ -15,7 +15,7 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 	local player = Players.LocalPlayer
 	local deadline = 0
 	local revision = 0
-	local canRevive = false
+	local teammateCanRevive = false
 	local waitingPurchase = false
 	local lastPrompt = -math.huge
 	local clock: TextLabel? = nil
@@ -28,7 +28,7 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 		end
 	end
 	local function useToken()
-		if canRevive and os.clock() < deadline then
+		if os.clock() < deadline then
 			events.ShopAction:FireServer({ action = "UseRevive" })
 		end
 	end
@@ -42,9 +42,10 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 				26,
 				Ui.Color.Gold
 			)
-			if not canRevive then
-				Ui.Label(body, "Revive is unavailable for this knockdown.", 44, 15, Ui.Color.Muted)
-			elseif data.reviveTokens > 0 then
+			if teammateCanRevive then
+				Ui.Label(body, "A teammate can also revive you.", 32, 14, Ui.Color.Muted)
+			end
+			if data.reviveTokens > 0 then
 				Ui.Button(
 					body,
 					string.format("Use revive token (%d available)", data.reviveTokens),
@@ -77,7 +78,7 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 	events.PlayerDowned.OnClientEvent:Connect(function(payload: Types.PlayerDowned)
 		revision += 1
 		local current = revision
-		canRevive = payload.canRevive == true
+		teammateCanRevive = payload.canRevive == true
 		waitingPurchase = false
 		local seconds = math.clamp(payload.reviveWindowSec, 0, GameConfig.ReviveWindowSec)
 		deadline = os.clock() + seconds
@@ -104,6 +105,11 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 	end)
 	events.RunEnded.OnClientEvent:Connect(stop)
 	player.CharacterAdded:Connect(stop)
+	player:GetAttributeChangedSignal("Downed"):Connect(function()
+		if player:GetAttribute("Downed") ~= true then
+			stop()
+		end
+	end)
 	ClientState.Changed:Connect(function()
 		if screen.Active() == "Revive" and os.clock() < deadline then
 			open()

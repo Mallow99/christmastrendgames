@@ -1,6 +1,5 @@
 --!strict
 
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
@@ -9,7 +8,6 @@ local Types = require(ReplicatedStorage.Contracts.Types)
 local LobbyBuilder = require("./LobbyBuilder")
 local RateLimiter = require("./RateLimiter")
 local RunBridge = require("./RunBridge")
-local RunSettlement = require("./RunSettlement")
 
 type Party = {
 	id: number,
@@ -95,18 +93,12 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		sendList(nil)
 	end
 
-	local function optionsFor(party: Party, runId: string): Types.RunOptions?
+	local function optionsFor(party: Party): Types.RunOptions?
 		local options: Types.RunOptions = {
 			difficulty = party.difficulty,
 			classes = {},
 			startingPassengerCars = 0,
 			armoredCaboose = false,
-			finish = function(player, result)
-				return RunSettlement.Finish(player, runId, result)
-			end,
-			recordNight = function(player, nightNumber)
-				return RunSettlement.RecordNight(player, runId, nightNumber)
-			end,
 		}
 		for _, member in party.members do
 			local selection = getOptions(member)
@@ -132,8 +124,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			message(player, "Fill every crew seat before departing.")
 			return
 		end
-		local runId = HttpService:GenerateGUID(false)
-		if not optionsFor(party, runId) then
+		if not optionsFor(party) then
 			message(player, "Every crew member needs a loaded save before departure.")
 			return
 		end
@@ -152,7 +143,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			if not animated then
 				warn("[North Pole Express] Arrival animation failed: " .. tostring(animationError))
 			end
-			local options = optionsFor(party, runId)
+			local options = optionsFor(party)
 			local members = table.clone(party.members)
 			if #members ~= party.size or not options then
 				party.phase = "Lobby"
@@ -165,15 +156,11 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				sendList(nil)
 				return
 			end
-			for _, member in members do
-				member:SetAttribute("ExpressRunId", runId)
-			end
 			local ok, reason = RunBridge.StartRun(members, options)
 			if not ok then
 				party.phase = "Lobby"
 				for _, member in members do
 					if member.Parent == Players then
-						member:SetAttribute("ExpressRunId", nil)
 						member.RespawnLocation = lobby.Spawn
 						message(member, reason or "Departure is unavailable.")
 					end
