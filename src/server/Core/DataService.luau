@@ -168,7 +168,10 @@ function DataService.SaveUntil(player: Player, predicate: (Types.Profile) -> boo
 		if not state.saving and now >= state.nextSave then
 			state.saving = true
 			state.nextSave = now + 2
-			local ok, err = pcall(profile.Save, profile)
+			local ok, err = pcall(function()
+				profile:Save()
+				return nil
+			end)
 			state.saving = false
 			if not ok then
 				warn("[North Pole Express] Profile save request failed: " .. tostring(err))

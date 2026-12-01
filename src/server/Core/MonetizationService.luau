@@ -20,11 +20,11 @@ local MonetizationService = {}
 local lastPrompt: { [Player]: number } = {}
 local spending: { [Player]: boolean } = {}
 
-local function idsFor(offers: { [string]: { Id: number } }, category: string): { [number]: string }
+local function idsFor<T>(offers: { [string]: T }, getId: (T) -> number, category: string): { [number]: string }
 	local index: { [number]: string } = {}
 	local duplicates: { [number]: boolean } = {}
 	for key, offer in offers do
-		local id = offer.Id
+		local id = getId(offer)
 		if id > 0 and id < math.huge and id % 1 == 0 then
 			if index[id] or duplicates[id] then
 				warn(
@@ -108,8 +108,12 @@ end
 function MonetizationService.Start()
 	local remote = Remotes.Get().ShopAction
 	local allow = RateLimiter.New(8, 4)
-	local productIds = idsFor(Config.DevProducts, "developer product")
-	local passIds = idsFor(Config.Gamepasses, "gamepass")
+	local productIds = idsFor(Config.DevProducts, function(offer)
+		return offer.Id
+	end, "developer product")
+	local passIds = idsFor(Config.Gamepasses, function(offer)
+		return offer.Id
+	end, "gamepass")
 	local isStudio = RunService:IsStudio()
 
 	local function reply(player: Player, message: string)
@@ -229,6 +233,9 @@ function MonetizationService.Start()
 			return
 		elseif action == "UseRevive" then
 			local ok, reason = spendCredit(player, "ReviveTokens", RunBridge.RevivePlayer)
+			if ok and player.Parent == Players then
+				remote:FireClient(player, { kind = "Revived" })
+			end
 			reply(player, if ok then "Revive used." else reason or "Revive unavailable.")
 			return
 		elseif action == "UseExtraCar" then

@@ -56,9 +56,19 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			return a.id < b.id
 		end)
 		if target then
-			remote:FireClient(target, { kind = "Parties", parties = views })
+			local own = membership[target]
+			remote:FireClient(
+				target,
+				{ kind = "Parties", parties = views, ownId = if own then own.id else nil }
+			)
 		else
-			remote:FireAllClients({ kind = "Parties", parties = views })
+			for _, player in Players:GetPlayers() do
+				local own = membership[player]
+				remote:FireClient(
+					player,
+					{ kind = "Parties", parties = views, ownId = if own then own.id else nil }
+				)
+			end
 		end
 	end
 
@@ -126,7 +136,10 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			remote:FireClient(member, { kind = "Arrival", seconds = GameConfig.ArrivalSeconds })
 		end
 		task.spawn(function()
-			local animated, animationError = pcall(lobby.Arrival)
+			local animated, animationError = pcall(function()
+				lobby.Arrival()
+				return nil
+			end)
 			arriving = false
 			if not animated then
 				warn("[North Pole Express] Arrival animation failed: " .. tostring(animationError))
@@ -147,7 +160,6 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			local runId = HttpService:GenerateGUID(false)
 			for _, member in members do
 				member:SetAttribute("ExpressRunId", runId)
-				member.RespawnLocation = nil
 			end
 			local ok, reason = RunBridge.StartRun(members, options)
 			if not ok then

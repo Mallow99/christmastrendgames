@@ -1,0 +1,149 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+local Remotes = require(ReplicatedStorage.Contracts.Remotes)
+local Types = require(ReplicatedStorage.Contracts.Types)
+local Ui = require("./Ui")
+
+local HudClient = {}
+
+function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
+	local events = Remotes.Get()
+	local panel = Ui.Frame(screen.Gui, "RunDashboard", UDim2.new(0.94, 0, 0, 131))
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Position = UDim2.new(0.5, 0, 0, 8)
+	panel.BackgroundColor3 = Ui.Color.Night
+	panel.BackgroundTransparency = 0.07
+	panel.Visible = false
+	Ui.Trim(panel, 12)
+	Ui.Outline(panel, Ui.Color.Edge)
+	local bounds = Instance.new("UISizeConstraint")
+	bounds.MaxSize = Vector2.new(630, 131)
+	bounds.Parent = panel
+	Ui.Pad(panel, 9)
+	Ui.Stack(panel, nil, 5)
+
+	local top = Ui.Row(panel, "Motion", 28)
+	local route = Ui.Label(top, "", 28, 16, Ui.Color.Gold)
+	route.Size = UDim2.new(0.42, -5, 1, 0)
+	route.Font = Enum.Font.GothamBlack
+	local speed = Ui.Label(top, "", 28, 13)
+	speed.Size = UDim2.new(0.23, -5, 1, 0)
+	local time = Ui.Label(top, "", 28, 13, Ui.Color.Ice)
+	time.Size = UDim2.new(0.35, -6, 1, 0)
+	time.TextXAlignment = Enum.TextXAlignment.Right
+
+	local fuelTrack = Ui.Frame(panel, "FuelTrack", UDim2.new(1, 0, 0, 22))
+	fuelTrack.BackgroundTransparency = 0
+	fuelTrack.BackgroundColor3 = Ui.Color.Panel
+	fuelTrack.ClipsDescendants = true
+	Ui.Trim(fuelTrack, 6)
+	local gauge = Ui.Frame(fuelTrack, "Fuel", UDim2.fromScale(1, 1))
+	gauge.BackgroundTransparency = 0
+	gauge.BackgroundColor3 = Ui.Color.Pine
+	Ui.Trim(gauge, 6)
+	local fuel = Ui.Label(fuelTrack, "", 22, 13)
+	fuel.TextXAlignment = Enum.TextXAlignment.Center
+	fuel.ZIndex = gauge.ZIndex + 1
+
+	local lower = Ui.Row(panel, "PassengersAndCash", 44)
+	local capacity = Ui.Label(lower, "", 44, 13)
+	capacity.Size = UDim2.new(0.31, -5, 1, 0)
+	local bucks = Ui.Label(lower, "", 44, 13, Ui.Color.Gold)
+	bucks.Size = UDim2.new(0.26, -5, 1, 0)
+	local buy = Ui.Button(lower, "Buy Extra Car", openTrainShop)
+	buy.Size = UDim2.new(0.43, -6, 1, 0)
+
+	local subtitle = Ui.Label(screen.Gui, "", 46, 15, Ui.Color.Gold)
+	subtitle.Name = "RunSubtitle"
+	subtitle.AnchorPoint = Vector2.new(0.5, 0)
+	subtitle.Position = UDim2.new(0.5, 0, 0, 145)
+	subtitle.Size = UDim2.new(0.88, 0, 0, 46)
+	subtitle.TextXAlignment = Enum.TextXAlignment.Center
+	subtitle.BackgroundTransparency = 0.12
+	subtitle.BackgroundColor3 = Ui.Color.Night
+	subtitle.Visible = false
+	Ui.Trim(subtitle, 8)
+	local subtitleBounds = Instance.new("UISizeConstraint")
+	subtitleBounds.MaxSize = Vector2.new(590, 46)
+	subtitleBounds.Parent = subtitle
+	local cueId = 0
+	local function cue(text: string, seconds: number)
+		cueId += 1
+		local id = cueId
+		subtitle.Visible = true
+		subtitle.Text = text
+		task.delay(seconds, function()
+			if cueId == id then
+				subtitle.Visible = false
+			end
+		end)
+	end
+
+	local safe = false
+	local seen = false
+	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
+		panel.Visible = true
+		route.Text = string.format("%.1f / %g km", update.distanceKm, GameConfig.RouteDistanceKm)
+		speed.Text = string.format("Speed %d", math.round(update.speed))
+		local seconds = math.max(0, math.ceil(update.timeRemaining))
+		time.Text = string.format(
+			"%s  %d:%02d",
+			if update.isNight then "Night" else "Day",
+			math.floor(seconds / 60),
+			seconds % 60
+		)
+		local percent = math.clamp(update.fuelPct, 0, 100)
+		gauge.Size = UDim2.fromScale(percent / 100, 1)
+		gauge.BackgroundColor3 = if percent <= 20 then Ui.Color.Red else Ui.Color.Pine
+		fuel.Text = string.format("Fuel  %d%%", math.round(percent))
+		capacity.Text = string.format("Kids  %d / %d", update.passengersOnboard, update.maxSeats)
+		bucks.Text = string.format("%d Jingle Bucks", update.jingleBucks)
+		local full = update.maxSeats > 0 and update.passengersOnboard >= update.maxSeats
+		buy.Text = if full then "Buy Extra Car!" else "Train Shop"
+		buy.BackgroundColor3 = if full then Ui.Color.Pine else Ui.Color.Panel
+		if not seen then
+			cue("Conductor · Look for stranded kids. The Sanctuary is 20 km ahead.", 5)
+			seen = true
+		elseif update.safeZoneNearby and not safe then
+			cue("Conductor · Safe zone ahead. Check your fuel and give the crew a breather.", 4)
+		end
+		safe = update.safeZoneNearby
+	end)
+
+	events.RunEnded.OnClientEvent:Connect(function(result: Types.RunEnded)
+		panel.Visible = false
+		subtitle.Visible = false
+		seen = false
+		safe = false
+		screen.Open(
+			"Results",
+			if result.victory then "Sanctuary reached" else "End of the line",
+			function(body)
+				Ui.Label(body, string.format("%.1f km traveled", result.distanceKm), 32, 18)
+				Ui.Label(body, string.format("%d kids rescued", result.kidsRescued), 32, 18)
+				Ui.Label(
+					body,
+					string.format("%d Ornaments earned", result.ornamentsEarned),
+					32,
+					18,
+					Ui.Color.Gold
+				)
+				Ui.Button(body, "Close report", screen.Close, true)
+			end
+		)
+	end)
+
+	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
+		if Players.LocalPlayer:GetAttribute("ExpressRunId") == nil then
+			panel.Visible = false
+			seen = false
+			safe = false
+		end
+	end)
+	return cue
+end
+
+return table.freeze(HudClient)
