@@ -1561,6 +1561,50 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- ride fallback: ClientDelta carry mode
+do
+	local savedTrain = ExpressConfig.Train
+	local patched = table.clone(savedTrain)
+	patched.CarryMode = "ClientDelta"
+	ExpressConfig.Train = table.freeze(patched)
+	local ph = Engine.newPlayer(game, 651, "Hal")
+	local id = RunManager.StartRun({ ph }, { difficulty = "Normal" })
+	local ride = RunUtil.GetRun(id)
+	frames(3)
+	check(ride.folder:GetAttribute("CarryMode") == "ClientDelta", "carry mode is published to clients")
+	ride.train.fuel = 100
+	ride.train:SetThrottle("FULL", nil)
+	frames(60)
+	local locoChassis = ride.train:GetLocomotive().PrimaryPart
+	check(
+		ride.train.speed > 5 and locoChassis.AssemblyLinearVelocity.Magnitude == 0,
+		"ClientDelta: chassis carries no conveyor velocity"
+	)
+	local car = ride.train:GetCars()[2]
+	local rider =
+		ride.enemies:Spawn("ElfZombie", car.PrimaryPart.CFrame * CFrame.new(0, 0.5, 0), { forced = true })
+	local riderZ = rider.PrimaryPart.Position.Z
+	local trainZ = ride.train:FrontZ()
+	frames(10)
+	check(
+		math.abs((rider.PrimaryPart.Position.Z - riderZ) - (ride.train:FrontZ() - trainZ)) < 3,
+		"ClientDelta: enemies riding a car move with it"
+	)
+	ride.enemies:ClearNonBosses()
+	ride.train:SetThrottle("STOP", nil)
+	local loot = ItemFactory.Spawn(ride, "Coal", car.PrimaryPart.CFrame * CFrame.new(0, 2, 0))
+	ph.Character:PivotTo(loot.CFrame * CFrame.new(2, 0, 0))
+	fire("DragAction", ph, { action = "Grab", target = loot })
+	frames(2)
+	fire("DragAction", ph, { action = "Drop" })
+	check(loot:FindFirstChild("ItemWeld") ~= nil, "ClientDelta: loot dropped inside a car auto-welds")
+	ExpressConfig.Train = savedTrain
+	RunManager.EndRun(id, false, "carry test")
+	Players.PlayerRemoving:Fire(ph)
+	ph.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

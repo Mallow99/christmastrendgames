@@ -389,6 +389,27 @@ for _, entry in sentToServer do
 end
 check(dropped, "releasing the mouse drops the item")
 
+-- ClientDelta ride mode: the character follows the car it stands on.
+run:SetAttribute("CarryMode", "ClientDelta")
+player.Character:PivotTo(CFrame.new(3000, 6, 27))
+local heartbeat = game:GetService("RunService").Heartbeat
+heartbeat:Fire(1 / 60)
+local before = player.Character.HumanoidRootPart.Position
+chassis.CFrame = chassis.CFrame + Vector3.new(0, 0, 4)
+heartbeat:Fire(1 / 60)
+check(
+	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 4)) < 0.01,
+	"ClientDelta keeps the rider on the moving car"
+)
+run:SetAttribute("CarryMode", "Conveyor")
+chassis.CFrame = chassis.CFrame + Vector3.new(0, 0, 4)
+heartbeat:Fire(1 / 60)
+check(
+	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 4)) < 0.01,
+	"Conveyor mode leaves riding to the engine"
+)
+chassis.CFrame = chassis.CFrame - Vector3.new(0, 0, 8)
+
 -- Leaving the run restores lighting.
 player:SetAttribute("ExpressRunId", nil)
 frames(5)

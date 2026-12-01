@@ -468,7 +468,8 @@ end
 
 function TrainController._layout(self: TrainController, force: boolean)
 	local offset = 0
-	local velocity = Vector3.new(0, 0, self.speed)
+	local conveyor = ExpressConfig.Train.CarryMode ~= "ClientDelta"
+	local velocity = Vector3.new(0, 0, if conveyor then self.speed else 0)
 	local velocityChanged = force or math.abs(self.speed - self.lastVelocity) > 0.02
 	for index, car in self.cars do
 		local length = car:GetAttribute("Length") :: number
@@ -490,6 +491,7 @@ end
 
 function TrainController._publish(self: TrainController)
 	local folder = self.run.folder
+	folder:SetAttribute("CarryMode", ExpressConfig.Train.CarryMode)
 	folder:SetAttribute("TrainZ", self.z)
 	folder:SetAttribute("TrainRearZ", self:RearZ())
 	folder:SetAttribute("TrainSpeed", self.speed)

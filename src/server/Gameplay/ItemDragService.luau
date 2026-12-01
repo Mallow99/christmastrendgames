@@ -199,6 +199,15 @@ function ItemDragService.Drop(player: Player): boolean
 	local item = release(player)
 	if item and item.Parent and nearFurnace(run, item.Position, 0) then
 		ItemDragService.Burn(run, item, nil)
+	elseif item and item.Parent and ExpressConfig.Train.CarryMode == "ClientDelta" then
+		-- Without conveyor velocity, loose loot would slide off a moving car: drop it welded instead.
+		local car = run.train:GetCarAtPosition(item.Position, DragConfig.WeldSearchPadding)
+		if car and car.PrimaryPart then
+			unweld(item)
+			item.Anchored = false
+			BuildUtil.Weld(car.PrimaryPart :: BasePart, item, "ItemWeld")
+			item:SetAttribute("Welded", true)
+		end
 	end
 	return true
 end
