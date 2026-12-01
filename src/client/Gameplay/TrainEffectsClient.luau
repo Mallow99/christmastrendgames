@@ -328,7 +328,7 @@ local function onFx(payload: any)
 		)
 	elseif kind == "Damage" then
 		local amount = if type(payload.amount) == "number" then payload.amount else 10
-		flashScreen(Color3.fromRGB(200, 20, 20), math.clamp(amount / 60, 0.15, 0.55))
+		flashScreen(Color3.fromRGB(200, 20, 20), math.clamp(amount / 120, 0.08, 0.3))
 	elseif kind == "Hitmarker" then
 		showHitmarker(payload.killed == true)
 		if position and type(payload.amount) == "number" then

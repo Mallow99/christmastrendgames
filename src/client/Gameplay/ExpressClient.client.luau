@@ -2,12 +2,18 @@
 -- Starts the North Pole Express gameplay clients. Each module's Start is idempotent, so Agent 2's client
 -- bootstrap may also require and start them without double-binding anything.
 
+local CameraJuiceClient = require(script.Parent.CameraJuiceClient)
 local DragClient = require(script.Parent.DragClient)
 local TrainEffectsClient = require(script.Parent.TrainEffectsClient)
 local WeaponClient = require(script.Parent.WeaponClient)
 
 for name, module in
-	{ TrainEffectsClient = TrainEffectsClient, WeaponClient = WeaponClient, DragClient = DragClient } :: { [string]: any }
+	{
+		TrainEffectsClient = TrainEffectsClient,
+		WeaponClient = WeaponClient,
+		DragClient = DragClient,
+		CameraJuiceClient = CameraJuiceClient,
+	} :: { [string]: any }
 do
 	local ok, message = pcall(function()
 		module.Start()

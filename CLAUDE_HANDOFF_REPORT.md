@@ -23,7 +23,7 @@ src/server/Gameplay/   RunManager (public API), _ContractFallback, ExpressConfig
                        BuildUtil, CrewService, PassengerRescueService, NpcBuilder, ItemFactory, ItemDragService,
                        EnemyService, BossService, BossMechanics, CombatService, WeaponFactory, TurretService,
                        StandaloneLobby, ExpressBootstrap.server.luau
-src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponClient, TrainEffectsClient
+src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponClient, TrainEffectsClient, CameraJuiceClient
 CLAUDE_HANDOFF_REPORT.md
 ```
 
@@ -115,7 +115,8 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
 | `bash scripts/check.sh` (whole repo) | exit 0 — every existing Lune suite still passes |
 | Remote-name audit | all server lookups go through `_ContractFallback.GetRemote`, which asserts the name is one of the 7 contract names; client uses the same literals |
 | Leak audit | per-run `Cleaner` owns every connection/instance/subsystem; module-level per-player tables cleared on leave; verified by the harness (Heartbeat connection count returns to baseline) |
-| **Headless runtime harness** | **176–177 checks pass, 6/6 repeated runs, 0 runtime warnings** (count varies with random stop sizes) |
+| **Headless runtime harness (server)** | **176–177 checks pass, 6/6 repeated runs, 0 runtime warnings** (count varies with random stop sizes) |
+| **Headless client smoke test** | **26 checks pass, 0 warnings** — boots `ExpressClient`, drives all 27 Fx payload kinds (plus malformed ones), lighting/snow/boss bar, NPC animation, riding rattle/FOV, headlight beam, weapon fire contract + auto-fire, dragging/weld/drop, lighting restore and spectator camera |
 
 The runtime harness (`Engine.luau` + `Run.luau`, kept in the session scratchpad, not committed because `tests/` is
 outside my ownership) mocks the engine — instances, signals, weld/Motor6D propagation, humanoid walking, raycasts
@@ -152,7 +153,7 @@ far past despawned for good, so reversing back docked at an invisible station (s
 | 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | ✅ `World/TrackHazardService`. Whiteout: rolled every 35 s (18% day / 40% night, 90 s cooldown, never while docked), 40–70 s, `Visibility` 0.3 (client fog/snow) and ×1.5 fuel burn. Blockades: 2–3 per run, away from stations/gates; the train stops short, 3–5 Elf Zombies ambush, the crew shovels 5 pieces (≈15 swings) or clears it with one Present Bomb. Sleigh Crash Site: 1–2 per run, 2–3 guaranteed Golden Gifts, 6 heavy guards. |
 | 3 | 5 passenger archetypes + 4 Mimic tells | ✅ Lost Kid; Injured Elf Engineer (+10% train speed each, cap +30%); Rich Caroler (2x JB); Hot Cocoa Vendor (heals crew within 22 studs, 4 HP/s); Lantern Grandma (1.5x Ornaments; Mimics in her car show every tell constantly). Prompts show each ability. Mimics draw 2 of 5 tells: red eye flash, backwards head glance, frost breath indoors (humans fog outdoors only), no footprints (humans leave a trail to the stop), wrong shadow. A Mimic posing as an engineer grants nothing. |
 | 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | ✅ `Gameplay/BossMechanics`. Snowman: snowball-boulder throws at crew 14–110 studs away (blue landing ring, 1.4 s, dodgeable), ground slam when anyone is within 16 studs (red ring, 1.2 s wind-up), enrage at 50% (+25% speed, faster throws). Krampus: phase 1 bell-ring summons (4 minions / 14 s); phase 2 below 50% — 75% damage reduction, a glowing weak point opens on his back (3x damage), 3 weak-point hits in 6 s stun him 5 s (2x damage taken), faster summons (6 / 10 s) and a telegraphed chain sweep. Boss bar now follows the nearest undefeated boss; `BossPhase` / `BossStunned` attributes published. Client draws the arcing boulder, bell burst and stun popup. |
-| 5 | Client juice (rattle/sway, recoil, directional vignette, snow screen, headlight beam) | pending |
+| 5 | Client juice (rattle/sway, recoil, directional vignette, snow screen, headlight beam) | ✅ `client/Gameplay/CameraJuiceClient`: rattle + sway via `Humanoid.CameraOffset` and up to +5 FOV while riding (scaled by train speed), per-weapon recoil kick and shake (bound after the default camera), explosion shake by distance, directional damage vignette (edge facing the attacker), blizzard screen flakes + frosted edges at night/in whiteouts, and a client-side volumetric beam in front of the locomotive headlight that strengthens in fog. Muzzle flashes and pellet tracers live in WeaponClient. |
 | 6 | Difficulty scaling audit + isolation edge cases | pending |
 
 ```text
