@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local BossMechanics = require(script.Parent.BossMechanics)
 local BossService = require(script.Parent.BossService)
 local Cleaner = require(script.Parent.Cleaner)
 local CombatService = require(script.Parent.CombatService)
@@ -228,6 +229,9 @@ local function stepRun(run: Run, dt: number)
 		if run.bosses then
 			run.bosses:Step(elapsed)
 		end
+		if run.bossMechanics then
+			run.bossMechanics:Step(elapsed)
+		end
 	end)
 	every("Hazards", 0.25, function(elapsed)
 		if run.hazards then
@@ -268,6 +272,8 @@ local function buildSubsystems(run: Run, extraCars: number)
 	run.cleaner:Add(run.turrets)
 	run.bosses = BossService.new(run)
 	run.cleaner:Add(run.bosses)
+	run.bossMechanics = BossMechanics.new(run)
+	run.cleaner:Add(run.bossMechanics)
 	run.pois = PoiFactory.new(run)
 	run.cleaner:Add(run.pois)
 	run.passengers = PassengerRescueService.new(run)
@@ -335,6 +341,7 @@ local function newRun(difficultyName: string, laneIndex: number): Run
 		enemies = nil,
 		turrets = nil,
 		bosses = nil,
+		bossMechanics = nil,
 		hazards = nil,
 	}
 	(run :: any)._clocks = {}

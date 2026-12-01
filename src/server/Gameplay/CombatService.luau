@@ -104,12 +104,13 @@ function CombatService.DamageEnemy(
 	model: Model,
 	amount: number,
 	weaponId: string,
-	hitPosition: Vector3?
+	hitPosition: Vector3?,
+	hitPart: Instance?
 )
 	if not run.enemies then
 		return
 	end
-	local killed = run.enemies:Damage(model, amount, player, weaponId)
+	local killed = run.enemies:Damage(model, amount, player, weaponId, hitPart)
 	RunUtil.FxTo(
 		player,
 		{ kind = "Hitmarker", killed = killed, position = hitPosition, amount = math.floor(amount) }
@@ -132,7 +133,15 @@ function CombatService.CastShot(
 		local model = run.enemies:FromPart(result.Instance)
 		if model then
 			local multiplier = if result.Instance.Name == "Head" then 1.5 else 1
-			CombatService.DamageEnemy(run, player, model, damage * multiplier, weaponId, hitPoint)
+			CombatService.DamageEnemy(
+				run,
+				player,
+				model,
+				damage * multiplier,
+				weaponId,
+				hitPoint,
+				result.Instance
+			)
 		end
 	end
 	return hitPoint

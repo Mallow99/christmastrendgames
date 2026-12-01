@@ -57,6 +57,7 @@ export type Run = {
 	enemies: any,
 	turrets: any,
 	bosses: any,
+	bossMechanics: any,
 	hazards: any,
 }
 

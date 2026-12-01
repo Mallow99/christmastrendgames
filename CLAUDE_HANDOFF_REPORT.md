@@ -21,7 +21,7 @@ src/server/Train/      TrainBuilder, TrainController, ExtraCarManager
 src/server/World/      WorldStreamer, PoiFactory, SafeZoneService, DayNightService, TrackHazardService
 src/server/Gameplay/   RunManager (public API), _ContractFallback, ExpressConfig (all tuning), RunUtil, Cleaner,
                        BuildUtil, CrewService, PassengerRescueService, NpcBuilder, ItemFactory, ItemDragService,
-                       EnemyService, BossService, CombatService, WeaponFactory, TurretService,
+                       EnemyService, BossService, BossMechanics, CombatService, WeaponFactory, TurretService,
                        StandaloneLobby, ExpressBootstrap.server.luau
 src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponClient, TrainEffectsClient
 CLAUDE_HANDOFF_REPORT.md
@@ -81,11 +81,11 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
    the same channel and I can drop mine.
 6. **Run folder attributes** (`workspace.ExpressRuns.<runId>`): `RunId, LaneX, Difficulty, StartedAt, TrainZ,
    TrainRearZ, TrainSpeed, Fuel, Throttle, Headlight, CarCount, Phase, IsNight, PhaseEndsAt, PhaseDuration,
-   CycleCount, Visibility, Weather, JingleBucks, Ornaments, KidsRescued, DockedStation, BossName, BossHealth, BossMaxHealth, BossPhase,
+   CycleCount, Visibility, Weather, JingleBucks, Ornaments, KidsRescued, DockedStation, BossName, BossHealth, BossMaxHealth, BossPhase, BossStunned, PassengerSpeedBonus,
    Ended, Victory`. Player attributes: `ExpressRunId, ExpressClass, Downed`.
 7. **`ExpressFx`** (`ReplicatedStorage.ExpressGameplay.ExpressFx`, S→C, presentation only) kinds: `Toast, Tracer,
    Shots, Swing, Explosion, Telegraph, Damage, Hitmarker, Horn, Mutate, Poof, Burn, Heal, Weld, Sold, Delivered,
-   CarCoupled, Leap, CarHit, BossIntro, Swipe`.
+   CarCoupled, Leap, CarHit, BossIntro, Swipe, Boulder, Bell, Stun`.
 8. **Audio** IDs live in `ExpressConfig.Sounds` and are empty (never played) until the owner picks sounds.
 9. `docs/TASKS.md`, `docs/PLAN.md` and `AGENTS.md` "Current phase" need updating for the pivot — Agent 2/owner files.
 
@@ -115,7 +115,7 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
 | `bash scripts/check.sh` (whole repo) | exit 0 — every existing Lune suite still passes |
 | Remote-name audit | all server lookups go through `_ContractFallback.GetRemote`, which asserts the name is one of the 7 contract names; client uses the same literals |
 | Leak audit | per-run `Cleaner` owns every connection/instance/subsystem; module-level per-player tables cleared on leave; verified by the harness (Heartbeat connection count returns to baseline) |
-| **Headless runtime harness** | **160–161 checks pass, 6/6 repeated runs, 0 runtime warnings** (count varies with random stop sizes) |
+| **Headless runtime harness** | **176–177 checks pass, 6/6 repeated runs, 0 runtime warnings** (count varies with random stop sizes) |
 
 The runtime harness (`Engine.luau` + `Run.luau`, kept in the session scratchpad, not committed because `tests/` is
 outside my ownership) mocks the engine — instances, signals, weld/Motor6D propagation, humanoid walking, raycasts
@@ -151,7 +151,7 @@ far past despawned for good, so reversing back docked at an invisible station (s
 | 1 | Icicle Shotgun, Present Bomb, Barricade Repair / Steel Shutters | ✅ Shotgun (7 pellets, 7° spread, 6 shells; Gunner starts with it), Present Bomb (thrown physics gift, 1.5 s fuse, 18-stud falloff blast, x3; Brawler starts with them), Repair Planks (weld onto a car: +200 HP), Reinforced Steel Shutters (weld near a window: snaps over it, +120 max HP, -10% car damage each, cap -50%). All in the Supply Shop and POI/enemy loot. |
 | 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | ✅ `World/TrackHazardService`. Whiteout: rolled every 35 s (18% day / 40% night, 90 s cooldown, never while docked), 40–70 s, `Visibility` 0.3 (client fog/snow) and ×1.5 fuel burn. Blockades: 2–3 per run, away from stations/gates; the train stops short, 3–5 Elf Zombies ambush, the crew shovels 5 pieces (≈15 swings) or clears it with one Present Bomb. Sleigh Crash Site: 1–2 per run, 2–3 guaranteed Golden Gifts, 6 heavy guards. |
 | 3 | 5 passenger archetypes + 4 Mimic tells | ✅ Lost Kid; Injured Elf Engineer (+10% train speed each, cap +30%); Rich Caroler (2x JB); Hot Cocoa Vendor (heals crew within 22 studs, 4 HP/s); Lantern Grandma (1.5x Ornaments; Mimics in her car show every tell constantly). Prompts show each ability. Mimics draw 2 of 5 tells: red eye flash, backwards head glance, frost breath indoors (humans fog outdoors only), no footprints (humans leave a trail to the stop), wrong shadow. A Mimic posing as an engineer grants nothing. |
-| 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | pending |
+| 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | ✅ `Gameplay/BossMechanics`. Snowman: snowball-boulder throws at crew 14–110 studs away (blue landing ring, 1.4 s, dodgeable), ground slam when anyone is within 16 studs (red ring, 1.2 s wind-up), enrage at 50% (+25% speed, faster throws). Krampus: phase 1 bell-ring summons (4 minions / 14 s); phase 2 below 50% — 75% damage reduction, a glowing weak point opens on his back (3x damage), 3 weak-point hits in 6 s stun him 5 s (2x damage taken), faster summons (6 / 10 s) and a telegraphed chain sweep. Boss bar now follows the nearest undefeated boss; `BossPhase` / `BossStunned` attributes published. Client draws the arcing boulder, bell burst and stun popup. |
 | 5 | Client juice (rattle/sway, recoil, directional vignette, snow screen, headlight beam) | pending |
 | 6 | Difficulty scaling audit + isolation edge cases | pending |
 

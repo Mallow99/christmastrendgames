@@ -359,6 +359,39 @@ local function onFx(payload: any)
 		burst(position, Color3.fromRGB(150, 220, 255), 6, 0.35)
 	elseif kind == "CarHit" and position then
 		burst(position, Color3.fromRGB(255, 120, 60), 2.5, 0.2)
+	elseif kind == "Boulder" then
+		local from, to = asVector(payload.from), asVector(payload.to)
+		local duration = if type(payload.duration) == "number" then payload.duration else 1.2
+		if from and to then
+			local ball = effectPart(
+				"ExpressBoulder",
+				Vector3.one * 5,
+				CFrame.new(from),
+				Color3.fromRGB(235, 242, 255),
+				Enum.PartType.Ball
+			)
+			ball.Material = Enum.Material.Snow
+			local launchedAt = os.clock()
+			local connection
+			connection = RunService.RenderStepped:Connect(function()
+				local t = math.clamp((os.clock() - launchedAt) / duration, 0, 1)
+				local flat = from:Lerp(to, t)
+				local arc = math.sin(t * math.pi) * 28
+				ball.CFrame = CFrame.new(flat + Vector3.new(0, arc + 2.5, 0)) * CFrame.Angles(t * 8, t * 5, 0)
+				if t >= 1 then
+					connection:Disconnect()
+					ball:Destroy()
+					burst(to, Color3.fromRGB(240, 248, 255), 16, 0.5)
+				end
+			end)
+		end
+	elseif kind == "Bell" and position then
+		burst(position + Vector3.new(0, 6, 0), Color3.fromRGB(255, 210, 90), 24, 0.7)
+		telegraph(position, 14, 0.6, Color3.fromRGB(255, 210, 90))
+	elseif kind == "Stun" and position then
+		local duration = if type(payload.duration) == "number" then payload.duration else 3
+		popupText(position + Vector3.new(0, 10, 0), "★ STUNNED ★", Color3.fromRGB(255, 230, 120))
+		burst(position + Vector3.new(0, 8, 0), Color3.fromRGB(255, 230, 120), 10, math.min(duration, 1))
 	elseif kind == "BossIntro" and type(payload.name) == "string" then
 		TrainEffectsClient.Toast(`⚠ {payload.name} ⚠`, "Danger")
 	end

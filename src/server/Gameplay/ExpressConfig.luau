@@ -148,6 +148,39 @@ ExpressConfig.Bosses = table.freeze({
 	Krampus = table.freeze({ SpawnAtTrainZ = 19000, GateZ = 19700, Enemy = "Krampus" }),
 }) :: { [string]: BossDef }
 
+ExpressConfig.BossMechanics = table.freeze({
+	Snowman = table.freeze({
+		BoulderInterval = table.freeze({ 6, 8 }),
+		BoulderRange = 110,
+		BoulderMinRange = 14,
+		BoulderRadius = 7,
+		BoulderDamage = 30,
+		BoulderTelegraph = 1.4,
+		SlamRadius = 16,
+		SlamDamage = 35,
+		SlamTelegraph = 1.2,
+		SlamCooldown = 7,
+		EnrageAt = 0.5,
+		EnrageSpeed = 1.25,
+		EnrageIntervalScale = 0.7,
+	}),
+	Krampus = table.freeze({
+		SummonInterval = table.freeze({ 14, 10 }), -- phase 1, phase 2
+		SummonCount = table.freeze({ 4, 6 }),
+		PhaseTwoAt = 0.5,
+		PhaseTwoArmor = 0.25, -- damage taken in phase 2 unless hitting the weak point or stunned
+		WeakPointMultiplier = 3,
+		StunHits = 3,
+		StunWindow = 6,
+		StunSeconds = 5,
+		StunnedDamageMultiplier = 2,
+		ChainRadius = 12, -- phase 2 chain sweep
+		ChainDamage = 28,
+		ChainTelegraph = 1,
+		ChainCooldown = 9,
+	}),
+})
+
 ExpressConfig.Poi = table.freeze({
 	FirstZ = 1200,
 	Spacing = 1500,

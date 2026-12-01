@@ -227,6 +227,14 @@ function BossService.Step(self: BossService, dt: number)
 			self:_spawn(encounter)
 		end
 	end
+	-- The boss bar follows the first undefeated boss down the line (only one can be reached at a time).
+	self.active = nil
+	for _, encounter in self.encounters do
+		if encounter.spawned and not encounter.defeated and encounter.model then
+			self.active = encounter
+			break
+		end
+	end
 	local active = self.active
 	if active and active.model then
 		local model = active.model :: Model

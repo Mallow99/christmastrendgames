@@ -37,6 +37,9 @@ export type Enemy = {
 	dead: boolean,
 	spawnedAt: number,
 	aimingUntil: number,
+	stunnedUntil: number, -- no moving or attacking (boss stun windows)
+	busyUntil: number, -- winding up a special attack: holds still, keeps its armour
+	speedBoost: number, -- enrage multiplier
 	leash: Vector3?,
 }
 
@@ -61,6 +64,7 @@ type Fields = {
 	ambushes: { [string]: Ambush },
 	spawnClock: number,
 	OnEnemyKilled: ((Enemy, Player?) -> ())?,
+	DamageFilter: ((Enemy, number, Instance?) -> number)?, -- boss armour / weak points
 }
 
 export type EnemyService = typeof(setmetatable({} :: Fields, EnemyService))
@@ -126,6 +130,7 @@ function EnemyService.new(run: RunUtil.Run): EnemyService
 			ambushes = {},
 			spawnClock = 0,
 			OnEnemyKilled = nil,
+			DamageFilter = nil,
 		} :: Fields,
 		EnemyService
 	)
@@ -269,6 +274,9 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		dead = false,
 		spawnedAt = os.clock(),
 		aimingUntil = 0,
+		stunnedUntil = 0,
+		busyUntil = 0,
+		speedBoost = 1,
 		leash = opts.leash,
 	}
 	self.enemies[model] = enemy
@@ -301,7 +309,8 @@ function EnemyService.Damage(
 	model: Model,
 	amount: number,
 	attacker: Player?,
-	_weaponId: string?
+	_weaponId: string?,
+	hitPart: Instance?
 ): boolean
 	local enemy = self.enemies[model]
 	if not enemy or enemy.dead or amount ~= amount or amount <= 0 then
@@ -309,6 +318,13 @@ function EnemyService.Damage(
 	end
 	if attacker then
 		enemy.lastAttacker = attacker
+	end
+	local filter = self.DamageFilter
+	if filter then
+		amount = filter(enemy, amount, hitPart)
+		if amount <= 0 then
+			return false
+		end
 	end
 	enemy.humanoid:TakeDamage(amount)
 	return enemy.humanoid.Health <= 0
@@ -734,7 +750,12 @@ function EnemyService.Step(self: EnemyService, dt: number)
 		if now >= enemy.slowUntil then
 			enemy.slowFactor = 1
 		end
-		humanoid.WalkSpeed = enemy.baseSpeed * slow * (if isNight then 1.15 else 1)
+		humanoid.WalkSpeed = enemy.baseSpeed * slow * enemy.speedBoost * (if isNight then 1.15 else 1)
+		if now < enemy.stunnedUntil or now < enemy.busyUntil then
+			humanoid.WalkSpeed = 0
+			humanoid:MoveTo(position)
+			continue
+		end
 
 		local target = self:_chooseTarget(enemy)
 		if enemy.leash and (position - (enemy.leash :: Vector3)).Magnitude > 160 then
