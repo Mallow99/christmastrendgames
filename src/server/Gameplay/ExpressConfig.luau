@@ -115,9 +115,6 @@ ExpressConfig.Cycle = table.freeze({
 })
 
 ExpressConfig.Rescue = table.freeze({
-	StopSpacingMin = 1000,
-	StopSpacingMax = 1500,
-	FirstStopZ = 700,
 	PerStopMin = 1,
 	PerStopMax = 3,
 	BoardMaxTrainSpeed = 4, -- the train must be (nearly) stopped to board
@@ -203,14 +200,231 @@ ExpressConfig.BossMechanics = table.freeze({
 })
 
 ExpressConfig.Poi = table.freeze({
-	FirstZ = 1200,
-	Spacing = 1500,
-	Jitter = 220,
 	Kinds = table.freeze({ "SnowedInCabin", "AbandonedToyShop", "FrozenDepot" }),
 	MinOffset = 55,
 	MaxOffset = 95,
 	AmbushRadius = 130,
 })
+
+-- The route is a fixed spine with rolled slots (World/RouteGenerator). Legs, their biomes, the stations and the
+-- bosses never move; every slot along a leg rolls one structure from its table, then each leg's Limits are
+-- enforced (a minimum is filled from Quiet or over-supplied slots, a maximum is re-rolled away). Weights are
+-- relative. Slot kinds: PassengerStop, SnowedInCabin, AbandonedToyShop, FrozenDepot, SleighCrashSite, Blockade,
+-- Quiet (nothing). Categories for Limits: Stop, Loot (the three POIs), Crash, Blockade, Quiet.
+export type RouteEntry = { Kind: string, Weight: number }
+export type RouteRoll = { RouteEntry }
+export type RouteSlot = { Z: number, Roll: string, Fixed: boolean? }
+export type RouteLeg = {
+	Key: string,
+	Name: string,
+	Blurb: string,
+	Biome: string,
+	StartZ: number,
+	EndZ: number,
+	Slots: { RouteSlot },
+	Limits: { [string]: { number } },
+}
+
+ExpressConfig.Route = table.freeze({
+	Jitter = 120, -- every slot's Z moves by up to this much either way
+	SlotShift = 60, -- if a slot's footprint is taken, services retry this much further along (up to 5 times)
+	Rolls = table.freeze({
+		Stop = { { Kind = "PassengerStop", Weight = 100 } },
+		Cabin = { { Kind = "SnowedInCabin", Weight = 100 } },
+		Gentle = {
+			{ Kind = "PassengerStop", Weight = 50 },
+			{ Kind = "SnowedInCabin", Weight = 25 },
+			{ Kind = "AbandonedToyShop", Weight = 15 },
+			{ Kind = "Quiet", Weight = 10 },
+		},
+		Open = {
+			{ Kind = "PassengerStop", Weight = 45 },
+			{ Kind = "SnowedInCabin", Weight = 15 },
+			{ Kind = "AbandonedToyShop", Weight = 15 },
+			{ Kind = "FrozenDepot", Weight = 15 },
+			{ Kind = "Quiet", Weight = 10 },
+		},
+		Rough = {
+			{ Kind = "PassengerStop", Weight = 40 },
+			{ Kind = "Blockade", Weight = 20 },
+			{ Kind = "FrozenDepot", Weight = 15 },
+			{ Kind = "AbandonedToyShop", Weight = 15 },
+			{ Kind = "Quiet", Weight = 10 },
+		},
+		Haunted = {
+			{ Kind = "PassengerStop", Weight = 45 },
+			{ Kind = "Blockade", Weight = 15 },
+			{ Kind = "AbandonedToyShop", Weight = 20 },
+			{ Kind = "SnowedInCabin", Weight = 10 },
+			{ Kind = "Quiet", Weight = 10 },
+		},
+		Rare = {
+			{ Kind = "SleighCrashSite", Weight = 40 },
+			{ Kind = "FrozenDepot", Weight = 25 },
+			{ Kind = "AbandonedToyShop", Weight = 20 },
+			{ Kind = "PassengerStop", Weight = 15 },
+		},
+		Supply = {
+			{ Kind = "FrozenDepot", Weight = 50 },
+			{ Kind = "AbandonedToyShop", Weight = 30 },
+			{ Kind = "SnowedInCabin", Weight = 20 },
+		}, -- stock up before a boss
+	} :: { [string]: RouteRoll }),
+	Legs = table.freeze({
+		{
+			Key = "Foothills",
+			Name = "The Pinewood Foothills",
+			Blurb = "Gentle country. Learn the train.",
+			Biome = "Pinewood",
+			StartZ = 0,
+			EndZ = 5000, -- Candy Cane Junction
+			Slots = {
+				{ Z = 700, Roll = "Stop", Fixed = true }, -- the first passenger always waits here
+				{ Z = 1250, Roll = "Cabin", Fixed = true }, -- and the first loot right after
+				{ Z = 1800, Roll = "Gentle" },
+				{ Z = 2350, Roll = "Gentle" },
+				{ Z = 2900, Roll = "Open" },
+				{ Z = 3450, Roll = "Gentle" },
+				{ Z = 4000, Roll = "Open" },
+				{ Z = 4500, Roll = "Open" },
+			},
+			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 0, 0 } },
+		},
+		{
+			Key = "FrozenLakes",
+			Name = "The Frozen Lakes",
+			Blurb = "Open ice. Whiteouts roll in fast out here.",
+			Biome = "FrozenLakes",
+			StartZ = 5000,
+			EndZ = 10000, -- Abominable Snowman at 9.7 km, Gingerbread Crossing at 10 km
+			Slots = {
+				{ Z = 5600, Roll = "Open" },
+				{ Z = 6150, Roll = "Open" },
+				{ Z = 6700, Roll = "Rare" },
+				{ Z = 7250, Roll = "Open" },
+				{ Z = 7800, Roll = "Open" },
+				{ Z = 8350, Roll = "Rough" },
+				{ Z = 8850, Roll = "Open" },
+				{ Z = 9250, Roll = "Supply", Fixed = true },
+			},
+			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 0, 1 } },
+		},
+		{
+			Key = "IcefangRidge",
+			Name = "Icefang Ridge",
+			Blurb = "A narrow canyon. Expect the line to be blocked.",
+			Biome = "IcefangRidge",
+			StartZ = 10000,
+			EndZ = 15000, -- Frostbite Station
+			Slots = {
+				{ Z = 10600, Roll = "Open" },
+				{ Z = 11150, Roll = "Rough" },
+				{ Z = 11700, Roll = "Open" },
+				{ Z = 12250, Roll = "Rare" },
+				{ Z = 12800, Roll = "Rough" },
+				{ Z = 13350, Roll = "Open" },
+				{ Z = 13900, Roll = "Rough" },
+				{ Z = 14450, Roll = "Open" },
+			},
+			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 1, 2 } },
+		},
+		{
+			Key = "Blackwood",
+			Name = "Krampus's Blackwood",
+			Blurb = "Dead trees and red lanterns. Something is watching.",
+			Biome = "Blackwood",
+			StartZ = 15000,
+			EndZ = 20000, -- Krampus at 19.7 km, the Sanctuary at 20 km
+			Slots = {
+				{ Z = 15600, Roll = "Haunted" },
+				{ Z = 16150, Roll = "Open" },
+				{ Z = 16700, Roll = "Haunted" },
+				{ Z = 17250, Roll = "Rare" },
+				{ Z = 17800, Roll = "Haunted" },
+				{ Z = 18350, Roll = "Open" },
+				{ Z = 18850, Roll = "Supply", Fixed = true },
+			},
+			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 1, 2 } },
+		},
+	} :: { RouteLeg }),
+	-- Across the whole route.
+	Limits = table.freeze({ Crash = { 1, 2 }, Blockade = { 2, 3 }, Stop = { 12, 18 } }),
+	LegMarkerOffset = 260, -- a leg's roadside sign stands this far past its start (leg 1 has the depot sign)
+})
+
+export type BiomeDef = {
+	Terrain: Enum.Material,
+	Pines: { number },
+	PineScale: { number },
+	PineColor: Color3,
+	Rocks: { number },
+	RockColor: Color3,
+	Mounds: { number },
+	IceSheets: { number }, -- frozen ponds beside the line
+	Cliffs: boolean, -- canyon walls on both sides
+	DeadTrees: { number },
+	LanternChance: number, -- per chunk: a red lantern post by the line
+	WhiteoutMultiplier: number, -- scales the whiteout roll while the train is in this biome
+}
+
+ExpressConfig.Biomes = table.freeze({
+	Pinewood = {
+		Terrain = Enum.Material.Snow,
+		Pines = { 12, 18 },
+		PineScale = { 0.8, 1.7 },
+		PineColor = Color3.fromRGB(30, 74, 52),
+		Rocks = { 2, 5 },
+		RockColor = Color3.fromRGB(110, 112, 118),
+		Mounds = { 2, 4 },
+		IceSheets = { 0, 0 },
+		Cliffs = false,
+		DeadTrees = { 0, 0 },
+		LanternChance = 0,
+		WhiteoutMultiplier = 0.6,
+	},
+	FrozenLakes = {
+		Terrain = Enum.Material.Snow,
+		Pines = { 3, 6 },
+		PineScale = { 0.7, 1.3 },
+		PineColor = Color3.fromRGB(40, 84, 74),
+		Rocks = { 1, 3 },
+		RockColor = Color3.fromRGB(128, 136, 148),
+		Mounds = { 1, 2 },
+		IceSheets = { 1, 3 },
+		Cliffs = false,
+		DeadTrees = { 0, 1 },
+		LanternChance = 0,
+		WhiteoutMultiplier = 1.5,
+	},
+	IcefangRidge = {
+		Terrain = Enum.Material.Snow,
+		Pines = { 5, 9 },
+		PineScale = { 0.9, 1.9 },
+		PineColor = Color3.fromRGB(28, 66, 50),
+		Rocks = { 5, 9 },
+		RockColor = Color3.fromRGB(92, 98, 112),
+		Mounds = { 2, 4 },
+		IceSheets = { 0, 0 },
+		Cliffs = true,
+		DeadTrees = { 0, 0 },
+		LanternChance = 0,
+		WhiteoutMultiplier = 1,
+	},
+	Blackwood = {
+		Terrain = Enum.Material.Snow,
+		Pines = { 5, 9 },
+		PineScale = { 1, 2 },
+		PineColor = Color3.fromRGB(20, 40, 34),
+		Rocks = { 2, 4 },
+		RockColor = Color3.fromRGB(70, 66, 72),
+		Mounds = { 1, 3 },
+		IceSheets = { 0, 0 },
+		Cliffs = false,
+		DeadTrees = { 6, 10 },
+		LanternChance = 0.5,
+		WhiteoutMultiplier = 1.25,
+	},
+} :: { [string]: BiomeDef })
 
 export type ItemDef = {
 	DisplayName: string,
@@ -521,12 +735,10 @@ ExpressConfig.Hazards = table.freeze({
 	WhiteoutVisibility = 0.3,
 	WhiteoutFuelMultiplier = 1.5,
 	WhiteoutCooldown = 90,
-	BlockadeCount = table.freeze({ 2, 3 }),
 	BlockadePieceHealth = 100, -- 3 shovel swings per piece, 5 pieces; one Present Bomb clears it all
 	BlockadeAmbush = table.freeze({ 3, 5 }),
 	BlockadeTriggerDistance = 260,
 	ShovelReach = 7,
-	SleighCrashCount = table.freeze({ 1, 2 }),
 	SleighGoldenGifts = table.freeze({ 2, 3 }),
 	KeepClearOfStations = 450,
 })

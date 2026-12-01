@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 
 local ContractFallback = require(script.Parent._ContractFallback)
 local ExpressConfig = require(script.Parent.ExpressConfig)
+local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 
 export type PlayerState = {
 	player: Player,
@@ -28,6 +29,8 @@ export type Run = {
 	laneX: number,
 	seed: number,
 	rng: Random,
+	route: RouteGenerator.Plan, -- the rolled route: legs, biomes and every slot (World/RouteGenerator)
+	legIndex: number, -- the leg the locomotive is in (WorldStreamer announces each new one)
 	folder: Folder,
 	itemsFolder: Folder,
 	enemiesFolder: Folder,

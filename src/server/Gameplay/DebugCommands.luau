@@ -10,6 +10,8 @@
 --   /loot <item> [n]       spawn loot beside you    /car <type>        couple a free car
 --   /god                   toggle invulnerability   /heal  /down  /revive
 --   /win  /lose            end the run
+--   /route                 what this run rolled (next stops; full plan in Output)
+--   /leg <1-4>             jump to the start of a route leg
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -18,6 +20,7 @@ local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
+local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 
 local DebugCommands = {}
 
@@ -103,6 +106,32 @@ register("boss", function(run, _player, args)
 	end
 	jumpTrain(run, boss.GateZ - 80)
 	return "Pulled up to the boss gate."
+end)
+
+register("route", function(run)
+	print(`[DebugCommands] Route for {run.id} (seed {run.seed}):`)
+	for _, line in RouteGenerator.Describe(run.route) do
+		print(line)
+	end
+	local front = run.train:FrontZ()
+	local ahead = {}
+	for _, placement in run.route.placements do
+		if placement.z > front and placement.category ~= "Quiet" and #ahead < 4 then
+			table.insert(ahead, `{string.format("%.1f", placement.z / 1000)} km {placement.kind}`)
+		end
+	end
+	local leg = RouteGenerator.LegAt(front)
+	return `{leg.Name}. Next: {if #ahead > 0 then table.concat(ahead, ", ") else "the Sanctuary"}. Full plan in Output.`
+end)
+
+register("leg", function(run, _player, args)
+	local index = tonumber(args[1] or "")
+	local leg = index and run.route.legs[index]
+	if not leg then
+		return `Usage: /leg <1-{#run.route.legs}>`
+	end
+	jumpTrain(run, leg.StartZ + 300)
+	return `Jumped into {leg.Name}.`
 end)
 
 register("fuel", function(run, _player, args)

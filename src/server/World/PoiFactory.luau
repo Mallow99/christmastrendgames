@@ -1,5 +1,5 @@
 --!strict
--- Loot POIs roughly every 1.5 km beside the track: Snowed-In Cabin, Abandoned Toy Shop, Frozen Depot.
+-- Loot POIs beside the track wherever the route plan rolled one: Snowed-In Cabin, Abandoned Toy Shop, Frozen Depot.
 -- Each POI is built from placeholder parts facing the track, filled with physical loot, and registers an ambush
 -- so enemies spawn when the crew comes near. Builders return loot and guard points so the art pass only has to
 -- keep the `LootPoint` / `GuardPoint` contract.
@@ -8,6 +8,7 @@ local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+local RouteGenerator = require(script.Parent.RouteGenerator)
 
 local Palette = BuildUtil.Palette
 local PoiConfig = ExpressConfig.Poi
@@ -515,35 +516,29 @@ type Fields = {
 
 export type PoiService = typeof(setmetatable({} :: Fields, PoiFactory))
 
--- Plans every POI on the route; call after Safe Zones are registered so POIs avoid the stations.
+-- Places every POI the route plan rolled; call after Safe Zones are registered so POIs avoid the stations.
 function PoiFactory.new(run: RunUtil.Run): PoiService
 	local self = setmetatable({ run = run, ambushes = {} } :: Fields, PoiFactory)
 	local world = run.world
 	local rng = Random.new(run.seed + 17)
-	local kinds = PoiConfig.Kinds
-	local lastKind = ""
-	local z = PoiConfig.FirstZ
-	while z < ExpressConfig.Track.FinishZ - 700 do
-		local poiZ = z + rng:NextNumber(-PoiConfig.Jitter, PoiConfig.Jitter)
-		local kind = kinds[rng:NextInteger(1, #kinds)]
-		if kind == lastKind then
-			kind = kinds[(table.find(kinds, kind) :: number) % #kinds + 1]
-		end
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local offset = rng:NextNumber(PoiConfig.MinOffset, PoiConfig.MaxOffset)
+	for _, placement in RouteGenerator.Filter(run.route, "Loot") do
+		local kind = placement.kind
+		local side = placement.side
+		local x = side * rng:NextNumber(PoiConfig.MinOffset, PoiConfig.MaxOffset)
 		local size = PoiFactory.Footprints[kind]
-		local x = side * offset
-		local fp = {
-			xMin = x - size.X / 2,
-			xMax = x + size.X / 2,
-			zMin = poiZ - size.Y / 2,
-			zMax = poiZ + size.Y / 2,
-		}
-		if world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 40) then
-			world:AddFeature("Poi", poiZ, side, { kind = kind, offsetX = x }, fp)
-			lastKind = kind
+		for attempt = 0, 5 do
+			local poiZ = placement.z + attempt * ExpressConfig.Route.SlotShift
+			local fp = {
+				xMin = x - size.X / 2,
+				xMax = x + size.X / 2,
+				zMin = poiZ - size.Y / 2,
+				zMax = poiZ + size.Y / 2,
+			}
+			if world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 40) then
+				world:AddFeature("Poi", poiZ, side, { kind = kind, offsetX = x, leg = placement.leg }, fp)
+				break
+			end
 		end
-		z += PoiConfig.Spacing
 	end
 	world:RegisterHandler("Poi", {
 		Spawn = function(feature)

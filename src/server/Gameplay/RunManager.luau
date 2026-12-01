@@ -30,6 +30,7 @@ local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
 local DayNightService = require(script.Parent.Parent.World.DayNightService)
 local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
+local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local SafeZoneService = require(script.Parent.Parent.World.SafeZoneService)
 local TrackHazardService = require(script.Parent.Parent.World.TrackHazardService)
 local WorldStreamer = require(script.Parent.Parent.World.WorldStreamer)
@@ -345,6 +346,8 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		laneX = laneX,
 		seed = seed,
 		rng = Random.new(seed),
+		route = RouteGenerator.Generate(seed),
+		legIndex = 0,
 		folder = folder,
 		itemsFolder = makeFolder("Items", folder),
 		enemiesFolder = makeFolder("Enemies", folder),

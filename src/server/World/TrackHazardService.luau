@@ -4,11 +4,13 @@
 --   * Frozen Track Blockade: ice blocks and fallen logs across the rails stop the train until the crew climbs out
 --     and shovels them clear (Present Bombs work too) while Elf Zombies ambush them.
 --   * Sleigh Crash Site: a rare high-risk POI with guaranteed Golden Gifts and a heavy guard.
+-- Blockades and crash sites stand where the route plan rolled them; the whiteout roll scales with the biome.
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local PoiFactory = require(script.Parent.PoiFactory)
+local RouteGenerator = require(script.Parent.RouteGenerator)
 
 local Palette = BuildUtil.Palette
 local HazardConfig = ExpressConfig.Hazards
@@ -167,43 +169,47 @@ end
 
 function TrackHazardService._planBlockades(self: TrackHazardService)
 	local world = self.run.world
-	local count = self.rng:NextInteger(HazardConfig.BlockadeCount[1], HazardConfig.BlockadeCount[2])
-	local placed, attempts = 0, 0
-	while placed < count and attempts < 40 do
-		attempts += 1
-		local z = self.rng:NextNumber(1800, ExpressConfig.Track.FinishZ - 1000)
-		if not nearStationOrGate(z) and world:IsAreaFree(-12, 12, z - 20, z + 20, 30) then
-			world:AddFeature("Blockade", z, 0, {}, { xMin = -12, xMax = 12, zMin = z - 20, zMax = z + 20 })
-			placed += 1
+	for _, placement in RouteGenerator.Filter(self.run.route, "Blockade") do
+		for attempt = 0, 5 do
+			local z = placement.z + attempt * ExpressConfig.Route.SlotShift
+			if not nearStationOrGate(z) and world:IsAreaFree(-12, 12, z - 20, z + 20, 30) then
+				world:AddFeature(
+					"Blockade",
+					z,
+					0,
+					{ leg = placement.leg },
+					{ xMin = -12, xMax = 12, zMin = z - 20, zMax = z + 20 }
+				)
+				break
+			end
 		end
 	end
 end
 
 function TrackHazardService._planSleighCrashes(self: TrackHazardService)
 	local world = self.run.world
-	local count = self.rng:NextInteger(HazardConfig.SleighCrashCount[1], HazardConfig.SleighCrashCount[2])
-	local placed, attempts = 0, 0
-	local size = Vector2.new(40, 36)
-	while placed < count and attempts < 40 do
-		attempts += 1
-		local z = self.rng:NextNumber(3000, ExpressConfig.Track.FinishZ - 1500)
-		local side = if self.rng:NextNumber() < 0.5 then -1 else 1
+	local size = PoiFactory.Footprints.SleighCrashSite
+	for _, placement in RouteGenerator.Filter(self.run.route, "Crash") do
+		local side = placement.side
 		local x = side * self.rng:NextNumber(70, 120)
-		local fp =
-			{ xMin = x - size.X / 2, xMax = x + size.X / 2, zMin = z - size.Y / 2, zMax = z + size.Y / 2 }
-		if not nearStationOrGate(z) and world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 40) then
-			local gifts = {}
-			for _ = 1, self.rng:NextInteger(HazardConfig.SleighGoldenGifts[1], HazardConfig.SleighGoldenGifts[2]) do
-				table.insert(gifts, "GoldenGift")
+		local gifts = {}
+		for _ = 1, self.rng:NextInteger(HazardConfig.SleighGoldenGifts[1], HazardConfig.SleighGoldenGifts[2]) do
+			table.insert(gifts, "GoldenGift")
+		end
+		for attempt = 0, 5 do
+			local z = placement.z + attempt * ExpressConfig.Route.SlotShift
+			local fp =
+				{ xMin = x - size.X / 2, xMax = x + size.X / 2, zMin = z - size.Y / 2, zMax = z + size.Y / 2 }
+			if not nearStationOrGate(z) and world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 40) then
+				world:AddFeature(
+					"Poi",
+					z,
+					side,
+					{ kind = "SleighCrashSite", offsetX = x, guaranteed = gifts, leg = placement.leg },
+					fp
+				)
+				break
 			end
-			world:AddFeature(
-				"Poi",
-				z,
-				side,
-				{ kind = "SleighCrashSite", offsetX = x, guaranteed = gifts },
-				fp
-			)
-			placed += 1
 		end
 	end
 end
@@ -366,9 +372,9 @@ function TrackHazardService.Step(self: TrackHazardService, dt: number)
 		local docked = run.safeZones and run.safeZones:GetDockedStation()
 		if not self:IsWhiteout() and now >= self.whiteoutCooldownUntil and not docked then
 			local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
-			local chance = if isNight
-				then HazardConfig.WhiteoutChanceNight
-				else HazardConfig.WhiteoutChanceDay
+			local chance = (
+				if isNight then HazardConfig.WhiteoutChanceNight else HazardConfig.WhiteoutChanceDay
+			) * RouteGenerator.BiomeAt(run.train:FrontZ()).WhiteoutMultiplier
 			if self.rng:NextNumber() < chance then
 				self:StartWhiteout(nil)
 			end

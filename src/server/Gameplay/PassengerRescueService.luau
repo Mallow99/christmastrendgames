@@ -1,5 +1,5 @@
 --!strict
--- Stranded roadside passengers waving red flares every ~1-1.5 km. Stop the train, board them with the
+-- Stranded roadside passengers waving red flares at the stops the route plan rolled. Stop the train, board them with the
 -- ProximityPrompt (or RescueAction), and deliver them alive to the next Safe Zone for Jingle Bucks + Ornaments.
 --
 -- Five archetypes, some with abilities while aboard:
@@ -20,6 +20,7 @@ local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local NpcBuilder = require(script.Parent.NpcBuilder)
 local RunUtil = require(script.Parent.RunUtil)
+local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 
 local Palette = BuildUtil.Palette
 local RescueConfig = ExpressConfig.Rescue
@@ -170,13 +171,11 @@ function PassengerRescueService._planStops(self: PassengerRescueService)
 	local run = self.run
 	local world = run.world
 	local rng = Random.new(run.seed + 101)
-	local z = RescueConfig.FirstStopZ
-	while z < ExpressConfig.Track.FinishZ - 400 do
-		local placed = false
+	for _, placement in RouteGenerator.Filter(run.route, "Stop") do
+		local side = placement.side
+		local x = side * rng:NextNumber(14, 20)
 		for attempt = 0, 5 do
-			local stopZ = z + attempt * 60
-			local side = if rng:NextNumber() < 0.5 then -1 else 1
-			local x = side * rng:NextNumber(14, 20)
+			local stopZ = placement.z + attempt * ExpressConfig.Route.SlotShift
 			local fp = {
 				xMin = math.min(x, x + side * 12) - 6,
 				xMax = math.max(x, x + side * 12) + 6,
@@ -194,14 +193,10 @@ function PassengerRescueService._planStops(self: PassengerRescueService)
 					x = x,
 					count = rng:NextInteger(RescueConfig.PerStopMin, RescueConfig.PerStopMax),
 					seed = rng:NextInteger(1, 2 ^ 30),
+					leg = placement.leg,
 				}, fp)
-				placed = true
 				break
 			end
-		end
-		z += rng:NextNumber(RescueConfig.StopSpacingMin, RescueConfig.StopSpacingMax)
-		if not placed then
-			z -= 200 -- try again a little further on rather than skipping a whole gap
 		end
 	end
 end
