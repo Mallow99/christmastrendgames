@@ -1687,6 +1687,27 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- car health bars
+do
+	local pm = Engine.newPlayer(game, 851, "Max")
+	local id = RunManager.StartRun({ pm }, { difficulty = "Normal" })
+	local hb = RunUtil.GetRun(id)
+	frames(3)
+	local barCar = hb.train:GetCars()[2]
+	local bar = barCar.PrimaryPart:FindFirstChild("CarHealth")
+	check(bar and bar.Enabled == false, "car health bar hidden at full health")
+	hb.train:DamageCar(barCar, 100)
+	check(bar.Enabled == true and string.find(bar.Text.Text, "250/350") ~= nil, "car health bar shows damage")
+	hb.train:DamageCar(barCar, 1000)
+	check(string.find(bar.Text.Text, "BREACHED") ~= nil, "car health bar shows a breach")
+	hb.train:RepairAll(1)
+	check(bar.Enabled == false, "car health bar hides once repaired")
+	RunManager.EndRun(id, false, "health bar test")
+	Players.PlayerRemoving:Fire(pm)
+	pm.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

@@ -98,6 +98,7 @@ function TrainController.AddCar(self: TrainController, carType: string): Model
 	if carType == "Locomotive" then
 		self:_bindLocomotive(car)
 	end
+	self:_attachHealthBar(car)
 	self:_layout(true)
 	local onChanged = self.OnCarsChanged
 	if onChanged then
@@ -132,6 +133,59 @@ function TrainController._bindLocomotive(self: TrainController, car: Model)
 			end)
 		end
 	end
+end
+
+-- A floating health bar over each car. Hidden while the car is at full health so the train stays readable.
+function TrainController._attachHealthBar(self: TrainController, car: Model)
+	local root = car.PrimaryPart :: BasePart
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "CarHealth"
+	gui.Size = UDim2.fromScale(7, 0.9)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
+	gui.MaxDistance = 140
+	gui.LightInfluence = 0
+	gui.AlwaysOnTop = false
+	gui.Enabled = false
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 0.45)
+	back.Position = UDim2.fromScale(0, 0.55)
+	back.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 0.55)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Parent = gui
+	gui.Parent = root
+	local carType = car:GetAttribute("CarType")
+	local def = ExpressConfig.Cars[if type(carType) == "string" then carType else ""]
+	local name = if def then def.DisplayName else "Car"
+	local function refresh()
+		local health = (car:GetAttribute("Health") :: number?) or 0
+		local maxHealth = math.max(1, (car:GetAttribute("MaxHealth") :: number?) or 1)
+		local fraction = math.clamp(health / maxHealth, 0, 1)
+		gui.Enabled = fraction < 0.999
+		fill.Size = UDim2.fromScale(fraction, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(220, 60, 50):Lerp(Color3.fromRGB(90, 220, 110), fraction)
+		label.Text = if health <= 0
+			then `{name} — BREACHED`
+			else `{name} {math.ceil(health)}/{math.floor(maxHealth)}`
+		label.TextColor3 = if health <= 0 then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
+	end
+	self.cleaner:Connect(car:GetAttributeChangedSignal("Health"), refresh)
+	self.cleaner:Connect(car:GetAttributeChangedSignal("MaxHealth"), refresh)
+	refresh()
 end
 
 function TrainController.GetLength(self: TrainController): number
