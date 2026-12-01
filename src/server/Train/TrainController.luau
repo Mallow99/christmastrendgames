@@ -1,0 +1,528 @@
+--!strict
+-- Drives one run's train down a dead-straight +Z track.
+--
+-- Movement is pure server CFrame stepping: every Heartbeat the controller integrates speed into `z` and writes one
+-- CFrame per car (each car is a single anchored chassis with welded children), so the train can never derail.
+-- Each chassis also carries the train velocity in `AssemblyLinearVelocity`; Roblox treats an anchored part with a
+-- velocity as a conveyor, which carries every character, NPC and loose item standing on it at train speed.
+
+local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
+local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+local Cleaner = require(script.Parent.Parent.Gameplay.Cleaner)
+local TrainBuilder = require(script.Parent.TrainBuilder)
+
+local TrackConfig = ExpressConfig.Track
+local TrainConfig = ExpressConfig.Train
+local FuelConfig = ExpressConfig.Fuel
+
+local TrainController = {}
+TrainController.__index = TrainController
+
+type Fields = {
+	run: RunUtil.Run,
+	model: Model,
+	cars: { Model },
+	roots: { BasePart },
+	z: number,
+	speed: number,
+	throttle: string,
+	fuel: number,
+	headlightOn: boolean,
+	classFuelMultiplier: number,
+	blockers: { [string]: number },
+	lastHorn: number,
+	lastVelocity: number,
+	visualClock: number,
+	attributeClock: number,
+	blockedNotice: { [string]: number },
+	cleaner: Cleaner.Cleaner,
+	OnStoke: ((Player) -> ())?,
+	OnCarsChanged: (() -> ())?,
+}
+
+export type TrainController = typeof(setmetatable({} :: Fields, TrainController))
+
+local function sign(value: number): number
+	return if value > 0 then 1 elseif value < 0 then -1 else 0
+end
+
+function TrainController.new(run: RunUtil.Run): TrainController
+	local model = Instance.new("Model")
+	model.Name = "Train"
+	model:SetAttribute("Placeholder", true)
+	model.Parent = run.folder
+
+	local self = setmetatable(
+		{
+			run = run,
+			model = model,
+			cars = {},
+			roots = {},
+			z = TrackConfig.StartZ,
+			speed = 0,
+			throttle = "STOP",
+			fuel = FuelConfig.Start,
+			headlightOn = true,
+			classFuelMultiplier = 1,
+			blockers = {},
+			lastHorn = -math.huge,
+			lastVelocity = 0,
+			visualClock = 0,
+			attributeClock = 0,
+			blockedNotice = {},
+			cleaner = Cleaner.new(),
+			OnStoke = nil,
+			OnCarsChanged = nil,
+		} :: Fields,
+		TrainController
+	)
+	self.cleaner:Add(model)
+
+	self:AddCar("Locomotive")
+	self:AddCar(TrainConfig.StartCar)
+	self:_publish()
+	return self
+end
+
+-- Couples a new car to the back of the train. Works while moving: the car appears already in position.
+function TrainController.AddCar(self: TrainController, carType: string): Model
+	local car =
+		TrainBuilder.Build(carType, CFrame.new(self.run.laneX, TrainConfig.RootHeight, self:RearZ() - 30))
+	car:SetAttribute("CarIndex", #self.cars + 1)
+	car.Parent = self.model
+	local root = car.PrimaryPart :: BasePart
+	table.insert(self.cars, car)
+	table.insert(self.roots, root)
+	if carType == "Locomotive" then
+		self:_bindLocomotive(car)
+	end
+	self:_layout(true)
+	local onChanged = self.OnCarsChanged
+	if onChanged then
+		onChanged()
+	end
+	return car
+end
+
+function TrainController._bindLocomotive(self: TrainController, car: Model)
+	for _, descendant in car:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") then
+			local prompt = descendant
+			local control = (prompt.Parent :: Instance):GetAttribute("Control")
+			self.cleaner:Connect(prompt.Triggered, function(player: Player)
+				if not RunUtil.IsUp(self.run, player) then
+					return
+				end
+				if prompt.Name == "StokePrompt" then
+					local onStoke = self.OnStoke
+					if onStoke then
+						onStoke(player)
+					end
+				elseif control == "ThrottleUp" then
+					self:StepThrottle(1, player)
+				elseif control == "ThrottleDown" then
+					self:StepThrottle(-1, player)
+				elseif control == "HornCord" then
+					self:Horn(player)
+				elseif control == "HeadlightSwitch" then
+					self:SetHeadlight(not self.headlightOn)
+				end
+			end)
+		end
+	end
+end
+
+function TrainController.GetLength(self: TrainController): number
+	local length = 0
+	for index, car in self.cars do
+		length += (car:GetAttribute("Length") :: number) + (if index > 1 then TrainConfig.CouplingGap else 0)
+	end
+	return length
+end
+
+function TrainController.FrontZ(self: TrainController): number
+	return self.z
+end
+
+function TrainController.RearZ(self: TrainController): number
+	return self.z - self:GetLength()
+end
+
+function TrainController.GetLocomotive(self: TrainController): Model
+	return self.cars[1]
+end
+
+function TrainController.GetCars(self: TrainController): { Model }
+	return self.cars
+end
+
+function TrainController.GetExtraCarCount(self: TrainController): number
+	return math.max(0, #self.cars - 2)
+end
+
+function TrainController.GetFurnaceMouth(self: TrainController): BasePart?
+	local loco = self.cars[1]
+	local mouth = loco and loco:FindFirstChild("FurnaceMouth")
+	if mouth and mouth:IsA("BasePart") then
+		return mouth
+	end
+	return nil
+end
+
+function TrainController.GetSpawnCFrames(self: TrainController): { CFrame }
+	local list = {}
+	local root = self.roots[1]
+	if not root then
+		return list
+	end
+	for index = 1, 8 do
+		local attachment = root:FindFirstChild(`Spawn{index}`)
+		if attachment and attachment:IsA("Attachment") then
+			table.insert(list, attachment.WorldCFrame)
+		end
+	end
+	return list
+end
+
+-- Accepts "REVERSE" | "STOP" | "HALF" | "FULL", "UP"/"DOWN" steps, or a number in [-1, 1].
+function TrainController.SetThrottle(self: TrainController, value: any, player: Player?): boolean
+	local order = TrainConfig.ThrottleOrder
+	if type(value) == "string" then
+		local upper = string.upper(value)
+		if upper == "UP" or upper == "+1" or upper == "INCREASE" then
+			return self:StepThrottle(1, player)
+		elseif upper == "DOWN" or upper == "-1" or upper == "DECREASE" then
+			return self:StepThrottle(-1, player)
+		end
+		if TrainConfig.Speeds[upper] == nil then
+			return false
+		end
+		self:_applyThrottle(upper, player)
+		return true
+	elseif type(value) == "number" and value == value then
+		local level
+		if value <= -0.25 then
+			level = order[1]
+		elseif value < 0.25 then
+			level = order[2]
+		elseif value < 0.75 then
+			level = order[3]
+		else
+			level = order[4]
+		end
+		self:_applyThrottle(level, player)
+		return true
+	end
+	return false
+end
+
+function TrainController.StepThrottle(self: TrainController, delta: number, player: Player?): boolean
+	local order = TrainConfig.ThrottleOrder
+	local index = table.find(order, self.throttle) or 2
+	local nextIndex = math.clamp(index + sign(delta), 1, #order)
+	self:_applyThrottle(order[nextIndex], player)
+	return true
+end
+
+function TrainController._applyThrottle(self: TrainController, level: string, player: Player?)
+	if self.throttle == level then
+		return
+	end
+	self.throttle = level
+	self.run.folder:SetAttribute("Throttle", level)
+	local who = if player then player.DisplayName else "The crew"
+	if self.fuel <= 0 and level ~= "STOP" then
+		RunUtil.Toast(self.run, "The furnace is out of fuel — shovel in coal or wood!", "Warning")
+	else
+		RunUtil.Toast(self.run, `{who} set the throttle to {level}`, "Info")
+	end
+end
+
+function TrainController.Horn(self: TrainController, _player: Player?): boolean
+	local now = os.clock()
+	if now - self.lastHorn < TrainConfig.HornCooldown then
+		return false
+	end
+	self.lastHorn = now
+	local loco = self.cars[1]
+	local whistle = loco and loco:FindFirstChild("Whistle")
+	if whistle then
+		local sound = whistle:FindFirstChild("Horn")
+		if sound and sound:IsA("Sound") and sound.SoundId ~= "" then
+			sound:Play()
+		end
+		local steam = whistle:FindFirstChild("Steam")
+		if steam and steam:IsA("ParticleEmitter") then
+			steam:Emit(40)
+		end
+	end
+	local root = self.roots[1]
+	RunUtil.Fx(self.run, { kind = "Horn", position = if root then root.Position else nil })
+	return true
+end
+
+function TrainController.SetHeadlight(self: TrainController, on: boolean)
+	self.headlightOn = on
+	local loco = self.cars[1]
+	local headlight = loco and loco:FindFirstChild("Headlight")
+	if headlight and headlight:IsA("BasePart") then
+		local beam = headlight:FindFirstChild("Beam")
+		if beam and beam:IsA("SpotLight") then
+			beam.Enabled = on
+		end
+		headlight.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	end
+	self.run.folder:SetAttribute("Headlight", on)
+end
+
+function TrainController.AddFuel(self: TrainController, amount: number): number
+	if amount ~= amount or amount <= 0 then
+		return self.fuel
+	end
+	local wasEmpty = self.fuel <= 0
+	self.fuel = math.min(FuelConfig.Max, self.fuel + amount)
+	if wasEmpty then
+		RunUtil.Toast(self.run, "The furnace roars back to life!", "Good")
+	end
+	self.run.folder:SetAttribute("Fuel", self.fuel)
+	return self.fuel
+end
+
+function TrainController.GetFuelPercent(self: TrainController): number
+	return self.fuel / FuelConfig.Max * 100
+end
+
+-- Blockers are Z positions the locomotive front cannot pass (boss gates, track blockades).
+function TrainController.SetBlocker(self: TrainController, id: string, z: number?)
+	if z then
+		self.blockers[id] = z
+	else
+		self.blockers[id] = nil
+		self.blockedNotice[id] = nil
+	end
+end
+
+function TrainController.IsStopped(self: TrainController, threshold: number?): boolean
+	return math.abs(self.speed) <= (threshold or 0.5)
+end
+
+local function hullCFrame(root: BasePart): CFrame
+	return root.CFrame * TrainBuilder.HullOffset
+end
+
+function TrainController.GetCarAtPosition(self: TrainController, position: Vector3, padding: number?): Model?
+	local pad = padding or 0
+	for index, car in self.cars do
+		local root = self.roots[index]
+		if RunUtil.DistanceToBox(position, hullCFrame(root), TrainBuilder.GetHullSize(car)) <= pad then
+			return car
+		end
+	end
+	return nil
+end
+
+function TrainController.GetNearestCar(self: TrainController, position: Vector3): (Model?, number)
+	local best, bestDistance = nil, math.huge
+	for index, car in self.cars do
+		local distance =
+			RunUtil.DistanceToBox(position, hullCFrame(self.roots[index]), TrainBuilder.GetHullSize(car))
+		if distance < bestDistance then
+			best, bestDistance = car, distance
+		end
+	end
+	return best, bestDistance
+end
+
+function TrainController.DamageCar(self: TrainController, car: Model, amount: number): boolean
+	if amount ~= amount or amount <= 0 then
+		return false
+	end
+	local health = (car:GetAttribute("Health") :: number?) or 0
+	local newHealth = math.max(0, health - amount)
+	car:SetAttribute("Health", newHealth)
+	if health > 0 and newHealth <= 0 then
+		local name = ExpressConfig.Cars[car:GetAttribute("CarType") :: string].DisplayName
+		RunUtil.Toast(self.run, `The {name} has been BREACHED! Passengers inside are exposed!`, "Danger")
+	end
+	return newHealth <= 0
+end
+
+function TrainController.HealCar(_self: TrainController, car: Model, amount: number)
+	local maxHealth = (car:GetAttribute("MaxHealth") :: number?) or 0
+	local health = (car:GetAttribute("Health") :: number?) or 0
+	car:SetAttribute("Health", math.min(maxHealth, health + math.max(0, amount)))
+end
+
+function TrainController.RepairAll(self: TrainController, fraction: number)
+	for _, car in self.cars do
+		local maxHealth = (car:GetAttribute("MaxHealth") :: number?) or 0
+		local health = (car:GetAttribute("Health") :: number?) or 0
+		TrainController.HealCar(self, car, (maxHealth - health) * fraction)
+	end
+end
+
+function TrainController.IsBreached(_self: TrainController, car: Model): boolean
+	return ((car:GetAttribute("Health") :: number?) or 0) <= 0
+end
+
+function TrainController._targetSpeed(self: TrainController): number
+	if self.fuel <= 0 then
+		return 0
+	end
+	local target = TrainConfig.Speeds[self.throttle] * self.run.speedMultiplier
+	-- A battered locomotive cannot reach full steam.
+	local loco = self.cars[1]
+	if loco then
+		local health = (loco:GetAttribute("Health") :: number?) or 0
+		local maxHealth = (loco:GetAttribute("MaxHealth") :: number?) or 1
+		if health / maxHealth < 0.3 then
+			target = math.clamp(target, TrainConfig.Speeds.REVERSE, TrainConfig.Speeds.HALF)
+		end
+	end
+	return target
+end
+
+function TrainController.Step(self: TrainController, dt: number)
+	local run = self.run
+	local target = self:_targetSpeed()
+	local rate
+	if self.fuel <= 0 then
+		rate = TrainConfig.CoastDecel
+	elseif
+		(sign(target) ~= sign(self.speed) and self.speed ~= 0) or math.abs(target) < math.abs(self.speed)
+	then
+		rate = TrainConfig.Braking
+	else
+		rate = TrainConfig.Acceleration
+	end
+	local delta = target - self.speed
+	self.speed += math.clamp(delta, -rate * dt, rate * dt)
+
+	-- Fuel burn.
+	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
+	local burn = FuelConfig.BurnPerSecond[self.throttle]
+		* run.diff.FuelBurn
+		* run.fuelBurnMultiplier
+		* self.classFuelMultiplier
+		* (if isNight then FuelConfig.NightMultiplier else 1)
+	local hadFuel = self.fuel > 0
+	self.fuel = math.max(0, self.fuel - burn * dt)
+	if hadFuel and self.fuel <= 0 then
+		RunUtil.Toast(
+			run,
+			"OUT OF FUEL! The train is coasting — burn coal or wood in the furnace!",
+			"Danger"
+		)
+	end
+
+	-- Integrate and clamp against blockers and the ends of the line.
+	local newZ = self.z + self.speed * dt
+	if self.speed > 0 then
+		for id, blockZ in self.blockers do
+			local limit = blockZ - TrainConfig.BlockerMargin
+			if self.z <= limit + 0.01 and newZ > limit then
+				newZ = limit
+				if self.speed > TrainConfig.BlockerSlamSpeed then
+					self:DamageCar(self.cars[1], TrainConfig.BlockerSlamDamage)
+					RunUtil.Toast(run, "CRASH! The locomotive slammed into the blockade!", "Danger")
+				end
+				self.speed = 0
+				local now = os.clock()
+				if now - (self.blockedNotice[id] or -math.huge) > 8 then
+					self.blockedNotice[id] = now
+					RunUtil.Toast(run, "The track ahead is blocked!", "Warning")
+				end
+			end
+		end
+	end
+	if newZ < TrackConfig.StartZ then
+		newZ = TrackConfig.StartZ
+		self.speed = math.max(self.speed, 0)
+	elseif newZ > TrackConfig.EndZ then
+		newZ = TrackConfig.EndZ
+		self.speed = math.min(self.speed, 0)
+	end
+	self.z = newZ
+	self:_layout(false)
+
+	self.attributeClock += dt
+	if self.attributeClock >= 0.1 then
+		self.attributeClock = 0
+		self:_publish()
+	end
+	self.visualClock += dt
+	if self.visualClock >= 0.25 then
+		self.visualClock = 0
+		self:_updateVisuals()
+	end
+end
+
+function TrainController._layout(self: TrainController, force: boolean)
+	local offset = 0
+	local velocity = Vector3.new(0, 0, self.speed)
+	local velocityChanged = force or math.abs(self.speed - self.lastVelocity) > 0.02
+	for index, car in self.cars do
+		local length = car:GetAttribute("Length") :: number
+		local root = self.roots[index]
+		if index > 1 then
+			offset += TrainConfig.CouplingGap
+		end
+		local centreZ = self.z - offset - length / 2
+		root.CFrame = CFrame.new(self.run.laneX, TrainConfig.RootHeight, centreZ)
+		if velocityChanged then
+			root.AssemblyLinearVelocity = velocity
+		end
+		offset += length
+	end
+	if velocityChanged then
+		self.lastVelocity = self.speed
+	end
+end
+
+function TrainController._publish(self: TrainController)
+	local folder = self.run.folder
+	folder:SetAttribute("TrainZ", self.z)
+	folder:SetAttribute("TrainRearZ", self:RearZ())
+	folder:SetAttribute("TrainSpeed", self.speed)
+	folder:SetAttribute("Fuel", self.fuel)
+	folder:SetAttribute("Throttle", self.throttle)
+	folder:SetAttribute("Headlight", self.headlightOn)
+	folder:SetAttribute("CarCount", #self.cars)
+end
+
+function TrainController._updateVisuals(self: TrainController)
+	local loco = self.cars[1]
+	if not loco then
+		return
+	end
+	local stackTop = loco:FindFirstChild("StackTop")
+	local smoke = stackTop and stackTop:FindFirstChild("Smoke")
+	if smoke and smoke:IsA("ParticleEmitter") then
+		smoke.Rate = if self.fuel > 0 then 3 + math.abs(self.speed) * 0.35 else 0.5
+	end
+	local mouth = loco:FindFirstChild("FurnaceMouth")
+	if mouth and mouth:IsA("BasePart") then
+		local glow = mouth:FindFirstChild("Glow")
+		if glow and glow:IsA("PointLight") then
+			glow.Brightness = 0.4 + 2.2 * (self.fuel / FuelConfig.Max)
+		end
+		mouth.Color = if self.fuel > 0 then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(60, 30, 20)
+	end
+	local gauge = loco:FindFirstChild("FuelGauge")
+	local signGui = gauge and gauge:FindFirstChild("Sign")
+	local label = signGui and signGui:FindFirstChildOfClass("TextLabel")
+	if label then
+		local text = `FUEL {math.floor(self:GetFuelPercent() + 0.5)}%  ·  {self.throttle}`
+		if label.Text ~= text then
+			label.Text = text
+		end
+	end
+end
+
+function TrainController.Destroy(self: TrainController)
+	self.cleaner:Destroy()
+	table.clear(self.cars)
+	table.clear(self.roots)
+end
+
+return TrainController

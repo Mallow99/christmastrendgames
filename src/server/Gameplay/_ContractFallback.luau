@@ -1,0 +1,152 @@
+--!strict
+-- Contract shim for the North Pole Express gameplay modules.
+--
+-- Agent 2 owns `src/shared/Contracts/` and `ReplicatedStorage.Remotes`. Until that branch is merged (or if it
+-- creates its remotes later than we start), this module finds each contract remote by name and creates any
+-- that are missing, so every gameplay module resolves the same instances either way. It never renames or
+-- replaces an instance that already exists, so whichever side runs first wins and the other reuses it.
+--
+-- Gameplay-only presentation traffic (tracers, toasts, telegraphs) does NOT go through the shared contract.
+-- It uses `ReplicatedStorage.ExpressGameplay.ExpressFx`, which this module owns.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local ContractFallback = {}
+
+ContractFallback.Title = "[🎄] North Pole Express"
+ContractFallback.RemoteFolderName = "Remotes"
+ContractFallback.FxFolderName = "ExpressGameplay"
+ContractFallback.FxRemoteName = "ExpressFx"
+
+-- Exactly the names in the shared contract. Do not add names here; extra channels go in ExpressGameplay.
+ContractFallback.RemoteNames = table.freeze({
+	"TrainControl",
+	"DragAction",
+	"WeaponFire",
+	"RescueAction",
+	"RunHudUpdate",
+	"PlayerDowned",
+	"RunEnded",
+})
+
+ContractFallback.TrainActions = table.freeze({ Throttle = true, Horn = true, BuyExtraCar = true })
+ContractFallback.DragActions = table.freeze({ Grab = true, Drop = true, Weld = true, Fuel = true })
+ContractFallback.RescueActions = table.freeze({ BoardPassenger = true, KickPassenger = true })
+
+ContractFallback.Defaults = table.freeze({
+	difficulty = "Normal",
+	extraCars = 0,
+	reviveWindowSec = 15,
+	className = "Conductor",
+})
+
+local remoteNameSet: { [string]: boolean } = {}
+for _, name in ContractFallback.RemoteNames do
+	remoteNameSet[name] = true
+end
+
+local cache: { [string]: RemoteEvent } = {}
+
+local function resolveFolder(name: string): Instance?
+	local existing = ReplicatedStorage:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	if RunService:IsServer() then
+		local folder = Instance.new("Folder")
+		folder.Name = name
+		folder.Parent = ReplicatedStorage
+		return folder
+	end
+	return ReplicatedStorage:WaitForChild(name, 15)
+end
+
+local function isRemote(instance: Instance?): boolean
+	return instance ~= nil and (instance:IsA("RemoteEvent") or instance:IsA("UnreliableRemoteEvent"))
+end
+
+local function resolveRemote(folderName: string, name: string): RemoteEvent
+	local key = folderName .. "/" .. name
+	local cached = cache[key]
+	if cached and cached.Parent then
+		return cached
+	end
+	local folder = resolveFolder(folderName)
+	assert(folder, `[ContractFallback] ReplicatedStorage.{folderName} is missing`)
+	local found = folder:FindFirstChild(name)
+	if not isRemote(found) then
+		if RunService:IsServer() then
+			if found then
+				warn(
+					`[ContractFallback] {key} exists but is a {found.ClassName}; leaving it and adding a RemoteEvent`
+				)
+			end
+			local remote = Instance.new("RemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+			found = remote
+		else
+			found = folder:WaitForChild(name, 15)
+		end
+	end
+	assert(isRemote(found), `[ContractFallback] could not resolve {key}`)
+	-- UnreliableRemoteEvent shares FireClient/OnServerEvent with RemoteEvent; callers only use those.
+	local remote = (found :: any) :: RemoteEvent
+	cache[key] = remote
+	return remote
+end
+
+function ContractFallback.IsContractRemote(name: string): boolean
+	return remoteNameSet[name] == true
+end
+
+function ContractFallback.GetRemote(name: string): RemoteEvent
+	assert(remoteNameSet[name], `[ContractFallback] {name} is not part of the shared contract`)
+	return resolveRemote(ContractFallback.RemoteFolderName, name)
+end
+
+function ContractFallback.GetRemotes(): { [string]: RemoteEvent }
+	local remotes: { [string]: RemoteEvent } = {}
+	for _, name in ContractFallback.RemoteNames do
+		remotes[name] = ContractFallback.GetRemote(name)
+	end
+	return remotes
+end
+
+function ContractFallback.GetFxRemote(): RemoteEvent
+	return resolveRemote(ContractFallback.FxFolderName, ContractFallback.FxRemoteName)
+end
+
+-- Normalises StartRun options so every field is present and in range.
+function ContractFallback.NormalizeOptions(options: any): {
+	difficulty: string,
+	extraCars: number,
+	classMap: { [Player]: string },
+}
+	local source = if type(options) == "table" then options else {}
+	local difficulty = if type(source.difficulty) == "string"
+		then source.difficulty
+		else ContractFallback.Defaults.difficulty
+	local extraCars = if type(source.extraCars) == "number"
+		then source.extraCars
+		else ContractFallback.Defaults.extraCars
+	if extraCars ~= extraCars then
+		extraCars = 0
+	end
+	local classMap: { [Player]: string } = {}
+	if type(source.classMap) == "table" then
+		for key, value in source.classMap do
+			if typeof(key) == "Instance" and key:IsA("Player") and type(value) == "string" then
+				classMap[key] = value
+			end
+		end
+	end
+	return {
+		difficulty = difficulty,
+		extraCars = math.clamp(math.floor(extraCars), 0, 12),
+		classMap = classMap,
+	}
+end
+
+return ContractFallback

@@ -1,0 +1,444 @@
+--!strict
+-- Player lifecycle inside a run: spawning onto the train, damage, Downed -> 15 s revive window, elimination,
+-- and respawning at Safe Zone Stations. CombatService and EnemyService deal damage through here so the
+-- downed rules are enforced in exactly one place.
+
+local Players = game:GetService("Players")
+
+local Cleaner = require(script.Parent.Cleaner)
+local ContractFallback = require(script.Parent._ContractFallback)
+local ExpressConfig = require(script.Parent.ExpressConfig)
+local RunUtil = require(script.Parent.RunUtil)
+
+local CombatConfig = ExpressConfig.Combat
+
+local CrewService = {}
+
+-- Filled in by sibling services at start-up to avoid require cycles.
+CrewService.Hooks = {
+	GiveLoadout = nil :: ((RunUtil.Run, Player) -> ())?,
+	RemoveLoadout = nil :: ((Player) -> ())?,
+	ReleaseHeld = nil :: ((Player) -> ())?,
+}
+
+type ReviveProgress = { count: number, at: number }
+local reviveProgress: { [Player]: { [Player]: ReviveProgress } } = {} -- downed -> reviver -> pumps
+local pendingRespawn: { [Player]: CFrame } = {}
+local playerCleaners: { [Player]: Cleaner.Cleaner } = {}
+
+local function setCharacterState(player: Player, downed: boolean)
+	player:SetAttribute("Downed", if downed then true else nil)
+	local character = player.Character
+	if character then
+		character:SetAttribute("Downed", if downed then true else nil)
+	end
+end
+
+local function trainSpawnCFrame(run: RunUtil.Run, index: number): CFrame
+	local train = run.train
+	if train then
+		local spawns = train:GetSpawnCFrames()
+		if #spawns > 0 then
+			return spawns[(index - 1) % #spawns + 1]
+		end
+	end
+	return CFrame.new(run.laneX + 8, 6, ExpressConfig.Track.StartZ - 10)
+end
+
+local function placeCharacter(character: Model, target: CFrame)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root or not root:IsA("BasePart") or not character.Parent then
+		return
+	end
+	character:PivotTo(target * CFrame.new(0, 3.2, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+
+local function removeRevivePrompt(player: Player)
+	local root = RunUtil.GetRoot(player)
+	local prompt = root and root:FindFirstChild("ExpressRevivePrompt")
+	if prompt then
+		prompt:Destroy()
+	end
+	reviveProgress[player] = nil
+end
+
+function CrewService.CountActive(run: RunUtil.Run): (number, number)
+	local active, downed = 0, 0
+	for _, state in run.players do
+		if state.state == "Up" or state.state == "Spawning" then
+			active += 1
+		elseif state.state == "Downed" then
+			downed += 1
+		end
+	end
+	return active, downed
+end
+
+function CrewService._setupCharacter(run: RunUtil.Run, player: Player, character: Model)
+	local state = run.players[player]
+	if not state or run.ended then
+		return
+	end
+	if state.characterCleaner then
+		state.characterCleaner:Destroy()
+	end
+	local cleaner = Cleaner.new()
+	state.characterCleaner = cleaner
+	state.state = "Spawning"
+	setCharacterState(player, false)
+
+	task.spawn(function()
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if not humanoid or not humanoid:IsA("Humanoid") or cleaner:IsDestroyed() or run.ended then
+			return
+		end
+		humanoid.MaxHealth = state.perks.MaxHealth
+		humanoid.Health = state.perks.MaxHealth
+		humanoid.BreakJointsOnDeath = false
+		character:SetAttribute("ExpressRunId", run.id)
+
+		local target = pendingRespawn[player]
+		pendingRespawn[player] = nil
+		if not target then
+			local index = 1
+			for other in run.players do
+				if other == player then
+					break
+				end
+				index += 1
+			end
+			target = trainSpawnCFrame(run, index)
+		end
+		placeCharacter(character, target :: CFrame)
+		if cleaner:IsDestroyed() or run.ended then
+			return
+		end
+		state.state = "Up"
+		local hook = CrewService.Hooks.GiveLoadout
+		if hook then
+			hook(run, player)
+		end
+
+		cleaner:Connect(humanoid.Died, function()
+			CrewService._onDied(run, player)
+		end)
+		-- Health must never reach 0 while downed; anything that kills a downed player outright still eliminates.
+		cleaner:Connect(humanoid.HealthChanged, function(health: number)
+			if state.state == "Downed" and health <= 0 then
+				CrewService._onDied(run, player)
+			end
+		end)
+	end)
+end
+
+function CrewService.AddPlayer(run: RunUtil.Run, player: Player, className: string?)
+	local resolvedClass, perks = ExpressConfig.ResolveClass(className)
+	local state: RunUtil.PlayerState = {
+		player = player,
+		className = resolvedClass,
+		perks = perks,
+		state = "Spawning",
+		downedToken = 0,
+		reviveDeadline = 0,
+		characterCleaner = nil,
+		kills = 0,
+		joinedAt = os.clock(),
+	}
+	run.players[player] = state
+	RunUtil.SetPlayerRun(player, run.id)
+	player:SetAttribute("ExpressClass", resolvedClass)
+
+	local playerCleaner = Cleaner.new()
+	run.cleaner:Add(playerCleaner)
+	playerCleaner:Connect(player.CharacterAdded, function(character: Model)
+		if run.players[player] == state then
+			CrewService._setupCharacter(run, player, character)
+		end
+	end)
+	-- Stop listening once the player leaves the run.
+	playerCleaner:Add(function()
+		if state.characterCleaner then
+			state.characterCleaner:Destroy()
+		end
+	end)
+	playerCleaners[player] = playerCleaner
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character and humanoid and humanoid.Health > 0 then
+		local removeHook = CrewService.Hooks.RemoveLoadout
+		if removeHook then
+			removeHook(player)
+		end
+		CrewService._setupCharacter(run, player, character)
+	else
+		task.spawn(function()
+			if run.players[player] == state and not run.ended and player.Parent == Players then
+				local ok, message = pcall(function()
+					player:LoadCharacterAsync()
+				end)
+				if not ok then
+					warn(`[CrewService] LoadCharacter failed for {player.Name}: {message}`)
+				end
+			end
+		end)
+	end
+end
+
+function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
+	local state = run.players[player]
+	if not state then
+		return
+	end
+	local release = CrewService.Hooks.ReleaseHeld
+	if release then
+		release(player)
+	end
+	removeRevivePrompt(player)
+	setCharacterState(player, false)
+	pendingRespawn[player] = nil
+	local playerCleaner = playerCleaners[player]
+	playerCleaners[player] = nil
+	if playerCleaner then
+		playerCleaner:Destroy()
+	end
+	run.players[player] = nil
+	RunUtil.SetPlayerRun(player, nil)
+	if player.Parent then
+		player:SetAttribute("ExpressClass", nil)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			humanoid.WalkSpeed = 16
+			humanoid.JumpHeight = 7.2
+		end
+		local removeHook = CrewService.Hooks.RemoveLoadout
+		if removeHook then
+			removeHook(player)
+		end
+	end
+end
+
+function CrewService.Heal(run: RunUtil.Run, player: Player, amount: number): boolean
+	if not RunUtil.IsUp(run, player) then
+		return false
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid or humanoid.Health >= humanoid.MaxHealth then
+		return false
+	end
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	return true
+end
+
+-- Returns true if the hit downed the player.
+function CrewService.DamagePlayer(
+	run: RunUtil.Run,
+	player: Player,
+	amount: number,
+	sourcePosition: Vector3?,
+	_sourceName: string?
+): boolean
+	if run.ended or amount ~= amount or amount <= 0 then
+		return false
+	end
+	local state = run.players[player]
+	if not state or state.state ~= "Up" then
+		return false
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	local character = player.Character
+	if character and character:FindFirstChildOfClass("ForceField") then
+		return false
+	end
+	RunUtil.FxTo(player, { kind = "Damage", from = sourcePosition, amount = amount })
+	if amount >= humanoid.Health then
+		CrewService.Down(run, player)
+		return true
+	end
+	humanoid.Health -= amount
+	return false
+end
+
+function CrewService.Down(run: RunUtil.Run, player: Player)
+	local state = run.players[player]
+	local humanoid = RunUtil.GetHumanoid(player)
+	local root = RunUtil.GetRoot(player)
+	if not state or state.state ~= "Up" or not humanoid or not root then
+		return
+	end
+	state.state = "Downed"
+	state.downedToken += 1
+	local token = state.downedToken
+	local window = CombatConfig.ReviveWindow
+	state.reviveDeadline = os.clock() + window
+	humanoid.Health = 1
+	humanoid:UnequipTools()
+	humanoid.WalkSpeed = CombatConfig.CrawlSpeed
+	humanoid.JumpHeight = 0
+	setCharacterState(player, true)
+	local release = CrewService.Hooks.ReleaseHeld
+	if release then
+		release(player)
+	end
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ExpressRevivePrompt"
+	prompt.ActionText = "Revive"
+	prompt.ObjectText = player.DisplayName
+	prompt.HoldDuration = CombatConfig.MedicReviveHold
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	prompt.Parent = root
+	prompt.Triggered:Connect(function(reviver: Player)
+		CrewService._onReviveTriggered(run, player, reviver, token)
+	end)
+
+	local up = RunUtil.UpPlayers(run)
+	local canRevive = #up > 0
+	ContractFallback.GetRemote("PlayerDowned"):FireClient(player, {
+		reviveWindowSec = window,
+		canRevive = canRevive,
+	})
+	RunUtil.Toast(run, `{player.DisplayName} is DOWN! Revive them within {window}s!`, "Danger")
+
+	task.delay(window, function()
+		if run.players[player] == state and state.state == "Downed" and state.downedToken == token then
+			CrewService.Eliminate(run, player, "bled out in the snow")
+		end
+	end)
+end
+
+function CrewService._onReviveTriggered(run: RunUtil.Run, downed: Player, reviver: Player, token: number)
+	local state = run.players[downed]
+	if not state or state.state ~= "Downed" or state.downedToken ~= token or reviver == downed then
+		return
+	end
+	if not RunUtil.IsUp(run, reviver) then
+		return
+	end
+	local reviverRoot, downedRoot = RunUtil.GetRoot(reviver), RunUtil.GetRoot(downed)
+	if not reviverRoot or not downedRoot or (reviverRoot.Position - downedRoot.Position).Magnitude > 14 then
+		return
+	end
+	local reviverState = run.players[reviver]
+	local hold = (reviverState and reviverState.perks.ReviveHold) or CombatConfig.ReviveHold
+	local pumpsNeeded = math.max(1, math.ceil(hold / CombatConfig.MedicReviveHold - 0.01))
+	local byReviver = reviveProgress[downed] or {}
+	reviveProgress[downed] = byReviver
+	local now = os.clock()
+	local entry = byReviver[reviver]
+	if not entry or now - entry.at > 4 then
+		entry = { count = 0, at = now }
+		byReviver[reviver] = entry
+	end
+	local progress = entry :: ReviveProgress
+	progress.count += 1
+	progress.at = now
+	local count = progress.count
+	if count >= pumpsNeeded then
+		CrewService.Revive(run, downed, reviver)
+	else
+		RunUtil.ToastTo(reviver, `Keep going! Revive {count}/{pumpsNeeded}`, "Info")
+	end
+end
+
+function CrewService.Revive(run: RunUtil.Run, player: Player, reviver: Player?): boolean
+	local state = run.players[player]
+	if not state or state.state ~= "Downed" then
+		return false
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	state.state = "Up"
+	state.downedToken += 1
+	removeRevivePrompt(player)
+	setCharacterState(player, false)
+	humanoid.Health = math.max(1, humanoid.MaxHealth * CombatConfig.ReviveHealthFraction)
+	humanoid.WalkSpeed = 16
+	humanoid.JumpHeight = 7.2
+	local by = if reviver then ` by {reviver.DisplayName}` else ""
+	RunUtil.Toast(run, `{player.DisplayName} was revived{by}!`, "Good")
+	return true
+end
+
+function CrewService.Eliminate(run: RunUtil.Run, player: Player, reason: string)
+	local state = run.players[player]
+	if not state or state.state == "Eliminated" then
+		return
+	end
+	state.state = "Eliminated"
+	state.downedToken += 1
+	removeRevivePrompt(player)
+	setCharacterState(player, false)
+	local release = CrewService.Hooks.ReleaseHeld
+	if release then
+		release(player)
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	if humanoid and humanoid.Health > 0 then
+		humanoid.Health = 0
+	end
+	RunUtil.Toast(run, `{player.DisplayName} {reason}. They'll rejoin at the next Safe Zone.`, "Danger")
+end
+
+function CrewService._onDied(run: RunUtil.Run, player: Player)
+	local state = run.players[player]
+	if not state or state.state == "Eliminated" then
+		return
+	end
+	CrewService.Eliminate(run, player, "was lost")
+end
+
+-- Respawns every eliminated player at `cframe` (a Safe Zone platform).
+function CrewService.RespawnEliminated(run: RunUtil.Run, cframe: CFrame): number
+	local count = 0
+	for player, state in run.players do
+		if state.state == "Eliminated" and player.Parent == Players then
+			count += 1
+			pendingRespawn[player] = cframe * CFrame.new((count - 1) * 3, 0, 0)
+			state.state = "Spawning"
+			task.spawn(function()
+				local ok, message = pcall(function()
+					player:LoadCharacterAsync()
+				end)
+				if not ok then
+					warn(`[CrewService] respawn failed for {player.Name}: {message}`)
+				end
+			end)
+		end
+	end
+	if count > 0 then
+		RunUtil.Toast(run, `{count} crew member(s) rejoined the Express!`, "Good")
+	end
+	return count
+end
+
+function CrewService.HealAll(run: RunUtil.Run)
+	for player, state in run.players do
+		if state.state == "Up" then
+			local humanoid = RunUtil.GetHumanoid(player)
+			if humanoid then
+				humanoid.Health = humanoid.MaxHealth
+			end
+		end
+	end
+end
+
+function CrewService.ClassFuelMultiplier(run: RunUtil.Run): number
+	local multiplier = 1
+	for _, state in run.players do
+		multiplier = math.min(multiplier, state.perks.FuelBurn)
+	end
+	return multiplier
+end
+
+return CrewService

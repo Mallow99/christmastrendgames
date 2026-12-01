@@ -1,0 +1,598 @@
+--!strict
+-- North Pole Express run orchestrator and the public server API in the shared contract:
+--
+--   RunManager.StartRun(players, { difficulty, extraCars, classMap }) -> runId
+--   RunManager.RevivePlayer(player) -> boolean
+--   RunManager.AttachExtraCar(runId, carType) -> boolean
+--
+-- Every run is isolated: its own lane along X, its own workspace folder, its own subsystems and cleaner.
+-- One Heartbeat per run steps the train every frame and the slower systems on their own cadence.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Cleaner = require(script.Parent.Cleaner)
+local ContractFallback = require(script.Parent._ContractFallback)
+local CrewService = require(script.Parent.CrewService)
+local ExpressConfig = require(script.Parent.ExpressConfig)
+local RunUtil = require(script.Parent.RunUtil)
+local TrainController = require(script.Parent.Parent.Train.TrainController)
+local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
+
+type Run = RunUtil.Run
+
+local RunManager = {}
+RunManager.Name = "RunManager"
+
+local started = false
+local globalCleaner = Cleaner.new()
+local lanesInUse: { [number]: boolean } = {}
+local runCounter = 0
+local endedCallbacks: { [number]: (string, { [string]: any }) -> () } = {}
+local callbackCounter = 0
+local rateBuckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
+
+local END_CLEANUP_DELAY = 8
+
+-- Token bucket: `perSecond` actions per second with a small burst.
+local function allow(player: Player, channel: string, perSecond: number): boolean
+	local buckets = rateBuckets[player]
+	if not buckets then
+		buckets = {}
+		rateBuckets[player] = buckets
+	end
+	local now = os.clock()
+	local bucket = buckets[channel]
+	if not bucket then
+		bucket = { tokens = perSecond, at = now }
+		buckets[channel] = bucket
+	end
+	local current = bucket :: { tokens: number, at: number }
+	current.tokens = math.min(perSecond * 1.5, current.tokens + (now - current.at) * perSecond)
+	current.at = now
+	if current.tokens < 1 then
+		return false
+	end
+	current.tokens -= 1
+	return true
+end
+RunManager._Allow = allow
+
+local function runsFolder(): Folder
+	local existing = workspace:FindFirstChild("ExpressRuns")
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "ExpressRuns"
+	folder.Parent = workspace
+	return folder
+end
+
+local function makeFolder(name: string, parent: Instance): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
+local function allocateLane(): number
+	local index = 0
+	while lanesInUse[index] do
+		index += 1
+	end
+	lanesInUse[index] = true
+	return index
+end
+
+local function safeStep(run: Run, name: string, callback: () -> ())
+	local ok, message = pcall(function()
+		callback()
+	end)
+	if not ok then
+		local errors = (run :: any)._stepErrors
+		if not errors then
+			errors = {}
+			(run :: any)._stepErrors = errors
+		end
+		local now = os.clock()
+		if now - (errors[name] or -math.huge) > 5 then
+			errors[name] = now
+			warn(`[RunManager] {run.id} {name} step failed: {message}`)
+		end
+	end
+end
+
+local function buildHud(run: Run): { [string]: any }
+	local train = run.train
+	local seats, onboard = 0, 0
+	if run.passengers then
+		seats, onboard = run.passengers:GetCapacity()
+	else
+		for _, car in train:GetCars() do
+			seats += (car:GetAttribute("Seats") :: number?) or 0
+		end
+	end
+	local isNight, timeRemaining = false, 0
+	if run.dayNight then
+		isNight = run.dayNight:IsNight()
+		timeRemaining = run.dayNight:GetTimeRemaining()
+	end
+	local safeZoneNearby = false
+	if run.safeZones then
+		safeZoneNearby =
+			run.safeZones:IsSafeZoneNearby(train:FrontZ(), ExpressConfig.Hud.SafeZoneNearbyDistance)
+	end
+	return {
+		distanceKm = math.floor(math.clamp(train:FrontZ(), 0, ExpressConfig.Track.FinishZ) / 10) / 100,
+		fuelPct = math.floor(train:GetFuelPercent() + 0.5),
+		speed = math.floor(math.abs(train.speed) + 0.5),
+		isNight = isNight,
+		timeRemaining = math.max(0, math.floor(timeRemaining)),
+		passengersOnboard = onboard,
+		maxSeats = seats,
+		jingleBucks = run.jingleBucks,
+		safeZoneNearby = safeZoneNearby,
+	}
+end
+
+local function sendHud(run: Run)
+	local payload = buildHud(run)
+	local remote = ContractFallback.GetRemote("RunHudUpdate")
+	for player in run.players do
+		if player.Parent == Players then
+			remote:FireClient(player, payload)
+		end
+	end
+end
+
+local function checkDefeat(run: Run)
+	if run.ended then
+		return
+	end
+	local active, downed = CrewService.CountActive(run)
+	local grace = (run :: any)._defeatSince
+	if active == 0 and downed == 0 and next(run.players) ~= nil then
+		local now = os.clock()
+		if not grace then
+			(run :: any)._defeatSince = now
+		elseif now - grace >= ExpressConfig.Combat.DefeatGrace then
+			RunManager.EndRun(run.id, false, "The whole crew was lost.")
+		end
+	else
+		(run :: any)._defeatSince = nil
+	end
+end
+
+local function stepRun(run: Run, dt: number)
+	if run.ended then
+		return
+	end
+	dt = math.min(dt, 0.1)
+	local clocks = (run :: any)._clocks
+	safeStep(run, "Train", function()
+		run.train:Step(dt)
+	end)
+	if run.dayNight then
+		safeStep(run, "DayNight", function()
+			run.dayNight:Step(dt)
+		end)
+	end
+	local function every(name: string, interval: number, callback: (number) -> ())
+		clocks[name] = (clocks[name] or 0) + dt
+		if clocks[name] >= interval then
+			local elapsed = clocks[name]
+			clocks[name] = 0
+			safeStep(run, name, function()
+				callback(elapsed)
+			end)
+		end
+	end
+	every("World", 0.5, function()
+		if run.world then
+			run.world:Step()
+		end
+	end)
+	every("Enemies", 0.2, function(elapsed)
+		if run.enemies then
+			run.enemies:Step(elapsed)
+		end
+	end)
+	every("Turrets", 0.15, function(elapsed)
+		if run.turrets then
+			run.turrets:Step(elapsed)
+		end
+	end)
+	every("Passengers", 0.25, function(elapsed)
+		if run.passengers then
+			run.passengers:Step(elapsed)
+		end
+	end)
+	every("SafeZones", 0.25, function(elapsed)
+		if run.safeZones then
+			run.safeZones:Step(elapsed)
+		end
+	end)
+	every("Bosses", 0.1, function(elapsed)
+		if run.bosses then
+			run.bosses:Step(elapsed)
+		end
+	end)
+	every("Hazards", 0.25, function(elapsed)
+		if run.hazards then
+			run.hazards:Step(elapsed)
+		end
+	end)
+	every("Crew", 0.5, function()
+		run.train.classFuelMultiplier = CrewService.ClassFuelMultiplier(run)
+		checkDefeat(run)
+	end)
+	every("Hud", ExpressConfig.Hud.Interval, function()
+		sendHud(run)
+	end)
+end
+
+local function buildSubsystems(run: Run, extraCars: number)
+	run.train = TrainController.new(run)
+	run.cleaner:Add(run.train)
+	run.extraCars = ExtraCarManager.new(run)
+	run.cleaner:Add(run.extraCars)
+	for _ = 1, extraCars do
+		run.extraCars:Attach("PassengerCar", { charge = false, silent = true })
+	end
+end
+
+local function newRun(difficultyName: string, laneIndex: number): Run
+	runCounter += 1
+	local seed = Random.new():NextInteger(1, 2 ^ 30)
+	local id = string.format("NPX-%d-%04X", runCounter, seed % 0xFFFF)
+	local difficulty, profile = ExpressConfig.ResolveDifficulty(difficultyName)
+	local folder = makeFolder(id, runsFolder())
+	local laneX = ExpressConfig.Track.FirstLaneX + laneIndex * ExpressConfig.Track.LaneSpacing
+	folder:SetAttribute("RunId", id)
+	folder:SetAttribute("LaneX", laneX)
+	folder:SetAttribute("Difficulty", difficulty)
+	folder:SetAttribute("StartedAt", workspace:GetServerTimeNow())
+	folder:SetAttribute("Title", ContractFallback.Title)
+
+	local run: Run = {
+		id = id,
+		laneIndex = laneIndex,
+		laneX = laneX,
+		seed = seed,
+		rng = Random.new(seed),
+		folder = folder,
+		itemsFolder = makeFolder("Items", folder),
+		enemiesFolder = makeFolder("Enemies", folder),
+		npcFolder = makeFolder("Passengers", folder),
+		worldFolder = makeFolder("World", folder),
+		difficulty = difficulty,
+		diff = profile,
+		players = {},
+		cleaner = Cleaner.new(),
+		ended = false,
+		victory = false,
+		startedAt = os.clock(),
+		jingleBucks = profile.StartBucks,
+		ornaments = 0,
+		kidsRescued = 0,
+		kidsLost = 0,
+		mimicsExposed = 0,
+		enemiesKilled = 0,
+		bossesDefeated = {},
+		fuelBurnMultiplier = 1,
+		speedMultiplier = 1,
+		visibility = 1,
+		train = nil,
+		extraCars = nil,
+		world = nil,
+		pois = nil,
+		safeZones = nil,
+		dayNight = nil,
+		passengers = nil,
+		enemies = nil,
+		turrets = nil,
+		bosses = nil,
+		hazards = nil,
+	}
+	(run :: any)._clocks = {}
+	folder:SetAttribute("JingleBucks", run.jingleBucks)
+	folder:SetAttribute("Ornaments", 0)
+	return run
+end
+
+--[=[
+	Starts a run for `players`. Players already in another run are skipped. Returns the run id, or "" if no
+	eligible player was given.
+]=]
+function RunManager.StartRun(players: { Player }, options: any): string
+	RunManager.Start()
+	local opts = ContractFallback.NormalizeOptions(options)
+	local eligible: { Player } = {}
+	if type(players) == "table" then
+		for _, player in players do
+			if
+				typeof(player) == "Instance"
+				and player:IsA("Player")
+				and player.Parent == Players
+				and RunUtil.GetRunForPlayer(player) == nil
+				and not table.find(eligible, player)
+			then
+				table.insert(eligible, player)
+			end
+		end
+	end
+	if #eligible == 0 then
+		warn("[RunManager] StartRun called with no eligible players")
+		return ""
+	end
+
+	local laneIndex = allocateLane()
+	local run = newRun(opts.difficulty, laneIndex)
+	run.cleaner:Add(run.folder)
+	run.cleaner:Add(function()
+		lanesInUse[laneIndex] = nil
+	end)
+	RunUtil.Register(run)
+
+	local ok, message = pcall(function()
+		buildSubsystems(run, opts.extraCars)
+	end)
+	if not ok then
+		warn(`[RunManager] failed to build run {run.id}: {message}`)
+		run.ended = true
+		RunUtil.Unregister(run)
+		run.cleaner:Destroy()
+		return ""
+	end
+
+	for _, player in eligible do
+		CrewService.AddPlayer(run, player, opts.classMap[player])
+	end
+	run.cleaner:Connect(RunService.Heartbeat, function(dt: number)
+		stepRun(run, dt)
+	end)
+	RunUtil.Toast(
+		run,
+		`All aboard the North Pole Express! ({run.difficulty}) — reach the Sanctuary 20 km north.`,
+		"Good"
+	)
+	sendHud(run)
+	return run.id
+end
+
+-- Adds a late joiner (or a reconnecting player) to a live run.
+function RunManager.AddPlayerToRun(runId: string, player: Player, className: string?): boolean
+	local run = RunUtil.GetRun(runId)
+	if not run or run.ended or RunUtil.GetRunForPlayer(player) ~= nil or player.Parent ~= Players then
+		return false
+	end
+	CrewService.AddPlayer(run, player, className)
+	RunUtil.Toast(run, `{player.DisplayName} hopped aboard!`, "Info")
+	return true
+end
+
+function RunManager.RemovePlayer(player: Player)
+	local runId = player:GetAttribute("ExpressRunId")
+	local run = RunUtil.GetRun(if type(runId) == "string" then runId else nil)
+	if not run then
+		for _, candidate in RunUtil.AllRuns() do
+			if candidate.players[player] then
+				run = candidate
+				break
+			end
+		end
+	end
+	if not run then
+		return
+	end
+	CrewService.RemovePlayer(run, player)
+	if not run.ended and next(run.players) == nil then
+		RunManager.EndRun(run.id, false, "Everyone left the train.")
+	end
+end
+
+function RunManager.RevivePlayer(player: Player): boolean
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then
+		return false
+	end
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run then
+		return false
+	end
+	return CrewService.Revive(run, player, nil)
+end
+
+function RunManager.AttachExtraCar(runId: string, carType: string): boolean
+	local run = RunUtil.GetRun(runId)
+	if not run or run.ended or not run.extraCars then
+		return false
+	end
+	return run.extraCars:Attach(carType, { charge = false })
+end
+
+function RunManager.GetRun(runId: string): Run?
+	return RunUtil.GetRun(runId)
+end
+
+function RunManager.GetRunForPlayer(player: Player): Run?
+	return RunUtil.GetRunForPlayer(player)
+end
+
+function RunManager.GetActiveRunIds(): { string }
+	local ids = {}
+	for _, run in RunUtil.AllRuns() do
+		if not run.ended then
+			table.insert(ids, run.id)
+		end
+	end
+	return ids
+end
+
+-- Subscribe to run endings (for saving Ornaments, returning players to a lobby, analytics).
+-- The callback receives (runId, { victory, distanceKm, kidsRescued, ornamentsEarned, players, reason }).
+function RunManager.OnRunEnded(callback: (string, { [string]: any }) -> ()): () -> ()
+	callbackCounter += 1
+	local key = callbackCounter
+	endedCallbacks[key] = callback
+	return function()
+		endedCallbacks[key] = nil
+	end
+end
+
+local function cleanupRun(run: Run)
+	if (run :: any)._cleaned then
+		return
+	end
+	(run :: any)._cleaned = true
+	for player in run.players do
+		CrewService.RemovePlayer(run, player)
+	end
+	RunUtil.Unregister(run)
+	run.cleaner:Destroy()
+end
+
+function RunManager.EndRun(runId: string, victory: boolean, reason: string?): boolean
+	local run = RunUtil.GetRun(runId)
+	if not run or run.ended then
+		return false
+	end
+	if victory then
+		RunUtil.AddOrnaments(run, RunUtil.Payout(run, ExpressConfig.SafeZones.VictoryOrnaments))
+	end
+	run.ended = true
+	run.victory = victory
+	local distanceKm = math.floor(math.clamp(run.train:FrontZ(), 0, ExpressConfig.Track.FinishZ) / 10) / 100
+	local summary = {
+		victory = victory,
+		distanceKm = distanceKm,
+		kidsRescued = run.kidsRescued,
+		ornamentsEarned = run.ornaments,
+	}
+	local remote = ContractFallback.GetRemote("RunEnded")
+	local playerList = {}
+	for player in run.players do
+		table.insert(playerList, player)
+		if player.Parent == Players then
+			remote:FireClient(player, summary)
+		end
+	end
+	local detail = table.clone(summary) :: { [string]: any }
+	detail.players = playerList
+	detail.reason = reason or (if victory then "Reached the North Pole Sanctuary." else "The run failed.")
+	detail.jingleBucks = run.jingleBucks
+	detail.enemiesKilled = run.enemiesKilled
+	detail.difficulty = run.difficulty
+	for _, callback in endedCallbacks do
+		task.spawn(function()
+			local ok, message = pcall(function()
+				callback(run.id, detail)
+			end)
+			if not ok then
+				warn(`[RunManager] OnRunEnded callback failed: {message}`)
+			end
+		end)
+	end
+	local headline = if victory then "VICTORY! The Express reached the North Pole Sanctuary!" else "RUN OVER"
+	RunUtil.Toast(run, `{headline} {detail.reason}`, if victory then "Good" else "Danger")
+	run.folder:SetAttribute("Ended", true)
+	run.folder:SetAttribute("Victory", victory)
+
+	if next(run.players) == nil then
+		cleanupRun(run)
+	else
+		task.delay(END_CLEANUP_DELAY, cleanupRun, run)
+	end
+	return true
+end
+
+local function onTrainControl(player: Player, payload: any)
+	if type(payload) ~= "table" or type(payload.action) ~= "string" then
+		return
+	end
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run or not allow(player, "TrainControl", 6) then
+		return
+	end
+	local action = payload.action
+	local value = payload.value
+	if action == "BuyExtraCar" then
+		-- Buying works from anywhere (the HUD button); the crew pays from the shared Jingle Bucks wallet.
+		run.extraCars:Attach(
+			if type(value) == "string" then value else "PassengerCar",
+			{ charge = true, player = player }
+		)
+		return
+	end
+	if not RunUtil.IsUp(run, player) then
+		return
+	end
+	local root = RunUtil.GetRoot(player)
+	if action == "Throttle" or action == "Headlight" then
+		if not root or not run.train:GetCarAtPosition(root.Position, 30) then
+			RunUtil.ToastTo(player, "Get aboard the train to drive it!", "Warning")
+			return
+		end
+		if action == "Throttle" then
+			run.train:SetThrottle(value, player)
+		else
+			run.train:SetHeadlight(if type(value) == "boolean" then value else not run.train.headlightOn)
+		end
+	elseif action == "Horn" then
+		run.train:Horn(player)
+	end
+end
+
+local function onRescueAction(player: Player, payload: any)
+	if type(payload) ~= "table" or type(payload.action) ~= "string" then
+		return
+	end
+	if not ContractFallback.RescueActions[payload.action] then
+		return
+	end
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run or not run.passengers or not allow(player, "RescueAction", 4) then
+		return
+	end
+	local npc = payload.npc
+	if typeof(npc) ~= "Instance" or not npc:IsA("Model") then
+		return
+	end
+	if payload.action == "BoardPassenger" then
+		run.passengers:Board(player, npc)
+	else
+		run.passengers:Kick(player, npc)
+	end
+end
+
+function RunManager.Init(_self: any, _systems: any) end
+
+-- Connects the shared remotes once. Safe to call repeatedly (StartRun calls it too).
+function RunManager.Start(_self: any?)
+	if started then
+		return
+	end
+	started = true
+	local remotes = ContractFallback.GetRemotes()
+	ContractFallback.GetFxRemote()
+	globalCleaner:Connect(remotes.TrainControl.OnServerEvent, onTrainControl)
+	globalCleaner:Connect(remotes.RescueAction.OnServerEvent, onRescueAction)
+	globalCleaner:Connect(Players.PlayerRemoving, function(player: Player)
+		RunManager.RemovePlayer(player)
+		rateBuckets[player] = nil
+	end)
+end
+
+function RunManager.Destroy(_self: any?)
+	for _, run in RunUtil.AllRuns() do
+		if not run.ended then
+			RunManager.EndRun(run.id, false, "Server shutting down.")
+		end
+		cleanupRun(run)
+	end
+	globalCleaner:Destroy()
+	globalCleaner = Cleaner.new()
+	started = false
+end
+
+return RunManager
