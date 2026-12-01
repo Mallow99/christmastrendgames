@@ -1,0 +1,168 @@
+# CLAUDE_HANDOFF_REPORT — `[🎄] North Pole Express` (Agent 1: Train, World, Rescue & Combat)
+
+Branch: `feat/train-world-core` (mirrored to `claude/kind-newton-8umuvh`). Old game snapshot: `archive/old-game`.
+Everything below is pure code; **nothing has run in Roblox Studio yet** (headless VM).
+
+## Status
+
+| Milestone | State |
+|---|---|
+| Core 1 — Straight-track train, furnace, throttle, coupling | ✅ |
+| Core 2 — Streamed world, loot POIs, Safe Zones, day/night | ✅ |
+| Core 3 — Passenger rescue, delivery payouts, Mimics | ✅ |
+| Core 4 — Drag/weld/burn, 5 enemies + bosses, 3 weapons, downed/revive, clients | ✅ |
+| Core 5 — Headless verification pass | ✅ (see Verification) |
+| Stretch 1–6 | see "Stretch queue" at the bottom (updated per milestone) |
+
+## File ownership (only these paths were touched)
+
+```
+src/server/Train/      TrainBuilder, TrainController, ExtraCarManager
+src/server/World/      WorldStreamer, PoiFactory, SafeZoneService, DayNightService
+src/server/Gameplay/   RunManager (public API), _ContractFallback, ExpressConfig (all tuning), RunUtil, Cleaner,
+                       BuildUtil, CrewService, PassengerRescueService, NpcBuilder, ItemFactory, ItemDragService,
+                       EnemyService, BossService, CombatService, WeaponFactory, TurretService,
+                       StandaloneLobby, ExpressBootstrap.server.luau
+src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponClient, TrainEffectsClient
+CLAUDE_HANDOFF_REPORT.md
+```
+
+Not touched: `default.project.json`, `src/shared/Contracts/`, `src/server/Core/`, `src/client/UI/`, `docs/`, `tests/`.
+
+## Shared contract — how this side implements it
+
+All seven remotes are resolved by name from `ReplicatedStorage.Remotes` through `_ContractFallback`. If Agent 2's
+code already created them they are reused (RemoteEvent or UnreliableRemoteEvent); if not, the shim creates
+plain `RemoteEvent`s with the exact contract names. Nothing is ever renamed or replaced.
+
+| Remote | Direction | Server behaviour |
+|---|---|---|
+| `TrainControl` | C→S | `Throttle`: `value` = `"REVERSE"/"STOP"/"HALF"/"FULL"`, `"UP"/"DOWN"`, or a number in [-1, 1]. Player must be Up and within 30 studs of the train. `Horn`: 2.5 s cooldown. `BuyExtraCar`: `value` = `"PassengerCar"` (default) or `"ArmoredFlatbed"` (aliases accepted); charges the shared Jingle Bucks wallet; works anywhere, even while moving. Extra (non-contract) action `Headlight` toggles the lamp. Rate limit 6/s. |
+| `DragAction` | C→S | `Grab` (≤14 studs, not held by others), `Drop` (auto-burns at the furnace), `Weld` (held or nearby item, must be inside a car), `Fuel` (burns held/target item at the furnace). 10 actions/s. |
+| `WeaponFire` | C→S | `{origin, direction, weaponId}`; validates run, Up state, equipped tool with that `WeaponId`, cooldown, finite vectors; origin is clamped to the character (12 studs). Server resolves every hit. |
+| `RescueAction` | C→S | `BoardPassenger` / `KickPassenger` with `npc` = the passenger Model (children of `workspace.ExpressRuns.<id>.Passengers`). Same rules as the in-world prompts. 4/s. |
+| `RunHudUpdate` | S→C | Every 0.25 s per player: `distanceKm` (2 dp), `fuelPct` (0–100 int), `speed` (abs studs/s, int; ≈ km/h), `isNight`, `timeRemaining` (**seconds left in the current day/night phase**), `passengersOnboard`, `maxSeats`, `jingleBucks` (shared crew wallet), `safeZoneNearby` (docked or a station ≤400 studs ahead). |
+| `PlayerDowned` | S→C | `{reviveWindowSec = 15, canRevive}` — `canRevive` is true when at least one teammate is Up. |
+| `RunEnded` | S→C | `{victory, distanceKm, kidsRescued, ornamentsEarned}` to every run player. |
+
+### Public server API (`ServerScriptService.Gameplay.RunManager`)
+
+Contract:
+- `RunManager.StartRun(players, {difficulty, extraCars, classMap}) -> string` (returns `""` if no eligible player)
+- `RunManager.RevivePlayer(player) -> boolean` (for a paid/scripted revive inside the 15 s window)
+- `RunManager.AttachExtraCar(runId, carType) -> boolean` (a **free grant**, e.g. after a Robux purchase; the in-game button path charges Jingle Bucks)
+
+Extras Agent 2 may want:
+- `RunManager.OnRunEnded(fn(runId, detail)) -> unsubscribe` — `detail` adds `players`, `reason`, `jingleBucks`,
+  `enemiesKilled`, `difficulty` to the RunEnded payload. **Persist Ornaments here.**
+- `RunManager.AddPlayerToRun(runId, player, className?)`, `RemovePlayer(player)`, `EndRun(runId, victory, reason?)`,
+  `GetRun`, `GetRunForPlayer`, `GetActiveRunIds`.
+- Lifecycle-compatible: `Name = "RunManager"`, `Init`, `Start`, `Destroy` (Start is idempotent), so it can sit in
+  Agent 2's server `Registry.luau`.
+
+`difficulty`: `Easy | Normal | Hard | Nightmare` (case-insensitive). `classMap` values are matched
+case-insensitively with aliases: Conductor (default), Engineer/Stoker (–20% fuel burn, +Snowball Turret),
+Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 HP), Scavenger/Scout (+30% sell).
+
+## Integration notes for Agent 2
+
+1. **Bootstrapping.** `Gameplay/ExpressBootstrap.server.luau` calls `RunManager.Start()` (connects remotes; never
+   starts a run). If `ServerScriptService.Core` does **not** exist 3 s after boot, it enables `StandaloneLobby`
+   (dev fallback: all players start a run after 5 s). Once Core exists the fallback stays off. Set the workspace
+   attribute `ExpressStandalone = false` to force it off.
+2. **The old game still boots.** `src/server/Bootstrap.server.luau` + `Loops/` still run Gift Wrap Rush on `main`.
+   That is outside my ownership; Core should replace/remove it. Runs use lanes starting at X = 3000 so they never
+   overlap the old Holly Lane world at the origin.
+3. **Characters.** `CharacterAutoLoads = false` is fine: CrewService calls `LoadCharacterAsync` at run start and for
+   respawns at Safe Zones. A player who already has a live character keeps it and is teleported into the cab.
+4. **Lighting** is applied client-side per run (`TrainEffectsClient`), restored when the player leaves the run.
+5. **Placeholder UI in my client folder** (replace freely): toasts (top-centre), boss health bar, ammo readout,
+   hit marker, damage flash. Toasts arrive on `ExpressFx {kind="Toast", text, tone}`; Agent 2's UI can listen to
+   the same channel and I can drop mine.
+6. **Run folder attributes** (`workspace.ExpressRuns.<runId>`): `RunId, LaneX, Difficulty, StartedAt, TrainZ,
+   TrainRearZ, TrainSpeed, Fuel, Throttle, Headlight, CarCount, Phase, IsNight, PhaseEndsAt, PhaseDuration,
+   CycleCount, JingleBucks, Ornaments, KidsRescued, DockedStation, BossName, BossHealth, BossMaxHealth, BossPhase,
+   Ended, Victory`. Player attributes: `ExpressRunId, ExpressClass, Downed`.
+7. **`ExpressFx`** (`ReplicatedStorage.ExpressGameplay.ExpressFx`, S→C, presentation only) kinds: `Toast, Tracer,
+   Shots, Swing, Explosion, Telegraph, Damage, Hitmarker, Horn, Mutate, Poof, Burn, Heal, Weld, Sold, Delivered,
+   CarCoupled, Leap, CarHit, BossIntro, Swipe`.
+8. **Audio** IDs live in `ExpressConfig.Sounds` and are empty (never played) until the owner picks sounds.
+9. `docs/TASKS.md`, `docs/PLAN.md` and `AGENTS.md` "Current phase" need updating for the pivot — Agent 2/owner files.
+
+## Gameplay summary (what a run does)
+
+- Locomotive + Caboose (2 seats) start at the Last Stop Depot, fuel 70%. Cab prompts: Throttle Up (E), Throttle
+  Down (Q), Horn (H), Headlight (L), furnace "Burn Held Item" (G).
+- 20 km dead-straight `+Z` track per lane, streamed in 200-stud chunks (snow terrain, ballast, sleepers, rails,
+  pines, rocks, telegraph line, invisible side walls) ahead of the train and around crew on foot.
+- Loot POIs every ~1.5 km (Snowed-In Cabin, Abandoned Toy Shop, Frozen Depot) with physical loot and an ambush.
+- Passenger stops every 1–1.5 km (HELP sign, lantern, red flare). Stop beside them, board with the prompt. 20 % (by
+  difficulty) are Mimics: red eye blink + wrong/no shadow; they mutate at nightfall or ambush at night stops.
+- Safe Zones at 5 / 10 / 15 km: docking repairs the train (50 % of missing HP), heals the crew, respawns the
+  eliminated, delivers passengers (+100 JB, +5 Ornaments each, × difficulty payout), Sell Pad, Supply Shop.
+- Abominable Snowman blocks the line at 9.7 km; Krampus seals the Sanctuary gate at 19.7 km. Stop at the 20 km
+  Sanctuary with Krampus down = victory (+50 Ornaments × payout).
+- Day 180 s / blizzard night 120 s; night burns 15 % more fuel and spawns enemy groups every 9 s.
+
+## Verification (Core 5)
+
+| Check | Result |
+|---|---|
+| `selene` on all four owned folders | 0 errors, 0 warnings |
+| `stylua` | formatted; `--check` clean |
+| `luau-lsp analyze` strict (Roblox defs 1.70.1) | 0 errors in owned folders |
+| `rojo build` + `tests/RequirePaths` | all 305 requires resolve in the built place |
+| `bash scripts/check.sh` (whole repo) | exit 0 — every existing Lune suite still passes |
+| Remote-name audit | all server lookups go through `_ContractFallback.GetRemote`, which asserts the name is one of the 7 contract names; client uses the same literals |
+| Leak audit | per-run `Cleaner` owns every connection/instance/subsystem; module-level per-player tables cleared on leave; verified by the harness (Heartbeat connection count returns to baseline) |
+| **Headless runtime harness** | **123–124 checks pass, 4/4 repeated runs, 0 runtime warnings** |
+
+The runtime harness (`Engine.luau` + `Run.luau`, kept in the session scratchpad, not committed because `tests/` is
+outside my ownership) mocks the engine — instances, signals, weld/Motor6D propagation, humanoid walking, raycasts
+and box queries — around Lune's real CFrame/Vector3 math, loads the **actual source files**, and plays: start run →
+drive → buy car while moving → board/kick/re-board → mimic boarding & nightfall mutation → drag/weld/burn → rifle,
+shovel and turret kills → downed/medic revive/two-pump revive/API revive → POI ambush → dock, deliver, sell, shop,
+respawn → Snowman gate → armored flatbed → Krampus → Sanctuary victory → cleanup → solo bleed-out defeat →
+mid-run disconnects. It found and fixed one real issue: a train pinned against a boss gate with the throttle open
+kept burning full-rate fuel; it now idles while blocked.
+
+## Known risks (need a Studio playtest to confirm)
+
+- **Conveyor carry** at 55 studs/s: characters ride via the chassis `AssemblyLinearVelocity`. Expect slight slip on
+  sharp throttle changes; if it feels bad, the fix is a client-side delta-carry in `TrainEffectsClient`.
+- Anchored CFrame stepping replicates without interpolation; remote players may see the train step slightly.
+- Custom enemy rigs use `RigType = R15` with an explicit `HipHeight` and non-colliding limbs — standard for custom
+  rigs, but untested in Studio.
+- Drag uses client network ownership + a server-created `AlignPosition` whose target the client moves locally.
+- Terrain `FillBlock` per chunk (760×12×200) — watch server frame time on low-end hosts.
+- Mobile aiming uses `Mouse.Hit` (last touch); a crosshair-centre mode may feel better in first person.
+
+## Owner steps
+
+1. Studio playtest: phone emulator + 2-player local server; drive to 5 km, board kids, dock, fight the Snowman.
+2. Pick audio for `ExpressConfig.Sounds` (horn, furnace, rifle, shovel, explosion).
+3. Decide whether the headless harness should be committed under `tests/` (needs your OK — outside my paths).
+
+## Stretch queue
+
+| # | Item | State |
+|---|---|---|
+| 1 | Icicle Shotgun, Present Bomb, Barricade Repair / Steel Shutters | pending |
+| 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | pending |
+| 3 | 5 passenger archetypes + 4 Mimic tells | pending |
+| 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | pending |
+| 5 | Client juice (rattle/sway, recoil, directional vignette, snow screen, headlight beam) | pending |
+| 6 | Difficulty scaling audit + isolation edge cases | pending |
+
+```text
+Milestone and task: North Pole Express Agent 1 core tasks 1-5 complete (train, world, rescue, combat, verification).
+Branch / commit and active Studio test version: feat/train-world-core (mirrored to claude/kind-newton-8umuvh). No Studio run yet.
+Changes made and files touched: src/server/{Train,World,Gameplay}, src/client/Gameplay, CLAUDE_HANDOFF_REPORT.md.
+How to see the change in a fresh play session: build with rojo; with no ServerScriptService.Core the standalone lobby
+  starts a run 5 s after joining. With Core, call RunManager.StartRun(players, options).
+Checks run with expected and observed results: selene/stylua/luau-lsp clean; rojo build + RequirePaths OK;
+  scripts/check.sh exit 0; headless harness 123-124 checks x4 runs, 0 warnings.
+Known bugs and decisions that still matter: see Known risks; old Gift Wrap Rush bootstrap still runs until Core replaces it.
+Next task, file ownership, and done condition: stretch queue in order; Agent 1 paths only.
+Owner steps needed: Studio playtest, audio IDs, harness commit decision.
+```

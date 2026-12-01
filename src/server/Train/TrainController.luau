@@ -35,6 +35,7 @@ type Fields = {
 	visualClock: number,
 	attributeClock: number,
 	blockedNotice: { [string]: number },
+	blockedUntil: number,
 	cleaner: Cleaner.Cleaner,
 	OnStoke: ((Player) -> ())?,
 	OnCarsChanged: (() -> ())?,
@@ -70,6 +71,7 @@ function TrainController.new(run: RunUtil.Run): TrainController
 			visualClock = 0,
 			attributeClock = 0,
 			blockedNotice = {},
+			blockedUntil = 0,
 			cleaner = Cleaner.new(),
 			OnStoke = nil,
 			OnCarsChanged = nil,
@@ -398,9 +400,10 @@ function TrainController.Step(self: TrainController, dt: number)
 	local delta = target - self.speed
 	self.speed += math.clamp(delta, -rate * dt, rate * dt)
 
-	-- Fuel burn.
+	-- Fuel burn. A train pinned against a blockade idles instead of burning at full throttle.
 	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
-	local burn = FuelConfig.BurnPerSecond[self.throttle]
+	local burnLevel = if os.clock() < self.blockedUntil then "STOP" else self.throttle
+	local burn = FuelConfig.BurnPerSecond[burnLevel]
 		* run.diff.FuelBurn
 		* run.fuelBurnMultiplier
 		* self.classFuelMultiplier
@@ -428,6 +431,7 @@ function TrainController.Step(self: TrainController, dt: number)
 				end
 				self.speed = 0
 				local now = os.clock()
+				self.blockedUntil = now + 0.5
 				if now - (self.blockedNotice[id] or -math.huge) > 8 then
 					self.blockedNotice[id] = now
 					RunUtil.Toast(run, "The track ahead is blocked!", "Warning")
