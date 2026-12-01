@@ -15,6 +15,7 @@ local Cleaner = require(script.Parent.Cleaner)
 local ContractFallback = require(script.Parent._ContractFallback)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
+local PassengerRescueService = require(script.Parent.PassengerRescueService)
 local RunUtil = require(script.Parent.RunUtil)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
@@ -257,6 +258,11 @@ local function buildSubsystems(run: Run, extraCars: number)
 	end
 	run.pois = PoiFactory.new(run)
 	run.cleaner:Add(run.pois)
+	run.passengers = PassengerRescueService.new(run)
+	run.cleaner:Add(run.passengers)
+	run.train.OnCarsChanged = function()
+		run.passengers:OnCarsChanged()
+	end
 
 	run.world:Prewarm()
 end
