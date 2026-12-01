@@ -1,0 +1,253 @@
+--!strict
+-- Grab, carry, drop, weld and burn physical loot.
+--   Mouse: hold Left Click on loot (no weapon equipped) to carry it, release to drop.
+--   Touch: tap loot to pick it up; on-screen Drop / Weld / Burn buttons while carrying.
+--   Keys: F welds the carried (or pointed-at) item to the train, G burns it in the furnace.
+--   Gamepad: R2 grabs/drops what is in the centre of the screen, Y welds, X burns.
+-- The server owns validation; this module only moves the AlignPosition target of the item the server handed us.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ClientRun = require(script.Parent.ClientRun)
+
+local DragClient = {}
+
+local localPlayer = Players.LocalPlayer
+local started = false
+local hovered: BasePart? = nil
+local held: BasePart? = nil
+local highlight: Highlight? = nil
+local holdDistance = 7
+local dragRemote: RemoteEvent? = nil
+
+local GRAB_RANGE = 14
+local ACTION_DROP = "ExpressDrop"
+local ACTION_WELD = "ExpressWeld"
+local ACTION_FUEL = "ExpressFuel"
+local ACTION_GRAB_PAD = "ExpressGrabPad"
+
+local function send(action: string, target: Instance?)
+	local remote = dragRemote
+	if remote then
+		remote:FireServer({ action = action, target = target })
+	end
+end
+
+local function itemsFolder(): Instance?
+	return ClientRun.GetChild("Items")
+end
+
+local function raycastItem(screenPosition: Vector2?): BasePart?
+	local folder = itemsFolder()
+	if not folder then
+		return nil
+	end
+	local ray = ClientRun.PointerRay(screenPosition)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { folder }
+	local result = workspace:Raycast(ray.Origin, ray.Direction * 60, params)
+	if not result then
+		return nil
+	end
+	local part: Instance? = result.Instance
+	while part and part.Parent ~= folder do
+		part = part.Parent
+	end
+	if part and part:IsA("BasePart") and part:GetAttribute("Draggable") then
+		local _, _, root = ClientRun.GetCharacterParts()
+		if root and (root.Position - part.Position).Magnitude <= GRAB_RANGE then
+			return part
+		end
+	end
+	return nil
+end
+
+local function setHighlight(target: BasePart?)
+	if not highlight then
+		local created = Instance.new("Highlight")
+		created.Name = "ExpressDragHighlight"
+		created.FillTransparency = 0.75
+		created.OutlineColor = Color3.fromRGB(255, 220, 120)
+		created.FillColor = Color3.fromRGB(255, 220, 120)
+		created.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight = created
+	end
+	local h = highlight :: Highlight
+	h.Adornee = target
+	h.Parent = if target then target else nil
+end
+
+local TOUCH_BUTTONS = {
+	{ name = ACTION_DROP, title = "Drop", action = "Drop", position = UDim2.new(1, -170, 1, -210) },
+	{ name = "ExpressWeldTouch", title = "Weld", action = "Weld", position = UDim2.new(1, -240, 1, -150) },
+	{ name = "ExpressFuelTouch", title = "Burn", action = "Fuel", position = UDim2.new(1, -240, 1, -230) },
+}
+
+-- On-screen buttons for touch players, shown only while carrying something.
+local function bindCarryButtons(enable: boolean)
+	for _, button in TOUCH_BUTTONS do
+		if enable then
+			ContextActionService:BindAction(button.name, function(_, state)
+				if state == Enum.UserInputState.Begin then
+					send(button.action, if button.action == "Drop" then nil else held)
+				end
+				return Enum.ContextActionResult.Sink
+			end, true)
+			ContextActionService:SetTitle(button.name, button.title)
+			ContextActionService:SetPosition(button.name, button.position)
+		else
+			ContextActionService:UnbindAction(button.name)
+		end
+	end
+end
+
+local function tryGrab(screenPosition: Vector2?): boolean
+	if ClientRun.EquippedTool() or ClientRun.IsDowned() then
+		return false
+	end
+	local target = raycastItem(screenPosition)
+	if not target then
+		return false
+	end
+	local _, _, root = ClientRun.GetCharacterParts()
+	if root then
+		holdDistance = math.clamp((target.Position - root.Position).Magnitude, 5, 9)
+	end
+	send("Grab", target)
+	return true
+end
+
+local function onInputBegan(input: InputObject, processed: boolean)
+	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if not held then
+			tryGrab(nil)
+		end
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		if held then
+			return
+		end
+		tryGrab(Vector2.new(input.Position.X, input.Position.Y))
+	end
+end
+
+local function onInputEnded(input: InputObject, _processed: boolean)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and held then
+		send("Drop", nil)
+	end
+end
+
+local function update()
+	local folder = itemsFolder()
+	local myId = localPlayer.UserId
+	-- Find the item the server says we are holding.
+	local current = held
+	if current and (current.Parent ~= folder or current:GetAttribute("HeldBy") ~= myId) then
+		held = nil
+		bindCarryButtons(false)
+	end
+	if not held and folder then
+		for _, child in folder:GetChildren() do
+			if child:IsA("BasePart") and child:GetAttribute("HeldBy") == myId then
+				held = child
+				if UserInputService.TouchEnabled then
+					bindCarryButtons(true)
+				end
+				break
+			end
+		end
+	end
+
+	local carrying = held
+	if carrying then
+		setHighlight(nil)
+		local _, _, root = ClientRun.GetCharacterParts()
+		local align = carrying:FindFirstChild("DragAlign")
+		local orient = carrying:FindFirstChild("DragOrient")
+		if root and align and align:IsA("AlignPosition") then
+			local ray = ClientRun.PointerRay(nil)
+			local head = root.Position + Vector3.new(0, 1.5, 0)
+			local camera = workspace.CurrentCamera
+			local toHead = (head - camera.CFrame.Position).Magnitude
+			local point = ray.Origin + ray.Direction * (toHead + holdDistance)
+			local offset = point - head
+			if offset.Magnitude > 10 then
+				point = head + offset.Unit * 10
+			end
+			point = Vector3.new(point.X, math.max(point.Y, root.Position.Y - 2), point.Z)
+			align.Position = point
+			if orient and orient:IsA("AlignOrientation") then
+				local _, yaw = camera.CFrame:ToOrientation()
+				orient.CFrame = CFrame.Angles(0, yaw, 0)
+			end
+		end
+	elseif UserInputService.MouseEnabled and not ClientRun.EquippedTool() then
+		local target = raycastItem(nil)
+		if target ~= hovered then
+			hovered = target
+			setHighlight(target)
+		end
+	elseif hovered then
+		hovered = nil
+		setHighlight(nil)
+	end
+end
+
+local function actionTarget(): Instance?
+	return held or hovered or raycastItem(nil)
+end
+
+function DragClient.Start()
+	if started then
+		return
+	end
+	started = true
+	task.spawn(function()
+		dragRemote = ClientRun.GetRemote("DragAction")
+	end)
+	UserInputService.InputBegan:Connect(onInputBegan)
+	UserInputService.InputEnded:Connect(onInputEnded)
+	RunService.RenderStepped:Connect(update)
+
+	ContextActionService:BindAction(ACTION_WELD, function(_, state)
+		if state == Enum.UserInputState.Begin and ClientRun.GetRunId() then
+			local target = actionTarget()
+			if target then
+				send("Weld", target)
+				return Enum.ContextActionResult.Sink
+			end
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonY)
+	ContextActionService:BindAction(ACTION_FUEL, function(_, state)
+		if state == Enum.UserInputState.Begin and ClientRun.GetRunId() then
+			local target = actionTarget()
+			if target then
+				send("Fuel", target)
+				return Enum.ContextActionResult.Sink
+			end
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonX)
+	ContextActionService:BindAction(ACTION_GRAB_PAD, function(_, state)
+		if state ~= Enum.UserInputState.Begin or not ClientRun.GetRunId() then
+			return Enum.ContextActionResult.Pass
+		end
+		if held then
+			send("Drop", nil)
+			return Enum.ContextActionResult.Sink
+		end
+		local camera = workspace.CurrentCamera
+		return if tryGrab(camera.ViewportSize / 2)
+			then Enum.ContextActionResult.Sink
+			else Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.ButtonR2)
+end
+
+return DragClient

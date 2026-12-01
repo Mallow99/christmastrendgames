@@ -1,0 +1,20 @@
+--!strict
+-- Starts the North Pole Express gameplay clients. Each module's Start is idempotent, so Agent 2's client
+-- bootstrap may also require and start them without double-binding anything.
+
+local DragClient = require(script.Parent.DragClient)
+local TrainEffectsClient = require(script.Parent.TrainEffectsClient)
+local WeaponClient = require(script.Parent.WeaponClient)
+
+for name, module in
+	{ TrainEffectsClient = TrainEffectsClient, WeaponClient = WeaponClient, DragClient = DragClient } :: { [string]: any }
+do
+	local ok, message = pcall(function()
+		module.Start()
+	end)
+	if not ok then
+		warn(`[NorthPoleExpress] {name}.Start failed: {message}`)
+	end
+end
+
+script:SetAttribute("Ready", true)

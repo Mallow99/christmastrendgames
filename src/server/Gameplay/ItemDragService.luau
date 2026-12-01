@@ -1,0 +1,394 @@
+--!strict
+-- Physical loot handling for every run: grab, carry, drop, weld to the train, and burn in the furnace.
+--
+-- Grab: the server validates range and ownership, unwelds the item, gives the player network ownership and adds
+-- an AlignPosition/AlignOrientation pair. The client (DragClient) moves the constraint target locally; because
+-- the player simulates the item, the motion replicates smoothly. Drop/Weld/Fuel hand ownership back to the
+-- server. Items held too far away are dropped automatically.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local BuildUtil = require(script.Parent.BuildUtil)
+local CombatService = require(script.Parent.CombatService)
+local ContractFallback = require(script.Parent._ContractFallback)
+local CrewService = require(script.Parent.CrewService)
+local ExpressConfig = require(script.Parent.ExpressConfig)
+local ItemFactory = require(script.Parent.ItemFactory)
+local RunUtil = require(script.Parent.RunUtil)
+
+local DragConfig = ExpressConfig.Drag
+
+local ItemDragService = {}
+
+type Hold = {
+	run: RunUtil.Run,
+	item: BasePart,
+	attachment: Attachment,
+	align: AlignPosition,
+	orient: AlignOrientation,
+}
+
+local holds: { [Player]: Hold } = {}
+local actionBuckets: { [Player]: { tokens: number, at: number } } = {}
+local started = false
+local connections: { RBXScriptConnection } = {}
+local sweepClock = 0
+
+local function allow(player: Player): boolean
+	local now = os.clock()
+	local bucket = actionBuckets[player]
+	if not bucket then
+		bucket = { tokens = DragConfig.ActionsPerSecond, at = now }
+		actionBuckets[player] = bucket
+	end
+	local current = bucket :: { tokens: number, at: number }
+	current.tokens = math.min(
+		DragConfig.ActionsPerSecond,
+		current.tokens + (now - current.at) * DragConfig.ActionsPerSecond
+	)
+	current.at = now
+	if current.tokens < 1 then
+		return false
+	end
+	current.tokens -= 1
+	return true
+end
+
+local function isRunItem(run: RunUtil.Run, item: any): boolean
+	return typeof(item) == "Instance"
+		and item:IsA("BasePart")
+		and item.Parent == run.itemsFolder
+		and item:GetAttribute("Draggable") == true
+end
+
+local function itemName(item: BasePart): string
+	local def = ExpressConfig.Items[(item:GetAttribute("ItemId") :: string?) or ""]
+	return if def then def.DisplayName else item.Name
+end
+
+local function release(player: Player): BasePart?
+	local hold = holds[player]
+	if not hold then
+		return nil
+	end
+	holds[player] = nil
+	local item = hold.item
+	hold.align:Destroy()
+	hold.orient:Destroy()
+	hold.attachment:Destroy()
+	if item.Parent then
+		item.CanCollide = true
+		item:SetAttribute("HeldBy", 0)
+		if not item.Anchored and not item:FindFirstChild("ItemWeld") then
+			pcall(function()
+				item:SetNetworkOwner(nil)
+			end)
+		end
+	end
+	return item
+end
+ItemDragService.Release = release
+
+function ItemDragService.GetHeld(player: Player): BasePart?
+	local hold = holds[player]
+	return if hold then hold.item else nil
+end
+
+local function unweld(item: BasePart)
+	local weld = item:FindFirstChild("ItemWeld")
+	if weld then
+		weld:Destroy()
+	end
+	item:SetAttribute("Welded", nil)
+end
+
+function ItemDragService.Grab(player: Player, item: any): boolean
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run or not RunUtil.IsUp(run, player) or not isRunItem(run, item) then
+		return false
+	end
+	local part = item :: BasePart
+	local heldBy = part:GetAttribute("HeldBy")
+	if heldBy ~= 0 and heldBy ~= player.UserId then
+		return false
+	end
+	local root = RunUtil.GetRoot(player)
+	if not root or (root.Position - part.Position).Magnitude > DragConfig.GrabRange then
+		return false
+	end
+	release(player)
+	unweld(part)
+	part.Anchored = false
+	part.CanCollide = false
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "DragAttachment"
+	attachment.Parent = part
+	local align = Instance.new("AlignPosition")
+	align.Name = "DragAlign"
+	align.Mode = Enum.PositionAlignmentMode.OneAttachment
+	align.Attachment0 = attachment
+	align.Position = part.Position
+	align.MaxForce = 60000
+	align.MaxVelocity = DragConfig.MaxVelocity
+	align.Responsiveness = DragConfig.Responsiveness
+	align.ApplyAtCenterOfMass = true
+	align.Parent = part
+	local orient = Instance.new("AlignOrientation")
+	orient.Name = "DragOrient"
+	orient.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	orient.Attachment0 = attachment
+	orient.CFrame = CFrame.Angles(0, select(2, part.CFrame:ToOrientation()), 0)
+	orient.MaxTorque = 20000
+	orient.Responsiveness = 20
+	orient.Parent = part
+	part:SetAttribute("HeldBy", player.UserId)
+	pcall(function()
+		part:SetNetworkOwner(player)
+	end)
+	holds[player] = { run = run, item = part, attachment = attachment, align = align, orient = orient }
+	return true
+end
+
+function ItemDragService.Burn(run: RunUtil.Run, item: BasePart, player: Player?): boolean
+	local fuel = item:GetAttribute("FuelValue")
+	if type(fuel) ~= "number" or fuel <= 0 then
+		if player then
+			RunUtil.ToastTo(
+				player,
+				`A {itemName(item)} won't burn — sell it at a Safe Zone instead.`,
+				"Warning"
+			)
+		end
+		return false
+	end
+	if player then
+		release(player)
+	end
+	local position = item.Position
+	item:Destroy()
+	local pct = run.train:AddFuel(fuel)
+	RunUtil.Fx(run, { kind = "Burn", position = position })
+	RunUtil.Toast(run, `+{fuel}% fuel (furnace at {math.floor(pct + 0.5)}%)`, "Good")
+	return true
+end
+
+local function nearFurnace(run: RunUtil.Run, position: Vector3, extra: number): boolean
+	local mouth = run.train:GetFurnaceMouth()
+	return mouth ~= nil and (mouth.Position - position).Magnitude <= ExpressConfig.Fuel.FurnaceReach + extra
+end
+
+function ItemDragService.Drop(player: Player): boolean
+	local hold = holds[player]
+	if not hold then
+		return false
+	end
+	local run = hold.run
+	local item = release(player)
+	if item and item.Parent and nearFurnace(run, item.Position, 0) then
+		ItemDragService.Burn(run, item, nil)
+	end
+	return true
+end
+
+-- Burns the held item (or `target`) if it is at the furnace.
+function ItemDragService.Fuel(player: Player, target: any?): boolean
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run or not RunUtil.IsUp(run, player) then
+		return false
+	end
+	local hold = holds[player]
+	local item: BasePart? = if hold then hold.item else nil
+	if not item and isRunItem(run, target) then
+		item = target :: BasePart
+	end
+	if not item then
+		RunUtil.ToastTo(player, "Carry coal or firewood to the furnace first.", "Info")
+		return false
+	end
+	local root = RunUtil.GetRoot(player)
+	local playerAtFurnace = root ~= nil and nearFurnace(run, root.Position, 4)
+	if not nearFurnace(run, item.Position, 4) and not playerAtFurnace then
+		RunUtil.ToastTo(player, "Bring it to the Coal Furnace in the locomotive cab!", "Warning")
+		return false
+	end
+	if item:GetAttribute("HeldBy") ~= 0 and item:GetAttribute("HeldBy") ~= player.UserId then
+		return false
+	end
+	return ItemDragService.Burn(run, item, if hold then player else nil)
+end
+
+-- Welds the held item (or a nearby `target`) to whichever train car it is inside.
+function ItemDragService.Weld(player: Player, target: any?): boolean
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run or not RunUtil.IsUp(run, player) then
+		return false
+	end
+	local hold = holds[player]
+	local item: BasePart? = if hold then hold.item else nil
+	local root = RunUtil.GetRoot(player)
+	if not item and isRunItem(run, target) and root then
+		local candidate = target :: BasePart
+		if
+			(candidate.Position - root.Position).Magnitude <= DragConfig.GrabRange
+			and candidate:GetAttribute("HeldBy") == 0
+		then
+			item = candidate
+		end
+	end
+	if not item then
+		return false
+	end
+	local part = item :: BasePart
+	local car = run.train:GetCarAtPosition(part.Position, DragConfig.WeldSearchPadding)
+	if not car or not car.PrimaryPart then
+		RunUtil.ToastTo(player, "Carry it aboard the train to weld it down.", "Warning")
+		return false
+	end
+	if hold then
+		release(player)
+	end
+	unweld(part)
+	part.CanCollide = true
+	part.Anchored = false
+	BuildUtil.Weld(car.PrimaryPart :: BasePart, part, "ItemWeld")
+	part:SetAttribute("Welded", true)
+	RunUtil.ToastTo(player, `Welded the {itemName(part)} to the train.`, "Good")
+	RunUtil.Fx(run, { kind = "Weld", position = part.Position })
+	return true
+end
+
+local function onDragAction(player: Player, payload: any)
+	if type(payload) ~= "table" or type(payload.action) ~= "string" then
+		return
+	end
+	if not ContractFallback.DragActions[payload.action] or not allow(player) then
+		return
+	end
+	local action = payload.action
+	if action == "Grab" then
+		ItemDragService.Grab(player, payload.target)
+	elseif action == "Drop" then
+		ItemDragService.Drop(player)
+	elseif action == "Weld" then
+		ItemDragService.Weld(player, payload.target)
+	elseif action == "Fuel" then
+		ItemDragService.Fuel(player, payload.target)
+	end
+end
+
+-- Adds use prompts to consumables when they spawn.
+local function onItemSpawned(run: RunUtil.Run, item: BasePart)
+	local itemId = item:GetAttribute("ItemId")
+	local def = ExpressConfig.Items[if type(itemId) == "string" then itemId else ""]
+	if not def then
+		return
+	end
+	if def.Heal then
+		local prompt = BuildUtil.Prompt(item, "Use Medkit", def.DisplayName, 0.5, Enum.KeyCode.F, 8)
+		prompt.Name = "UsePrompt"
+		prompt.Triggered:Connect(function(player: Player)
+			if RunUtil.GetRunForPlayer(player) == run and item:GetAttribute("HeldBy") == 0 then
+				if CrewService.Heal(run, player, def.Heal :: number) then
+					RunUtil.Fx(run, { kind = "Heal", position = item.Position })
+					item:Destroy()
+				else
+					RunUtil.ToastTo(player, "You're already at full health.", "Info")
+				end
+			end
+		end)
+	elseif def.Ammo then
+		local prompt = BuildUtil.Prompt(item, "Take Ammo", def.DisplayName, 0.4, Enum.KeyCode.F, 8)
+		prompt.Name = "UsePrompt"
+		prompt.Triggered:Connect(function(player: Player)
+			if
+				RunUtil.GetRunForPlayer(player) == run
+				and RunUtil.IsUp(run, player)
+				and item:GetAttribute("HeldBy") == 0
+			then
+				if CombatService.AddAmmo(player, def.Ammo :: number) then
+					RunUtil.ToastTo(player, `+{def.Ammo} reserve ammo`, "Good")
+					item:Destroy()
+				end
+			end
+		end)
+	end
+end
+
+local function step(dt: number)
+	for player, hold in holds do
+		local item = hold.item
+		local root = RunUtil.GetRoot(player)
+		if
+			not item.Parent
+			or player.Parent ~= Players
+			or hold.run.ended
+			or not RunUtil.IsUp(hold.run, player)
+			or not root
+			or (root.Position - item.Position).Magnitude > DragConfig.HoldBreakRange
+		then
+			release(player)
+		end
+	end
+	-- Every few seconds, clear loose loot that has fallen far behind every run's train and crew.
+	sweepClock += dt
+	if sweepClock < 5 then
+		return
+	end
+	sweepClock = 0
+	for _, run in RunUtil.AllRuns() do
+		if not run.ended and run.train then
+			local behind = run.train:RearZ()
+			for player in run.players do
+				local root = RunUtil.GetRoot(player)
+				if root then
+					behind = math.min(behind, root.Position.Z)
+				end
+			end
+			for _, child in run.itemsFolder:GetChildren() do
+				if child:IsA("BasePart") then
+					local fellOut = child.Position.Y < -40
+					local leftBehind = child.Position.Z < behind - 900
+						and child:GetAttribute("HeldBy") == 0
+						and not child:GetAttribute("Welded")
+					if fellOut or leftBehind then
+						child:Destroy()
+					end
+				end
+			end
+		end
+	end
+end
+
+function ItemDragService.Start()
+	if started then
+		return
+	end
+	started = true
+	ItemFactory.OnSpawned = onItemSpawned
+	CrewService.Hooks.ReleaseHeld = function(player: Player)
+		release(player)
+	end
+	table.insert(connections, ContractFallback.GetRemote("DragAction").OnServerEvent:Connect(onDragAction))
+	table.insert(connections, RunService.Heartbeat:Connect(step))
+	table.insert(
+		connections,
+		Players.PlayerRemoving:Connect(function(player: Player)
+			release(player)
+			actionBuckets[player] = nil
+		end)
+	)
+end
+
+function ItemDragService.Stop()
+	for player in holds do
+		release(player)
+	end
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	started = false
+end
+
+return ItemDragService

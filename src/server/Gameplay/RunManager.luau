@@ -11,12 +11,17 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local BossService = require(script.Parent.BossService)
 local Cleaner = require(script.Parent.Cleaner)
+local CombatService = require(script.Parent.CombatService)
 local ContractFallback = require(script.Parent._ContractFallback)
 local CrewService = require(script.Parent.CrewService)
+local EnemyService = require(script.Parent.EnemyService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
+local ItemDragService = require(script.Parent.ItemDragService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
 local RunUtil = require(script.Parent.RunUtil)
+local TurretService = require(script.Parent.TurretService)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
 local DayNightService = require(script.Parent.Parent.World.DayNightService)
@@ -256,12 +261,21 @@ local function buildSubsystems(run: Run, extraCars: number)
 	run.safeZones.OnVictory = function()
 		RunManager.EndRun(run.id, true, "Reached the North Pole Sanctuary.")
 	end
+	run.enemies = EnemyService.new(run)
+	run.cleaner:Add(run.enemies)
+	run.turrets = TurretService.new(run)
+	run.cleaner:Add(run.turrets)
+	run.bosses = BossService.new(run)
+	run.cleaner:Add(run.bosses)
 	run.pois = PoiFactory.new(run)
 	run.cleaner:Add(run.pois)
 	run.passengers = PassengerRescueService.new(run)
 	run.cleaner:Add(run.passengers)
 	run.train.OnCarsChanged = function()
 		run.passengers:OnCarsChanged()
+	end
+	run.train.OnStoke = function(player: Player)
+		ItemDragService.Fuel(player, nil)
 	end
 
 	run.world:Prewarm()
@@ -600,6 +614,8 @@ function RunManager.Start(_self: any?)
 	started = true
 	local remotes = ContractFallback.GetRemotes()
 	ContractFallback.GetFxRemote()
+	CombatService.Start()
+	ItemDragService.Start()
 	globalCleaner:Connect(remotes.TrainControl.OnServerEvent, onTrainControl)
 	globalCleaner:Connect(remotes.RescueAction.OnServerEvent, onRescueAction)
 	globalCleaner:Connect(Players.PlayerRemoving, function(player: Player)
@@ -617,6 +633,8 @@ function RunManager.Destroy(_self: any?)
 	end
 	globalCleaner:Destroy()
 	globalCleaner = Cleaner.new()
+	ItemDragService.Stop()
+	CombatService.Stop()
 	started = false
 end
 

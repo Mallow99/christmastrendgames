@@ -1,0 +1,796 @@
+--!strict
+-- Enemies for one run: Christmas Elf Zombies, Frost Walkers, Nutcrackers, Mimic Horrors and the two bosses
+-- (Abominable Snowman, Krampus; their gates and specials live in BossService).
+--
+-- Enemies hunt players AND the train: they claw at cars (breached cars expose the passengers inside), climb
+-- aboard a slow train, Frost Walkers leap onto a moving one, and Nutcrackers fire muskets from range.
+-- All AI runs on the server at 5 Hz; enemy root parts are server-owned so clients cannot fling them.
+
+local BuildUtil = require(script.Parent.BuildUtil)
+local CrewService = require(script.Parent.CrewService)
+local ExpressConfig = require(script.Parent.ExpressConfig)
+local ItemFactory = require(script.Parent.ItemFactory)
+local NpcBuilder = require(script.Parent.NpcBuilder)
+local RunUtil = require(script.Parent.RunUtil)
+
+local Palette = BuildUtil.Palette
+local Spawning = ExpressConfig.Spawning
+local CombatConfig = ExpressConfig.Combat
+
+local EnemyService = {}
+EnemyService.__index = EnemyService
+
+export type Enemy = {
+	kind: string,
+	def: ExpressConfig.EnemyDef,
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	damage: number,
+	baseSpeed: number,
+	lastAttack: number,
+	lastLeap: number,
+	slowUntil: number,
+	slowFactor: number,
+	lastAttacker: Player?,
+	isBoss: boolean,
+	dead: boolean,
+	spawnedAt: number,
+	aimingUntil: number,
+	leash: Vector3?,
+}
+
+type Ambush = {
+	position: Vector3,
+	points: { CFrame },
+	kinds: { string },
+	radius: number,
+	triggered: boolean,
+}
+
+export type SpawnOptions = {
+	forced: boolean?, -- ignore the alive cap and safe-zone check
+	boss: boolean?,
+	leash: Vector3?, -- bosses stay near this point
+}
+
+type Fields = {
+	run: RunUtil.Run,
+	enemies: { [Model]: Enemy },
+	count: number,
+	ambushes: { [string]: Ambush },
+	spawnClock: number,
+	OnEnemyKilled: ((Enemy, Player?) -> ())?,
+}
+
+export type EnemyService = typeof(setmetatable({} :: Fields, EnemyService))
+
+local APPEARANCE: { [string]: { [string]: any } } = {
+	ElfZombie = {
+		skin = Color3.fromRGB(140, 170, 120),
+		shirt = Palette.Green,
+		pants = Palette.DeepRed,
+		hat = "ElfHat",
+		hatColor = Palette.DeepRed,
+		eyeColor = Color3.fromRGB(210, 255, 90),
+	},
+	FrostWalker = {
+		skin = Palette.Ice,
+		shirt = Color3.fromRGB(120, 180, 230),
+		pants = Palette.Snow,
+		hat = "None",
+		eyeColor = Color3.fromRGB(90, 240, 255),
+		material = Enum.Material.Ice,
+	},
+	Nutcracker = {
+		skin = Palette.Skin,
+		shirt = Palette.Red,
+		pants = Palette.Black,
+		hat = "Helmet",
+		hatColor = Palette.Black,
+		eyeColor = Palette.Black,
+	},
+	MimicHorror = {
+		skin = Color3.fromRGB(70, 30, 70),
+		shirt = Palette.Black,
+		pants = Color3.fromRGB(40, 20, 40),
+		hat = "Horns",
+		hatColor = Palette.Black,
+		eyeColor = Palette.Flare,
+	},
+	AbominableSnowman = {
+		skin = Palette.Snow,
+		shirt = Palette.White,
+		pants = Palette.Snow,
+		hat = "None",
+		eyeColor = Color3.fromRGB(60, 160, 255),
+		material = Enum.Material.Snow,
+	},
+	Krampus = {
+		skin = Color3.fromRGB(60, 40, 35),
+		shirt = Color3.fromRGB(45, 30, 28),
+		pants = Color3.fromRGB(30, 22, 20),
+		hat = "Horns",
+		hatColor = Color3.fromRGB(30, 26, 24),
+		eyeColor = Palette.Flare,
+		scarf = Palette.Gold,
+	},
+}
+
+function EnemyService.new(run: RunUtil.Run): EnemyService
+	return setmetatable(
+		{
+			run = run,
+			enemies = {},
+			count = 0,
+			ambushes = {},
+			spawnClock = 0,
+			OnEnemyKilled = nil,
+		} :: Fields,
+		EnemyService
+	)
+end
+
+function EnemyService.GetCount(self: EnemyService, includeBosses: boolean?): number
+	if includeBosses then
+		return self.count
+	end
+	local count = 0
+	for _, enemy in self.enemies do
+		if not enemy.isBoss and not enemy.dead then
+			count += 1
+		end
+	end
+	return count
+end
+
+function EnemyService._cap(self: EnemyService): number
+	local players = 0
+	for _ in self.run.players do
+		players += 1
+	end
+	return math.floor(
+		(Spawning.MaxAliveBase + Spawning.MaxAlivePerPlayer * math.max(0, players - 1))
+			* math.min(1.5, self.run.diff.SpawnRate)
+	)
+end
+
+local function playerCount(run: RunUtil.Run): number
+	local count = 0
+	for _ in run.players do
+		count += 1
+	end
+	return count
+end
+
+function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, options: SpawnOptions?): Model?
+	local run = self.run
+	local opts: SpawnOptions = options or {}
+	local def = ExpressConfig.Enemies[kind]
+	if run.ended or not def then
+		return nil
+	end
+	local forced = opts.forced == true or opts.boss == true
+	if not forced then
+		if self:GetCount(false) >= self:_cap() then
+			return nil
+		end
+		if run.safeZones and run.safeZones:IsSafe(cf.Position) then
+			return nil
+		end
+	end
+	local progress = math.clamp(run.train:FrontZ() / ExpressConfig.Track.FinishZ, 0, 1)
+	local health = def.Health * run.diff.EnemyHealth * (1 + Spawning.DistanceRamp * progress)
+	if def.IsBoss then
+		health = def.Health
+			* run.diff.EnemyHealth
+			* (1 + Spawning.BossHealthPerExtraPlayer * math.max(0, playerCount(run) - 1))
+	end
+	local look = APPEARANCE[kind] or APPEARANCE.ElfZombie
+	local feet = CFrame.new(cf.Position.X, ExpressConfig.Track.GroundY, cf.Position.Z)
+	if cf.Position.Y > ExpressConfig.Track.GroundY + 1 then
+		feet = CFrame.new(cf.Position) -- spawning on a platform or car floor
+	end
+	local model = NpcBuilder.Build({
+		name = kind,
+		scale = def.Scale,
+		skin = look.skin,
+		shirt = look.shirt,
+		pants = look.pants,
+		hat = look.hat,
+		hatColor = look.hatColor,
+		eyeColor = look.eyeColor,
+		scarf = look.scarf,
+		material = look.material,
+		humanoid = true,
+		health = math.floor(health),
+		walkSpeed = def.WalkSpeed * run.diff.EnemySpeed,
+		displayName = def.DisplayName,
+	}, feet)
+	NpcBuilder.SetEyes(model, look.eyeColor, true)
+	model:SetAttribute("ExpressEnemy", kind)
+	model:SetAttribute("IsBoss", def.IsBoss)
+	if kind == "Nutcracker" then
+		local arm = model:FindFirstChild("Right Arm")
+		if arm and arm:IsA("BasePart") then
+			BuildUtil.Child(
+				arm,
+				model,
+				"Musket",
+				Vector3.new(0.3, 0.3, 4) * def.Scale,
+				CFrame.new(0, -0.9 * def.Scale, -1.6 * def.Scale),
+				Palette.DarkWood,
+				Enum.Material.Wood,
+				{
+					CanCollide = false,
+				}
+			)
+		end
+	elseif kind == "FrostWalker" then
+		local torso = model:FindFirstChild("Torso")
+		if torso then
+			local frost = Instance.new("ParticleEmitter")
+			frost.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			frost.Color = ColorSequence.new(Palette.Ice)
+			frost.LightEmission = 0.6
+			frost.Size = NumberSequence.new(0.4, 0)
+			frost.Lifetime = NumberRange.new(0.6, 1.2)
+			frost.Rate = 12
+			frost.Speed = NumberRange.new(1, 2)
+			frost.Parent = torso
+		end
+	elseif def.IsBoss then
+		local torso = model:FindFirstChild("Torso")
+		if torso then
+			BuildUtil.PointLight(torso, look.eyeColor, 2, 26)
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model.PrimaryPart :: BasePart
+	model.Parent = run.enemiesFolder
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+
+	local enemy: Enemy = {
+		kind = kind,
+		def = def,
+		model = model,
+		humanoid = humanoid,
+		root = root,
+		damage = def.Damage * run.diff.EnemyDamage,
+		baseSpeed = def.WalkSpeed * run.diff.EnemySpeed,
+		lastAttack = 0,
+		lastLeap = os.clock(),
+		slowUntil = 0,
+		slowFactor = 1,
+		lastAttacker = nil,
+		isBoss = def.IsBoss,
+		dead = false,
+		spawnedAt = os.clock(),
+		aimingUntil = 0,
+		leash = opts.leash,
+	}
+	self.enemies[model] = enemy
+	self.count += 1
+	humanoid.Died:Connect(function()
+		self:_onDeath(enemy)
+	end)
+	return model
+end
+
+function EnemyService.GetEnemy(self: EnemyService, model: Model): Enemy?
+	return self.enemies[model]
+end
+
+-- Resolves a hit part to its living enemy model.
+function EnemyService.FromPart(self: EnemyService, part: Instance?): Model?
+	local current = part
+	while current and current ~= self.run.enemiesFolder and current ~= workspace do
+		if current:IsA("Model") and self.enemies[current] then
+			local enemy = self.enemies[current]
+			return if enemy.dead then nil else current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+function EnemyService.Damage(
+	self: EnemyService,
+	model: Model,
+	amount: number,
+	attacker: Player?,
+	_weaponId: string?
+): boolean
+	local enemy = self.enemies[model]
+	if not enemy or enemy.dead or amount ~= amount or amount <= 0 then
+		return false
+	end
+	if attacker then
+		enemy.lastAttacker = attacker
+	end
+	enemy.humanoid:TakeDamage(amount)
+	return enemy.humanoid.Health <= 0
+end
+
+function EnemyService.Slow(self: EnemyService, model: Model, factor: number, seconds: number)
+	local enemy = self.enemies[model]
+	if enemy and not enemy.dead then
+		enemy.slowFactor = math.min(enemy.slowFactor, factor)
+		if enemy.isBoss then
+			enemy.slowFactor = math.max(enemy.slowFactor, 0.85) -- bosses shrug most of it off
+		end
+		enemy.slowUntil = os.clock() + seconds
+	end
+end
+
+-- Nearest living enemy to `position` within `range`; optionally requires line of sight.
+function EnemyService.FindNearest(
+	self: EnemyService,
+	position: Vector3,
+	range: number,
+	needSight: boolean?
+): (Model?, BasePart?)
+	local best: Enemy? = nil
+	local bestDistance = range
+	for _, enemy in self.enemies do
+		if not enemy.dead then
+			local distance = (enemy.root.Position - position).Magnitude
+			if distance < bestDistance then
+				if not needSight or self:_hasSight(position, enemy.root.Position, enemy.model) then
+					best, bestDistance = enemy, distance
+				end
+			end
+		end
+	end
+	if best then
+		local torso = best.model:FindFirstChild("Torso")
+		return best.model, if torso and torso:IsA("BasePart") then torso else best.root
+	end
+	return nil, nil
+end
+
+function EnemyService.GetInRadius(self: EnemyService, position: Vector3, radius: number): { Model }
+	local list = {}
+	for model, enemy in self.enemies do
+		if not enemy.dead and (enemy.root.Position - position).Magnitude <= radius then
+			table.insert(list, model)
+		end
+	end
+	return list
+end
+
+function EnemyService._hasSight(self: EnemyService, from: Vector3, to: Vector3, ignore: Instance?): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude: { Instance } = { self.run.enemiesFolder, self.run.npcFolder, self.run.itemsFolder }
+	if self.run.train then
+		table.insert(exclude, self.run.train.model)
+	end
+	if ignore then
+		table.insert(exclude, ignore)
+	end
+	for player in self.run.players do
+		if player.Character then
+			table.insert(exclude, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = exclude
+	local result = workspace:Raycast(from, to - from, params)
+	return result == nil
+end
+
+function EnemyService.RegisterAmbush(
+	self: EnemyService,
+	id: string,
+	position: Vector3,
+	points: { CFrame },
+	kinds: { string },
+	radius: number
+)
+	self.ambushes[id] =
+		{ position = position, points = points, kinds = kinds, radius = radius, triggered = false }
+end
+
+function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
+	if enemy.dead then
+		return
+	end
+	enemy.dead = true
+	self.count -= 1
+	local run = self.run
+	if not run.ended then
+		run.enemiesKilled += 1
+		RunUtil.AddBucks(run, RunUtil.Payout(run, enemy.def.Bounty))
+		local killer = enemy.lastAttacker
+		if killer and run.players[killer] then
+			run.players[killer].kills += 1
+		end
+		if not enemy.isBoss and run.rng:NextNumber() < 0.22 then
+			local drop = RunUtil.WeightedPick(run.rng, ExpressConfig.LootTables.EnemyDrop)
+			if drop then
+				ItemFactory.Spawn(run, drop, CFrame.new(enemy.root.Position + Vector3.new(0, 1, 0)))
+			end
+		end
+		local onKilled = self.OnEnemyKilled
+		if onKilled then
+			onKilled(enemy, killer)
+		end
+	end
+	enemy.model:SetAttribute("Dead", true)
+	BuildUtil.FadeAndDestroy(enemy.model, 2)
+	task.delay(2.2, function()
+		if self.enemies[enemy.model] == enemy then
+			self.enemies[enemy.model] = nil
+		end
+	end)
+end
+
+function EnemyService._despawn(self: EnemyService, enemy: Enemy)
+	if enemy.dead then
+		return
+	end
+	enemy.dead = true
+	self.count -= 1
+	self.enemies[enemy.model] = nil
+	enemy.model:Destroy()
+end
+
+-- Picks a spawn point ahead of (or, when stopped, around) the train, off the track and outside safe zones.
+function EnemyService._spawnPoint(self: EnemyService): CFrame?
+	local run = self.run
+	local rng = run.rng
+	local train = run.train
+	local z
+	if train:IsStopped(3) and rng:NextNumber() < 0.5 then
+		z = rng:NextNumber(train:RearZ() - 80, train:FrontZ() + 80)
+	else
+		z = train:FrontZ() + rng:NextNumber(Spawning.SpawnAheadMin, Spawning.SpawnAheadMax)
+	end
+	local side = if rng:NextNumber() < 0.5 then -1 else 1
+	local x = run.laneX + side * rng:NextNumber(Spawning.SpawnSideMin, Spawning.SpawnSideMax)
+	local position = Vector3.new(x, ExpressConfig.Track.GroundY, z)
+	if z > ExpressConfig.Track.EndZ or (run.safeZones and run.safeZones:IsSafe(position)) then
+		return nil
+	end
+	return CFrame.new(position)
+end
+
+function EnemyService._ambientSpawns(self: EnemyService, dt: number)
+	local run = self.run
+	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
+	local interval = (if isNight then Spawning.NightInterval else Spawning.DayInterval) / run.diff.SpawnRate
+	self.spawnClock += dt
+	if self.spawnClock < interval then
+		return
+	end
+	self.spawnClock = 0
+	local rng = run.rng
+	local group = if isNight then rng:NextInteger(Spawning.NightGroup[1], Spawning.NightGroup[2]) else 1
+	for _ = 1, group do
+		local cf = self:_spawnPoint()
+		if cf then
+			local roll = rng:NextNumber()
+			local kind = "ElfZombie"
+			if isNight and roll > 0.85 then
+				kind = "Nutcracker"
+			elseif roll > (if isNight then 0.6 else 0.75) then
+				kind = "FrostWalker"
+			end
+			self:Spawn(kind, cf)
+		end
+	end
+end
+
+function EnemyService._checkAmbushes(self: EnemyService)
+	local run = self.run
+	for id, ambush in self.ambushes do
+		if not ambush.triggered then
+			for player in run.players do
+				local root = RunUtil.GetRoot(player)
+				if
+					root
+					and RunUtil.IsUp(run, player)
+					and (root.Position - ambush.position).Magnitude <= ambush.radius
+				then
+					ambush.triggered = true
+					local extra = if run.dayNight and run.dayNight:IsNight() then 1 else 0
+					for index, point in ambush.points do
+						local kind = ambush.kinds[(index - 1) % #ambush.kinds + 1]
+						self:Spawn(kind, point, { forced = true })
+					end
+					for _ = 1, extra do
+						self:Spawn("ElfZombie", ambush.points[1], { forced = true })
+					end
+					RunUtil.Toast(run, "Ambush! Something was waiting in there...", "Danger")
+					break
+				end
+			end
+		end
+		if ambush.triggered then
+			self.ambushes[id] = nil
+		end
+	end
+end
+
+type Target = {
+	kind: string, -- "Player" | "Car"
+	player: Player?,
+	car: Model?,
+	position: Vector3,
+	distance: number,
+}
+
+function EnemyService._chooseTarget(self: EnemyService, enemy: Enemy): Target?
+	local run = self.run
+	local origin = enemy.root.Position
+	local aggro = enemy.def.Aggro
+	local best: Target? = nil
+	for player in run.players do
+		if RunUtil.IsUp(run, player) then
+			local root = RunUtil.GetRoot(player)
+			if root then
+				local distance = (root.Position - origin).Magnitude
+				if distance <= aggro and (best == nil or distance < (best :: Target).distance) then
+					best = {
+						kind = "Player",
+						player = player,
+						car = nil,
+						position = root.Position,
+						distance = distance,
+					}
+				end
+			end
+		end
+	end
+	local car, carDistance = run.train:GetNearestCar(origin)
+	if car and carDistance <= aggro then
+		local carTarget = car :: Model
+		if best == nil or carDistance + 10 < (best :: Target).distance then
+			local chassis = carTarget.PrimaryPart :: BasePart
+			local localPoint = chassis.CFrame:PointToObjectSpace(origin)
+			local half = (carTarget:GetAttribute("Length") :: number) / 2
+			local edge = chassis.CFrame
+				* Vector3.new(math.clamp(localPoint.X, -5.5, 5.5), 0, math.clamp(localPoint.Z, -half, half))
+			best = { kind = "Car", player = nil, car = carTarget, position = edge, distance = carDistance }
+		end
+	end
+	return best
+end
+
+function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, player: Player)
+	local run = self.run
+	local root = RunUtil.GetRoot(player)
+	if not root then
+		return
+	end
+	local muzzlePoint = enemy.root.Position + Vector3.new(0, 1.5 * enemy.def.Scale, 0)
+	RunUtil.Fx(
+		run,
+		{ kind = "Telegraph", position = muzzlePoint, radius = 1.5, duration = 0.5, color = "Red" }
+	)
+	enemy.aimingUntil = os.clock() + 0.6
+	task.delay(0.55, function()
+		if enemy.dead or run.ended or not RunUtil.IsUp(run, player) then
+			return
+		end
+		local target = RunUtil.GetRoot(player)
+		if not target then
+			return
+		end
+		local from = enemy.root.Position + Vector3.new(0, 1.5 * enemy.def.Scale, 0)
+		local spread = Vector3.new(
+			run.rng:NextNumber(-1, 1),
+			run.rng:NextNumber(-0.5, 0.5),
+			run.rng:NextNumber(-1, 1)
+		) * 1.2
+		local to = target.Position + spread
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { run.enemiesFolder, run.npcFolder, run.itemsFolder }
+		local result = workspace:Raycast(from, (to - from).Unit * (enemy.def.RangedRange or 75) * 1.2, params)
+		local hitPoint = if result then result.Position else to
+		RunUtil.Fx(run, { kind = "Tracer", from = from, to = hitPoint, weaponId = "Musket" })
+		local character = player.Character
+		if result and character and result.Instance:IsDescendantOf(character) then
+			CrewService.DamagePlayer(run, player, enemy.damage, from, enemy.def.DisplayName)
+		end
+	end)
+end
+
+function EnemyService._slowPlayer(self: EnemyService, player: Player, factor: number)
+	local run = self.run
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid or not RunUtil.IsUp(run, player) then
+		return
+	end
+	humanoid.WalkSpeed = 16 * factor
+	local token = (player:GetAttribute("FrostToken") :: number? or 0) + 1
+	player:SetAttribute("FrostToken", token)
+	player:SetAttribute("Frosted", true)
+	task.delay(2, function()
+		if player:GetAttribute("FrostToken") == token then
+			player:SetAttribute("Frosted", nil)
+			local current = RunUtil.GetHumanoid(player)
+			if current and RunUtil.IsUp(run, player) then
+				current.WalkSpeed = 16
+			end
+		end
+	end)
+end
+
+function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, now: number)
+	local run = self.run
+	if now - enemy.lastAttack < enemy.def.AttackCooldown then
+		return
+	end
+	local reach = enemy.def.Reach
+	if target.kind == "Player" and target.player then
+		local player = target.player :: Player
+		if enemy.def.Ranged and target.distance > reach then
+			if
+				target.distance <= (enemy.def.RangedRange or 0)
+				and self:_hasSight(enemy.root.Position, target.position, enemy.model)
+			then
+				enemy.lastAttack = now
+				self:_fireMusket(enemy, player)
+			end
+			return
+		end
+		if target.distance <= reach + 1 then
+			enemy.lastAttack = now
+			RunUtil.Fx(run, { kind = "Swipe", position = enemy.root.Position, enemy = enemy.kind })
+			CrewService.DamagePlayer(run, player, enemy.damage, enemy.root.Position, enemy.def.DisplayName)
+			if enemy.def.SlowOnHit then
+				self:_slowPlayer(player, enemy.def.SlowOnHit :: number)
+			end
+		end
+	elseif target.kind == "Car" and target.car then
+		if target.distance <= reach + 1 then
+			enemy.lastAttack = now
+			local car = target.car :: Model
+			local breached = run.train:DamageCar(car, enemy.damage)
+			RunUtil.Fx(run, { kind = "CarHit", position = target.position })
+			if breached and run.passengers then
+				run.passengers:DamageCar(car, enemy.damage * CombatConfig.BreachPassengerDamageFraction)
+			end
+		end
+	end
+end
+
+function EnemyService._board(self: EnemyService, enemy: Enemy, car: Model, leap: boolean)
+	local chassis = car.PrimaryPart
+	local boardPoint = chassis and chassis:FindFirstChild("BoardPoint")
+	if not boardPoint or not boardPoint:IsA("Attachment") then
+		return
+	end
+	local side = if enemy.root.Position.X < self.run.laneX then -1 else 1
+	local landing = boardPoint.WorldCFrame
+		* CFrame.new(
+			side * 2.5,
+			NpcBuilder.PivotHeight(enemy.def.Scale) + 0.5,
+			self.run.rng:NextNumber(-3, 3)
+		)
+	enemy.model:PivotTo(landing)
+	enemy.root.AssemblyLinearVelocity = Vector3.new(0, 0, self.run.train.speed)
+	enemy.lastLeap = os.clock()
+	if leap then
+		RunUtil.Fx(self.run, { kind = "Leap", position = landing.Position })
+	end
+end
+
+function EnemyService.Step(self: EnemyService, dt: number)
+	local run = self.run
+	if run.ended then
+		return
+	end
+	self:_ambientSpawns(dt)
+	self:_checkAmbushes()
+
+	local now = os.clock()
+	local train = run.train
+	local trainSpeed = math.abs(train.speed)
+	for _, enemy in self.enemies do
+		if enemy.dead then
+			continue
+		end
+		local humanoid = enemy.humanoid
+		if humanoid.Health <= 0 then
+			continue
+		end
+		local position = enemy.root.Position
+		-- Fell out of the world or wandered off: clean up quietly.
+		if position.Y < -60 then
+			self:_despawn(enemy)
+			continue
+		end
+		if not enemy.isBoss then
+			local nearestPlayer = math.huge
+			for player in run.players do
+				local root = RunUtil.GetRoot(player)
+				if root then
+					nearestPlayer = math.min(nearestPlayer, (root.Position - position).Magnitude)
+				end
+			end
+			local trainDistance =
+				math.min(math.abs(position.Z - train:FrontZ()), math.abs(position.Z - train:RearZ()))
+			if position.Z <= train:FrontZ() and position.Z >= train:RearZ() then
+				trainDistance = math.abs(position.X - run.laneX)
+			end
+			if math.min(nearestPlayer, trainDistance) > Spawning.DespawnDistance then
+				self:_despawn(enemy)
+				continue
+			end
+			if run.safeZones and run.safeZones:IsSafe(position) and now - enemy.spawnedAt > 1 then
+				RunUtil.Fx(run, { kind = "Poof", position = position })
+				self:_despawn(enemy)
+				continue
+			end
+		end
+
+		local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
+		local slow = if now < enemy.slowUntil then enemy.slowFactor else 1
+		if now >= enemy.slowUntil then
+			enemy.slowFactor = 1
+		end
+		humanoid.WalkSpeed = enemy.baseSpeed * slow * (if isNight then 1.15 else 1)
+
+		local target = self:_chooseTarget(enemy)
+		if enemy.leash and (position - (enemy.leash :: Vector3)).Magnitude > 160 then
+			humanoid:MoveTo(enemy.leash :: Vector3)
+			continue
+		end
+		if not target then
+			humanoid:MoveTo(position) -- idle
+			continue
+		end
+		local chosen = target :: Target
+
+		-- Board the train: leapers jump on even at speed; everyone climbs on a slow train.
+		if chosen.kind == "Car" and chosen.car and not enemy.isBoss then
+			local onTrain = train:GetCarAtPosition(position, 0.5) ~= nil
+			if not onTrain then
+				if
+					enemy.def.Leaps
+					and chosen.distance <= Spawning.LeapRange
+					and now - enemy.lastLeap > Spawning.LeapCooldown
+				then
+					self:_board(enemy, chosen.car :: Model, true)
+					continue
+				elseif trainSpeed <= 10 and chosen.distance <= 3 and now - enemy.lastLeap > 3 then
+					self:_board(enemy, chosen.car :: Model, false)
+					continue
+				end
+			end
+		end
+
+		local holdingFire = enemy.def.Ranged and chosen.kind == "Player" and chosen.distance < 30
+		if holdingFire or now < enemy.aimingUntil then
+			humanoid:MoveTo(position) -- hold position while aiming / shooting
+		else
+			humanoid:MoveTo(chosen.position)
+		end
+		self:_attack(enemy, chosen, now)
+	end
+end
+
+function EnemyService.ClearNonBosses(self: EnemyService)
+	for _, enemy in self.enemies do
+		if not enemy.isBoss then
+			self:_despawn(enemy)
+		end
+	end
+end
+
+function EnemyService.Destroy(self: EnemyService)
+	for _, enemy in self.enemies do
+		enemy.dead = true
+		enemy.model:Destroy()
+	end
+	table.clear(self.enemies)
+	table.clear(self.ambushes)
+	self.count = 0
+end
+
+return EnemyService

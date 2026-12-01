@@ -128,10 +128,16 @@ ExpressConfig.SafeZones = table.freeze({
 	VictoryOrnaments = 50,
 })
 
+export type BossDef = {
+	SpawnAtTrainZ: number,
+	GateZ: number,
+	Enemy: string,
+}
+
 ExpressConfig.Bosses = table.freeze({
 	Snowman = table.freeze({ SpawnAtTrainZ = 9000, GateZ = 9700, Enemy = "AbominableSnowman" }),
 	Krampus = table.freeze({ SpawnAtTrainZ = 19000, GateZ = 19700, Enemy = "Krampus" }),
-})
+}) :: { [string]: BossDef }
 
 ExpressConfig.Poi = table.freeze({
 	FirstZ = 1200,
