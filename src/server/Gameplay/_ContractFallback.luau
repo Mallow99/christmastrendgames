@@ -126,6 +126,7 @@ export type NormalizedOptions = {
 	classesByUserId: { [number]: string },
 	armoredCaboose: boolean,
 	finish: ((Player, { [string]: any }) -> boolean)?,
+	discoverNote: ((Player, string, string) -> boolean)?,
 	recordNight: ((Player, number) -> boolean)?,
 }
 
@@ -173,6 +174,7 @@ function ContractFallback.NormalizeOptions(options: any): NormalizedOptions
 		classesByUserId = classesByUserId,
 		armoredCaboose = source.armoredCaboose == true,
 		finish = if type(source.finish) == "function" then source.finish else nil,
+		discoverNote = if type(source.discoverNote) == "function" then source.discoverNote else nil,
 		recordNight = if type(source.recordNight) == "function" then source.recordNight else nil,
 	}
 end

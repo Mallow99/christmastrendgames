@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HolidayConfig = require(ReplicatedStorage.Contracts.HolidayConfig)
+local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClientState = require("./ClientState")
 local Ui = require("./Ui")
@@ -12,13 +13,32 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 	local shop = Remotes.Get().ShopAction
 	local draft = ""
 	local detailCountdown: TextLabel? = nil
+	local showCodes = false
 	local function open()
-		screen.Open("Holiday", HolidayConfig.Title, function(body)
+		screen.Open("Holiday", if showCodes then "Codes & Updates" else HolidayConfig.Title, function(body)
 			local data = ClientState.Get()
 			local now = workspace:GetServerTimeNow()
-			detailCountdown = Ui.Label(body, HolidayConfig.Countdown(now), 34, 16, Ui.Color.Gold)
+			detailCountdown = nil
 			Ui.Label(body, string.format("%d Ornaments available", data.ornaments), 30, 15)
-			if HolidayConfig.IsOpen(now) then
+			if showCodes then
+				local active: { string } = {}
+				for _, code in PromoCodes.Order do
+					if PromoCodes.IsActive(code, now) then
+						table.insert(active, code)
+					end
+				end
+				local updates = Ui.Label(
+					body,
+					PromoCodes.Update .. "\nActive codes · " .. table.concat(active, " · "),
+					0,
+					15,
+					Ui.Color.Ice
+				)
+				updates.AutomaticSize = Enum.AutomaticSize.Y
+			else
+				detailCountdown = Ui.Label(body, HolidayConfig.Countdown(now), 34, 16, Ui.Color.Gold)
+			end
+			if not showCodes and HolidayConfig.IsOpen(now) then
 				for _, key in HolidayConfig.OfferOrder do
 					local offer = HolidayConfig.Offers[key]
 					Ui.Label(body, offer.name, 38, 15)
@@ -89,7 +109,13 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 			open()
 		end
 	end)
-	return open
+	return function()
+		showCodes = false
+		open()
+	end, function()
+		showCodes = true
+		open()
+	end
 end
 
 return table.freeze(HolidayUiClient)

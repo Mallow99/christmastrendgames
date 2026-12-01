@@ -354,6 +354,23 @@ check(playerGui.ExpressAmmo.Ammo.Text ~= "", "ammo readout shows while a magazin
 tool.Unequipped:Fire()
 tool.Parent = player:FindFirstChildOfClass("Backpack")
 
+local spyglass = new("Tool", "Spyglass")
+spyglass:SetAttribute("ExpressWeapon", true)
+spyglass:SetAttribute("WeaponId", "Spyglass")
+spyglass:SetAttribute("Kind", "Utility")
+spyglass:SetAttribute("Cooldown", 0.4)
+spyglass.Parent = player:FindFirstChildOfClass("Backpack")
+spyglass.Parent = player.Character
+spyglass.Equipped:Fire()
+frames(16)
+local priorView = camera.FieldOfView
+spyglass.Activated:Fire()
+RunService.__bound.ExpressGearCamera(1 / 60)
+check(camera.FieldOfView == 28, "Spyglass activation zooms the camera")
+spyglass.Unequipped:Fire()
+check(camera.FieldOfView == priorView, "unequipping Spyglass restores the camera")
+spyglass.Parent = player:FindFirstChildOfClass("Backpack")
+
 -- Dragging: the server hands us an item.
 local item = new("Part", "Coal")
 item.CFrame = CFrame.new(3000, 5, 20)

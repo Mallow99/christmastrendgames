@@ -14,6 +14,9 @@ export type QueuePad = {
 	trim: { Part },
 }
 
+local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
+local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
+
 local LobbyBuilder = {}
 local origin = Vector3.new(GameConfig.LobbyX, 0, GameConfig.LobbyZ)
 local snow = Color3.fromRGB(222, 237, 248)
@@ -1602,11 +1605,31 @@ local function buildBaseLobbyExtras(town: Model)
 	sign(
 		extras,
 		"Welcome Notice Board",
-		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Rescue kids to 20 km!",
+		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Deliver presents and break the Frost Seals",
 		Vector3.new(11.2, 3.7, 33.8),
 		7.6,
 		3.5
 	)
+
+	local codesBoard = sign(
+		extras,
+		"Codes & Updates Board",
+		"CODES & UPDATES\n" .. PromoCodes.Update .. "\nOpen the board for active codes",
+		Vector3.new(-13, 3.7, 32),
+		8.4,
+		3.5
+	)
+	prompt(codesBoard, "ExpressCodes", "Read updates & redeem", "Codes & Updates")
+
+	local groupStand = sign(
+		extras,
+		"Roblox Group Perk Stand",
+		string.format("ROBLOX GROUP\n+%g%% RUN ORNAMENTS", SocialConfig.GroupOrnamentsBonus * 100),
+		Vector3.new(-18.5, 3.7, 52),
+		8.4,
+		3.4
+	)
+	prompt(groupStand, "ExpressGroupPerk", "View perk", "Roblox Group")
 
 	-- Daily Rewards Kiosk near the Christmas Tree
 	local dailySign = sign(

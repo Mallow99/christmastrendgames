@@ -43,6 +43,18 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 					)
 				end
 			end
+			for _, id in Cars.SpecialOrder do
+				local car = Cars.Special[id]
+				Ui.Label(body, car.DisplayName, 28, 17, Ui.Color.Ice)
+				local description = Ui.Label(body, car.Description, 0, 14, Ui.Color.Muted)
+				description.AutomaticSize = Enum.AutomaticSize.Y
+				if inRun then
+					Ui.Button(body, string.format("Attach for %d Jingle Bucks", car.Cost), function()
+						events.TrainControl:FireServer({ action = "BuyExtraCar", value = id })
+						screen.Close()
+					end, true)
+				end
+			end
 			ShopButton.Create(body, "BuyProduct", "ExtraCarInstant", "Instant car credit")
 			if data.entitlements.StartingPassengerCar then
 				Ui.Label(body, "Starting Passenger Car owned", 28, 14, Ui.Color.Ice)

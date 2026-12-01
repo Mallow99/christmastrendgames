@@ -207,6 +207,7 @@ local function readOnly(active: boolean)
 end
 
 local decisions = { PurchaseGranted = "granted", NotProcessedYet = "pending" }
+local runReports: { any } = {}
 local purchaseNotices: { { player: any, payload: any } } = {}
 local prompts: { { player: any, id: number } } = {}
 local queriedPasses: { [number]: number } = {}
@@ -238,6 +239,8 @@ local remotes = {
 		FireClient = function(_: any, player: any, payload: any)
 			if payload.kind == "ProductGranted" then
 				table.insert(purchaseNotices, { player = player, payload = payload })
+			elseif payload.kind == "RunResult" then
+				table.insert(runReports, copy(payload))
 			end
 		end,
 	},
@@ -248,7 +251,9 @@ local modules: { [string]: any } = {
 	GameConfig = require("../../../shared/Contracts/GameConfig"),
 	DailyRewardConfig = require("../../../shared/Contracts/DailyRewardConfig"),
 	HolidayConfig = require("../../../shared/Contracts/HolidayConfig"),
+	PromoCodesConfig = require("../../../shared/Contracts/PromoCodesConfig"),
 	QuestConfig = require("../../../shared/Contracts/QuestConfig"),
+	LoreConfig = require("../../../shared/Contracts/LoreConfig"),
 	MonetizationConfig = copy(require("../../../shared/Contracts/MonetizationConfig")),
 	Remotes = {
 		Get = function()
@@ -349,6 +354,7 @@ loadModule("PassEntitlement")
 loadModule("RateLimiter")
 loadModule("CodeService")
 loadModule("QuestService")
+local journal = loadModule("LoreJournal")
 local gifts = loadModule("GiftService")
 modules["./GroupBonusService"] = {
 	Refresh = function()
@@ -508,9 +514,83 @@ advance(12)
 assert(mail.User_9 and #mail.User_9 == 1, "a stalled incoming acknowledgment must not block outgoing gifts")
 advance(30)
 assert(next(saved.User_7.GiftOutbox) == nil, "the delayed acknowledgment must still settle")
+local legacy = copy(store.template)
+legacy.Version = 1
+legacy.DiscoveredNotes = nil
+legacy.Stats = { kidsRescued = 2, farthestKm = 4, sanctuaryWins = 0, nightsSurvived = 1 }
+saved.User_10 = legacy
+local reader = enter(10, "Reader")
+advance(4)
+assert(
+	data.Get(reader).Version == 2 and data.Get(reader).Stats.kidsRescued == 2,
+	"v1 profiles migrate with progress intact"
+)
+reader:SetAttribute("ExpressRunId", "lore-run")
+assert(
+	not journal.Discover(reader, "wrong-run", "LastDispatch"),
+	"note discovery should reject a stale run id"
+)
+assert(
+	not journal.Discover(reader, "lore-run", "UnknownNote"),
+	"note discovery should reject unregistered notes"
+)
+for _, note in modules.LoreConfig.Notes do
+	assert(journal.Discover(reader, "lore-run", note.Id), "valid note should be discovered")
+end
+assert(
+	journal.Discover(reader, "lore-run", "LastDispatch"),
+	"duplicate discovery should succeed idempotently"
+)
+assert(
+	reader.snapshot.discoveredNotes.LastDispatch and reader.snapshot.milestones.LoreCollector,
+	"codex and Lore Collector should sync to the client"
+)
+advance(6)
+assert(
+	saved.User_10.DiscoveredNotes.LastDispatch and saved.User_10.Stats.notesFound == 12,
+	"note collection is durable and idempotent"
+)
+assert(settlement.Finish(reader, "lore-run", "nightmare-finish", {
+	victory = true,
+	distanceKm = 60,
+	kidsRescued = 11,
+	presentsDelivered = 14,
+	ornamentsEarned = 200,
+	durationSec = 7123,
+	routeSeed = 698,
+	routeVisited = { { name = "Icefang Ridge", variant = "Frosted Caverns" } },
+	bossesDefeated = { "Nutcracker King", "Krampus" },
+	classId = "KrampusHunter",
+	difficulty = "Nightmare",
+	mimicsExposed = 5,
+	vaultsOpened = 1,
+	nutcrackerDefeated = true,
+}))
+advance(6)
+local report = runReports[#runReports].result
+assert(
+	report.distanceKm == 60 and report.durationSec == 7123 and report.routeSeed == 698,
+	"settlement should retain report timing, seed, and full route distance"
+)
+assert(
+	report.routeVisited[1].variant == "Frosted Caverns" and #report.bossesDefeated == 2,
+	"settlement should retain route variants and bosses"
+)
+assert(
+	report.classId == "KrampusHunter" and report.presentsDelivered == 14 and report.ornamentsEarned == 200,
+	"settlement should retain the class, counters, and payout"
+)
+assert(
+	saved.User_10.Milestones.MimicDetective
+		and saved.User_10.Milestones.VaultBreaker
+		and saved.User_10.Milestones.NutcrackerSlayer
+		and saved.User_10.OwnedClasses.RudolphsNavigator,
+	"verified run milestones and their Mythic class should unlock"
+)
+
 print(
 	string.format(
-		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, and run checkpoints",
+		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, run checkpoints, profile migration, lore persistence, and titles",
 		count * 5 + 3
 	)
 )

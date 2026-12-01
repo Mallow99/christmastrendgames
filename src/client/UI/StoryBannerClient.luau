@@ -2,26 +2,13 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lore = require(ReplicatedStorage.Contracts.LoreConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local ClientState = require("./ClientState")
 local Ui = require("./Ui")
 
 local StoryBannerClient = {}
-
-local milestones = {
-	{ km = 0, text = "Midnight Boarding · Stay close. This is the last train to the Sanctuary." },
-	{ km = 5, text = "First Sanctuary · Check the water tower. We can restock before the next stretch." },
-	{
-		km = 10,
-		text = "Abominable Snowman · Something tall is moving through the pines. Keep the train moving.",
-	},
-	{ km = 15, text = "Frozen Wilds · Count the kids. Krampus keeps watch on these tracks." },
-	{
-		km = 20,
-		text = "Sanctuary Siege · The North Pole gates are ahead. Hold the platform until they open.",
-	},
-}
 
 local steps = {
 	{
@@ -35,38 +22,91 @@ local steps = {
 		text = "Follow the candy canes to Track 01 and step into a glowing Boarding Pad. As leader, set Difficulty (higher = more Ornaments!) and how many players can join your square.",
 	},
 	{
-		title = "Rescue kids & upgrade",
+		title = "Deliver presents & rescue travelers",
 		icon = "✦   +   ▣",
-		text = "Keep the train fueled, rescue stranded kids on the 20 km run, and spend Jingle Bucks on Extra Passenger Cars to bring more kids to the Sanctuary.",
+		text = "Keep the furnace fed and bring travelers aboard. Deliver presents along the rails and spend Jingle Bucks on supplies and extra cars between seals.",
 	},
 }
 
 function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolean?) -> ())
 	local events = Remotes.Get()
 	local player = Players.LocalPlayer
-	local reached = 0
+	local runId: string? = nil
+	local heard: { [string]: boolean } = {}
+	local queue: { string } = {}
+	local nextDispatch = 0
 	local nearSafeZone = false
-	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
-		local advanced = false
-		while milestones[reached + 1] and update.distanceKm >= milestones[reached + 1].km do
-			reached += 1
-			advanced = true
+	local function dispatch(key: string, text: string)
+		if not heard[key] then
+			heard[key] = true
+			table.insert(queue, text)
 		end
-		if advanced then
-			cue("Conductor · " .. milestones[reached].text, 6, true)
-		elseif update.safeZoneNearby and not nearSafeZone then
-			cue("Conductor · Safe zone ahead. Check your fuel and give the crew a breather.", 4, true)
+	end
+
+	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
+		local activeId = player:GetAttribute("ExpressRunId")
+		if type(activeId) ~= "string" then
+			return
+		end
+		if runId ~= activeId then
+			runId = activeId
+			table.clear(heard)
+			table.clear(queue)
+			nextDispatch, nearSafeZone = 0, false
+			screen.Open("Dispatch", "The Last Midnight Express", function(body)
+				for _, line in Lore.Dispatch do
+					local text = Ui.Label(body, line, 0, 17)
+					text.AutomaticSize = Enum.AutomaticSize.Y
+				end
+				Ui.Button(body, "Skip dispatch", screen.Close, true)
+			end)
+		end
+		local runs = workspace:FindFirstChild("ExpressRuns")
+		local folder = runs and runs:FindFirstChild(activeId)
+		if folder then
+			local leg = folder:GetAttribute("RouteLeg")
+			local name = folder:GetAttribute("RouteLegName")
+			local variant = folder:GetAttribute("RouteVariant")
+			if type(leg) == "number" and type(name) == "string" then
+				local location = if type(variant) == "string" and variant ~= name
+					then name .. " · " .. variant
+					else name
+				dispatch("Leg" .. leg, "Entering " .. location .. ". Watch the line ahead.")
+			end
+			local boss = folder:GetAttribute("BossName")
+			if type(boss) == "string" and boss ~= "" then
+				dispatch("Boss" .. boss, boss .. " holds the next Frost Seal. Ready the crew!")
+			end
+			if folder:GetAttribute("MimicWarning") == true or (update.mimicsExposed or 0) > 0 then
+				dispatch("Mimic", "A Mimic slipped through. Check eyes, breath, and tracks before nightfall.")
+			end
+		end
+		if (update.presentsDelivered or 0) > 0 then
+			dispatch("Delivery", "First delivery confirmed. Christmas still has a chance.")
+		end
+		if (update.vaultsOpened or 0) > 0 then
+			dispatch("Vault", "The vault is open! Move its supplies before the guards regroup.")
+		end
+		if update.safeZoneNearby and not nearSafeZone then
+			dispatch("Station", "Safe zone ahead. Check your fuel and give the crew a breather.")
 		end
 		nearSafeZone = update.safeZoneNearby
+		if screen.Active() ~= "Dispatch" and #queue > 0 and os.clock() >= nextDispatch then
+			nextDispatch = os.clock() + 6
+			local message = table.remove(queue, 1)
+			if message then
+				cue("Conductor · " .. message, 6, true)
+			end
+		end
 	end)
-	local function reset()
-		reached = 0
-		nearSafeZone = false
-	end
-	events.RunEnded.OnClientEvent:Connect(reset)
+	events.ShopAction.OnClientEvent:Connect(function(payload)
+		if payload.kind == "RunResult" and payload.result.victory then
+			screen.Notice("Conductor · The Sanctuary gates are open. Santa and the travelers are home.")
+		end
+	end)
 	player:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
-		if player:GetAttribute("ExpressRunId") == nil then
-			reset()
+		if player:GetAttribute("ExpressRunId") == nil and screen.Active() == "Dispatch" then
+			screen.Close()
 		end
 	end)
 

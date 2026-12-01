@@ -5,6 +5,10 @@ export type DragAction = { action: "Grab" | "Drop" | "Weld" | "Fuel", target: In
 export type WeaponFire = { origin: Vector3, direction: Vector3, weaponId: string }
 export type RescueAction = { action: "BoardPassenger" | "KickPassenger", npc: Model }
 export type RunHudUpdate = {
+	routeDistanceKm: number?,
+	presentsDelivered: number?,
+	mimicsExposed: number?,
+	vaultsOpened: number?,
 	distanceKm: number,
 	fuelPct: number,
 	speed: number,
@@ -16,7 +20,18 @@ export type RunHudUpdate = {
 	safeZoneNearby: boolean,
 }
 export type PlayerDowned = { reviveWindowSec: number, canRevive: boolean }
+export type RouteVisit = { name: string, variant: string? }
 export type RunEnded = {
+	durationSec: number?,
+	routeSeed: number?,
+	routeVisited: { RouteVisit }?,
+	bossesDefeated: { string }?,
+	presentsDelivered: number?,
+	classId: string?,
+	difficulty: string?,
+	mimicsExposed: number?,
+	vaultsOpened: number?,
+	nutcrackerDefeated: boolean?,
 	victory: boolean,
 	distanceKm: number,
 	kidsRescued: number,
@@ -49,6 +64,11 @@ export type LifetimeStats = {
 	farthestKm: number,
 	sanctuaryWins: number,
 	nightsSurvived: number,
+	mimicsExposed: number,
+	vaultsOpened: number,
+	nutcrackerWins: number,
+	nightmare60Wins: number,
+	notesFound: number,
 }
 export type Credit = "ReviveTokens" | "ExtraCarCredits"
 export type Profile = {
@@ -68,6 +88,7 @@ export type Profile = {
 	OnboardingSeen: boolean,
 	QuestDay: number,
 	Quests: { [string]: QuestProgress },
+	DiscoveredNotes: { [string]: boolean },
 	Milestones: { [string]: boolean },
 	Title: string,
 	RedeemedCodes: { [string]: boolean },

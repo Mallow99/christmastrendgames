@@ -98,6 +98,9 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			end, current == nightmare),
 			2
 		)
+		local tip =
+			Ui.Label(body, "Nightmare is best played with a crew of four elves.", 0, 14, Ui.Color.Muted)
+		tip.AutomaticSize = Enum.AutomaticSize.Y
 	end
 
 	local function open()

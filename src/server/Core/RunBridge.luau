@@ -6,6 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
+local LoreJournal = require("./LoreJournal")
 local RunSettlement = require("./RunSettlement")
 
 type Run = {
@@ -17,14 +18,12 @@ type GameplayOptions = {
 	classes: { [number]: string },
 	startingPassengerCars: number,
 	armoredCaboose: boolean,
+	discoverNote: (Player, string, string) -> boolean,
 	recordNight: (Player, number) -> boolean,
 }
-type EndDetail = {
+type EndDetail = Types.RunEnded & {
 	players: { Player },
-	victory: boolean,
-	distanceKm: number,
-	kidsRescued: number,
-	ornamentsEarned: number,
+	stats: { [number]: { className: string } }?,
 }
 type Manager = {
 	Start: () -> (),
@@ -78,7 +77,12 @@ local function retireRun(current: Manager, runId: string, detail: EndDetail, lob
 	task.defer(function()
 		for _, player in detail.players do
 			if player.Parent == Players and player:GetAttribute("ExpressRunId") == runId then
-				RunSettlement.Finish(player, runId, receiptId, detail)
+				local result = table.clone(detail) :: Types.RunEnded
+				local stats = detail.stats and detail.stats[player.UserId]
+				if stats then
+					result.classId = stats.className
+				end
+				RunSettlement.Finish(player, runId, receiptId, result)
 				current.RemovePlayer(player)
 				lobbyReturn(player)
 			end
@@ -144,6 +148,7 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 		classes = options.classes,
 		startingPassengerCars = options.startingPassengerCars,
 		armoredCaboose = options.armoredCaboose,
+		discoverNote = LoreJournal.Discover,
 		recordNight = function(player, nightNumber)
 			local id = activeRunId
 			local run = current.GetRunForPlayer(player)

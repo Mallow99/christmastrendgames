@@ -7,8 +7,10 @@ local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClassShop = require("./ClassShopUiClient")
+local Codex = require("./CodexUiClient")
 local ClientState = require("./ClientState")
 local DailyReward = require("./DailyRewardUiClient")
 local Donations = require("./DonationUiClient")
@@ -26,7 +28,8 @@ local Ui = require("./Ui")
 local player = Players.LocalPlayer
 local screen = Ui.Create()
 local openTrain = TrainShop.Start(screen)
-local cue = Hud.Start(screen, openTrain)
+local openJournal = Codex.Start(screen)
+local cue = Hud.Start(screen, openTrain, openJournal)
 local openLobby = Lobby.Start(screen, cue)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
@@ -36,7 +39,28 @@ local openGifts = Gift.Start(screen)
 Revive.Start(screen)
 MobileControls.Start(screen)
 local openGuide = StoryBanner.Start(screen, cue)
-local openHoliday = Holiday.Start(screen)
+local openHoliday, openCodes = Holiday.Start(screen)
+
+local function openGroupPerk()
+	screen.Open("GroupPerk", "Roblox Group perk", function(body)
+		Ui.Label(
+			body,
+			string.format("+%g%% Ornaments on run rewards", SocialConfig.GroupOrnamentsBonus * 100),
+			38,
+			18,
+			Ui.Color.Gold
+		)
+		local hint = Ui.Label(
+			body,
+			if SocialConfig.GroupId > 0
+				then "Join the game’s Roblox Group from the experience page to claim the perk."
+				else "The Group perk will be available when the launch group is linked.",
+			0,
+			15
+		)
+		hint.AutomaticSize = Enum.AutomaticSize.Y
+	end)
+end
 
 local musicMuted = false
 local lobbyMusic: Sound? = nil
@@ -75,6 +99,8 @@ local destinations: { [string]: () -> () } = {
 	ExpressQuests = openQuests,
 	ExpressGifts = openGifts,
 	ExpressHoliday = openHoliday,
+	ExpressCodes = openCodes,
+	ExpressGroupPerk = openGroupPerk,
 }
 
 local function openTownMenu()
@@ -83,9 +109,11 @@ local function openTownMenu()
 			{
 				{ name = "Daily rewards", open = openDaily },
 				{ name = "Quests", open = openQuests },
+				{ name = "Field Journal", open = openJournal },
 				{ name = "Donations", open = openDonations },
 				{ name = "Gifts", open = openGifts },
 				{ name = "Holiday shop", open = openHoliday },
+				{ name = "Codes & Updates", open = openCodes },
 				{ name = "Travel guide", open = openGuide },
 			}
 		do

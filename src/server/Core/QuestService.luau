@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DailyRewardConfig = require(ReplicatedStorage.Contracts.DailyRewardConfig)
+local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local QuestConfig = require(ReplicatedStorage.Contracts.QuestConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
@@ -41,6 +42,11 @@ function QuestService.Record(data: Types.Profile, metric: QuestConfig.Metric, va
 		end
 		if data.Milestones[milestone.id] then
 			bestTitle = milestone.title
+		end
+	end
+	for key, class in ClassConfig.ById do
+		if class.Milestone and data.Milestones[class.Milestone] then
+			data.OwnedClasses[key] = true
 		end
 	end
 	data.Title = bestTitle

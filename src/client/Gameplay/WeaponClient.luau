@@ -3,6 +3,9 @@
 -- and draws local feedback (muzzle flash, tracer, recoil, ammo readout). Holding the button keeps firing
 -- automatic weapons. The server re-validates everything and resolves hits.
 
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -18,6 +21,9 @@ local fireRemote: RemoteEvent? = nil
 local triggerHeld = false
 local equipped: Tool? = nil
 local nextFire = 0
+local zoomFrom: number? = nil
+local zoomCamera: Camera? = nil
+local recoil = 0
 local ammoLabel: TextLabel? = nil
 
 -- Hooks so the juice module can add recoil/camera kick without a require cycle.
@@ -28,6 +34,8 @@ local rng = Random.new()
 local TRACER_COLORS: { [string]: Color3 } = {
 	CandyCaneRifle = Color3.fromRGB(255, 80, 90),
 	IcicleShotgun = Color3.fromRGB(170, 225, 255),
+	FrostbiteCarbine = Color3.fromRGB(156, 229, 255),
+	FurnaceFlamer = Color3.fromRGB(255, 135, 62),
 	SnowballTurret = Color3.fromRGB(230, 240, 255),
 }
 
@@ -167,6 +175,13 @@ local function localTracerEnd(origin: Vector3, direction: Vector3, range: number
 	return if result then result.Position else origin + direction * range
 end
 
+local function clearZoom()
+	if zoomCamera and zoomFrom then
+		zoomCamera.FieldOfView = zoomFrom
+	end
+	zoomCamera, zoomFrom = nil, nil
+end
+
 local function fireOnce(tool: Tool)
 	local weaponId = tool:GetAttribute("WeaponId")
 	local kind = tool:GetAttribute("Kind")
@@ -184,16 +199,37 @@ local function fireOnce(tool: Tool)
 		end
 	end
 	nextFire = now + (if type(cooldown) == "number" then cooldown else 0.3)
+	if weaponId == "Spyglass" then
+		if zoomCamera then
+			clearZoom()
+		elseif workspace.CurrentCamera then
+			local camera = workspace.CurrentCamera
+			zoomCamera = camera
+			zoomFrom = camera.FieldOfView
+			camera.FieldOfView = Arsenal.SpyglassFieldOfView
+		end
+		return
+	end
+	if weaponId == "TinselGatling" then
+		recoil = math.min(recoil + 2, 5)
+	end
 	local origin = muzzlePosition(tool)
+	local character = localPlayer.Character
+	local head = character and character:FindFirstChild("Head")
+	local aimOrigin = if Arsenal.ById[weaponId]
+			and head
+			and head:IsA("BasePart")
+		then head.Position
+		else origin
 	local target = aimPoint()
-	local direction = target - origin
+	local direction = target - aimOrigin
 	if direction.Magnitude < 0.05 then
 		direction = workspace.CurrentCamera.CFrame.LookVector
 	end
 	local unit = direction.Unit
 	local remote = fireRemote
 	if remote then
-		remote:FireServer({ origin = origin, direction = unit, weaponId = weaponId })
+		remote:FireServer({ origin = aimOrigin, direction = unit, weaponId = weaponId })
 	end
 	local hit = origin + unit * 4
 	if kind == "Hitscan" then
@@ -203,7 +239,7 @@ local function fireOnce(tool: Tool)
 		local spread = tool:GetAttribute("Spread")
 		local color = TRACER_COLORS[weaponId] or Color3.fromRGB(255, 240, 200)
 		muzzleFlash(origin)
-		hit = localTracerEnd(origin, unit, reach)
+		hit = localTracerEnd(aimOrigin, unit, reach)
 		if type(pellets) == "number" and pellets > 1 then
 			-- Presentation only: the server rolls its own spread for the real pellets.
 			local angle = math.rad(if type(spread) == "number" then spread else 5)
@@ -242,6 +278,7 @@ local function bindTool(tool: Tool)
 	tool.Unequipped:Connect(function()
 		if equipped == tool then
 			equipped = nil
+			clearZoom()
 		end
 		triggerHeld = false
 		updateAmmo()
@@ -291,6 +328,7 @@ function WeaponClient.Start()
 	end
 	watchContainer(backpack)
 	localPlayer.CharacterAdded:Connect(function()
+		clearZoom()
 		equipped = nil
 		triggerHeld = false
 		task.defer(function()
@@ -301,6 +339,39 @@ function WeaponClient.Start()
 			end
 			updateAmmo()
 		end)
+	end)
+	RunService:BindToRenderStep("ExpressGearCamera", Enum.RenderPriority.Last.Value + 1, function(dt: number)
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		if zoomCamera then
+			if
+				zoomCamera ~= camera
+				or not equipped
+				or equipped.Parent ~= localPlayer.Character
+				or not ClientRun.GetRunId()
+				or ClientRun.IsDowned()
+			then
+				clearZoom()
+			else
+				camera.FieldOfView = Arsenal.SpyglassFieldOfView
+			end
+		end
+		if recoil > 0.01 then
+			camera.CFrame *= CFrame.Angles(math.rad(recoil), 0, 0)
+			recoil *= math.max(0, 1 - dt * 14)
+		end
+		local lantern = equipped ~= nil
+			and equipped.Parent == localPlayer.Character
+			and equipped:GetAttribute("WeaponId") == "WarmthLantern"
+			and ClientRun.GetRunId() ~= nil
+		if lantern then
+			local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+			if atmosphere then
+				atmosphere.Density = math.min(atmosphere.Density, 0.37)
+			end
+		end
 	end)
 	RunService.RenderStepped:Connect(function()
 		local tool = equipped

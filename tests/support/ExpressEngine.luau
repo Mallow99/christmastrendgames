@@ -909,28 +909,8 @@ function Engine.mount(dir, parent)
 end
 
 function Engine.buildTree(game, root)
-	local function scan(dir, parent)
-		for _, entry in fs.readDir(dir) do
-			local path = dir .. "/" .. entry
-			if fs.isDir(path) then
-				local folder = newInstance("Folder", entry)
-				folder.Parent = parent
-				scan(path, folder)
-			elseif string.match(entry, "%.luau$") then
-				local name = string.gsub(entry, "%.server%.luau$", "")
-				name = string.gsub(name, "%.client%.luau$", "")
-				name = string.gsub(name, "%.luau$", "")
-				local className = if string.match(entry, "%.server%.luau$")
-					then "Script"
-					elseif string.match(entry, "%.client%.luau$") then "LocalScript"
-					else "ModuleScript"
-				local module = newInstance(className, name)
-				module.__path = path
-				module.Parent = parent
-			end
-		end
-	end
-	scan(root .. "/src/server", game:GetService("ServerScriptService"))
+	Engine.mount(root .. "/src/server", game:GetService("ServerScriptService"))
+	Engine.mount(root .. "/src/shared", game:GetService("ReplicatedStorage"))
 end
 
 local function mockTypeof(value)

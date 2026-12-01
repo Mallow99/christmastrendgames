@@ -187,13 +187,17 @@ function ItemFactory.Create(itemId: string, cf: CFrame, rng: Random?): BasePart
 	return root
 end
 
-function ItemFactory.Spawn(run: RunUtil.Run, itemId: string, cf: CFrame): BasePart?
+function ItemFactory.Spawn(run: RunUtil.Run, itemId: string, cf: CFrame, rideWith: BasePart?): BasePart?
 	if run.ended or not ExpressConfig.Items[itemId] then
 		return nil
 	end
 	local item = ItemFactory.Create(itemId, cf, run.rng)
 	item:SetAttribute("RunId", run.id)
 	item.Parent = run.itemsFolder
+	if rideWith then
+		BuildUtil.Weld(rideWith, item, "ItemWeld")
+		item:SetAttribute("Welded", true)
+	end
 	local hook = ItemFactory.OnSpawned
 	if hook then
 		hook(run, item)

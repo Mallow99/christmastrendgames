@@ -110,6 +110,7 @@ function DataService.Publish(player: Player)
 		onboardingSeen = if data then data.OnboardingSeen else false,
 		questDay = if data then data.QuestDay else -1,
 		quests = if data then data.Quests else {},
+		discoveredNotes = if data then data.DiscoveredNotes else {},
 		milestones = if data then data.Milestones else {},
 		stats = if data then data.Stats else nil,
 		title = if data then data.Title else "",
@@ -333,8 +334,13 @@ function DataService.Start()
 				overwritten[key] = nil
 				profile.Data.Version = -1 -- Preserve the recovery marker across future joins.
 			end
-			if profile.Data.Version == 1 or (profile.Data.Version == nil and next(profile.Data) == nil) then
+			if
+				profile.Data.Version == ProfileSchema.Version
+				or profile.Data.Version == 1
+				or (profile.Data.Version == nil and next(profile.Data) == nil)
+			then
 				profile:Reconcile()
+				ProfileSchema.Migrate(profile.Data)
 			end
 			if ProfileSchema.Validate(profile.Data) then
 				ProfileSchema.RecoverCredits(profile.Data)
