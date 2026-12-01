@@ -1785,6 +1785,31 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- swap-to-reload
+do
+	local pq = Engine.newPlayer(game, 881, "Quin")
+	local id = RunManager.StartRun({ pq }, { difficulty = "Normal" })
+	frames(3)
+	local swapRifle = Engine.equip(pq, "CandyCaneRifle")
+	swapRifle:SetAttribute("Ammo", 5)
+	local reserve = swapRifle:GetAttribute("Reserve")
+	Engine.equip(pq, "SnowShovel")
+	Engine.equip(pq, "CandyCaneRifle")
+	swapRifle.Equipped:Fire()
+	check(swapRifle:GetAttribute("Reloading") == true, "re-equipping a part-empty weapon starts a reload")
+	task.wait(1.8)
+	check(
+		swapRifle:GetAttribute("Ammo") == 14 and swapRifle:GetAttribute("Reserve") == reserve - 9,
+		"the reload tops up from reserve"
+	)
+	swapRifle.Equipped:Fire()
+	check(swapRifle:GetAttribute("Reloading") == false, "a full magazine does not reload")
+	RunManager.EndRun(id, false, "reload test")
+	Players.PlayerRemoving:Fire(pq)
+	pq.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

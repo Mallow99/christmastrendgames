@@ -447,7 +447,19 @@ function CombatService.GiveTool(run: RunUtil.Run, player: Player, weaponId: stri
 			return false -- already owned
 		end
 	end
-	WeaponFactory.Create(weaponId).Parent = backpack
+	local tool = WeaponFactory.Create(weaponId)
+	local def = ExpressConfig.Weapons[weaponId]
+	if def.Magazine then
+		-- No reload button in the shared contract: swapping back to a weapon tops up its magazine.
+		tool.Equipped:Connect(function()
+			local current = RunUtil.GetRunForPlayer(player)
+			local ammo = (tool:GetAttribute("Ammo") :: number?) or 0
+			if current and ammo < (def.Magazine :: number) then
+				startReload(current, tool, def, player)
+			end
+		end)
+	end
+	tool.Parent = backpack
 	return true
 end
 

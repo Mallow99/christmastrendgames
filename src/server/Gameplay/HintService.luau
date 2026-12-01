@@ -20,6 +20,7 @@ HintService.Tips = table.freeze({
 	Mimics = "Tip: Mimics hide among passengers and turn at nightfall. Kick anything suspicious off (hold X).",
 	Revive = "Tip: a teammate is down! Hold E (or tap) on them to revive before time runs out.",
 	Weld = "Tip: press F (or tap Weld) on loot inside a car to bolt it down so it can't slide off.",
+	Reload = "Tip: running low? Switch to another weapon and back to reload early.",
 }) :: { [string]: string }
 
 type Fields = {
@@ -108,6 +109,17 @@ function HintService.Step(self: HintService, dt: number)
 				if other ~= player and otherState.state == "Up" then
 					self:Show(other, "Revive")
 				end
+			end
+		end
+	end
+	for player in run.players do
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		if tool and tool:GetAttribute("Magazine") ~= nil and not tool:GetAttribute("Reloading") then
+			local ammo = (tool:GetAttribute("Ammo") :: number?) or 0
+			local reserve = (tool:GetAttribute("Reserve") :: number?) or 0
+			if ammo <= 3 and reserve > 0 then
+				self:Show(player, "Reload")
 			end
 		end
 	end
