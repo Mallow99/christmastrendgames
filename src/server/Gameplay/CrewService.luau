@@ -146,6 +146,7 @@ function CrewService.AddPlayer(run: RunUtil.Run, player: Player, className: stri
 		kills = 0,
 		rescues = 0,
 		revives = 0,
+		deliveries = 0,
 		eliminatedAt = 0,
 		joinedAt = os.clock(),
 	}

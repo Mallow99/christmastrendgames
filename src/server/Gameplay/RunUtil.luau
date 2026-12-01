@@ -18,6 +18,7 @@ export type PlayerState = {
 	kills: number,
 	rescues: number,
 	revives: number,
+	deliveries: number,
 	eliminatedAt: number,
 	joinedAt: number,
 }
@@ -46,6 +47,9 @@ export type Run = {
 	kidsLost: number,
 	mimicsExposed: number,
 	enemiesKilled: number,
+	presentsDelivered: number,
+	housesCompleted: number,
+	housesSpoiled: number,
 	bossesDefeated: { [string]: boolean },
 	fuelBurnMultiplier: number, -- weather and events stack here (1 = normal)
 	speedMultiplier: number, -- passengers and events stack here (1 = normal)
@@ -63,6 +67,8 @@ export type Run = {
 	bossMechanics: any,
 	recovery: any,
 	hints: any,
+	houses: any,
+	presents: any,
 	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
 	hazards: any,
 }

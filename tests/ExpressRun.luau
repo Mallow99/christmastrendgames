@@ -265,7 +265,7 @@ check(
 
 ---------------------------------------------------------------- passengers
 local stops = run.world:GetFeatures("PassengerStop")
-check(#stops >= 12, "passenger stops planned every ~1-1.5 km (" .. #stops .. ")")
+check(#stops >= 6 and #stops <= 13, "ride requests planned every ~1.6-3 km (" .. #stops .. ")")
 local stop
 for _, candidate in stops do
 	if candidate.z > run.train:FrontZ() + 100 then
@@ -2032,6 +2032,277 @@ do
 	RunManager.EndRun(id2, false, "class test 2")
 	Players.PlayerRemoving:Fire(pn)
 	pn.Parent = nil
+	task.wait()
+end
+
+---------------------------------------------------------------- presents + houses
+do
+	local ItemDragService = Engine.require(SSS.Gameplay.ItemDragService)
+	local pa = Engine.newPlayer(game, 961, "Ana")
+	local pb = Engine.newPlayer(game, 962, "Ben")
+	local id = RunManager.StartRun({ pa, pb }, { difficulty = "Normal" })
+	local pr = RunUtil.GetRun(id)
+	pr.enemies.spawnClock = -1e9
+	frames(10)
+	local expected = ExpressConfig.Presents.StartAboard + ExpressConfig.Presents.PerExtraPlayer
+	check(
+		pr.presents:CountAboard() == expected,
+		`the caboose departs loaded ({pr.presents:CountAboard()} presents)`
+	)
+	frames(40)
+	local hudLog = firedTo("RunHudUpdate", pa)
+	check(hudLog[#hudLog] and hudLog[#hudLog].presentsAboard == expected, "the HUD reports presents aboard")
+	check(hudLog[#hudLog].presentsDelivered == 0, "...and presents delivered")
+
+	local houses = pr.houses:GetHouses()
+	check(#houses >= 20, `houses line the route ({#houses})`)
+	local first = houses[1]
+	check(first.wants >= 1 and first.wants <= 3, "each house wants 1-3 presents")
+
+	-- Park beside a house so it streams in.
+	local function visit(house)
+		calm(pr, { pa, pb }, house.origin.Position.Z + 10)
+		pr.world:Step()
+		frames(3)
+		check(house.model ~= nil, `the {house.family}' house streams in`)
+	end
+	visit(first)
+	first.wants = 3
+	first.delivered = 0
+	local bucks = pr.jingleBucks
+	local gift = ItemFactory.Spawn(pr, "Present", CFrame.new(first.treeBase + Vector3.new(1, 1, 0)))
+	gift:SetAttribute("LastHeldBy", pa.UserId)
+	frames(2)
+	check(gift.Parent == nil and first.delivered == 1, "a present under the tree is delivered")
+	check(
+		pr.jingleBucks - bucks == RunUtil.Payout(pr, 45 * ExpressConfig.Houses.SneakBonus),
+		"sneaking it under the tree pays the sneak bonus"
+	)
+	check(pr.players[pa].deliveries == 1, "the delivery is credited to whoever carried it")
+	bucks = pr.jingleBucks
+	local thrown = ItemFactory.Spawn(pr, "GiftCrate", CFrame.new(first.chimneyTop + Vector3.new(0.5, 2, 0)))
+	frames(2)
+	check(thrown.Parent == nil and first.delivered == 2, "a present dropped down the chimney is delivered")
+	check(pr.jingleBucks - bucks == RunUtil.Payout(pr, 90), "found presents pay their own (higher) rate")
+	local ornaments = pr.ornaments
+	ItemFactory.Spawn(pr, "Present", CFrame.new(first.chimneyTop + Vector3.new(0, 1, 0)))
+	frames(2)
+	check(first.delivered == 3 and not pr.houses:IsOpen(first), "the wish list fills up")
+	check(
+		pr.ornaments - ornaments == ExpressConfig.Houses.CompleteOrnaments,
+		"a full wish list pays Ornaments"
+	)
+	check(pr.housesCompleted == 1 and pr.presentsDelivered == 3, "run counters track deliveries")
+	local extra = ItemFactory.Spawn(pr, "Present", CFrame.new(first.treeBase + Vector3.new(0, 1, 0)))
+	frames(2)
+	check(extra.Parent ~= nil, "a full house takes no more presents")
+	extra:Destroy()
+
+	-- The night owl.
+	local owlHouse
+	for index = 2, #houses do
+		if not houses[index].asleep then
+			owlHouse = houses[index]
+			break
+		end
+	end
+	visit(owlHouse)
+	check(owlHouse.watcher ~= nil, "awake houses have a night owl")
+	owlHouse.phaseOffset = 0
+	pr.houses.clock = 0
+	pr.houses:_stepWatcher(owlHouse, 0) -- face the middle of the sweep
+	local eye = owlHouse.watcherHead.Position
+	local inside = Vector3.new(eye.X, owlHouse.origin.Position.Y + 3, eye.Z) + owlHouse.facing * 7
+	ensureUp(pr, pa)
+	teleport(pa, inside)
+	pa.__walking = false
+	frames(12)
+	local noticed = pa:GetAttribute("Noticed")
+	check(type(noticed) == "number" and noticed > 0 and noticed < 1, "standing in its sight fills the meter")
+	local crowdBefore = pr.enemies.count
+	frames(45)
+	check(owlHouse.caught, "staying in sight too long gets you caught")
+	check(not pr.houses:IsOpen(owlHouse) and pr.housesSpoiled == 1, "a caught house is spoiled")
+	check(pr.enemies.count > crowdBefore, "the commotion draws monsters")
+	check(pa:GetAttribute("Noticed") == nil, "the meter clears once caught")
+	local spoiled = ItemFactory.Spawn(pr, "Present", CFrame.new(owlHouse.treeBase + Vector3.new(0, 1, 0)))
+	frames(2)
+	check(spoiled.Parent ~= nil, "spoiled houses take no deliveries")
+	spoiled:Destroy()
+
+	-- A dozing night owl sees nothing.
+	local napHouse
+	for index = 2, #houses do
+		local house = houses[index]
+		if not house.asleep and house ~= owlHouse then
+			napHouse = house
+			break
+		end
+	end
+	visit(napHouse)
+	napHouse.phaseOffset = 10 -- 9 s awake, 5 s dozing: this lands mid-doze
+	pr.houses.clock = 0
+	pr.houses:_stepWatcher(napHouse, 0)
+	local napEye = napHouse.watcherHead.Position
+	ensureUp(pr, pa)
+	teleport(pa, Vector3.new(napEye.X, napHouse.origin.Position.Y + 3, napEye.Z) + napHouse.facing * 7)
+	frames(20)
+	check(not napHouse.caught and pa:GetAttribute("Noticed") == nil, "a dozing night owl notices nothing")
+
+	-- Flick-throw: the server clamps the reported swing and adds an arc.
+	calm(pr, { pa, pb })
+	local held = ItemFactory.Spawn(pr, "Present", root(pa).CFrame * CFrame.new(0, 0, -3))
+	check(ItemDragService.Grab(pa, held), "grab a present")
+	ItemDragService.Drop(pa, Vector3.new(0, 0, 400))
+	local v = held.AssemblyLinearVelocity
+	check(
+		math.abs(v.Z - ExpressConfig.Presents.ThrowMaxSpeed) < 0.01
+			and v.Y == ExpressConfig.Presents.ThrowLift,
+		"a flick throws (clamped, with lift)"
+	)
+	check(ItemDragService.Grab(pa, held), "grab it again")
+	held.AssemblyLinearVelocity = Vector3.zero
+	ItemDragService.Drop(pa, Vector3.new(0, 0, 5))
+	check(held.AssemblyLinearVelocity.Magnitude < 1, "a slow release is just a drop")
+	check(ItemDragService.Grab(pa, held), "grab it once more")
+	ItemDragService.Drop(pa, Vector3.new(0 / 0, 0, 0))
+	check(held.AssemblyLinearVelocity.Magnitude < 1, "a NaN throw is ignored")
+	held:Destroy()
+
+	-- The Present Cannon lobs cargo down the chimney you aim at.
+	local cannonHouse
+	for index = 2, #houses do
+		local house = houses[index]
+		if pr.houses:IsOpen(house) and house ~= napHouse then
+			cannonHouse = house
+			break
+		end
+	end
+	visit(cannonHouse)
+	ensureUp(pr, pa)
+	-- Parking moves the train, not the crew: stand by the track opposite the house.
+	teleport(pa, Vector3.new(pr.laneX, 6, cannonHouse.origin.Position.Z))
+	local cannon = arm(pa, "PresentCannon")
+	check(cannon ~= nil, "the Present Cannon equips")
+	local aboard = pr.presents:CountAboard()
+	local deliveredBefore = cannonHouse.delivered
+	local head = pa.Character.Head.Position
+	local arcMark = fxMark()
+	fire("WeaponFire", pa, {
+		origin = head,
+		direction = (cannonHouse.chimneyTop - head).Unit,
+		weaponId = "PresentCannon",
+	})
+	check(pr.presents:CountAboard() == aboard - 1, "the cannon loads a present from the cargo")
+	local arcs = 0
+	local fxLog = Engine.fired.ExpressFx or {}
+	for index = arcMark + 1, #fxLog do
+		local entry = fxLog[index]
+		if entry.payload.kind == "PresentArc" and (entry.player == "all" or entry.player == pa) then
+			arcs += 1
+		end
+	end
+	check(arcs == 1, "the present arcs toward the chimney")
+	frames(75) -- flight time is at most 2.2 s
+	check(cannonHouse.delivered == deliveredBefore + 1, "...and lands down it")
+
+	-- Bosses drop Golden Presents.
+	local bigBoss = pr.enemies:Spawn(
+		"AbominableSnowman",
+		CFrame.new(pr.laneX + 30, 0, pr.train:FrontZ() + 30),
+		{ forced = true, bigBoss = true }
+	)
+	if bigBoss then
+		local goldCount = 0
+		pr.enemies:Damage(bigBoss, 1e7, pa, "SnowShovel")
+		task.wait()
+		for _, child in pr.itemsFolder:GetChildren() do
+			if child:GetAttribute("ItemId") == "GoldenGift" then
+				goldCount += 1
+			end
+		end
+		check(goldCount >= 1, "bosses drop a Golden Present")
+	end
+
+	local endMark = #(Engine.fired.RunEnded or {})
+	RunManager.EndRun(id, false, "present test")
+	local ended = Engine.fired.RunEnded[endMark + 1]
+	check(
+		ended and ended.payload.presentsDelivered == pr.presentsDelivered,
+		"RunEnded reports presents delivered"
+	)
+	for _, player in { pa, pb } do
+		Players.PlayerRemoving:Fire(player)
+		player.Parent = nil
+	end
+	task.wait()
+end
+
+---------------------------------------------------------------- ride requests
+do
+	local PassengerRescueService = Engine.require(SSS.Gameplay.PassengerRescueService)
+	local pc = Engine.newPlayer(game, 971, "Cy")
+	local id = RunManager.StartRun({ pc }, { difficulty = "Normal" })
+	local rr = RunUtil.GetRun(id)
+	rr.enemies.spawnClock = -1e9
+	frames(5)
+	local requests = rr.passengers.requests
+	local firstId, first = nil, nil
+	for featureId, request in requests do
+		if not first or request.z < first.z then
+			firstId, first = featureId, request
+		end
+	end
+	check(first ~= nil and first.destination >= 1, "ride requests name a destination station")
+	local stations = ExpressConfig.SafeZones.Stations
+	local nextStation = 1
+	while stations[nextStation] and stations[nextStation].Z < first.z do
+		nextStation += 1
+	end
+	check(
+		first.destination == nextStation or first.destination == nextStation + 1,
+		"the destination is the next station (or one further)"
+	)
+	local mark = fxMark()
+	calm(rr, { pc }, first.z - 120)
+	rr.world:Step()
+	frames(10)
+	check(first.asked, "the crew hears the request on approach")
+	local announced = 0
+	local rideLog = Engine.fired.ExpressFx or {}
+	for index = mark + 1, #rideLog do
+		local entry = rideLog[index]
+		if entry.payload.kind == "RideRequest" and (entry.player == "all" or entry.player == pc) then
+			announced += 1
+		end
+	end
+	check(announced == 1, "the request is announced once")
+	local rider
+	for _, passenger in rr.passengers.passengers do
+		if passenger.featureId == firstId then
+			rider = passenger
+		end
+	end
+	check(rider and rider.destination == first.destination, "riders carry their destination")
+	check(rider.prompt and rider.prompt.ActionText == "Give a Ride", "the prompt offers a ride")
+	-- Delivered only at their own station.
+	rider.isMimic = false
+	rider.state = "Aboard"
+	rr.passengers:DeliverAll(CFrame.new(), "Too Early", first.destination - 1)
+	check(rider.state == "Aboard", "a rider stays aboard before their station")
+	local bucks = rr.jingleBucks
+	rr.passengers:DeliverAll(CFrame.new(), "Their Stop", first.destination)
+	check(rider.state == "Delivered", "...and gets off at it")
+	check(
+		rr.jingleBucks - bucks
+			== RunUtil.Payout(rr, ExpressConfig.Rescue.KidPayoutBucks * rider.archetype.payout * rider.bonus),
+		"far destinations pay their bonus"
+	)
+	check(PassengerRescueService ~= nil, "service loads")
+	check(ExpressConfig.Difficulty.Normal.MimicRate < 0.2, "Mimics are rarer than 1 in 5")
+	RunManager.EndRun(id, false, "ride test")
+	Players.PlayerRemoving:Fire(pc)
+	pc.Parent = nil
 	task.wait()
 end
 

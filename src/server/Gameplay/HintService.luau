@@ -14,10 +14,12 @@ local seen: { [number]: { [string]: boolean } } = {} -- userId -> tip -> shown (
 HintService.Tips = table.freeze({
 	Drive = "Tip: drive from the cab — throttle up (E) and down (Q), or use the touch panel.",
 	Fuel = "Tip: fuel is dropping. Carry coal or firewood to the furnace in the cab and drop it in (or press G).",
-	Passengers = "Tip: red flares mean stranded passengers. Stop beside them and board them (E or tap).",
+	Passengers = "Tip: someone by the tracks wants a ride. Stop and let them on (E or tap), or roll past.",
+	House = "Tip: a house ahead wants presents! Sneak one under the tree, or flick it down the chimney.",
+	Sneak = "Tip: the night owl is noticing you! Get out of its sight, or wait for it to doze off.",
 	Loot = "Tip: loot stop ahead! Stop the train, grab supplies (click/tap), and carry them aboard.",
-	Station = "Tip: Safe Zone ahead. Stop at the platform to deliver passengers, sell loot and resupply.",
-	Mimics = "Tip: Mimics hide among passengers and turn at nightfall. Kick anything suspicious off (hold X).",
+	Station = "Tip: Safe Zone ahead. Stop at the platform to drop off riders, restock presents and resupply.",
+	Mimics = "Tip: Mimics hide among riders and turn at nightfall. Kick anything suspicious off (hold X).",
 	Revive = "Tip: a teammate is down! Hold E (or tap) on them to revive before time runs out.",
 	Weld = "Tip: press F (or tap Weld) on loot inside a car to bolt it down so it can't slide off.",
 	Reload = "Tip: running low? Switch to another weapon and back to reload early.",
@@ -91,6 +93,9 @@ function HintService.Step(self: HintService, dt: number)
 	if featureAhead(run, "PassengerStop", 300) then
 		self:ShowAll("Passengers")
 	end
+	if featureAhead(run, "House", 260) then
+		self:ShowAll("House")
+	end
 	if featureAhead(run, "Poi", 320) then
 		self:ShowAll("Loot")
 	end
@@ -110,6 +115,12 @@ function HintService.Step(self: HintService, dt: number)
 					self:Show(other, "Revive")
 				end
 			end
+		end
+	end
+	for player in run.players do
+		local noticed = player:GetAttribute("Noticed")
+		if type(noticed) == "number" and noticed >= 0.3 then
+			self:Show(player, "Sneak")
 		end
 	end
 	for player in run.players do

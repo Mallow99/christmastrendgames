@@ -115,11 +115,16 @@ ExpressConfig.Cycle = table.freeze({
 })
 
 ExpressConfig.Rescue = table.freeze({
-	StopSpacingMin = 1000,
-	StopSpacingMax = 1500,
-	FirstStopZ = 700,
+	-- Ride requests: now and then someone by the tracks asks for a lift to a station. Rarer than the old
+	-- flare stops, and the crew chooses: stop and let them on, or roll past.
+	StopSpacingMin = 1600,
+	StopSpacingMax = 3000,
+	FirstStopZ = 900,
 	PerStopMin = 1,
-	PerStopMax = 3,
+	PerStopMax = 2,
+	RequestDistance = 220, -- the crew hears the request when the locomotive gets this close
+	FarDestinationChance = 0.3, -- asks to go one station further, for more
+	FarDestinationBonus = 1.75,
 	BoardMaxTrainSpeed = 4, -- the train must be (nearly) stopped to board
 	BoardMaxTrainDistance = 90, -- nearest car must be this close to the passenger
 	PromptDistance = 12,
@@ -130,6 +135,58 @@ ExpressConfig.Rescue = table.freeze({
 	MimicMutateDamage = 25, -- dealt to every passenger in the mimic's car when it mutates
 	NightMimicAmbushRadius = 24,
 	FullText = "Train Full — Buy an Extra Passenger Car!",
+})
+
+ExpressConfig.Presents = table.freeze({
+	StartAboard = 6, -- presents loaded in the cargo car at the depot
+	PerExtraPlayer = 2,
+	MaxStart = 14,
+	RestockCount = 4, -- free presents from each station's Present Pile (once per station)
+	ThrowMinSpeed = 20, -- a flick slower than this is just a drop
+	ThrowMaxSpeed = 75,
+	ThrowLift = 12,
+	CannonAimAssist = 16, -- a chimney this close to the aim line is locked on
+	CannonFlightSpeed = 70,
+	BossDrop = "GoldenGift",
+})
+
+-- Houses along the line. Stop the train (or don't), then sneak a present under the tree without the house's
+-- night owl seeing you, or flick it down the chimney. A spotted elf spoils the house for the rest of the night.
+ExpressConfig.Houses = table.freeze({
+	FirstZ = 420,
+	Spacing = 640,
+	Jitter = 150,
+	MinOffset = 32,
+	MaxOffset = 42,
+	WantsMin = 1,
+	WantsMax = 3,
+	ChimneyCatchRadius = 4,
+	ChimneyCatchHeight = 7,
+	TreeRadius = 4.5,
+	SneakBonus = 1.5, -- under the tree pays this much more than down the chimney
+	CompleteOrnaments = 2, -- for filling a house's whole wish list
+	AsleepChance = 0.3, -- houses with nobody awake
+	WatcherRange = 26,
+	WatcherFovDegrees = 90,
+	NoticeSeconds = 1.4, -- in plain sight this long = caught (Stealth perks stretch it)
+	NoticeDecayPerSecond = 0.5,
+	SweepDegrees = 70,
+	SweepPeriod = 7,
+	CaughtAmbush = 3, -- monsters drawn by the commotion
+	Families = table.freeze({
+		"Hendersons",
+		"Okafors",
+		"Lindqvists",
+		"Moraleses",
+		"Nakamuras",
+		"Abernathys",
+		"Kowalskis",
+		"Patels",
+		"O'Briens",
+		"Fontaines",
+		"Reyeses",
+		"Whitfields",
+	}),
 })
 
 ExpressConfig.PassengerAbilities = table.freeze({
@@ -221,6 +278,7 @@ export type ItemDef = {
 	Heal: number?,
 	Repair: number?, -- Repair Planks: car health restored when welded on
 	Shutter: boolean?, -- Steel Shutter Kit: welds over a car window
+	Deliver: number?, -- presents: Jingle Bucks when delivered to a house (before bonuses)
 }
 
 -- Item physics are single parts so they drag, weld and burn cleanly.
@@ -238,16 +296,27 @@ ExpressConfig.Items = (
 			Sell = 5,
 			Size = Vector3.new(3.4, 1.2, 1.4),
 		}),
+		-- The cargo: loaded at the depot, restocked at stations, delivered to houses along the line.
+		Present = table.freeze({
+			DisplayName = "Present",
+			Fuel = 6,
+			Sell = 15,
+			Deliver = 45,
+			Size = Vector3.new(2, 2, 2),
+		}),
+		-- Found presents (POIs, monster drops): deliver them or turn them in at a Safe Zone.
 		GiftCrate = table.freeze({
-			DisplayName = "Gift Crate",
+			DisplayName = "Lost Present",
 			Fuel = 6,
 			Sell = 60,
+			Deliver = 90,
 			Size = Vector3.new(2.4, 2.4, 2.4),
 		}),
 		GoldenGift = table.freeze({
-			DisplayName = "Golden Gift",
+			DisplayName = "Golden Present",
 			Fuel = 0,
 			Sell = 250,
+			Deliver = 320,
 			Size = Vector3.new(2, 2, 2),
 		}),
 		AmmoBox = table.freeze({
@@ -299,7 +368,7 @@ ExpressConfig.LootTables = table.freeze({
 		SteelShutter = 2,
 		RepairPlanks = 2,
 	}),
-	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1 }),
+	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1, GiftCrate = 1 }),
 	SleighCrashSite = table.freeze({ GiftCrate = 3, AmmoBox = 2, Medkit = 2, SteelShutter = 1 }),
 }) :: { [string]: { [string]: number } }
 
@@ -437,7 +506,7 @@ ExpressConfig.Spawning = table.freeze({
 
 export type WeaponDef = {
 	DisplayName: string,
-	Kind: string, -- "Melee" | "Hitscan" | "Deployable" | "Throwable"
+	Kind: string, -- "Melee" | "Hitscan" | "Deployable" | "Throwable" | "Cannon"
 	Damage: number,
 	Cooldown: number,
 	Range: number,
@@ -499,6 +568,14 @@ ExpressConfig.Weapons = (
 			Cooldown = 1,
 			Range = 22, -- placement reach
 			Uses = 1,
+		}),
+		-- Lobs a present from the train's cargo down the chimney you aim at (Supply Shop upgrade).
+		PresentCannon = table.freeze({
+			DisplayName = "Present Cannon",
+			Kind = "Cannon",
+			Damage = 0,
+			Cooldown = 1.5,
+			Range = 170,
 		}),
 	}) :: any
 ) :: { [string]: WeaponDef }
@@ -594,7 +671,7 @@ ExpressConfig.Difficulty = table.freeze({
 		EnemySpeed = 0.9,
 		EnemyDamage = 0.7,
 		SpawnRate = 0.75,
-		MimicRate = 0.12,
+		MimicRate = 0.06,
 		FuelBurn = 0.85,
 		Payout = 0.9,
 		StartBucks = 300,
@@ -604,7 +681,7 @@ ExpressConfig.Difficulty = table.freeze({
 		EnemySpeed = 1,
 		EnemyDamage = 1,
 		SpawnRate = 1,
-		MimicRate = 0.2,
+		MimicRate = 0.1,
 		FuelBurn = 1,
 		Payout = 1,
 		StartBucks = 200,
@@ -614,7 +691,7 @@ ExpressConfig.Difficulty = table.freeze({
 		EnemySpeed = 1.1,
 		EnemyDamage = 1.3,
 		SpawnRate = 1.35,
-		MimicRate = 0.28,
+		MimicRate = 0.14,
 		FuelBurn = 1.2,
 		Payout = 1.5,
 		StartBucks = 150,
@@ -624,7 +701,7 @@ ExpressConfig.Difficulty = table.freeze({
 		EnemySpeed = 1.2,
 		EnemyDamage = 1.6,
 		SpawnRate = 1.75,
-		MimicRate = 0.35,
+		MimicRate = 0.18,
 		FuelBurn = 1.4,
 		Payout = 2.2,
 		StartBucks = 100,
@@ -648,6 +725,7 @@ export type ClassPerks = {
 	SellBonus: number, -- crew-wide: the best value in the crew applies
 	DeliveryBonus: number, -- crew-wide: present delivery payouts
 	StealthBonus: number, -- houses take this much longer to notice this player
+	MimicSense: number, -- Mimics within this many studs of this player show every tell, constantly
 	LootFind: number, -- crew-wide: extra items at every loot stop
 	StartBucks: number, -- added to the crew wallet at departure
 	StartFuel: number, -- added to the furnace at departure
@@ -680,6 +758,7 @@ local DEFAULT_PERKS: ClassPerks = {
 	SellBonus = 1,
 	DeliveryBonus = 1,
 	StealthBonus = 1,
+	MimicSense = 0,
 	LootFind = 0,
 	StartBucks = 0,
 	StartFuel = 0,
@@ -824,7 +903,7 @@ local CLASS_DEFS: { [string]: { info: ClassInfo, perks: { [string]: any } } } = 
 			Ornaments = 140,
 			Robux = nil,
 		},
-		perks = { StealthBonus = 2 },
+		perks = { StealthBonus = 2, MimicSense = 20 },
 	},
 	-- Epic
 	RichKid = {
@@ -968,6 +1047,8 @@ ExpressConfig.Shop = table.freeze({
 	Medkit = 60,
 	SnowballTurret = 200,
 	CandyCaneRifle = 250,
+	PresentCannon = 400,
+	PresentSack = 60,
 	IcicleShotgun = 350,
 	PresentBomb = 120,
 	SteelShutter = 150,

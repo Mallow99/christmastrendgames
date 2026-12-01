@@ -12,7 +12,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-
 local ContractFallback = {}
 
 ContractFallback.Title = "[🎄] North Pole Express"

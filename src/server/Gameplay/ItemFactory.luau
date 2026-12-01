@@ -52,7 +52,7 @@ local function decorate(itemId: string, root: BasePart, rng: Random)
 				{ Shape = Enum.PartType.Cylinder, CanCollide = false }
 			)
 		end
-	elseif itemId == "GiftCrate" or itemId == "GoldenGift" then
+	elseif itemId == "GiftCrate" or itemId == "GoldenGift" or itemId == "Present" then
 		local golden = itemId == "GoldenGift"
 		root.Color = if golden then Palette.Gold else GIFT_COLORS[rng:NextInteger(1, #GIFT_COLORS)]
 		root.Material = if golden then Enum.Material.Foil else Enum.Material.SmoothPlastic
@@ -178,6 +178,9 @@ function ItemFactory.Create(itemId: string, cf: CFrame, rng: Random?): BasePart
 	root:SetAttribute("HeldBy", 0)
 	root:SetAttribute("FuelValue", def.Fuel)
 	root:SetAttribute("SellValue", def.Sell)
+	if def.Deliver then
+		root:SetAttribute("DeliverValue", def.Deliver)
+	end
 	root:SetAttribute("Placeholder", true)
 	decorate(itemId, root, random)
 	BuildUtil.Billboard(root, def.DisplayName, def.Size.Y / 2 + 1.2, Palette.White, 24)

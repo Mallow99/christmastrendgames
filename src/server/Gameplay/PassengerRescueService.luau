@@ -1,12 +1,13 @@
 --!strict
--- Stranded roadside passengers waving red flares every ~1-1.5 km. Stop the train, board them with the
--- ProximityPrompt (or RescueAction), and deliver them alive to the next Safe Zone for Jingle Bucks + Ornaments.
+-- Ride requests: every couple of kilometres someone by the tracks asks for a ride to a named station. The crew
+-- decides: stop and let them on with the ProximityPrompt (or RescueAction), or roll past. Riders are dropped off
+-- alive at THEIR station for Jingle Bucks + Ornaments; a farther destination pays more.
 --
 -- Five archetypes, some with abilities while aboard:
 --   Lost Kid · Injured Elf Engineer (+10% train speed each) · Rich Caroler (2x Jingle Bucks) ·
 --   Hot Cocoa Vendor (heals nearby crew) · Lantern Grandma (Mimics in her car can't keep the act up).
 --
--- 1 in 5 (difficulty-scaled) is a disguised Mimic with two visual tells drawn from five. Tells are never
+-- About 1 in 10 (difficulty-scaled) is a disguised Mimic with two visual tells drawn from five. Tells are never
 -- replicated as data — only as things a sharp-eyed player can see:
 --   RedEyes          eyes flash red every few seconds
 --   BackwardsGlance  the head snaps all the way around for a moment
@@ -120,6 +121,17 @@ type Passenger = {
 	nextBlink: number,
 	nextGlance: number,
 	homeCFrame: CFrame,
+	destination: number, -- station index this rider wants (0 = any station)
+	bonus: number, -- payout multiplier for a far destination
+}
+
+type Request = {
+	z: number,
+	destination: number,
+	destinationName: string,
+	bonus: number,
+	asked: boolean,
+	passed: boolean,
 }
 
 type Fields = {
@@ -130,6 +142,8 @@ type Fields = {
 	fullNoticeAt: { [Player]: number },
 	unsubscribeNight: (() -> ())?,
 	healAccumulator: number,
+	requests: { [string]: Request },
+	waitNotices: { [number]: boolean },
 }
 
 export type PassengerRescueService = typeof(setmetatable({} :: Fields, PassengerRescueService))
@@ -144,6 +158,8 @@ function PassengerRescueService.new(run: RunUtil.Run): PassengerRescueService
 			fullNoticeAt = {},
 			unsubscribeNight = nil,
 			healAccumulator = 0,
+			requests = {},
+			waitNotices = {},
 		} :: Fields,
 		PassengerRescueService
 	)
@@ -164,6 +180,20 @@ function PassengerRescueService.new(run: RunUtil.Run): PassengerRescueService
 		end)
 	end
 	return self
+end
+
+-- The station `skip` stops past the first one ahead of `z` (the Sanctuary is the last stop).
+local function destinationAfter(z: number, skip: number): (number, string)
+	local stations = ExpressConfig.SafeZones.Stations
+	local ahead = {}
+	for index, station in stations do
+		if station.Z > z then
+			table.insert(ahead, { index = index, name = station.Name })
+		end
+	end
+	table.insert(ahead, { index = #stations + 1, name = ExpressConfig.SafeZones.SanctuaryName })
+	local pick = ahead[math.min(1 + skip, #ahead)]
+	return pick.index, pick.name
 end
 
 function PassengerRescueService._planStops(self: PassengerRescueService)
@@ -190,11 +220,27 @@ function PassengerRescueService._planStops(self: PassengerRescueService)
 				end
 			end
 			if not nearStation and world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 8) then
-				world:AddFeature("PassengerStop", stopZ, side, {
+				local destination, name = destinationAfter(stopZ, 0)
+				local bonus = 1
+				if rng:NextNumber() < RescueConfig.FarDestinationChance then
+					local farther, farName = destinationAfter(stopZ, 1)
+					if farther ~= destination then
+						destination, name, bonus = farther, farName, RescueConfig.FarDestinationBonus
+					end
+				end
+				local feature = world:AddFeature("PassengerStop", stopZ, side, {
 					x = x,
 					count = rng:NextInteger(RescueConfig.PerStopMin, RescueConfig.PerStopMax),
 					seed = rng:NextInteger(1, 2 ^ 30),
 				}, fp)
+				self.requests[feature.id] = {
+					z = stopZ,
+					destination = destination,
+					destinationName = name,
+					bonus = bonus,
+					asked = false,
+					passed = false,
+				}
 				placed = true
 				break
 			end
@@ -260,7 +306,7 @@ function PassengerRescueService._spawnStop(self: PassengerRescueService, feature
 	)
 	BuildUtil.Sign(
 		board,
-		"HELP! STOP!",
+		"NEED A RIDE?",
 		if side < 0 then Enum.NormalId.Right else Enum.NormalId.Left,
 		Palette.DeepRed
 	)
@@ -297,7 +343,14 @@ function PassengerRescueService._spawnStop(self: PassengerRescueService, feature
 		Enum.Material.Neon,
 		{ CanCollide = false, Transparency = 1 }
 	)
-	BuildUtil.Billboard(glow, "🔥 STRANDED PASSENGERS", 0, Palette.Flare, 700)
+	local request = self.requests[feature.id]
+	BuildUtil.Billboard(
+		glow,
+		if request then `RIDE REQUEST → {request.destinationName}` else "RIDE REQUEST",
+		0,
+		Palette.Flare,
+		700
+	)
 
 	for index = 1, feature.data.count do
 		local archetype = pickArchetype(rng)
@@ -311,6 +364,11 @@ function PassengerRescueService._spawnStop(self: PassengerRescueService, feature
 			Vector3.new(run.laneX, 0, z)
 		)
 		local passenger = self:_spawnPassenger(archetype, isMimic, feet, feature.id, rng)
+		if request then
+			passenger.destination = request.destination
+			passenger.bonus = request.bonus
+			self:_setPrompt(passenger)
+		end
 		-- Real people trudged here through the snow; a Mimic with the NoFootprints tell simply appeared.
 		if not passenger.tells.NoFootprints then
 			self:_footprints(model, feet, side, rng)
@@ -449,6 +507,8 @@ function PassengerRescueService._spawnPassenger(
 		nextBlink = os.clock() + rng:NextNumber(2, 6),
 		nextGlance = os.clock() + rng:NextNumber(3, 8),
 		homeCFrame = feet,
+		destination = 0,
+		bonus = 1,
 	}
 	table.insert(self.passengers, passenger)
 	self.byModel[npc] = passenger
@@ -491,12 +551,20 @@ function PassengerRescueService._setPrompt(self: PassengerRescueService, passeng
 	end
 	local active = prompt :: ProximityPrompt
 	local archetype = passenger.archetype
+	local destination = ""
+	if passenger.destination > 0 then
+		local station = ExpressConfig.SafeZones.Stations[passenger.destination]
+		local name = if station then station.Name else ExpressConfig.SafeZones.SanctuaryName
+		local reward =
+			RunUtil.Payout(self.run, RescueConfig.KidPayoutBucks * archetype.payout * passenger.bonus)
+		destination = ` · to {name} (+{reward} JB)`
+	end
 	active.ObjectText = if archetype.blurb
-		then `{archetype.displayName} · {archetype.blurb}`
-		else archetype.displayName
+		then `{archetype.displayName} · {archetype.blurb}{destination}`
+		else `{archetype.displayName}{destination}`
 	if passenger.state == "Stranded" then
 		local seats, onboard = self:GetCapacity()
-		active.ActionText = if onboard >= seats then RescueConfig.FullText else "Board Train"
+		active.ActionText = if onboard >= seats then RescueConfig.FullText else "Give a Ride"
 		active.HoldDuration = 0.4
 		active.KeyboardKeyCode = Enum.KeyCode.E
 		active.Enabled = true
@@ -794,13 +862,21 @@ end
 function PassengerRescueService.DeliverAll(
 	self: PassengerRescueService,
 	deliveryCFrame: CFrame,
-	stationName: string
+	stationName: string,
+	stationIndex: number?
 )
 	local run = self.run
-	local delivered, bucks, ornaments, caught = 0, 0, 0, 0
+	local delivered, bucks, ornaments, caught, staying = 0, 0, 0, 0, 0
 	for _, passenger in self.passengers do
 		if passenger.state == "Aboard" then
-			if passenger.isMimic then
+			if
+				not passenger.isMimic
+				and stationIndex
+				and passenger.destination > 0
+				and passenger.destination > stationIndex
+			then
+				staying += 1
+			elseif passenger.isMimic then
 				caught += 1
 				self:_unseat(passenger)
 				passenger.state = "Gone"
@@ -810,7 +886,7 @@ function PassengerRescueService.DeliverAll(
 			else
 				delivered += 1
 				local archetype = passenger.archetype
-				bucks += RunUtil.Payout(run, RescueConfig.KidPayoutBucks * archetype.payout)
+				bucks += RunUtil.Payout(run, RescueConfig.KidPayoutBucks * archetype.payout * passenger.bonus)
 				ornaments += RunUtil.Payout(run, RescueConfig.KidPayoutOrnaments * archetype.ornaments)
 				self:_unseat(passenger)
 				passenger.state = "Delivered"
@@ -851,9 +927,58 @@ function PassengerRescueService.DeliverAll(
 			"Warning"
 		)
 	end
+	if staying > 0 and stationIndex and not self.waitNotices[stationIndex] then
+		self.waitNotices[stationIndex] = true
+		RunUtil.Toast(
+			run,
+			`{staying} rider(s) are staying aboard for a station further down the line.`,
+			"Info"
+		)
+	end
 	if delivered > 0 or caught > 0 then
 		self:_applyAboardEffects()
 		self:_refreshPrompts()
+	end
+end
+
+-- Announces ride requests as the train approaches, and notes the ones the crew rolled past.
+function PassengerRescueService._stepRequests(self: PassengerRescueService)
+	local run = self.run
+	local front = run.train:FrontZ()
+	local rear = run.train:RearZ()
+	for featureId, request in self.requests do
+		if request.passed then
+			continue
+		end
+		local waiting: Passenger? = nil
+		local count = 0
+		for _, passenger in self.passengers do
+			if passenger.featureId == featureId and passenger.state == "Stranded" then
+				waiting = waiting or passenger
+				count += 1
+			end
+		end
+		if not request.asked and front >= request.z - RescueConfig.RequestDistance and front < request.z then
+			request.asked = true
+			if waiting then
+				local who = if count > 1 then `{count} travelers` else `A {waiting.archetype.displayName}`
+				RunUtil.Toast(
+					run,
+					`{who} by the tracks asked for a ride to {request.destinationName}. Stop to let them on, or roll past.`,
+					"Tip"
+				)
+				RunUtil.Fx(run, { kind = "RideRequest", position = waiting.root.Position })
+			end
+		elseif rear > request.z + 60 then
+			request.passed = true
+			if request.asked and waiting then
+				RunUtil.Toast(
+					run,
+					"You rolled past the ride request. They wave you off into the snow.",
+					"Info"
+				)
+			end
+		end
 	end
 end
 
@@ -887,6 +1012,17 @@ function PassengerRescueService._applyAboardEffects(self: PassengerRescueService
 	self.run.folder:SetAttribute("PassengerSpeedBonus", if bonus > 0 then bonus else nil)
 end
 
+-- Lantern Keepers (class perk) make any Mimic near them slip up, aboard or by the tracks.
+function PassengerRescueService._lanternNear(self: PassengerRescueService, position: Vector3): boolean
+	for player, state in self.run.players do
+		local sense = state.perks.MimicSense
+		if sense > 0 and RunUtil.IsUp(self.run, player) and playerNear(player, position, sense) then
+			return true
+		end
+	end
+	return false
+end
+
 function PassengerRescueService._hasGrandmaInCar(self: PassengerRescueService, car: Model?): boolean
 	if not car then
 		return false
@@ -907,7 +1043,8 @@ end
 function PassengerRescueService._showTells(self: PassengerRescueService, passenger: Passenger, now: number)
 	local run = self.run
 	local npc = passenger.npc
-	local revealed = passenger.state == "Aboard" and self:_hasGrandmaInCar(passenger.car)
+	local revealed = (passenger.state == "Aboard" and self:_hasGrandmaInCar(passenger.car))
+		or self:_lanternNear(passenger.root.Position)
 	-- Under Lantern Grandma's watch every tell fires — even ones this Mimic would normally hide.
 	if (passenger.tells.RedEyes or revealed) and now >= passenger.nextBlink then
 		passenger.nextBlink = now
@@ -960,6 +1097,7 @@ function PassengerRescueService.Step(self: PassengerRescueService, dt: number)
 	end
 	local now = os.clock()
 	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
+	self:_stepRequests()
 	local alive = {}
 	self.healAccumulator += dt
 	local healTick = self.healAccumulator >= 1

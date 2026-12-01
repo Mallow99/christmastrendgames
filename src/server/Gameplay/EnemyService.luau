@@ -436,6 +436,9 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 		if killerState then
 			killerState.kills += 1
 		end
+		if enemy.isBoss and run.presents then
+			run.presents:DropBossPresent(enemy.root.Position)
+		end
 		if not enemy.isBoss and run.rng:NextNumber() < 0.22 then
 			local drop = RunUtil.WeightedPick(run.rng, ExpressConfig.LootTables.EnemyDrop)
 			if drop then
