@@ -306,6 +306,9 @@ function CombatService.Explode(
 	weaponId: string
 )
 	RunUtil.Fx(run, { kind = "Explosion", position = position, radius = radius })
+	if run.hazards then
+		run.hazards:OnExplosion(position, radius)
+	end
 	if not run.enemies then
 		return
 	end

@@ -237,12 +237,14 @@ ExpressConfig.LootTables = table.freeze({
 		RepairPlanks = 2,
 	}),
 	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1 }),
+	SleighCrashSite = table.freeze({ GiftCrate = 3, AmmoBox = 2, Medkit = 2, SteelShutter = 1 }),
 }) :: { [string]: { [string]: number } }
 
 ExpressConfig.LootCounts = table.freeze({
 	SnowedInCabin = table.freeze({ 3, 5 }),
 	AbandonedToyShop = table.freeze({ 4, 6 }),
 	FrozenDepot = table.freeze({ 4, 6 }),
+	SleighCrashSite = table.freeze({ 2, 3 }),
 }) :: { [string]: { number } }
 
 ExpressConfig.Drag = table.freeze({
@@ -445,6 +447,24 @@ ExpressConfig.Turret = table.freeze({
 	SlowSeconds = 1.5,
 	MaxHealth = 220,
 	MaxPerRun = 10,
+})
+
+ExpressConfig.Hazards = table.freeze({
+	CheckInterval = 35, -- seconds between whiteout rolls
+	WhiteoutChanceDay = 0.18,
+	WhiteoutChanceNight = 0.4,
+	WhiteoutDuration = table.freeze({ 40, 70 }),
+	WhiteoutVisibility = 0.3,
+	WhiteoutFuelMultiplier = 1.5,
+	WhiteoutCooldown = 90,
+	BlockadeCount = table.freeze({ 2, 3 }),
+	BlockadePieceHealth = 100, -- 3 shovel swings per piece, 5 pieces; one Present Bomb clears it all
+	BlockadeAmbush = table.freeze({ 3, 5 }),
+	BlockadeTriggerDistance = 260,
+	ShovelReach = 7,
+	SleighCrashCount = table.freeze({ 1, 2 }),
+	SleighGoldenGifts = table.freeze({ 2, 3 }),
+	KeepClearOfStations = 450,
 })
 
 ExpressConfig.Throwables = table.freeze({

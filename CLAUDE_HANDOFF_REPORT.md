@@ -18,7 +18,7 @@ Everything below is pure code; **nothing has run in Roblox Studio yet** (headles
 
 ```
 src/server/Train/      TrainBuilder, TrainController, ExtraCarManager
-src/server/World/      WorldStreamer, PoiFactory, SafeZoneService, DayNightService
+src/server/World/      WorldStreamer, PoiFactory, SafeZoneService, DayNightService, TrackHazardService
 src/server/Gameplay/   RunManager (public API), _ContractFallback, ExpressConfig (all tuning), RunUtil, Cleaner,
                        BuildUtil, CrewService, PassengerRescueService, NpcBuilder, ItemFactory, ItemDragService,
                        EnemyService, BossService, CombatService, WeaponFactory, TurretService,
@@ -81,7 +81,7 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
    the same channel and I can drop mine.
 6. **Run folder attributes** (`workspace.ExpressRuns.<runId>`): `RunId, LaneX, Difficulty, StartedAt, TrainZ,
    TrainRearZ, TrainSpeed, Fuel, Throttle, Headlight, CarCount, Phase, IsNight, PhaseEndsAt, PhaseDuration,
-   CycleCount, JingleBucks, Ornaments, KidsRescued, DockedStation, BossName, BossHealth, BossMaxHealth, BossPhase,
+   CycleCount, Visibility, Weather, JingleBucks, Ornaments, KidsRescued, DockedStation, BossName, BossHealth, BossMaxHealth, BossPhase,
    Ended, Victory`. Player attributes: `ExpressRunId, ExpressClass, Downed`.
 7. **`ExpressFx`** (`ReplicatedStorage.ExpressGameplay.ExpressFx`, S→C, presentation only) kinds: `Toast, Tracer,
    Shots, Swing, Explosion, Telegraph, Damage, Hitmarker, Horn, Mutate, Poof, Burn, Heal, Weld, Sold, Delivered,
@@ -148,7 +148,7 @@ kept burning full-rate fuel; it now idles while blocked.
 | # | Item | State |
 |---|---|---|
 | 1 | Icicle Shotgun, Present Bomb, Barricade Repair / Steel Shutters | ✅ Shotgun (7 pellets, 7° spread, 6 shells; Gunner starts with it), Present Bomb (thrown physics gift, 1.5 s fuse, 18-stud falloff blast, x3; Brawler starts with them), Repair Planks (weld onto a car: +200 HP), Reinforced Steel Shutters (weld near a window: snaps over it, +120 max HP, -10% car damage each, cap -50%). All in the Supply Shop and POI/enemy loot. |
-| 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | pending |
+| 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | ✅ `World/TrackHazardService`. Whiteout: rolled every 35 s (18% day / 40% night, 90 s cooldown, never while docked), 40–70 s, `Visibility` 0.3 (client fog/snow) and ×1.5 fuel burn. Blockades: 2–3 per run, away from stations/gates; the train stops short, 3–5 Elf Zombies ambush, the crew shovels 5 pieces (≈15 swings) or clears it with one Present Bomb. Sleigh Crash Site: 1–2 per run, 2–3 guaranteed Golden Gifts, 6 heavy guards. |
 | 3 | 5 passenger archetypes + 4 Mimic tells | pending |
 | 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | pending |
 | 5 | Client juice (rattle/sway, recoil, directional vignette, snow screen, headlight beam) | pending |

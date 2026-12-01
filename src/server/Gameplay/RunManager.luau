@@ -27,6 +27,7 @@ local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
 local DayNightService = require(script.Parent.Parent.World.DayNightService)
 local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
 local SafeZoneService = require(script.Parent.Parent.World.SafeZoneService)
+local TrackHazardService = require(script.Parent.Parent.World.TrackHazardService)
 local WorldStreamer = require(script.Parent.Parent.World.WorldStreamer)
 
 type Run = RunUtil.Run
@@ -274,6 +275,8 @@ local function buildSubsystems(run: Run, extraCars: number)
 	run.train.OnCarsChanged = function()
 		run.passengers:OnCarsChanged()
 	end
+	run.hazards = TrackHazardService.new(run)
+	run.cleaner:Add(run.hazards)
 	run.train.OnStoke = function(player: Player)
 		ItemDragService.Fuel(player, nil)
 	end
