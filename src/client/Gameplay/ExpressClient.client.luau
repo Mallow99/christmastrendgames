@@ -4,6 +4,7 @@
 
 local CameraJuiceClient = require(script.Parent.CameraJuiceClient)
 local DragClient = require(script.Parent.DragClient)
+local TrainRideClient = require(script.Parent.TrainRideClient)
 local TrainEffectsClient = require(script.Parent.TrainEffectsClient)
 local WeaponClient = require(script.Parent.WeaponClient)
 
@@ -13,6 +14,7 @@ for name, module in
 		WeaponClient = WeaponClient,
 		DragClient = DragClient,
 		CameraJuiceClient = CameraJuiceClient,
+		TrainRideClient = TrainRideClient,
 	} :: { [string]: any }
 do
 	local ok, message = pcall(function()

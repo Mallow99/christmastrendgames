@@ -185,7 +185,12 @@ local function stepRun(run: Run, dt: number)
 	dt = math.min(dt, 0.1)
 	local clocks = (run :: any)._clocks
 	safeStep(run, "Train", function()
+		local beforeZ = run.train:FrontZ()
 		run.train:Step(dt)
+		local deltaZ = run.train:FrontZ() - beforeZ
+		if ExpressConfig.Train.CarryMode == "ClientDelta" and deltaZ ~= 0 and run.enemies then
+			run.enemies:CarryRiders(deltaZ)
+		end
 	end)
 	if run.dayNight then
 		safeStep(run, "DayNight", function()

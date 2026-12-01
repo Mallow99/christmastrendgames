@@ -36,6 +36,12 @@ ExpressConfig.Train = table.freeze({
 	BlockerMargin = 6,
 	BlockerSlamSpeed = 30, -- hitting a blockade above this damages the locomotive
 	BlockerSlamDamage = 120,
+	-- How riders stay on the moving train:
+	--   "Conveyor"    the chassis carries train velocity; Roblox moves anything standing on it (default).
+	--   "ClientDelta" each client glues its own character to the car under it every frame, the server carries
+	--                 enemies standing on cars, and loot dropped inside a car auto-welds. Flip this if riding
+	--                 feels slippery in Studio.
+	CarryMode = "Conveyor",
 })
 
 ExpressConfig.Fuel = table.freeze({

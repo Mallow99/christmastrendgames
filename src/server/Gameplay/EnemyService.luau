@@ -801,6 +801,19 @@ function EnemyService.Step(self: EnemyService, dt: number)
 	end
 end
 
+-- ClientDelta carry mode: enemies standing on a car move with the train (there is no conveyor velocity).
+function EnemyService.CarryRiders(self: EnemyService, deltaZ: number)
+	local train = self.run.train
+	for _, enemy in self.enemies do
+		if not enemy.dead then
+			local position = enemy.root.Position
+			if position.Y > ExpressConfig.Train.RootHeight and train:GetCarAtPosition(position, 0.5) then
+				enemy.model:PivotTo(enemy.model:GetPivot() + Vector3.new(0, 0, deltaZ))
+			end
+		end
+	end
+end
+
 function EnemyService.ClearNonBosses(self: EnemyService)
 	for _, enemy in self.enemies do
 		if not enemy.isBoss then
