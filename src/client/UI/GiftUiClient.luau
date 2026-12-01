@@ -16,7 +16,7 @@ local choices = {
 }
 for _, id in Classes.Order do
 	if Config.Gamepasses[id] then
-		table.insert(choices, { id = id, name = Classes.ById[id].Name })
+		table.insert(choices, { id = id, name = Classes.ById[id].DisplayName })
 	end
 end
 

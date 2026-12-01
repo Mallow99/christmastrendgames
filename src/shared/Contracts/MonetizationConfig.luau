@@ -44,7 +44,7 @@ local passes: { [string]: Pass } = {
 }
 
 for classId, class in ClassConfig.ById do
-	if class.Robux > 0 then
+	if class.Robux and class.Robux > 0 then
 		passes[classId] = { Id = 0, Robux = class.Robux, ClassId = classId }
 	end
 end

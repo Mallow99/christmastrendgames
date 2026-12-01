@@ -392,16 +392,23 @@ function MonetizationService.Start()
 					if action == "EquipClass" then
 						return false, "Unlock this class before equipping it."
 					end
-					if data.Ornaments < class.Ornaments then
+					local price = class.Ornaments
+					if price == nil then
+						return false, "Complete this class’s milestone to unlock it."
+					end
+					if data.Ornaments < price then
 						return false, "You need more Ornaments."
 					end
-					data.Ornaments -= class.Ornaments
+					data.Ornaments -= price
 					data.OwnedClasses[key] = true
 				end
 				data.SelectedClass = key
 				return true
 			end)
-			reply(player, if ok then class.Name .. " equipped." else reason or "Class selection failed.")
+			reply(
+				player,
+				if ok then class.DisplayName .. " equipped." else reason or "Class selection failed."
+			)
 		end
 	end)
 
