@@ -1,0 +1,107 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
+local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
+local Remotes = require(ReplicatedStorage.Contracts.Remotes)
+local ClientState = require("./ClientState")
+local Ui = require("./Ui")
+local ShopButton = require("./ShopButton")
+local TrainShopUiClient = {}
+
+function TrainShopUiClient.Start(screen: Ui.Screen)
+	local events = Remotes.Get()
+	local function send(action: string, key: string?)
+		events.ShopAction:FireServer({ action = action, key = key })
+	end
+	local function open()
+		screen.Open("TrainShop", "Train upgrades", function(body)
+			local data = ClientState.Get()
+			local inRun = Players.LocalPlayer:GetAttribute("ExpressRunId") ~= nil
+			local passenger = Cars.PassengerCar
+			Ui.Label(
+				body,
+				string.format("%s  ·  +%d seats", passenger.Name, passenger.AdditionalSeats),
+				32,
+				18
+			)
+			if inRun then
+				Ui.Button(body, string.format("Attach for %d Jingle Bucks", passenger.JingleBucks), function()
+					events.TrainControl:FireServer({ action = "BuyExtraCar", value = "PassengerCar" })
+					screen.Close()
+				end, true)
+				if data.extraCarCredits > 0 then
+					Ui.Button(
+						body,
+						string.format("Use car credit (%d available)", data.extraCarCredits),
+						function()
+							send("UseExtraCar", nil)
+						end,
+						true,
+						data.status == "Ready"
+					)
+				end
+			end
+			ShopButton.Create(body, "BuyProduct", "ExtraCarInstant", "Instant car credit")
+			if data.entitlements.StartingPassengerCar then
+				Ui.Label(body, "Starting Passenger Car owned", 28, 14, Ui.Color.Ice)
+			else
+				ShopButton.Create(body, "BuyPass", "StartingPassengerCar", "Start with a Passenger Car")
+			end
+			Ui.Label(
+				body,
+				string.format(
+					"%s  ·  +%d seats",
+					Cars.ArmoredCaboose.Name,
+					Cars.ArmoredCaboose.AdditionalSeats
+				),
+				32,
+				18
+			)
+			Ui.Label(body, "Barricades and a turret mount.", 30, 14, Ui.Color.Muted)
+			if data.entitlements.ArmoredCaboose then
+				Ui.Label(body, "Armored Caboose owned", 28, 14, Ui.Color.Ice)
+			else
+				ShopButton.Create(body, "BuyPass", "ArmoredCaboose", "Armored Caboose")
+			end
+			Ui.Label(body, "Ornaments & supplies", 32, 18)
+			local pack = Config.DevProducts.StarterPack
+			Ui.Label(
+				body,
+				string.format(
+					"%d Ornaments, %d revive token and %d car credit.",
+					pack.Ornaments or 0,
+					pack.Revives or 0,
+					pack.Cars or 0
+				),
+				38,
+				14,
+				Ui.Color.Muted
+			)
+			ShopButton.Create(body, "BuyProduct", "StarterPack", "Starter Pack")
+			for _, key in { "OrnamentsSmall", "OrnamentsMed", "OrnamentsLarge" } do
+				local product = Config.DevProducts[key]
+				ShopButton.Create(
+					body,
+					"BuyProduct",
+					key,
+					string.format("%d Ornaments", product.Ornaments or 0)
+				)
+			end
+			if data.entitlements.DoubleOrnaments then
+				Ui.Label(body, "Double Ornaments owned", 28, 14, Ui.Color.Ice)
+			else
+				ShopButton.Create(body, "BuyPass", "DoubleOrnaments", "Double run Ornaments")
+			end
+		end)
+	end
+	ClientState.Changed:Connect(function()
+		if screen.Active() == "TrainShop" then
+			open()
+		end
+	end)
+	return open
+end
+
+return table.freeze(TrainShopUiClient)

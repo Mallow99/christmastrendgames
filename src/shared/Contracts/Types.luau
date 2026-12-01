@@ -1,0 +1,77 @@
+--!strict
+
+export type TrainControl = { action: "Throttle" | "Horn" | "BuyExtraCar", value: any }
+export type DragAction = { action: "Grab" | "Drop" | "Weld" | "Fuel", target: Instance? }
+export type WeaponFire = { origin: Vector3, direction: Vector3, weaponId: string }
+export type RescueAction = { action: "BoardPassenger" | "KickPassenger", npc: Model }
+export type RunHudUpdate = {
+	distanceKm: number,
+	fuelPct: number,
+	speed: number,
+	isNight: boolean,
+	timeRemaining: number,
+	passengersOnboard: number,
+	maxSeats: number,
+	jingleBucks: number,
+	safeZoneNearby: boolean,
+}
+export type PlayerDowned = { reviveWindowSec: number, canRevive: boolean }
+export type RunEnded = {
+	victory: boolean,
+	distanceKm: number,
+	kidsRescued: number,
+	ornamentsEarned: number,
+}
+export type Difficulty = "Normal" | "Hard"
+export type RunOptions = {
+	difficulty: Difficulty,
+	classes: { [number]: string },
+	startingPassengerCars: number,
+	armoredCaboose: boolean,
+}
+export type DepartureBlocker = "Seats" | "Profile" | "Platform"
+export type PartyView = {
+	id: number,
+	leaderId: number,
+	leaderName: string,
+	memberNames: { string },
+	size: number,
+	friendsOnly: boolean,
+	difficulty: Difficulty,
+	phase: "Lobby" | "Arrival",
+	departureBlocker: DepartureBlocker?,
+}
+export type DailyProgress = { lastDay: number, streak: number }
+export type QuestProgress = { value: number, claimed: boolean }
+export type LifetimeStats = {
+	kidsRescued: number,
+	farthestKm: number,
+	sanctuaryWins: number,
+	nightsSurvived: number,
+}
+export type Credit = "ReviveTokens" | "ExtraCarCredits"
+export type Profile = {
+	Version: number,
+	Ornaments: number,
+	ReviveTokens: number,
+	ExtraCarCredits: number,
+	PendingCreditUses: { [string]: Credit },
+	SelectedClass: string,
+	OwnedClasses: { [string]: boolean },
+	Entitlements: { [string]: boolean },
+	ProcessedReceipts: { [string]: boolean },
+	Daily: DailyProgress,
+	Stats: LifetimeStats,
+	ProcessedRuns: { [string]: boolean },
+	OnboardingSeen: boolean,
+	QuestDay: number,
+	Quests: { [string]: QuestProgress },
+	Milestones: { [string]: boolean },
+	Title: string,
+	RedeemedCodes: { [string]: boolean },
+	GiftCredits: { [string]: number },
+	GiftOutbox: { [string]: { userId: number, pass: string, lastSentAt: number? } },
+	ReceivedGifts: { [string]: boolean },
+}
+
+return table.freeze({})
