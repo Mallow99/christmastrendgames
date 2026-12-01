@@ -29,6 +29,7 @@ export type RunOptions = {
 	startingPassengerCars: number,
 	armoredCaboose: boolean,
 }
+export type DepartureBlocker = "Seats" | "Profile" | "Platform"
 export type PartyView = {
 	id: number,
 	leaderId: number,
@@ -38,6 +39,7 @@ export type PartyView = {
 	friendsOnly: boolean,
 	difficulty: Difficulty,
 	phase: "Lobby" | "Arrival",
+	departureBlocker: DepartureBlocker?,
 }
 export type DailyProgress = { lastDay: number, streak: number }
 export type QuestProgress = { value: number, claimed: boolean }

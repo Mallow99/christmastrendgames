@@ -8,12 +8,9 @@ local Ui = require("./Ui")
 
 local HolidayUiClient = {}
 
-function HolidayUiClient.Start(screen: Ui.Screen, dock: Frame)
+function HolidayUiClient.Start(screen: Ui.Screen)
 	local shop = Remotes.Get().ShopAction
 	local draft = ""
-	local countdown = Ui.Label(dock, "", 23, 13, Ui.Color.Gold)
-	countdown.LayoutOrder = 3
-	countdown.TextXAlignment = Enum.TextXAlignment.Center
 	local detailCountdown: TextLabel? = nil
 	local function open()
 		screen.Open("Holiday", HolidayConfig.Title, function(body)
@@ -73,15 +70,14 @@ function HolidayUiClient.Start(screen: Ui.Screen, dock: Frame)
 	end
 	local wasOpen: boolean? = nil
 	task.spawn(function()
-		while dock.Parent do
+		while screen.Gui.Parent do
 			local now = workspace:GetServerTimeNow()
 			local openNow = HolidayConfig.IsOpen(now)
-			countdown.Text = HolidayConfig.Countdown(now)
 			if screen.Active() == "Holiday" then
 				if openNow ~= wasOpen then
 					open()
 				elseif detailCountdown then
-					detailCountdown.Text = countdown.Text
+					detailCountdown.Text = HolidayConfig.Countdown(now)
 				end
 			end
 			wasOpen = openNow

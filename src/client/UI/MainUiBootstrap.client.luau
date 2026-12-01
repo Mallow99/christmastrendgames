@@ -31,43 +31,60 @@ local openQuests = Quest.Start(screen)
 local openGifts = Gift.Start(screen)
 Revive.Start(screen)
 MobileControls.Start(screen)
-StoryBanner.Start(screen, cue)
+local openGuide = StoryBanner.Start(screen, cue)
+local openHoliday = Holiday.Start(screen)
 
-local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.new(0.93, 0, 0, 170))
+local destinations: { [string]: () -> () } = {
+	ExpressClasses = openClasses,
+	ExpressTrainShop = openTrain,
+	ExpressBoarding = openLobby,
+	ExpressPlatform = openLobby,
+	ExpressGuide = openGuide,
+}
+
+local function openTownMenu()
+	screen.Open("TownMenu", "Town menu", function(body)
+		for _, item in
+			{
+				{ name = "Daily rewards", open = openDaily },
+				{ name = "Quests", open = openQuests },
+				{ name = "Gifts", open = openGifts },
+				{ name = "Holiday shop", open = openHoliday },
+				{ name = "Travel guide", open = openGuide },
+			}
+		do
+			Ui.Button(body, item.name, item.open)
+		end
+	end)
+end
+
+local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.new(0.94, 0, 0, 90))
 dock.AnchorPoint = Vector2.new(0.5, 0)
 dock.Position = UDim2.new(0.5, 0, 0, 8)
 dock.BackgroundColor3 = Ui.Color.Night
-dock.BackgroundTransparency = 0.06
+dock.BackgroundTransparency = 0.15
 Ui.Trim(dock, 12)
 Ui.Pad(dock, 8)
-Ui.Stack(dock, nil, 5)
+Ui.Stack(dock, nil, 4)
 local bounds = Instance.new("UISizeConstraint")
-bounds.MaxSize = Vector2.new(610, 170)
+bounds.MaxSize = Vector2.new(490, 90)
 bounds.Parent = dock
-local title = Ui.Label(dock, GameConfig.Title, 28, 20, Ui.Color.Gold)
+local title = Ui.Label(dock, GameConfig.Title, 26, 17, Ui.Color.Gold)
 title.Font = Enum.Font.GothamBlack
 title.LayoutOrder = 0
 title.TextXAlignment = Enum.TextXAlignment.Center
 local nav = Ui.Row(dock, "Navigation", 44)
 nav.LayoutOrder = 1
-local extras = Ui.Row(dock, "More", 44)
-extras.LayoutOrder = 2
-local openHoliday = Holiday.Start(screen, dock)
 for _, item in
 	{
 		{ name = "Boarding", open = openLobby },
 		{ name = "Classes", open = openClasses },
-		{ name = "Train shop", open = openTrain },
-		{ name = "Daily rewards", open = openDaily },
-		{ name = "Quests", open = openQuests },
+		{ name = "Train Shop", open = openTrain },
+		{ name = "Menu", open = openTownMenu },
 	}
 do
 	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 4)
 end
-
-Ui.Split(Ui.Button(extras, "Quests", openQuests), 3)
-Ui.Split(Ui.Button(extras, "Holiday shop", openHoliday), 3)
-Ui.Split(Ui.Button(extras, "Gifts", openGifts), 3)
 
 local saveBanner = Ui.Label(
 	screen.Gui,
@@ -94,7 +111,7 @@ local function refresh()
 	local viewport = screen.Gui.AbsoluteSize
 	local compact = viewport.Y < 370
 	title.Visible = not compact
-	dock.Size = UDim2.new(0.93, 0, 0, if compact then 137 else 170)
+	dock.Size = UDim2.new(0.94, 0, 0, if compact then 60 else 90)
 	local inRun = player:GetAttribute("ExpressRunId") ~= nil
 	dock.Visible = not inRun and screen.Active() == nil
 	saveBanner.Visible = ClientState.Get().status == "ReadOnly"
@@ -112,10 +129,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 	if who ~= player or player:GetAttribute("ExpressRunId") ~= nil then
 		return
 	end
-	if prompt.Name == "ExpressClasses" then
-		openClasses()
-	elseif prompt.Name == "ExpressBoarding" or prompt.Name == "ExpressPlatform" then
-		openLobby()
+	local town = workspace:FindFirstChild("Midnight Dream Town")
+	local open = destinations[prompt.Name]
+	if town and open and prompt:IsDescendantOf(town) then
+		open()
 	end
 end)
 Remotes.Get().ShopAction.OnClientEvent:Connect(function(payload)

@@ -123,7 +123,7 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 	local function create(
 		key: string,
 		title: string,
-		z: number,
+		x: number,
 		value: (Types.LifetimeStats) -> number,
 		display: ((number) -> string)?
 	): Board
@@ -131,7 +131,7 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 			sign = LobbyBuilder.Board(
 				lobby.Model,
 				key,
-				Vector3.new(16.47, 4.3, z),
+				Vector3.new(x, 3.7, 38.2),
 				title .. "\n\nNo scores yet"
 			),
 			title = title,
@@ -148,15 +148,15 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 	end
 
 	local boards = {
-		create("RescueLeaders", "Most Kids Rescued", -5.9, function(stats)
+		create("RescueLeaders", "Most Kids Rescued", -49, function(stats)
 			return stats.kidsRescued
 		end),
-		create("DistanceLeaders", "Farthest Distance", -0.2, function(stats)
+		create("DistanceLeaders", "Farthest Distance", -39.5, function(stats)
 			return math.round(stats.farthestKm * 1000)
 		end, function(metres)
 			return string.format("%.2f km", metres / 1000)
 		end),
-		create("SanctuaryLeaders", "Most Sanctuary Wins", 5.5, function(stats)
+		create("SanctuaryLeaders", "Most Sanctuary Wins", -30, function(stats)
 			return stats.sanctuaryWins
 		end),
 	}

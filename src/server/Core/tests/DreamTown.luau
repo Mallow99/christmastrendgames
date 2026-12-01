@@ -1,0 +1,322 @@
+--!strict
+-- Run in the combined tree with Agent 1's ExpressEngine. Rojo excludes these headless checks.
+
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+if not fs.isFile("tests/support/ExpressEngine.luau") then
+	print("Dream-town smoke test requires the combined tree.")
+	return
+end
+
+local Engine: any = require("../../../../tests/support/ExpressEngine")
+local game = Engine.newGame()
+Engine.game = game
+local server = Engine.Mock.new("Folder", "Server")
+server.Parent = game:GetService("ServerScriptService")
+local shared = game:GetService("ReplicatedStorage")
+Engine.mount(process.cwd .. "/src/server", server)
+Engine.mount(process.cwd .. "/src/shared", shared)
+local workspace = game:GetService("Workspace")
+local players = game:GetService("Players")
+
+type Job = { thread: thread, due: number }
+local jobs: { Job } = {}
+local taskMock = {
+	spawn = function(callback: () -> ())
+		table.insert(jobs, { thread = coroutine.create(callback), due = Engine.clock })
+	end,
+	wait = function(seconds: number)
+		coroutine.yield(seconds)
+	end,
+}
+local function advance(seconds: number)
+	local finish = Engine.clock + seconds
+	while true do
+		local first = nil
+		for index, job in jobs do
+			if job.due <= finish and (not first or job.due < jobs[first].due) then
+				first = index
+			end
+		end
+		if not first then
+			break
+		end
+		local job = table.remove(jobs, first)
+		Engine.clock = job.due
+		local ok, result = coroutine.resume(job.thread)
+		assert(ok, result)
+		if coroutine.status(job.thread) ~= "dead" then
+			assert(type(result) == "number" and result > 0, "mock tasks must yield a duration")
+			table.insert(jobs, { thread = job.thread, due = Engine.clock + result })
+		end
+	end
+	Engine.clock = finish
+end
+
+local launches: { { crew: { any }, options: any } } = {}
+local bridgeAllowsDeparture = true
+local builderModule = server.Core.LobbyBuilder
+local partyModule = server.Core.PartyService
+local originalEnv = Engine.makeEnv
+function Engine.makeEnv(scriptInstance: any)
+	local environment = originalEnv(scriptInstance)
+	if scriptInstance == builderModule or scriptInstance == partyModule then
+		environment.task = taskMock
+	end
+	if scriptInstance == builderModule then
+		local create = environment.Instance.new
+		environment.Instance.new = function(class: string)
+			local instance = create(class)
+			if class == "CFrameValue" then
+				-- The engine mock applies tweens immediately and does not expose ValueBase.Changed.
+				instance.Changed = Engine.Signal.new("CFrameValue.Changed")
+			end
+			return instance
+		end
+	end
+	if scriptInstance == partyModule then
+		local load = environment.require
+		environment.require = function(module: any)
+			if module ~= "./RunBridge" then
+				return load(module)
+			end
+			return {
+				StartRun = function(crew: { any }, options: any)
+					if not bridgeAllowsDeparture then
+						return false, "Test run unavailable."
+					end
+					table.insert(launches, { crew = crew, options = options })
+					for _, player in crew do
+						player:SetAttribute("ExpressRunId", "test-run")
+					end
+					return true
+				end,
+			}
+		end
+	end
+	return environment
+end
+
+Engine.method("IsFriendsWithAsync", function(player: any, leaderId: number)
+	return player.UserId == 3 and leaderId == 2
+end, "Player")
+
+Engine.method("Create", function(_: any, target: any, _info: any, goals: { [string]: any })
+	return {
+		Play = function()
+			for property, value in goals do
+				target[property] = value
+				if property == "Value" then
+					target.Changed:Fire(value)
+				end
+			end
+		end,
+		Cancel = function() end,
+		Destroy = function() end,
+	}
+end, "TweenService")
+
+local builder = Engine.require(builderModule)
+local lobby = builder.Build()
+local town = lobby.Model
+local config = Engine.require(shared.Contracts.GameConfig)
+local origin = roblox.Vector3.new(config.LobbyX, 0, config.LobbyZ)
+local function at(x: number, y: number, z: number): Vector3
+	return origin + roblox.Vector3.new(x, y, z)
+end
+assert(town.Name == "Midnight Dream Town" and town.Parent == workspace, "town should be visible in Workspace")
+assert(lobby.Spawn.Parent.Name == "Warming Lodge", "players should spawn inside the warming lodge")
+assert(lobby.Spawn.CFrame.LookVector.Z < -0.99, "spawn should face toward the station")
+assert(
+	town:FindFirstChild("Crew Classes") and town:FindFirstChild("Train Shop"),
+	"both shops must be physical destinations"
+)
+assert(town:FindFirstChild("Dream Skyline"), "the lobby needs its own skyline")
+
+local solids = {}
+local promptNames: { [string]: boolean } = {}
+local sceneryParts = 0
+for _, descendant in town:GetDescendants() do
+	if descendant:IsA("BasePart") then
+		sceneryParts += 1
+		if descendant.CanCollide and descendant.CanQuery then
+			table.insert(solids, descendant)
+		end
+	elseif descendant:IsA("ProximityPrompt") then
+		promptNames[descendant.Name] = true
+	end
+end
+assert(sceneryParts < 600, "the town should stay within its decorative part budget")
+local client = fs.readFile("src/client/UI/MainUiBootstrap.client.luau")
+for name, action in
+	{
+		ExpressClasses = "openClasses",
+		ExpressTrainShop = "openTrain",
+		ExpressBoarding = "openLobby",
+		ExpressPlatform = "openLobby",
+		ExpressGuide = "openGuide",
+	}
+do
+	assert(promptNames[name], "missing physical prompt " .. name)
+	assert(string.find(client, name .. " = " .. action, 1, true), "missing client route for " .. name)
+end
+
+local query = { FilterType = roblox.Enum.RaycastFilterType.Include, FilterDescendantsInstances = solids }
+local function clearRoute(start: Vector3, destination: Vector3, name: string)
+	local result = workspace:Raycast(start, destination - start, query)
+	assert(not result, name .. " blocked by " .. (if result then result.Instance.Name else "unknown"))
+end
+local eye = lobby.Spawn.CFrame.Position + roblox.Vector3.new(0, 2.7, 0)
+clearRoute(eye, at(0, 8.4, -38.9), "station sightline")
+clearRoute(at(0, 1.5, 44.5), at(0, 1.5, -36), "walk to the station")
+for _, x in { -36, 36 } do
+	clearRoute(at(0, 1.5, 13), at(x, 1.5, 13), "walk toward the storefront")
+	clearRoute(at(x, 1.5, 13), at(x, 1.5, 4), "walk into the storefront")
+end
+
+local function add(id: number, name: string)
+	local player = Engine.newPlayer(game, id, name)
+	player:SetAttribute("ExpressDataReady", true)
+	return player
+end
+local solo = add(1, "Solo")
+local lead = add(2, "Leader")
+local friend = add(3, "Friend")
+local stranger = add(4, "Stranger")
+local third = add(5, "Third")
+local fourth = add(6, "Fourth")
+
+local party = Engine.require(partyModule)
+local returnToLobby = party.Start(lobby, function(player: any)
+	if player.Parent == players and player:GetAttribute("ExpressDataReady") then
+		return { classId = "Traveler", startingCar = false, armoredCaboose = false }
+	end
+	return nil
+end)
+advance(0)
+assert(solo.Character and solo.RespawnLocation == lobby.Spawn, "joining players should load at the lodge")
+local remote = Engine.require(shared.Contracts.Remotes).Get().PartyAction
+local function send(player: any, request: any)
+	Engine.clock += 0.25
+	remote.OnServerEvent:Fire(player, request)
+	advance(0)
+end
+local function create(player: any, size: number, friendsOnly: boolean)
+	send(player, { action = "Create", size = size, friendsOnly = friendsOnly, difficulty = "Hard" })
+end
+local function latest(player: any, kind: string): any
+	local events = Engine.fired.PartyAction
+	for index = #events, 1, -1 do
+		local event = events[index]
+		if event.player == player and event.payload.kind == kind then
+			return event.payload
+		end
+	end
+	return nil
+end
+local function own(player: any): any
+	local view = latest(player, "Parties")
+	for _, entry in view.parties do
+		if entry.id == view.ownId then
+			return entry
+		end
+	end
+	return nil
+end
+local station = town:FindFirstChild("Boarding Station")
+local gate = station:FindFirstChild("Boarding Gate")
+local train = town:FindFirstChild("Midnight Arrival Train")
+local parked = train:GetPivot()
+
+create(solo, 1, false)
+create(lead, 2, true)
+local duoId = own(lead).id
+assert(own(lead).departureBlocker == "Seats", "empty seats should block departure")
+send(stranger, { action = "Join", id = duoId })
+assert(not own(stranger) and latest(stranger, "Message"), "nonfriend should be denied by the server")
+send(friend, { action = "Join", id = duoId })
+assert(own(friend).id == duoId, "friend should join the same-server crew")
+send(friend, { action = "Depart" })
+assert(#launches == 0 and own(lead).phase == "Lobby", "only the leader can depart")
+
+send(solo, { action = "Depart" })
+assert(
+	own(solo).phase == "Arrival" and latest(solo, "Arrival").seconds == 5,
+	"solo departure runs the five-second arrival"
+)
+assert(own(lead).departureBlocker == "Platform", "full crew should see that the platform is occupied")
+send(lead, { action = "Depart" })
+advance(3.5)
+assert(not gate.CanCollide and train:GetPivot() ~= parked, "train should reach the station and open the gate")
+assert(#launches == 0, "departure must wait until the arrival finishes")
+advance(1.25)
+assert(#launches == 1 and #launches[1].crew == 1, "the competing request must not depart")
+assert(gate.CanCollide and train:GetPivot() == parked, "the station resets after an accepted run")
+assert(own(lead).departureBlocker == nil, "a full crew should become eligible when the platform clears")
+returnToLobby(solo)
+advance(0)
+assert(
+	solo:GetAttribute("ExpressRunId") == nil and solo.RespawnLocation == lobby.Spawn,
+	"returned crew can board again"
+)
+
+send(lead, { action = "Depart" })
+friend:SetAttribute("ExpressDataReady", false)
+advance(5)
+assert(
+	#launches == 1 and own(lead).phase == "Lobby" and own(lead).departureBlocker == "Profile",
+	"a mid-arrival save outage should reopen boarding"
+)
+assert(
+	gate.CanCollide and train:GetPivot() == parked and latest(lead, "Message").reopenBoarding == true,
+	"interrupted arrivals should reset and explain the reason"
+)
+friend:SetAttribute("ExpressDataReady", true)
+assert(own(lead).departureBlocker == nil, "save recovery should refresh the crew's availability")
+
+send(lead, { action = "Depart" })
+players.PlayerRemoving:Fire(friend)
+friend.Parent = nil
+advance(5)
+assert(
+	#launches == 1 and own(lead).departureBlocker == "Seats",
+	"an arriving crew must wait again after a disconnect"
+)
+assert(gate.CanCollide, "disconnect should reset the boarding gate")
+local rejoined = add(3, "Friend")
+players.PlayerAdded:Fire(rejoined)
+advance(0)
+send(rejoined, { action = "Join", id = duoId })
+send(lead, { action = "Depart" })
+advance(5)
+assert(#launches == 2 and #launches[2].crew == 2, "a reunited friends-only duo should depart together")
+
+create(stranger, 4, false)
+local fourId = own(stranger).id
+for _, player in { solo, third, fourth } do
+	send(player, { action = "Join", id = fourId })
+end
+bridgeAllowsDeparture = false
+send(stranger, { action = "Depart" })
+advance(5)
+assert(
+	#launches == 2 and own(stranger).phase == "Lobby" and gate.CanCollide,
+	"failed run startup should reopen boarding and reset the platform"
+)
+bridgeAllowsDeparture = true
+send(stranger, { action = "Depart" })
+advance(5)
+assert(
+	#launches == 3 and #launches[3].crew == 4 and launches[3].options.difficulty == "Hard",
+	"a full four-player crew should depart with its selected difficulty"
+)
+assert(gate.CanCollide and train:GetPivot() == parked, "station must be reusable after each departure")
+assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
+print(
+	string.format(
+		"Dream-town smoke passed (%d parts): sightline, storefront routes, friend gate, departure, interruption, recovery, and return",
+		sceneryParts
+	)
+)
