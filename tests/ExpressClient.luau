@@ -389,6 +389,56 @@ for _, entry in sentToServer do
 end
 check(dropped, "releasing the mouse drops the item")
 
+-- Touch: taps grab loot; our carry buttons step aside for Core's touch panel.
+do
+	UIS.TouchEnabled = true
+	local touchCas = game:GetService("ContextActionService")
+	for _, child in run.Items:GetChildren() do
+		child:Destroy()
+	end
+	frames(2)
+	player.Character:PivotTo(CFrame.new(3000, 6, 34))
+	camera.CFrame = CFrame.lookAt(Vector3.new(3000, 7, 40), Vector3.new(3000, 5, 30))
+	local loot = new("Part", "Coal")
+	loot.Size = Vector3.new(2, 2, 2)
+	loot.CFrame = CFrame.new(3000, 5, 30)
+	loot:SetAttribute("Draggable", true)
+	loot:SetAttribute("HeldBy", 0)
+	loot.Parent = run.Items
+	local sentBefore = #sentToServer
+	UIS.TouchTap:Fire({ Vector2.new(640, 360) }, false)
+	local grabbed = sentToServer[#sentToServer]
+	check(
+		#sentToServer == sentBefore + 1
+			and grabbed.payload.action == "Grab"
+			and grabbed.payload.target == loot,
+		"a tap grabs loot on touch"
+	)
+	UIS.TouchTap:Fire({ Vector2.new(640, 360) }, true)
+	check(#sentToServer == sentBefore + 1, "taps the UI consumed are ignored")
+	loot:SetAttribute("HeldBy", player.UserId)
+	local lootAlign = new("AlignPosition", "DragAlign")
+	lootAlign.Parent = loot
+	frames(2)
+	check(
+		touchCas.__actions.ExpressWeldTouch ~= nil,
+		"touch carry buttons appear while carrying (no other touch panel)"
+	)
+	loot:SetAttribute("HeldBy", 0)
+	frames(2)
+	check(touchCas.__actions.ExpressWeldTouch == nil, "touch carry buttons hide after dropping")
+	local panel = new("Frame", "TouchControls")
+	panel.Visible = true
+	panel.Parent = playerGui
+	loot:SetAttribute("HeldBy", player.UserId)
+	frames(2)
+	check(touchCas.__actions.ExpressWeldTouch == nil, "with Core's touch panel visible, ours stays hidden")
+	panel:Destroy()
+	loot:Destroy()
+	UIS.TouchEnabled = false
+	frames(2)
+end
+
 -- ClientDelta ride mode: the character follows the car it stands on.
 run:SetAttribute("CarryMode", "ClientDelta")
 player.Character:PivotTo(CFrame.new(3000, 6, 27))

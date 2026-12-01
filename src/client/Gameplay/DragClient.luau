@@ -129,12 +129,22 @@ local function onInputBegan(input: InputObject, processed: boolean)
 		if not held then
 			tryGrab(nil)
 		end
-	elseif input.UserInputType == Enum.UserInputType.Touch then
-		if held then
-			return
-		end
-		tryGrab(Vector2.new(input.Position.X, input.Position.Y))
 	end
+end
+
+-- Touch grabs use taps only, so swiping the camera across loot never picks it up.
+local function onTouchTap(positions: { Vector2 }, processed: boolean)
+	if processed or held or #positions == 0 then
+		return
+	end
+	tryGrab(positions[1])
+end
+
+-- Core's lodge UI ships its own touch panel (Grab / Drop / Weld / Fuel). When it is on screen, ours stays hidden.
+local function externalTouchPanelVisible(): boolean
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local panel = playerGui and playerGui:FindFirstChild("TouchControls", true)
+	return panel ~= nil and panel:IsA("GuiObject") and panel.Visible
 end
 
 local function onInputEnded(input: InputObject, _processed: boolean)
@@ -156,7 +166,7 @@ local function update()
 		for _, child in folder:GetChildren() do
 			if child:IsA("BasePart") and child:GetAttribute("HeldBy") == myId then
 				held = child
-				if UserInputService.TouchEnabled then
+				if UserInputService.TouchEnabled and not externalTouchPanelVisible() then
 					bindCarryButtons(true)
 				end
 				break
@@ -212,6 +222,7 @@ function DragClient.Start()
 		dragRemote = ClientRun.GetRemote("DragAction")
 	end)
 	UserInputService.InputBegan:Connect(onInputBegan)
+	UserInputService.TouchTap:Connect(onTouchTap)
 	UserInputService.InputEnded:Connect(onInputEnded)
 	RunService.RenderStepped:Connect(update)
 
