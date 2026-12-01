@@ -3,11 +3,11 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
-local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local ClientState = require("./ClientState")
 local Ui = require("./Ui")
+local ShopButton = require("./ShopButton")
 local ReviveUiClient = {}
 
 function ReviveUiClient.Start(screen: Ui.Screen)
@@ -16,7 +16,6 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 	local deadline = 0
 	local revision = 0
 	local teammateCanRevive = false
-	local lastPrompt = -math.huge
 	local clock: TextLabel? = nil
 	local function stop()
 		revision += 1
@@ -43,7 +42,9 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 			if teammateCanRevive then
 				Ui.Label(body, "A teammate can also revive you.", 32, 14, Ui.Color.Muted)
 			end
-			if data.reviveTokens > 0 then
+			if data.status ~= "Ready" then
+				Ui.Label(body, "Using a revive token requires a writable save.", 44, 14, Ui.Color.Muted)
+			elseif data.reviveTokens > 0 then
 				Ui.Button(
 					body,
 					string.format("Use revive token (%d available)", data.reviveTokens),
@@ -58,17 +59,7 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 					14,
 					Ui.Color.Muted
 				)
-				Ui.Button(
-					body,
-					string.format("Buy revive · %d Robux", Config.DevProducts.Revive.Robux),
-					function()
-						if os.clock() < deadline and os.clock() - lastPrompt >= 2 then
-							lastPrompt = os.clock()
-							events.ShopAction:FireServer({ action = "BuyProduct", key = "Revive" })
-						end
-					end,
-					true
-				)
+				ShopButton.Create(body, "BuyProduct", "Revive", "Buy revive", true)
 			end
 		end)
 	end

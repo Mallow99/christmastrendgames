@@ -26,26 +26,6 @@ local MonetizationService = {}
 local lastPrompt: { [Player]: number } = {}
 local spending: { [Player]: boolean } = {}
 
-local function idsFor<T>(offers: { [string]: T }, getId: (T) -> number, category: string): { [number]: string }
-	local index: { [number]: string } = {}
-	local duplicates: { [number]: boolean } = {}
-	for key, offer in offers do
-		local id = getId(offer)
-		if id > 0 and id < math.huge and id % 1 == 0 then
-			if index[id] or duplicates[id] then
-				warn(
-					`[North Pole Express] Duplicate {category} ID {id}; prompts and grants for this ID are disabled.`
-				)
-				index[id] = nil
-				duplicates[id] = true
-			else
-				index[id] = key
-			end
-		end
-	end
-	return index
-end
-
 local function spendCredit(
 	player: Player,
 	field: Types.Credit,
@@ -78,12 +58,18 @@ end
 function MonetizationService.Start()
 	local remote = Remotes.Get().ShopAction
 	local allow = RateLimiter.New(8, 4)
-	local productIds = idsFor(Config.DevProducts, function(offer)
+	local productIds, duplicateProducts = Config.IndexIds(Config.DevProducts, function(offer)
 		return offer.Id
-	end, "developer product")
-	local passIds = idsFor(Config.Gamepasses, function(offer)
+	end)
+	local passIds, duplicatePasses = Config.IndexIds(Config.Gamepasses, function(offer)
 		return offer.Id
-	end, "gamepass")
+	end)
+	for id in duplicateProducts do
+		warn(`[North Pole Express] Duplicate developer product ID {id}; this ID is disabled.`)
+	end
+	for id in duplicatePasses do
+		warn(`[North Pole Express] Duplicate gamepass ID {id}; this ID is disabled.`)
+	end
 	local isStudio = RunService:IsStudio()
 
 	local function reply(player: Player, message: string)

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
+local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local RunSettlement = require("./RunSettlement")
 
@@ -43,15 +44,6 @@ type Manager = {
 	AttachExtraCar: (string, string) -> boolean,
 }
 type Registration = { receiptId: string, stopNights: (() -> ())? }
-
-local gameplayClasses = table.freeze({
-	Traveler = "Conductor",
-	Conductor = "Engineer",
-	SantasGuard = "Gunner",
-	ElfMedic = "Medic",
-	KrampusHunter = "Brawler",
-	RichKid = "Scavenger",
-}) :: { [string]: string }
 
 local RunBridge = {}
 local registered: { [string]: Registration } = {}
@@ -183,7 +175,9 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 	end
 	local classMap: { [Player]: string } = {}
 	for _, player in players do
-		classMap[player] = gameplayClasses[options.classes[player.UserId]] or gameplayClasses.Traveler
+		local class = ClassConfig.ById[options.classes[player.UserId]]
+			or ClassConfig.ById[ClassConfig.Default]
+		classMap[player] = class.GameplayClass
 	end
 	local ok, id = pcall(current.StartRun, players, {
 		difficulty = options.difficulty,

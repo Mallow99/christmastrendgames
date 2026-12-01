@@ -45,7 +45,28 @@ for _, pass in passes do
 	table.freeze(pass)
 end
 
+local function indexIds<T>(
+	offers: { [string]: T },
+	getId: (T) -> number
+): ({ [number]: string }, { [number]: boolean })
+	local index: { [number]: string } = {}
+	local duplicates: { [number]: boolean } = {}
+	for key, offer in offers do
+		local id = getId(offer)
+		if id > 0 and id < math.huge and id % 1 == 0 then
+			if index[id] or duplicates[id] then
+				index[id] = nil
+				duplicates[id] = true
+			else
+				index[id] = key
+			end
+		end
+	end
+	return index, duplicates
+end
+
 return table.freeze({
 	DevProducts = table.freeze(products),
 	Gamepasses = table.freeze(passes),
+	IndexIds = indexIds,
 })

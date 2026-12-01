@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClientState = require("./ClientState")
 local Ui = require("./Ui")
+local ShopButton = require("./ShopButton")
 local TrainShopUiClient = {}
 
 function TrainShopUiClient.Start(screen: Ui.Screen)
@@ -37,28 +38,17 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 						function()
 							send("UseExtraCar", nil)
 						end,
-						true
+						true,
+						data.status == "Ready"
 					)
 				end
 			end
-			Ui.Button(
-				body,
-				string.format("Instant car credit · %d Robux", Config.DevProducts.ExtraCarInstant.Robux),
-				function()
-					send("BuyProduct", "ExtraCarInstant")
-				end
-			)
-			Ui.Button(
-				body,
-				if data.entitlements.StartingPassengerCar
-					then "Starting Passenger Car owned"
-					else string.format("Start with a Passenger Car · %d Robux", passenger.Robux),
-				function()
-					if not data.entitlements.StartingPassengerCar then
-						send("BuyPass", "StartingPassengerCar")
-					end
-				end
-			)
+			ShopButton.Create(body, "BuyProduct", "ExtraCarInstant", "Instant car credit")
+			if data.entitlements.StartingPassengerCar then
+				Ui.Label(body, "Starting Passenger Car owned", 28, 14, Ui.Color.Ice)
+			else
+				ShopButton.Create(body, "BuyPass", "StartingPassengerCar", "Start with a Passenger Car")
+			end
 			Ui.Label(
 				body,
 				string.format(
@@ -70,17 +60,11 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 				18
 			)
 			Ui.Label(body, "Barricades and a turret mount.", 30, 14, Ui.Color.Muted)
-			Ui.Button(
-				body,
-				if data.entitlements.ArmoredCaboose
-					then "Armored Caboose owned"
-					else string.format("Armored Caboose · %d Robux", Cars.ArmoredCaboose.Robux),
-				function()
-					if not data.entitlements.ArmoredCaboose then
-						send("BuyPass", "ArmoredCaboose")
-					end
-				end
-			)
+			if data.entitlements.ArmoredCaboose then
+				Ui.Label(body, "Armored Caboose owned", 28, 14, Ui.Color.Ice)
+			else
+				ShopButton.Create(body, "BuyPass", "ArmoredCaboose", "Armored Caboose")
+			end
 			Ui.Label(body, "Ornaments & supplies", 32, 18)
 			local pack = Config.DevProducts.StarterPack
 			Ui.Label(
@@ -95,33 +79,21 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 				14,
 				Ui.Color.Muted
 			)
-			Ui.Button(body, string.format("Starter Pack · %d Robux", pack.Robux), function()
-				send("BuyProduct", "StarterPack")
-			end)
+			ShopButton.Create(body, "BuyProduct", "StarterPack", "Starter Pack")
 			for _, key in { "OrnamentsSmall", "OrnamentsMed", "OrnamentsLarge" } do
 				local product = Config.DevProducts[key]
-				Ui.Button(
+				ShopButton.Create(
 					body,
-					string.format("%d Ornaments · %d Robux", product.Ornaments or 0, product.Robux),
-					function()
-						send("BuyProduct", key)
-					end
+					"BuyProduct",
+					key,
+					string.format("%d Ornaments", product.Ornaments or 0)
 				)
 			end
-			Ui.Button(
-				body,
-				if data.entitlements.DoubleOrnaments
-					then "Double Ornaments owned"
-					else string.format(
-						"Double run Ornaments · %d Robux",
-						Config.Gamepasses.DoubleOrnaments.Robux
-					),
-				function()
-					if not data.entitlements.DoubleOrnaments then
-						send("BuyPass", "DoubleOrnaments")
-					end
-				end
-			)
+			if data.entitlements.DoubleOrnaments then
+				Ui.Label(body, "Double Ornaments owned", 28, 14, Ui.Color.Ice)
+			else
+				ShopButton.Create(body, "BuyPass", "DoubleOrnaments", "Double run Ornaments")
+			end
 		end)
 	end
 	ClientState.Changed:Connect(function()
