@@ -351,9 +351,50 @@ local function onFx(payload: any)
 		burst(position, Color3.fromRGB(120, 200, 255), 3, 0.3)
 	elseif kind == "Sold" and position then
 		popupText(position, `+{payload.amount or 0} JB`, Color3.fromRGB(120, 235, 150))
+	elseif kind == "Delivered" and position and type(payload.method) == "string" then
+		-- A present reached a house.
+		popupText(position, `+{payload.amount or 0} JB`, Color3.fromRGB(255, 215, 90))
+		burst(position, Color3.fromRGB(255, 80, 80), 6, 0.5)
+		burst(position, Color3.fromRGB(255, 215, 90), 10, 0.7)
 	elseif kind == "Delivered" and position then
 		popupText(position, `{payload.amount or 0} delivered!`, Color3.fromRGB(255, 215, 90))
 		burst(position, Color3.fromRGB(255, 215, 90), 14, 0.8)
+	elseif kind == "PresentArc" then
+		local from, to = asVector(payload.from), asVector(payload.to)
+		local duration = if type(payload.duration) == "number"
+			then math.clamp(payload.duration, 0.1, 3)
+			else 1
+		if from and to then
+			local gift = effectPart(
+				"ExpressPresentArc",
+				Vector3.new(1.6, 1.6, 1.6),
+				CFrame.new(from),
+				Color3.fromRGB(200, 40, 50)
+			)
+			gift.Material = Enum.Material.SmoothPlastic
+			local gravity = Vector3.new(0, -workspace.Gravity * 0.35, 0)
+			local velocity = (to - from) / duration - gravity * duration / 2
+			local launchedAt = os.clock()
+			local connection: RBXScriptConnection? = nil
+			connection = RunService.RenderStepped:Connect(function()
+				local t = math.min(os.clock() - launchedAt, duration)
+				gift.CFrame = CFrame.new(from + velocity * t + gravity * (t * t / 2))
+					* CFrame.Angles(t * 6, t * 4, 0)
+				if t >= duration then
+					gift:Destroy()
+					if connection then
+						connection:Disconnect()
+					end
+				end
+			end)
+		end
+	elseif kind == "Caught" and position then
+		burst(position, Color3.fromRGB(255, 245, 220), 16, 0.6)
+		if payload.player == Players.LocalPlayer then
+			flashScreen(Color3.fromRGB(255, 240, 200), 0.5)
+		end
+	elseif kind == "Throw" and position then
+		burst(position, Color3.fromRGB(235, 240, 250), 2, 0.25)
 	elseif kind == "CarCoupled" and position then
 		burst(position, Color3.fromRGB(255, 215, 90), 16, 0.6)
 	elseif kind == "Leap" and position then
@@ -623,7 +664,41 @@ local function updateSpectator(folder: Folder)
 	end
 end
 
+-- "Being noticed" meter: fills while a house's night owl has you in sight; full = caught.
+local noticeLabel: TextLabel? = nil
+local function updateNotice()
+	local value = Players.LocalPlayer:GetAttribute("Noticed")
+	local amount = if type(value) == "number" then value else 0
+	if amount <= 0 then
+		if noticeLabel then
+			noticeLabel.Visible = false
+		end
+		return
+	end
+	if not noticeLabel then
+		local label = Instance.new("TextLabel")
+		label.Name = "Noticed"
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Position = UDim2.new(0.5, 0, 0, 96)
+		label.Size = UDim2.fromOffset(260, 36)
+		label.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+		label.BackgroundTransparency = 0.35
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0.4
+		label.TextScaled = true
+		label.Font = Enum.Font.FredokaOne
+		label.Parent = makeGui()
+		noticeLabel = label
+	end
+	local label = noticeLabel :: TextLabel
+	label.Visible = true
+	local bars = math.clamp(math.ceil(amount * 10), 1, 10)
+	label.Text = `{if amount > 0.5 then "!!" else "?"} {string.rep("|", bars)}{string.rep(".", 10 - bars)}`
+	label.TextColor3 = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 80, 80), amount)
+end
+
 local function step(dt: number)
+	updateNotice()
 	local folder = ClientRun.GetRunFolder()
 	if not folder then
 		if savedLighting then

@@ -475,10 +475,15 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 	local run = self.run
 	if not run.ended then
 		run.enemiesKilled += 1
-		RunUtil.AddBucks(run, RunUtil.Payout(run, enemy.bounty))
 		local killer = enemy.lastAttacker
-		if killer and run.players[killer] then
-			run.players[killer].kills += 1
+		local killerState = if killer then run.players[killer] else nil
+		local bounty = enemy.bounty * (if killerState then killerState.perks.BountyBonus else 1)
+		RunUtil.AddBucks(run, RunUtil.Payout(run, bounty))
+		if killerState then
+			killerState.kills += 1
+		end
+		if enemy.isBoss and run.presents then
+			run.presents:DropBossPresent(enemy.root.Position)
 		end
 		if not enemy.isBoss and run.rng:NextNumber() < (if enemy.elite then 0.6 else 0.22) then
 			local drop = RunUtil.WeightedPick(run.rng, ExpressConfig.LootTables.EnemyDrop)
@@ -691,7 +696,11 @@ function EnemyService._slowPlayer(self: EnemyService, player: Player, factor: nu
 	if not humanoid or not RunUtil.IsUp(run, player) then
 		return
 	end
-	humanoid.WalkSpeed = 16 * factor
+	local state = run.players[player]
+	if state and state.perks.FrostImmune then
+		return
+	end
+	humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player) * factor
 	local token = (player:GetAttribute("FrostToken") :: number? or 0) + 1
 	player:SetAttribute("FrostToken", token)
 	player:SetAttribute("Frosted", true)
@@ -700,7 +709,7 @@ function EnemyService._slowPlayer(self: EnemyService, player: Player, factor: nu
 			player:SetAttribute("Frosted", nil)
 			local current = RunUtil.GetHumanoid(player)
 			if current and RunUtil.IsUp(run, player) then
-				current.WalkSpeed = 16
+				current.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
 			end
 		end
 	end)

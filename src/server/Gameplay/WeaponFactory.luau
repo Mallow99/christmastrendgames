@@ -204,6 +204,42 @@ builders.SnowballTurret = function(tool)
 	tool.Grip = CFrame.new(0, -0.3, 0)
 end
 
+-- Present Cannon: a stubby brass barrel with a candy-striped band and a bow on the breech.
+builders.PresentCannon = function(tool)
+	local handle = handlePart(tool, Vector3.new(1, 1, 3.2), Palette.Brass, Enum.Material.Metal)
+	decor(
+		tool,
+		handle,
+		"Barrel",
+		Vector3.new(1.5, 1.5, 3.4),
+		CFrame.new(0, 0.1, -0.4) * CFrame.Angles(0, math.pi / 2, 0),
+		Palette.Brass,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	decor(
+		tool,
+		handle,
+		"Band",
+		Vector3.new(0.4, 1.6, 1.6),
+		CFrame.new(0, 0.1, -1.6) * CFrame.Angles(0, math.pi / 2, 0),
+		Palette.Red,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	decor(
+		tool,
+		handle,
+		"Bow",
+		Vector3.new(0.9, 0.5, 0.5),
+		CFrame.new(0, 0.9, 1),
+		Palette.Gold,
+		Enum.Material.SmoothPlastic
+	)
+	muzzle(handle, Vector3.new(0, 0.1, -2.2))
+	tool.Grip = CFrame.new(0, -0.2, 0.6)
+end
+
 function WeaponFactory.RegisterBuilder(weaponId: string, builder: (Tool) -> ())
 	builders[weaponId] = builder
 end

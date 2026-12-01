@@ -119,6 +119,20 @@ local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
 local CrewService = Engine.require(SSS.Gameplay.CrewService)
 local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
 local ExpressConfig = Engine.require(SSS.Gameplay.ExpressConfig)
+
+-- Equip a weapon, granting it first when the player's class did not start with it (rifles come from
+-- classes, the Supply Shop and loot now, not the base loadout).
+local function arm(player, weaponId)
+	local tool = Engine.equip(player, weaponId)
+	if tool then
+		return tool
+	end
+	local owning = RunUtil.GetRunForPlayer(player)
+	if owning and Engine.require(SSS.Gameplay.CombatService).GiveTool(owning, player, weaponId) then
+		return Engine.equip(player, weaponId)
+	end
+	return nil
+end
 check(type(RunManager.StartRun) == "function", "RunManager exports StartRun")
 check(type(RunManager.RevivePlayer) == "function", "RunManager exports RevivePlayer")
 check(type(RunManager.AttachExtraCar) == "function", "RunManager exports AttachExtraCar")
@@ -154,16 +168,17 @@ check(#run.train:GetCars() == 3, "locomotive + caboose + 1 extra car")
 frames(5)
 check(p1.Character and root(p1), "players get characters")
 check(run.players[p1].state == "Up" and run.players[p2].state == "Up", "both players are Up")
-check(run.players[p1].className == "Engineer" and run.players[p2].className == "Medic", "class map resolves")
+check(
+	run.players[p1].className == "Conductor" and run.players[p2].className == "ElfMedic",
+	"class map resolves (legacy names alias to ClassConfig ids)"
+)
 local backpack = p1:FindFirstChildOfClass("Backpack")
 local toolIds = {}
 for _, tool in backpack:GetChildren() do
 	toolIds[tool:GetAttribute("WeaponId")] = true
 end
-check(
-	toolIds.SnowShovel and toolIds.CandyCaneRifle and toolIds.SnowballTurret,
-	"engineer loadout: shovel, rifle, turret"
-)
+check(toolIds.SnowShovel and toolIds.SnowballTurret, "conductor loadout: shovel and turret")
+check(not toolIds.CandyCaneRifle, "nobody departs with a Candy-Cane Rifle unless their class grants one")
 local spawnZ = root(p1).Position.Z
 check(
 	math.abs(root(p1).Position.X - run.laneX) < 6 and spawnZ < run.train:FrontZ(),
@@ -250,7 +265,7 @@ check(
 
 ---------------------------------------------------------------- passengers
 local stops = run.world:GetFeatures("PassengerStop")
-check(#stops >= 12, "passenger stops planned every ~1-1.5 km (" .. #stops .. ")")
+check(#stops >= 6 and #stops <= 18, "ride requests are planned along the route (" .. #stops .. ")")
 local stop
 for _, candidate in stops do
 	if candidate.z > run.train:FrontZ() + 100 then
@@ -385,7 +400,7 @@ teleport(p1, front + Vector3.new(0, 3, -25))
 local zombie = run.enemies:Spawn("ElfZombie", CFrame.new(front), { forced = true })
 check(zombie and zombie:FindFirstChildOfClass("Humanoid"), "enemy spawns with a humanoid")
 local killsBefore = run.enemiesKilled
-local rifle = Engine.equip(p1, "CandyCaneRifle")
+local rifle = arm(p1, "CandyCaneRifle")
 check(rifle ~= nil, "rifle equips")
 local shots = 0
 while zombie:FindFirstChildOfClass("Humanoid").Health > 0 and shots < 40 do
@@ -427,7 +442,7 @@ fire(
 )
 check(shovel and nut.Humanoid.Health < nutHealth, "shovel melee hits in front")
 -- Turret deploy onto a car deck.
-local turretTool = Engine.equip(p1, "SnowballTurret")
+local turretTool = arm(p1, "SnowballTurret")
 local deck = run.train:GetCars()[2].PrimaryPart
 teleport(p1, deck.Position + Vector3.new(0, 4, 0))
 local turretsBefore = run.turrets:Count()
@@ -457,7 +472,7 @@ p1.__walking = false
 local CombatService = Engine.require(SSS.Gameplay.CombatService)
 p1.__walking = true
 check(CombatService.GiveTool(run, p1, "IcicleShotgun"), "shop/loadout can grant the Icicle Shotgun")
-local shotgun = Engine.equip(p1, "IcicleShotgun")
+local shotgun = arm(p1, "IcicleShotgun")
 check(shotgun:GetAttribute("Pellets") == 7, "shotgun tool exposes pellet count")
 local spot = Vector3.new(run.laneX, 0, run.train:FrontZ() + 60) -- on the rails: no scenery in the way
 teleport(p1, spot + Vector3.new(0, 3, -8))
@@ -474,7 +489,7 @@ check(
 )
 check(shotgun:GetAttribute("Ammo") == 5, "shotgun uses one shell per blast")
 check(CombatService.GiveTool(run, p1, "PresentBomb"), "grant Present Bombs")
-local bombTool = Engine.equip(p1, "PresentBomb")
+local bombTool = arm(p1, "PresentBomb")
 local frost = run.enemies:Spawn(
 	"FrostWalker",
 	CFrame.new(p1.Character.Head.Position + Vector3.new(0, -4, -6)),
@@ -631,7 +646,9 @@ calm(run, { p1, p2 })
 -- Only this blockade may stand in the way for the test drive.
 local savedBlockers = table.clone(run.train.blockers)
 for id in savedBlockers do
-	run.train:SetBlocker(id, nil)
+	if id ~= "Blockade_" .. blockadeFeature.id then -- it may already be streamed in: keep it
+		run.train:SetBlocker(id, nil)
+	end
 end
 if run.dayNight:IsNight() then
 	run.dayNight:Advance()
@@ -1141,7 +1158,7 @@ do
 	local weak = state.weakPoint
 	teleport(p1, weak.Position + Vector3.new(0, -1.5, 14))
 	before = humanoid.Health
-	Engine.equip(p1, "CandyCaneRifle")
+	arm(p1, "CandyCaneRifle")
 	local rifleTool = p1.Character:FindFirstChildOfClass("Tool")
 	rifleTool:SetAttribute("Ammo", 14)
 	rifleTool:SetAttribute("Reloading", false)
@@ -1306,7 +1323,7 @@ do
 	controls.ControlPrompt.Triggered:Fire(pa)
 	check(runB.train.throttle == throttleB, "a player cannot drive another run's train")
 	local zombieB = runB.enemies:Spawn("ElfZombie", CFrame.new(runB.laneX, 0, 120), { forced = true })
-	Engine.equip(pa, "CandyCaneRifle")
+	arm(pa, "CandyCaneRifle")
 	local hpB = zombieB.Humanoid.Health
 	pa.Character:PivotTo(CFrame.new(runB.laneX, 3, 100))
 	fire("WeaponFire", pa, {
@@ -1381,7 +1398,7 @@ do
 	local core = RunUtil.GetRun(id)
 	frames(5)
 	check(
-		core.players[pd].className == "Brawler" and core.players[pe].className == "Scavenger",
+		core.players[pd].className == "KrampusHunter" and core.players[pe].className == "RichKid",
 		"ClassConfig ids by user id map like Core's bridge"
 	)
 	check(
@@ -1411,7 +1428,7 @@ do
 	-- Krampus Hunter perk.
 	local snow = core.enemies:Spawn("AbominableSnowman", CFrame.new(core.laneX + 30, 0, 200), { boss = true })
 	local before = snow.Humanoid.Health
-	Engine.equip(pd, "CandyCaneRifle")
+	arm(pd, "CandyCaneRifle")
 	CombatService.DamageEnemy(core, pd, snow, 100, "CandyCaneRifle", nil, nil)
 	check(math.abs((before - snow.Humanoid.Health) - 135) < 0.01, "Krampus Hunter deals +35% to bosses")
 	core.enemies:Damage(snow, 1e7, nil, "test")
@@ -1798,11 +1815,11 @@ do
 	local pq = Engine.newPlayer(game, 881, "Quin")
 	local id = RunManager.StartRun({ pq }, { difficulty = "Normal" })
 	frames(3)
-	local swapRifle = Engine.equip(pq, "CandyCaneRifle")
+	local swapRifle = arm(pq, "CandyCaneRifle")
 	swapRifle:SetAttribute("Ammo", 5)
 	local reserve = swapRifle:GetAttribute("Reserve")
 	Engine.equip(pq, "SnowShovel")
-	Engine.equip(pq, "CandyCaneRifle")
+	arm(pq, "CandyCaneRifle")
 	swapRifle.Equipped:Fire()
 	check(swapRifle:GetAttribute("Reloading") == true, "re-equipping a part-empty weapon starts a reload")
 	task.wait(1.8)
@@ -1930,6 +1947,373 @@ do
 	RunManager.EndRun(id, false, "plow test")
 	Players.PlayerRemoving:Fire(pt)
 	pt.Parent = nil
+	task.wait()
+end
+
+---------------------------------------------------------------- class roster + perks
+do
+	local count, rarities = 0, {}
+	for id, perks in ExpressConfig.Classes do
+		count += 1
+		local info = ExpressConfig.ClassCatalog[id]
+		check(
+			info ~= nil and table.find(ExpressConfig.Rarities, info.Rarity) ~= nil,
+			`{id} has a valid rarity`
+		)
+		rarities[info.Rarity] = true
+		check(
+			type(perks.WalkSpeed) == "number" and type(perks.LootFind) == "number",
+			`{id} perks are defaulted`
+		)
+	end
+	check(count >= 20, "at least 20 elf classes")
+	for _, rarity in ExpressConfig.Rarities do
+		check(rarities[rarity], `some class is {rarity}`)
+	end
+	check(ExpressConfig.Classes[ExpressConfig.DefaultClass] ~= nil, "the default class exists")
+	check(table.find(ExpressConfig.BaseLoadout, "CandyCaneRifle") == nil, "the base loadout has no rifle")
+	check(ExpressConfig.Shop.CandyCaneRifle ~= nil, "the rifle is sold at the Supply Shop")
+
+	local pu = Engine.newPlayer(game, 951, "Uma")
+	local pv = Engine.newPlayer(game, 952, "Vic")
+	local pw = Engine.newPlayer(game, 953, "Wes")
+	local px = Engine.newPlayer(game, 954, "Xia")
+	local id = RunManager.StartRun({ pu, pv, pw, px }, {
+		difficulty = "Normal",
+		classes = {
+			[951] = "CoalStoker",
+			[952] = "SnowballScout",
+			[953] = "ReindeerWrangler",
+			[954] = "CocoaBrewer",
+		},
+	})
+	local kr = RunUtil.GetRun(id)
+	kr.enemies.spawnClock = -1e9
+	frames(20)
+	check(
+		kr.train.fuel == math.min(ExpressConfig.Fuel.Max, ExpressConfig.Fuel.Start + 20) or kr.train.fuel > 85,
+		"a Coal Stoker tops up the furnace at departure"
+	)
+	check(kr.train.classFuelMultiplier == 0.9, "...and trims the crew's fuel burn")
+	local scoutHumanoid = pv.Character:FindFirstChildOfClass("Humanoid")
+	check(math.abs(scoutHumanoid.WalkSpeed - 16 * 1.15) < 0.01, "Snowball Scouts move faster")
+	local scoutTools = {}
+	for _, tool in pv:FindFirstChildOfClass("Backpack"):GetChildren() do
+		scoutTools[tool:GetAttribute("WeaponId")] = true
+	end
+	check(scoutTools.CandyCaneRifle, "rifle classes still start with one")
+
+	local wrangler = pw.Character:FindFirstChildOfClass("Humanoid")
+	local before = wrangler.WalkSpeed
+	kr.enemies:_slowPlayer(pw, 0.5)
+	check(wrangler.WalkSpeed == before, "Reindeer Wranglers shrug off frost")
+	kr.enemies:_slowPlayer(pv, 0.5)
+	check(math.abs(scoutHumanoid.WalkSpeed - 16 * 1.15 * 0.5) < 0.01, "frost slows from the class speed")
+
+	local brewer = px.Character:FindFirstChildOfClass("Humanoid")
+	brewer.Health = 50
+	CrewService.StepPerks(kr, 5)
+	check(brewer.Health == 60, "Cocoa Brewers regenerate")
+	check(kr.train.classSpeedMultiplier == 1, "no Navigator, no train speed bonus")
+
+	RunManager.EndRun(id, false, "class test")
+	for _, player in { pu, pv, pw, px } do
+		Players.PlayerRemoving:Fire(player)
+		player.Parent = nil
+	end
+	task.wait()
+
+	local pn = Engine.newPlayer(game, 955, "Nia")
+	local id2 = RunManager.StartRun(
+		{ pn },
+		{ difficulty = "Normal", classes = { [955] = "RudolphsNavigator" } }
+	)
+	local nr = RunUtil.GetRun(id2)
+	nr.enemies.spawnClock = -1e9
+	frames(20)
+	check(math.abs(nr.train.classSpeedMultiplier - 1.1) < 1e-6, "Rudolph's Navigator speeds the train")
+	local prey =
+		nr.enemies:Spawn("ElfZombie", CFrame.new(nr.laneX, 0, nr.train:FrontZ() + 60), { forced = true })
+	local bucks = nr.jingleBucks
+	local bounty = nr.enemies:GetEnemy(prey).def.Bounty
+	nr.enemies:Damage(prey, 1e7, pn, "SnowShovel")
+	task.wait()
+	check(nr.jingleBucks - bucks == RunUtil.Payout(nr, bounty), "a plain kill pays the normal bounty")
+	RunManager.EndRun(id2, false, "class test 2")
+	Players.PlayerRemoving:Fire(pn)
+	pn.Parent = nil
+	task.wait()
+end
+
+---------------------------------------------------------------- presents + houses
+do
+	local ItemDragService = Engine.require(SSS.Gameplay.ItemDragService)
+	local pa = Engine.newPlayer(game, 961, "Ana")
+	local pb = Engine.newPlayer(game, 962, "Ben")
+	local id = RunManager.StartRun({ pa, pb }, { difficulty = "Normal" })
+	local pr = RunUtil.GetRun(id)
+	pr.enemies.spawnClock = -1e9
+	frames(10)
+	local expected = ExpressConfig.Presents.StartAboard + ExpressConfig.Presents.PerExtraPlayer
+	check(
+		pr.presents:CountAboard() == expected,
+		`the caboose departs loaded ({pr.presents:CountAboard()} presents)`
+	)
+	frames(40)
+	local hudLog = firedTo("RunHudUpdate", pa)
+	check(hudLog[#hudLog] and hudLog[#hudLog].presentsAboard == expected, "the HUD reports presents aboard")
+	check(hudLog[#hudLog].presentsDelivered == 0, "...and presents delivered")
+
+	local houses = pr.houses:GetHouses()
+	check(#houses >= 20, `houses line the route ({#houses})`)
+	local first = houses[1]
+	check(first.wants >= 1 and first.wants <= 3, "each house wants 1-3 presents")
+
+	-- Park beside a house so it streams in.
+	local function visit(house)
+		calm(pr, { pa, pb }, house.origin.Position.Z + 10)
+		pr.world:Step()
+		frames(3)
+		check(house.model ~= nil, `the {house.family}' house streams in`)
+	end
+	visit(first)
+	first.wants = 3
+	first.delivered = 0
+	local bucks = pr.jingleBucks
+	local gift = ItemFactory.Spawn(pr, "Present", CFrame.new(first.treeBase + Vector3.new(1, 1, 0)))
+	gift:SetAttribute("LastHeldBy", pa.UserId)
+	frames(2)
+	check(gift.Parent == nil and first.delivered == 1, "a present under the tree is delivered")
+	check(
+		pr.jingleBucks - bucks == RunUtil.Payout(pr, 45 * ExpressConfig.Houses.SneakBonus),
+		"sneaking it under the tree pays the sneak bonus"
+	)
+	check(pr.players[pa].deliveries == 1, "the delivery is credited to whoever carried it")
+	bucks = pr.jingleBucks
+	local thrown = ItemFactory.Spawn(pr, "GiftCrate", CFrame.new(first.chimneyTop + Vector3.new(0.5, 2, 0)))
+	frames(2)
+	check(thrown.Parent == nil and first.delivered == 2, "a present dropped down the chimney is delivered")
+	check(pr.jingleBucks - bucks == RunUtil.Payout(pr, 90), "found presents pay their own (higher) rate")
+	local ornaments = pr.ornaments
+	ItemFactory.Spawn(pr, "Present", CFrame.new(first.chimneyTop + Vector3.new(0, 1, 0)))
+	frames(2)
+	check(first.delivered == 3 and not pr.houses:IsOpen(first), "the wish list fills up")
+	check(
+		pr.ornaments - ornaments == ExpressConfig.Houses.CompleteOrnaments,
+		"a full wish list pays Ornaments"
+	)
+	check(pr.housesCompleted == 1 and pr.presentsDelivered == 3, "run counters track deliveries")
+	local extra = ItemFactory.Spawn(pr, "Present", CFrame.new(first.treeBase + Vector3.new(0, 1, 0)))
+	frames(2)
+	check(extra.Parent ~= nil, "a full house takes no more presents")
+	extra:Destroy()
+
+	-- The night owl.
+	local owlHouse
+	for index = 2, #houses do
+		if not houses[index].asleep then
+			owlHouse = houses[index]
+			break
+		end
+	end
+	visit(owlHouse)
+	check(owlHouse.watcher ~= nil, "awake houses have a night owl")
+	owlHouse.phaseOffset = 0
+	pr.houses.clock = 0
+	pr.houses:_stepWatcher(owlHouse, 0) -- face the middle of the sweep
+	local eye = owlHouse.watcherHead.Position
+	local inside = Vector3.new(eye.X, owlHouse.origin.Position.Y + 3, eye.Z) + owlHouse.facing * 7
+	ensureUp(pr, pa)
+	teleport(pa, inside)
+	pa.__walking = false
+	frames(12)
+	local noticed = pa:GetAttribute("Noticed")
+	check(type(noticed) == "number" and noticed > 0 and noticed < 1, "standing in its sight fills the meter")
+	local crowdBefore = pr.enemies.count
+	frames(45)
+	check(owlHouse.caught, "staying in sight too long gets you caught")
+	check(not pr.houses:IsOpen(owlHouse) and pr.housesSpoiled == 1, "a caught house is spoiled")
+	check(pr.enemies.count > crowdBefore, "the commotion draws monsters")
+	check(pa:GetAttribute("Noticed") == nil, "the meter clears once caught")
+	local spoiled = ItemFactory.Spawn(pr, "Present", CFrame.new(owlHouse.treeBase + Vector3.new(0, 1, 0)))
+	frames(2)
+	check(spoiled.Parent ~= nil, "spoiled houses take no deliveries")
+	spoiled:Destroy()
+
+	-- A dozing night owl sees nothing.
+	local napHouse
+	for index = 2, #houses do
+		local house = houses[index]
+		if not house.asleep and house ~= owlHouse then
+			napHouse = house
+			break
+		end
+	end
+	visit(napHouse)
+	napHouse.phaseOffset = 10 -- 9 s awake, 5 s dozing: this lands mid-doze
+	pr.houses.clock = 0
+	pr.houses:_stepWatcher(napHouse, 0)
+	local napEye = napHouse.watcherHead.Position
+	ensureUp(pr, pa)
+	teleport(pa, Vector3.new(napEye.X, napHouse.origin.Position.Y + 3, napEye.Z) + napHouse.facing * 7)
+	frames(20)
+	check(not napHouse.caught and pa:GetAttribute("Noticed") == nil, "a dozing night owl notices nothing")
+
+	-- Flick-throw: the server clamps the reported swing and adds an arc.
+	calm(pr, { pa, pb })
+	local held = ItemFactory.Spawn(pr, "Present", root(pa).CFrame * CFrame.new(0, 0, -3))
+	check(ItemDragService.Grab(pa, held), "grab a present")
+	ItemDragService.Drop(pa, Vector3.new(0, 0, 400))
+	local v = held.AssemblyLinearVelocity
+	check(
+		math.abs(v.Z - ExpressConfig.Presents.ThrowMaxSpeed) < 0.01
+			and v.Y == ExpressConfig.Presents.ThrowLift,
+		"a flick throws (clamped, with lift)"
+	)
+	check(ItemDragService.Grab(pa, held), "grab it again")
+	held.AssemblyLinearVelocity = Vector3.zero
+	ItemDragService.Drop(pa, Vector3.new(0, 0, 5))
+	check(held.AssemblyLinearVelocity.Magnitude < 1, "a slow release is just a drop")
+	check(ItemDragService.Grab(pa, held), "grab it once more")
+	ItemDragService.Drop(pa, Vector3.new(0 / 0, 0, 0))
+	check(held.AssemblyLinearVelocity.Magnitude < 1, "a NaN throw is ignored")
+	held:Destroy()
+
+	-- The Present Cannon lobs cargo down the chimney you aim at.
+	local cannonHouse
+	for index = 2, #houses do
+		local house = houses[index]
+		if pr.houses:IsOpen(house) and house ~= napHouse then
+			cannonHouse = house
+			break
+		end
+	end
+	visit(cannonHouse)
+	ensureUp(pr, pa)
+	-- Parking moves the train, not the crew: stand by the track opposite the house.
+	teleport(pa, Vector3.new(pr.laneX, 6, cannonHouse.origin.Position.Z))
+	local cannon = arm(pa, "PresentCannon")
+	check(cannon ~= nil, "the Present Cannon equips")
+	local aboard = pr.presents:CountAboard()
+	local deliveredBefore = cannonHouse.delivered
+	local head = pa.Character.Head.Position
+	local arcMark = fxMark()
+	fire("WeaponFire", pa, {
+		origin = head,
+		direction = (cannonHouse.chimneyTop - head).Unit,
+		weaponId = "PresentCannon",
+	})
+	check(pr.presents:CountAboard() == aboard - 1, "the cannon loads a present from the cargo")
+	local arcs = 0
+	local fxLog = Engine.fired.ExpressFx or {}
+	for index = arcMark + 1, #fxLog do
+		local entry = fxLog[index]
+		if entry.payload.kind == "PresentArc" and (entry.player == "all" or entry.player == pa) then
+			arcs += 1
+		end
+	end
+	check(arcs == 1, "the present arcs toward the chimney")
+	task.wait(2.4) -- the landing is a real-time task.delay (flight time is at most 2.2 s)
+	frames(3)
+	check(cannonHouse.delivered == deliveredBefore + 1, "...and lands down it")
+
+	-- Bosses drop Golden Presents.
+	local bigBoss = pr.enemies:Spawn(
+		"AbominableSnowman",
+		CFrame.new(pr.laneX + 30, 0, pr.train:FrontZ() + 30),
+		{ forced = true, bigBoss = true }
+	)
+	if bigBoss then
+		local goldCount = 0
+		pr.enemies:Damage(bigBoss, 1e7, pa, "SnowShovel")
+		task.wait()
+		for _, child in pr.itemsFolder:GetChildren() do
+			if child:GetAttribute("ItemId") == "GoldenGift" then
+				goldCount += 1
+			end
+		end
+		check(goldCount >= 1, "bosses drop a Golden Present")
+	end
+
+	local endMark = #(Engine.fired.RunEnded or {})
+	RunManager.EndRun(id, false, "present test")
+	local ended = Engine.fired.RunEnded[endMark + 1]
+	check(
+		ended and ended.payload.presentsDelivered == pr.presentsDelivered,
+		"RunEnded reports presents delivered"
+	)
+	for _, player in { pa, pb } do
+		Players.PlayerRemoving:Fire(player)
+		player.Parent = nil
+	end
+	task.wait()
+end
+
+---------------------------------------------------------------- ride requests
+do
+	local PassengerRescueService = Engine.require(SSS.Gameplay.PassengerRescueService)
+	local pc = Engine.newPlayer(game, 971, "Cy")
+	local id = RunManager.StartRun({ pc }, { difficulty = "Normal" })
+	local rr = RunUtil.GetRun(id)
+	rr.enemies.spawnClock = -1e9
+	frames(5)
+	local requests = rr.passengers.requests
+	local firstId, first = nil, nil
+	for featureId, request in requests do
+		if not first or request.z < first.z then
+			firstId, first = featureId, request
+		end
+	end
+	check(first ~= nil and first.destination >= 1, "ride requests name a destination station")
+	local stations = ExpressConfig.SafeZones.Stations
+	local nextStation = 1
+	while stations[nextStation] and stations[nextStation].Z < first.z do
+		nextStation += 1
+	end
+	check(
+		first.destination == nextStation or first.destination == nextStation + 1,
+		"the destination is the next station (or one further)"
+	)
+	local mark = fxMark()
+	calm(rr, { pc }, first.z - 120)
+	rr.world:Step()
+	frames(10)
+	check(first.asked, "the crew hears the request on approach")
+	local announced = 0
+	local rideLog = Engine.fired.ExpressFx or {}
+	for index = mark + 1, #rideLog do
+		local entry = rideLog[index]
+		if entry.payload.kind == "RideRequest" and (entry.player == "all" or entry.player == pc) then
+			announced += 1
+		end
+	end
+	check(announced == 1, "the request is announced once")
+	local rider
+	for _, passenger in rr.passengers.passengers do
+		if passenger.featureId == firstId then
+			rider = passenger
+		end
+	end
+	check(rider and rider.destination == first.destination, "riders carry their destination")
+	check(rider.prompt and rider.prompt.ActionText == "Give a Ride", "the prompt offers a ride")
+	-- Delivered only at their own station.
+	rider.isMimic = false
+	rider.state = "Aboard"
+	rr.passengers:DeliverAll(CFrame.new(), "Too Early", first.destination - 1)
+	check(rider.state == "Aboard", "a rider stays aboard before their station")
+	local bucks = rr.jingleBucks
+	rr.passengers:DeliverAll(CFrame.new(), "Their Stop", first.destination)
+	check(rider.state == "Delivered", "...and gets off at it")
+	check(
+		rr.jingleBucks - bucks
+			== RunUtil.Payout(rr, ExpressConfig.Rescue.KidPayoutBucks * rider.archetype.payout * rider.bonus),
+		"far destinations pay their bonus"
+	)
+	check(PassengerRescueService ~= nil, "service loads")
+	check(ExpressConfig.Difficulty.Normal.MimicRate < 0.2, "Mimics are rarer than 1 in 5")
+	RunManager.EndRun(id, false, "ride test")
+	Players.PlayerRemoving:Fire(pc)
+	pc.Parent = nil
 	task.wait()
 end
 

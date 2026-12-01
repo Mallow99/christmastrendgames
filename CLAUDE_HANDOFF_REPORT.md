@@ -4,6 +4,83 @@ Branches: `feat/train-world-core` (gameplay; mirrored to `claude/kind-newton-8um
 (gameplay merged with Agent 2's `feat/lobby-monetization-ui` — **build and playtest this one**), `archive/old-game`
 (Gift Wrap Rush snapshot). Everything is pure code; **nothing has run in Roblox Studio yet** (headless VM).
 
+## Elf delivery pivot (Dec 1, round 3)
+
+Owner direction: the crew are **elves delivering presents** along the line (the train look stays). There are about 20
+classes split by rarity, nobody starts with a rifle, kids occasionally ask for a ride, and Mimics are rarer.
+
+### What changed in gameplay
+
+| Area | Now |
+|---|---|
+| Starting loadout | Snow Shovel only. The Candy-Cane Rifle is in the Supply Shop (250 JB) and in the kits of four classes. |
+| Classes | 22 elf classes across Common to Mythic (table below), keyed by **ClassConfig id**. They are sidegrades, not a power ladder: rarity means a more distinct kit. Legacy names still resolve (`engineer` → `Conductor`, `medic` → `ElfMedic`, …). New perk types: walk speed, regen, car repair, frost immunity, kill bounty, loot find, start fuel, train speed, throwable and turret damage, delivery bonus, stealth, Mimic sense. |
+| Present cargo | The caboose departs loaded with 6 presents, plus 2 per extra crew member (max 12), welded in the aisle. Every station has a free one-time **Workshop Restock** (4 presents to carry aboard). The Supply Shop sells a **Present Sack (x3)** for 60 JB. |
+| Found presents | POIs drop Lost Presents (Toy Shop: Golden ones too). Monsters sometimes drop a Lost Present, and every boss drops a **Golden Present**. Deliver them to a house, or turn them in on the Sell Pad. |
+| Houses | A house every ~640 studs, 32–42 studs off the track, each wanting 1–3 presents. The driver stops wherever they like; nothing is automatic. **Sneak** one under the tree (×1.5 pay) or **flick it down the chimney** (base pay). A full wish list pays +2 Ornaments. |
+| Night owls | 70% of houses have someone awake: a sight cone (26 studs, 90°) sweeping ±35°, dozing 5 s in every 14 (`Zzz`). Being in sight fills a meter over 1.4 s (on screen: `? |||...`). A full meter means **caught**: the house is spoiled for the run and three monsters come out of the dark. Lantern Keeper and Rudolph's Navigator stretch the meter. |
+| Throwing | Swing the mouse and release mid-swing to throw (the server clamps to 75 studs/s and adds lift). **T** / gamepad **B** / touch **Throw** throws straight ahead. |
+| Present Cannon | Supply Shop, 400 JB. Fire at a chimney (16-stud aim assist, 170 range). It loads the cheapest present aboard and lobs it in. With no lock it launches the present as loose loot. |
+| Ride requests | Replace the old flare stops. Every 1.6–3 km someone by the tracks asks for a ride to a named station; 30% ask to go one station further for ×1.75. The crew is told on approach. Stop and **Give a Ride**, or roll past with no penalty. Riders get off only at **their** station. |
+| Mimics | Now about 1 in 10 (Easy 6%, Normal 10%, Hard 14%, Nightmare 18%). |
+| Text | Tips, toasts and signs updated (two new tips: house ahead, being noticed). |
+
+### Contract additions (all optional fields; nothing removed)
+
+- `RunHudUpdate`: `presentsAboard`, `presentsDelivered`.
+- `RunEnded` (and the summary passed to `finish`): `presentsDelivered`, `housesCompleted`.
+- `OnRunEnded` detail: `stats[userId].deliveries`.
+- `ExpressFx` kinds: `Delivered` (now with `method` = `Tree` / `Chimney` / `Cannon` for houses), `PresentArc`, `Caught`, `Throw`, `RideRequest`.
+- `DragAction` `Drop` accepts an optional `throw: Vector3` (validated, clamped).
+- Player attribute `Noticed` (0–1, nil when clear). Item attributes `DeliverValue`, `LastHeldBy`.
+
+### Spec for Agent 2 (ChatGPT): lobby and monetisation side
+
+1. **ClassConfig.** Add these 22 entries (ids must match exactly; the six existing ids keep their saved ownership). Prices are suggestions. Mythics are not sold: they come from the free daily spin or events.
+
+| ClassConfig id | Display name | Rarity | Suggested price | Kit |
+|---|---|---|---|---|
+| `Traveler` | Trainee Elf | Common | Free | A free seat on the last delivery train. 100 health and a trusty Snow Shovel. |
+| `CoalStoker` | Coal Stoker | Common | 30 Ornaments | Adds 20% fuel to the furnace at departure. The crew burns 10% less fuel. |
+| `ToyPacker` | Toy Packer | Common | 35 Ornaments | Presents delivered by the crew pay 15% more. |
+| `SnowballScout` | Snowball Scout | Common | 40 Ornaments | Moves 15% faster and starts with a Candy-Cane Rifle. |
+| `Conductor` | Conductor | Uncommon | 60 Ornaments / 99 R$ | The crew burns 20% less fuel. Starts with a Snowball Turret. |
+| `StockingStuffer` | Stocking Stuffer | Uncommon | 70 Ornaments | Every loot stop holds one extra item for the crew. |
+| `SledMechanic` | Sled Mechanic | Uncommon | 75 Ornaments | Repairs the train car they stand in (5 health a second). 110 health. |
+| `CocoaBrewer` | Cocoa Brewer | Uncommon | 80 Ornaments | Slowly regains health (2 a second) and revives teammates faster. |
+| `ElfMedic` | Elf Medic | Rare | 110 Ornaments / 149 R$ | Revives teammates in one quick hold. 110 health. |
+| `SantasGuard` | Santa's Guard | Rare | 120 Ornaments / 199 R$ | Deals 25% more ranged damage. 115 health. Starts with an Icicle Shotgun. |
+| `ReindeerWrangler` | Reindeer Wrangler | Rare | 125 Ornaments | Immune to Frost Walker chills, moves 10% faster, 125 health. |
+| `CandyCaneMarksman` | Candy-Cane Marksman | Rare | 130 Ornaments | Starts with a Candy-Cane Rifle and deals 35% more ranged damage. |
+| `LanternKeeper` | Lantern Keeper | Rare | 140 Ornaments | Houses take twice as long to notice them sneaking in. Mimics near them twitch constantly. |
+| `RichKid` | Rich Kid | Epic | 180 Ornaments / 199 R$ | Adds 150 Jingle Bucks to the crew wallet at departure. Loot sells for 30% more. |
+| `KrampusHunter` | Krampus Hunter | Epic | 200 Ornaments / 249 R$ | 50% more melee and 35% more boss damage. 135 health. Starts with Present Bombs. |
+| `NutcrackerCaptain` | Nutcracker Captain | Epic | 210 Ornaments | 30% more melee damage, 150 health, and double Jingle Bucks from kills. |
+| `PresentBomber` | Present Bomber | Epic | 220 Ornaments | Starts with Present Bombs that hit 40% harder. |
+| `HeadElf` | Head Elf | Legendary | 350 Ornaments / 399 R$ | Leads the crew: deliveries pay 20% more and the crew burns 10% less fuel. Starts with a rifle. |
+| `SnowQueensElf` | Snow Queen's Elf | Legendary | 375 Ornaments / 399 R$ | Turrets they place hit 60% harder. Immune to chills. Starts with a Snowball Turret. |
+| `SantasApprentice` | Santa's Apprentice | Legendary | 400 Ornaments / 449 R$ | 15% more damage of every kind, 125 health, 10% faster. Starts with a rifle. |
+| `RudolphsNavigator` | Rudolph's Navigator | Mythic | Spin/event only | The train runs 10% faster while they ride. Houses take 50% longer to notice them. |
+| `ReformedGrinch` | Reformed Grinch | Mythic | Spin/event only | Knows a thief: double Jingle Bucks from kills, 30% more melee damage, and every loot stop holds an extra item. |
+
+2. **Free daily Present Wheel** (owner pick: buy + free daily spin). Rules:
+   - One free spin per day.
+   - No paid spins, and no spins bought with anything Robux can buy.
+   - Show the odds on the wheel.
+   - Suggested odds: Common 45%, Uncommon 28%, Rare 16%, Epic 8%, Legendary 2.5%, Mythic 0.5%.
+   - A duplicate class converts to Ornaments (about 50% of its price; 150 for Mythics).
+   - Because the spin is free with no paid path, PolicyService paid-random-item rules don't apply. Keep it that way: never add a Robux re-spin.
+3. **Quests and leaderboards:** add "deliver N presents", "complete N wish lists", "give N rides" and "deliver without getting caught". `presentsDelivered` and `stats[userId].deliveries` arrive in RunEnded/detail for this.
+4. **Lodge copy:** elves on Santa's last delivery train; stops are houses and stations. Never use the trademarked train-film name.
+5. **HUD:** show presents aboard and delivered from `RunHudUpdate`. Our placeholder "noticed" meter sits top-centre at y=96; replace it freely.
+
+### Coordination note
+
+Another chat is restructuring the journey (stations, route, pacing) and merging into `integrate/express`. Houses
+and ride requests plan themselves from `ExpressConfig.SafeZones.Stations`, `Track.FinishZ` and
+`WorldStreamer:IsAreaFree`, so they follow whatever layout lands. The only coupling is that houses avoid 220 studs
+around a station, and riders' destinations are drawn from the station list.
+
 ## Pre-playtest pass (Dec 1, after the overnight run)
 
 | Item | Result |
@@ -169,10 +246,10 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
 6. **Run folder attributes** (`workspace.ExpressRuns.<runId>`): `RunId, LaneX, Difficulty, StartedAt, TrainZ,
    TrainRearZ, TrainSpeed, Fuel, Throttle, Headlight, CarCount, Phase, IsNight, PhaseEndsAt, PhaseDuration,
    CycleCount, Visibility, Weather, JingleBucks, Ornaments, KidsRescued, DockedStation, BossName, BossHealth, BossMaxHealth, BossPhase, BossStunned, PassengerSpeedBonus,
-   Ended, Victory`. Player attributes: `ExpressRunId, ExpressClass, Downed`.
+   Ended, Victory`. Player attributes: `ExpressRunId, ExpressClass, Downed, Noticed`.
 7. **`ExpressFx`** (`ReplicatedStorage.ExpressGameplay.ExpressFx`, S→C, presentation only) kinds: `Toast, Tracer,
    Shots, Swing, Explosion, Telegraph, Damage, Hitmarker, Horn, Mutate, Poof, Burn, Heal, Weld, Sold, Delivered,
-   CarCoupled, Leap, CarHit, BossIntro, Swipe, Boulder, Bell, Stun`.
+   CarCoupled, Leap, CarHit, BossIntro, Swipe, Boulder, Bell, Stun, PresentArc, Caught, Throw, RideRequest`.
 8. **Audio** IDs live in `ExpressConfig.Sounds` and are empty (never played) until the owner picks sounds.
 9. `docs/TASKS.md`, `docs/PLAN.md` and `AGENTS.md` "Current phase" need updating for the pivot — Agent 2/owner files.
 
@@ -183,10 +260,13 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
 - 20 km dead-straight `+Z` track per lane, streamed in 200-stud chunks (snow terrain, ballast, sleepers, rails,
   pines, rocks, telegraph line, invisible side walls) ahead of the train and around crew on foot.
 - Loot POIs every ~1.5 km (Snowed-In Cabin, Abandoned Toy Shop, Frozen Depot) with physical loot and an ambush.
-- Passenger stops every 1–1.5 km (HELP sign, lantern, red flare). Stop beside them, board with the prompt. 20 % (by
-  difficulty) are Mimics: red eye blink + wrong/no shadow; they mutate at nightfall or ambush at night stops.
+- Houses every ~640 studs wanting presents (sneak under the tree past the night owl, or throw/cannon down the
+  chimney). Present cargo starts in the caboose and restocks at stations.
+- Ride requests every 1.6–3 km ("NEED A RIDE?" sign, flare). Stop and Give a Ride, or roll past. About 10 % (by
+  difficulty) are Mimics with two visual tells; they mutate at nightfall or ambush at night stops.
 - Safe Zones at 5 / 10 / 15 km: docking repairs the train (50 % of missing HP), heals the crew, respawns the
-  eliminated, delivers passengers (+100 JB, +5 Ornaments each, × difficulty payout), Sell Pad, Supply Shop.
+  eliminated, drops off riders bound for that station (+100 JB, +5 Ornaments each, × destination bonus × difficulty payout),
+  Workshop Restock, Sell Pad, Supply Shop.
 - Abominable Snowman blocks the line at 9.7 km; Krampus seals the Sanctuary gate at 19.7 km. Stop at the 20 km
   Sanctuary with Krampus down = victory (+50 Ornaments × payout).
 - Day 180 s / blizzard night 120 s; night burns 15 % more fuel and spawns enemy groups every 9 s.

@@ -19,6 +19,7 @@ export type PlayerState = {
 	kills: number,
 	rescues: number,
 	revives: number,
+	deliveries: number,
 	eliminatedAt: number,
 	joinedAt: number,
 }
@@ -49,6 +50,9 @@ export type Run = {
 	kidsLost: number,
 	mimicsExposed: number,
 	enemiesKilled: number,
+	presentsDelivered: number,
+	housesCompleted: number,
+	housesSpoiled: number,
 	bossesDefeated: { [string]: boolean },
 	fuelBurnMultiplier: number, -- weather and events stack here (1 = normal)
 	speedMultiplier: number, -- passengers and events stack here (1 = normal)
@@ -67,6 +71,8 @@ export type Run = {
 	bossMechanics: any,
 	recovery: any,
 	hints: any,
+	houses: any,
+	presents: any,
 	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
 	hazards: any,
 }
@@ -184,6 +190,33 @@ function RunUtil.UpPlayers(run: Run): { Player }
 	return list
 end
 
+-- A player's normal walk speed with their class perk applied.
+function RunUtil.WalkSpeedFor(run: Run, player: Player): number
+	local state = run.players[player]
+	return 16 * (if state then state.perks.WalkSpeed else 1)
+end
+
+-- Crew-wide perks: the best value anyone in the run brings ("max" or "min"), or the total ("sum").
+function RunUtil.CrewPerk(run: Run, key: string, mode: string): number
+	local result: number? = nil
+	for _, state in run.players do
+		local value = (state.perks :: any)[key] :: number
+		if result == nil then
+			result = value
+		elseif mode == "max" then
+			result = math.max(result, value)
+		elseif mode == "min" then
+			result = math.min(result, value)
+		else
+			result += value
+		end
+	end
+	if result == nil then
+		return if mode == "sum" then 0 else 1
+	end
+	return result
+end
+
 -- Living characters (up or downed) - enemies may still target downed players' bodies, but deal no damage.
 function RunUtil.TargetablePlayers(run: Run): { Player }
 	return RunUtil.UpPlayers(run)
@@ -251,7 +284,11 @@ end
 -- Route modifiers multiply across sources (the current leg, each hired hand). Keys: FuelBurn, Speed, Sell,
 -- ShopPrice. A source is replaced wholesale; pass nil to remove it.
 function RunUtil.SetModifiers(run: Run, source: string, values: { [string]: number }?)
-	run.modifiers[source] = values
+	if values then
+		run.modifiers[source] = values
+	else
+		run.modifiers[source] = nil :: any
+	end
 end
 
 function RunUtil.Modifier(run: Run, key: string): number

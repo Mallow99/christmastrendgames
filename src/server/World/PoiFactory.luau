@@ -578,7 +578,9 @@ function PoiFactory._spawn(self: PoiService, feature: any): Instance?
 
 	-- Loot: shuffle the loot points, fill a rolled number of them.
 	local counts = ExpressConfig.LootCounts[kind] or { 3, 5 }
-	local count = math.min(#layout.lootPoints, rng:NextInteger(counts[1], counts[2]))
+	-- Stocking Stuffers (and the Reformed Grinch) add items for the whole crew.
+	local bonus = RunUtil.CrewPerk(run, "LootFind", "max")
+	local count = math.min(#layout.lootPoints, rng:NextInteger(counts[1], counts[2]) + bonus)
 	local points = table.clone(layout.lootPoints)
 	for i = #points, 2, -1 do
 		local j = rng:NextInteger(1, i)

@@ -234,7 +234,8 @@ BUILDERS.Tents = function(model, base, theme, _rng)
 			theme.DecorColor,
 			Enum.Material.Fabric
 		)
-		tent.Shape = Enum.PartType.Wedge
+		local tentPart: any = tent
+		tentPart.Shape = Enum.PartType.Wedge
 		local glow = part(
 			model,
 			base,

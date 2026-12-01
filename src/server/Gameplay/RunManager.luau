@@ -23,12 +23,14 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
 local HintService = require(script.Parent.HintService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
+local PresentService = require(script.Parent.PresentService)
 local RecoveryService = require(script.Parent.RecoveryService)
 local RunUtil = require(script.Parent.RunUtil)
 local TurretService = require(script.Parent.TurretService)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
 local DayNightService = require(script.Parent.Parent.World.DayNightService)
+local HouseService = require(script.Parent.Parent.World.HouseService)
 local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
 require(script.Parent.Parent.World.PlaceBuilder) -- registers every templated place with PoiFactory
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
@@ -151,6 +153,8 @@ local function buildHud(run: Run): { [string]: any }
 		maxSeats = seats,
 		jingleBucks = run.jingleBucks,
 		safeZoneNearby = safeZoneNearby,
+		presentsAboard = if run.presents then run.presents:CountAboard() else 0,
+		presentsDelivered = run.presentsDelivered,
 	}
 end
 
@@ -259,13 +263,20 @@ local function stepRun(run: Run, dt: number)
 			run.hints:Step(elapsed)
 		end
 	end)
+	every("Houses", 0, function(elapsed)
+		if run.houses then
+			run.houses:Step(elapsed)
+		end
+	end)
 	every("Recovery", 0.5, function(elapsed)
 		if run.recovery then
 			run.recovery:Step(elapsed)
 		end
 	end)
-	every("Crew", 0.5, function()
+	every("Crew", 0.5, function(elapsed)
 		run.train.classFuelMultiplier = CrewService.ClassFuelMultiplier(run)
+		run.train.classSpeedMultiplier = CrewService.ClassSpeedMultiplier(run)
+		CrewService.StepPerks(run, elapsed)
 		checkDefeat(run)
 	end)
 	every("Hud", ExpressConfig.Hud.Interval, function()
@@ -317,6 +328,11 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	end
 	run.hazards = TrackHazardService.new(run)
 	run.cleaner:Add(run.hazards)
+	-- Houses plan last so they fill the gaps between blockades, POIs and ride requests.
+	run.houses = HouseService.new(run)
+	run.cleaner:Add(run.houses)
+	run.presents = PresentService.new(run)
+	run.cleaner:Add(run.presents)
 	run.recovery = RecoveryService.new(run)
 	run.cleaner:Add(run.recovery)
 	run.hints = HintService.new(run)
@@ -367,6 +383,9 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		kidsLost = 0,
 		mimicsExposed = 0,
 		enemiesKilled = 0,
+		presentsDelivered = 0,
+		housesCompleted = 0,
+		housesSpoiled = 0,
 		bossesDefeated = {},
 		fuelBurnMultiplier = 1,
 		speedMultiplier = 1,
@@ -385,6 +404,8 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		bossMechanics = nil,
 		recovery = nil,
 		hints = nil,
+		houses = nil,
+		presents = nil,
 		hooks = {},
 		hazards = nil,
 	}
@@ -460,7 +481,11 @@ function RunManager.StartRun(players: { Player }, options: any): string
 		if state and state.perks.StartBucks > 0 then
 			RunUtil.AddBucks(run, state.perks.StartBucks)
 		end
+		if state and state.perks.StartFuel > 0 then
+			run.train:AddFuel(state.perks.StartFuel)
+		end
 	end
+	run.presents:LoadCargo(#eligible)
 	-- Quest hook: every dawn counts a survived night for each crew member still in the fight.
 	local nights = 0
 	run.cleaner:Add(run.dayNight:OnPhaseChanged(function(isNight: boolean)
@@ -608,6 +633,8 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 		distanceKm = distanceKm,
 		kidsRescued = run.kidsRescued,
 		ornamentsEarned = run.ornaments,
+		presentsDelivered = run.presentsDelivered,
+		housesCompleted = run.housesCompleted,
 	}
 	local remote = ContractFallback.GetRemote("RunEnded")
 	local finish = run.hooks.finish
@@ -633,6 +660,7 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 			kills = state.kills,
 			rescues = state.rescues,
 			revives = state.revives,
+			deliveries = state.deliveries,
 		}
 	end
 	detail.stats = stats

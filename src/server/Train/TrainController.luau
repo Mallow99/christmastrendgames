@@ -29,6 +29,7 @@ type Fields = {
 	fuel: number,
 	headlightOn: boolean,
 	classFuelMultiplier: number,
+	classSpeedMultiplier: number,
 	blockers: { [string]: number },
 	lastHorn: number,
 	lastScare: number,
@@ -66,6 +67,7 @@ function TrainController.new(run: RunUtil.Run, startCar: string?): TrainControll
 			fuel = FuelConfig.Start,
 			headlightOn = true,
 			classFuelMultiplier = 1,
+			classSpeedMultiplier = 1,
 			blockers = {},
 			lastHorn = -math.huge,
 			lastScare = -math.huge,
@@ -441,6 +443,7 @@ function TrainController._targetSpeed(self: TrainController): number
 	end
 	local target = TrainConfig.Speeds[self.throttle]
 		* self.run.speedMultiplier
+		* self.classSpeedMultiplier
 		* RunUtil.Modifier(self.run, "Speed")
 	-- A battered locomotive cannot reach full steam.
 	local loco = self.cars[1]

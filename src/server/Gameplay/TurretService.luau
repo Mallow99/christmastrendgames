@@ -122,7 +122,9 @@ function TurretService.Step(self: TurretService, dt: number)
 				local yaw = math.atan2(-localTarget.X, -localTarget.Z)
 				turret.swivel.C0 = CFrame.new(0, 1.8, 0) * CFrame.Angles(0, yaw, 0)
 			end
-			run.enemies:Damage(target, TurretConfig.Damage, turret.owner, "SnowballTurret")
+			local ownerState = if turret.owner then run.players[turret.owner] else nil
+			local damage = TurretConfig.Damage * (if ownerState then ownerState.perks.TurretDamage else 1)
+			run.enemies:Damage(target, damage, turret.owner, "SnowballTurret")
 			run.enemies:Slow(target, TurretConfig.SlowFactor, TurretConfig.SlowSeconds)
 			RunUtil.Fx(run, { kind = "Tracer", from = origin, to = aimPoint, weaponId = "SnowballTurret" })
 		else

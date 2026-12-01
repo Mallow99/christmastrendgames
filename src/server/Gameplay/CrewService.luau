@@ -95,6 +95,7 @@ function CrewService._setupCharacter(run: RunUtil.Run, player: Player, character
 		end
 		humanoid.MaxHealth = state.perks.MaxHealth
 		humanoid.Health = state.perks.MaxHealth
+		humanoid.WalkSpeed = 16 * state.perks.WalkSpeed
 		humanoid.BreakJointsOnDeath = false
 		character:SetAttribute("ExpressRunId", run.id)
 
@@ -145,6 +146,7 @@ function CrewService.AddPlayer(run: RunUtil.Run, player: Player, className: stri
 		kills = 0,
 		rescues = 0,
 		revives = 0,
+		deliveries = 0,
 		eliminatedAt = 0,
 		joinedAt = os.clock(),
 	}
@@ -368,7 +370,7 @@ function CrewService.Revive(run: RunUtil.Run, player: Player, reviver: Player?):
 	removeRevivePrompt(player)
 	setCharacterState(player, false)
 	humanoid.Health = math.max(1, humanoid.MaxHealth * CombatConfig.ReviveHealthFraction)
-	humanoid.WalkSpeed = 16
+	humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
 	humanoid.JumpHeight = 7.2
 	humanoid.JumpPower = 50
 	local reviverState = if reviver then run.players[reviver] else nil
@@ -460,11 +462,39 @@ function CrewService.HealAll(run: RunUtil.Run)
 end
 
 function CrewService.ClassFuelMultiplier(run: RunUtil.Run): number
-	local multiplier = 1
-	for _, state in run.players do
-		multiplier = math.min(multiplier, state.perks.FuelBurn)
+	return math.min(1, RunUtil.CrewPerk(run, "FuelBurn", "min"))
+end
+
+-- Mythic Navigator: the train runs faster while one rides with the crew.
+function CrewService.ClassSpeedMultiplier(run: RunUtil.Run): number
+	return math.max(1, RunUtil.CrewPerk(run, "TrainSpeed", "max"))
+end
+
+-- Slow per-player perks: Cocoa Brewer regen and Sled Mechanic car repair. Called on the Crew cadence.
+function CrewService.StepPerks(run: RunUtil.Run, dt: number)
+	for player, state in run.players do
+		if state.state ~= "Up" then
+			continue
+		end
+		local perks = state.perks
+		if perks.RegenPerSecond > 0 then
+			local humanoid = RunUtil.GetHumanoid(player)
+			if humanoid and humanoid.Health > 0 and humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + perks.RegenPerSecond * dt)
+			end
+		end
+		if perks.CarRepairPerSecond > 0 and run.train then
+			local root = RunUtil.GetRoot(player)
+			local car = root and run.train:GetCarAtPosition(root.Position, 2)
+			if car then
+				local health = (car:GetAttribute("Health") :: number?) or 0
+				local maxHealth = (car:GetAttribute("MaxHealth") :: number?) or 0
+				if health > 0 and health < maxHealth then
+					run.train:HealCar(car, perks.CarRepairPerSecond * dt)
+				end
+			end
+		end
 	end
-	return multiplier
 end
 
 return CrewService

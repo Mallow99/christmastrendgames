@@ -130,7 +130,8 @@ end
 
 local function layoutSlots(spine: ExpressConfig.SpineLeg): { ExpressConfig.RouteSlot }
 	local fixed: { ExpressConfig.RouteSlot } = {}
-	for _, slot in spine.Fixed or {} do
+	local authored: { ExpressConfig.RouteSlot } = spine.Fixed or {}
+	for _, slot in authored do
 		table.insert(fixed, slot)
 	end
 	local lastZ = spine.EndZ - Route.SlotMarginEnd

@@ -127,7 +127,8 @@ TEMPLATES.Camp = function(ctx)
 			if index == 2 then accent(ctx) else main(ctx),
 			Enum.Material.Fabric
 		)
-		tent.Shape = Enum.PartType.Wedge
+		local tentPart: any = tent
+		tentPart.Shape = Enum.PartType.Wedge
 		lootAt(ctx, x * 0.8, z * 0.8)
 	end
 	piece(ctx, "FirePit", Vector3.new(4, 0.6, 4), CFrame.new(0, 0.3, -3), Palette.Stone, Enum.Material.Slate)
