@@ -1,5 +1,7 @@
 --!strict
 
+local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
@@ -40,6 +42,9 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	fuelTrack.BackgroundColor3 = Ui.Color.Panel
 	fuelTrack.ClipsDescendants = true
 	Ui.Trim(fuelTrack, 6)
+	local fuelStroke = Ui.Outline(fuelTrack, Ui.Color.Red)
+	fuelStroke.Thickness = 2
+	fuelStroke.Transparency = 1
 	local gauge = Ui.Frame(fuelTrack, "Fuel", UDim2.fromScale(1, 1))
 	gauge.BackgroundTransparency = 0
 	gauge.BackgroundColor3 = Ui.Color.Pine
@@ -56,8 +61,8 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	local buy = Ui.Button(lower, "Buy Extra Car", openTrainShop)
 	buy.Size = UDim2.new(0.43, -6, 1, 0)
 
-	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.88, 0, 0, 46))
-	local subtitleText = Ui.Label(subtitle, "", 46, 15, Ui.Color.Gold)
+	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.88, 0, 0, 58))
+	local subtitleText = Ui.Label(subtitle, "", 58, 14, Ui.Color.Gold)
 	subtitleText.TextXAlignment = Enum.TextXAlignment.Center
 	subtitle.AnchorPoint = Vector2.new(0.5, 0)
 	subtitle.Position = UDim2.new(0.5, 0, 0, 145)
@@ -66,7 +71,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	subtitle.Visible = false
 	Ui.Trim(subtitle, 8)
 	local subtitleBounds = Instance.new("UISizeConstraint")
-	subtitleBounds.MaxSize = Vector2.new(590, 46)
+	subtitleBounds.MaxSize = Vector2.new(590, 58)
 	subtitleBounds.Parent = subtitle
 	local skip = Ui.Button(subtitle, "Skip", function()
 		subtitle.Visible = false
@@ -84,13 +89,69 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 		local id = cueId
 		subtitle.Visible = true
 		subtitleText.Text = text
-		subtitleText.Size = UDim2.new(1, if skippable then -60 else -7, 0, 46)
+		subtitleText.Size = UDim2.new(1, if skippable then -60 else -7, 0, 58)
 		skip.Visible = skippable == true
 		task.delay(seconds, function()
 			if cueId == id then
 				subtitle.Visible = false
 			end
 		end)
+	end
+
+	local lowFuel = false
+	local night = false
+	local nightPulse: Tween? = nil
+	local fuelPulse: Tween? = nil
+	local function clearAlerts()
+		if fuelPulse then
+			fuelPulse:Cancel()
+			fuelPulse = nil
+		end
+		if nightPulse then
+			nightPulse:Cancel()
+			nightPulse = nil
+		end
+		lowFuel = false
+		night = false
+		fuelStroke.Transparency = 1
+		time.TextColor3 = Ui.Color.Ice
+	end
+	local function updateAlerts(percent: number, isNight: boolean)
+		local low = percent <= 20
+		if low ~= lowFuel then
+			lowFuel = low
+			if fuelPulse then
+				fuelPulse:Cancel()
+				fuelPulse = nil
+			end
+			fuelStroke.Transparency = if low then 0.09 else 1
+			if low and not GuiService.ReducedMotionEnabled then
+				local pulse = TweenService:Create(
+					fuelStroke,
+					TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+					{ Transparency = 0.78 }
+				)
+				fuelPulse = pulse
+				pulse:Play()
+			end
+		end
+		if isNight ~= night then
+			night = isNight
+			if nightPulse then
+				nightPulse:Cancel()
+				nightPulse = nil
+			end
+			time.TextColor3 = if isNight then Ui.Color.Gold else Ui.Color.Ice
+			if isNight and not GuiService.ReducedMotionEnabled then
+				local pulse = TweenService:Create(
+					time,
+					TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 2, true),
+					{ TextColor3 = Ui.Color.Ink }
+				)
+				nightPulse = pulse
+				pulse:Play()
+			end
+		end
 	end
 
 	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
@@ -107,7 +168,8 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 		local percent = math.clamp(update.fuelPct, 0, 100)
 		gauge.Size = UDim2.fromScale(percent / 100, 1)
 		gauge.BackgroundColor3 = if percent <= 20 then Ui.Color.Red else Ui.Color.Pine
-		fuel.Text = string.format("Fuel  %d%%", math.round(percent))
+		updateAlerts(percent, update.isNight)
+		fuel.Text = string.format("%s  %d%%", if lowFuel then "Low fuel" else "Fuel", math.round(percent))
 		capacity.Text = string.format("Kids  %d / %d", update.passengersOnboard, update.maxSeats)
 		bucks.Text = string.format("%d Jingle Bucks", update.jingleBucks)
 		local full = update.maxSeats > 0 and update.passengersOnboard >= update.maxSeats
@@ -118,6 +180,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	events.RunEnded.OnClientEvent:Connect(function(result: Types.RunEnded)
 		panel.Visible = false
 		subtitle.Visible = false
+		clearAlerts()
 		screen.Open(
 			"Results",
 			if result.victory then "Sanctuary reached" else "End of the line",
@@ -139,6 +202,8 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
 		if Players.LocalPlayer:GetAttribute("ExpressRunId") == nil then
 			panel.Visible = false
+			subtitle.Visible = false
+			clearAlerts()
 		end
 	end)
 	return cue

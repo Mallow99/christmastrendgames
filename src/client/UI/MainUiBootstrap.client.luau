@@ -43,6 +43,7 @@ bounds.MaxSize = Vector2.new(610, 170)
 bounds.Parent = dock
 local title = Ui.Label(dock, GameConfig.Title, 28, 20, Ui.Color.Gold)
 title.Font = Enum.Font.GothamBlack
+title.LayoutOrder = 0
 title.TextXAlignment = Enum.TextXAlignment.Center
 local nav = Ui.Row(dock, "Navigation", 44)
 nav.LayoutOrder = 1
@@ -65,9 +66,13 @@ Ui.Split(Ui.Button(extras, "Quests", openQuests), 2)
 Ui.Split(Ui.Button(extras, "Holiday shop", openHoliday), 2)
 
 local function refresh()
+	local compact = screen.Gui.AbsoluteSize.Y < 370
+	title.Visible = not compact
+	dock.Size = UDim2.new(0.93, 0, 0, if compact then 137 else 170)
 	dock.Visible = player:GetAttribute("ExpressRunId") == nil and screen.Active() == nil
 end
 screen.Changed:Connect(refresh)
+screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh)
 ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 	if who ~= player or player:GetAttribute("ExpressRunId") ~= nil then

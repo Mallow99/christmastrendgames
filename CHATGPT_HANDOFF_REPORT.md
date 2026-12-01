@@ -46,3 +46,7 @@ The three physical boards use OrderedDataStore for rescued kids, best distance a
 ## Stretch 4 · Promo codes and holiday shop
 
 The holiday shop opens Dec 1, 2026 at 00:00 UTC and closes Dec 26 at 00:00 UTC. Its lodge countdown follows server time. It offers a revive token for 20 Ornaments and a car credit for 35 Ornaments. The same screen redeems per-account `NORTHPOLE` for 20 Ornaments, `RESCUE` for 15 Ornaments and the in-window `SANTA2026` for a revive token. The server validates dates, prices and one-time claims.
+
+## Stretch 5 · UI polish
+
+The screen manager animates panel opening and closing, supports configurable hover and click cues, and respects Roblox's reduced-motion setting. Buttons retain 44-pixel targets and the run controls reflow for portrait and landscape. Low fuel pulses the fuel gauge outline and nightfall briefly pulses the clock, with steady color cues when reduced motion is enabled. Layout code was checked headlessly. Screen composition still needs the Studio phone and ultrawide playtest.

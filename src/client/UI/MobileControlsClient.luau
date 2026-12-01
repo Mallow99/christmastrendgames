@@ -11,13 +11,14 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	local player = Players.LocalPlayer
 	local events = Remotes.Get()
 	local throttle = 0
-	local panel = Ui.Frame(screen.Gui, "TouchControls", UDim2.new(0.7, 0, 0, 98))
+	local panel = Ui.Frame(screen.Gui, "TouchControls", UDim2.new(0.78, 0, 0, 98))
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -12)
 	panel.Visible = false
 	Ui.Stack(panel)
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize = Vector2.new(460, 98)
+	bounds.MinSize = Vector2.new(252, 98)
 	bounds.Parent = panel
 
 	local function updateVisibility()
@@ -127,12 +128,16 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	reticle.TextXAlignment = Enum.TextXAlignment.Center
 	reticle.Visible = false
 	local function refresh()
+		local viewport = screen.Gui.AbsoluteSize
+		local portrait = viewport.Y > viewport.X
+		panel.Position = UDim2.new(0.5, 0, 1, if portrait then -61 else -12)
 		updateVisibility()
 		reticle.Visible = panel.Visible
 	end
 	player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	screen.Changed:Connect(refresh)
+	screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 	refresh()
 end
 

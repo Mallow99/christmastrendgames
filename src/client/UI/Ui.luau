@@ -3,6 +3,10 @@
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local Ui = {}
 
 Ui.Color = table.freeze({
@@ -16,6 +20,27 @@ Ui.Color = table.freeze({
 	Gold = Color3.fromRGB(255, 208, 129),
 	Ice = Color3.fromRGB(123, 211, 232),
 })
+
+local sounds: { [number]: Sound } = {}
+local lastHover = -math.huge
+
+local function playSound(id: number)
+	if id <= 0 then
+		return
+	end
+	local existing = sounds[id]
+	if existing then
+		SoundService:PlayLocalSound(existing)
+		return
+	end
+	local audio = Instance.new("Sound")
+	audio.Name = "ExpressUiCue"
+	audio.SoundId = "rbxassetid://" .. id
+	audio.Volume = 0.28
+	audio.Parent = SoundService
+	sounds[id] = audio
+	SoundService:PlayLocalSound(audio)
+end
 
 function Ui.Trim(object: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -79,6 +104,7 @@ function Ui.Button(parent: Instance, text: string, callback: () -> (), bright: b
 	button.Size = UDim2.new(1, 0, 0, 44)
 	button.BackgroundColor3 = if bright then Ui.Color.Pine else Ui.Color.Panel
 	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
 	button.Text = text
 	button.TextColor3 = Ui.Color.Ink
 	button.TextSize = 14
@@ -86,8 +112,49 @@ function Ui.Button(parent: Instance, text: string, callback: () -> (), bright: b
 	button.Font = Enum.Font.GothamBold
 	button.Parent = parent
 	Ui.Trim(button, 8)
-	Ui.Outline(button, Ui.Color.Edge)
-	button.Activated:Connect(callback)
+	local outline = Ui.Outline(button, Ui.Color.Ice)
+	outline.Transparency = 0.72
+	local tween: Tween? = nil
+	local hovered = false
+	local selected = false
+	local function highlight()
+		if tween then
+			tween:Cancel()
+		end
+		local emphasized = hovered or selected
+		local opacity = if emphasized then 0.1 else 0.72
+		if GuiService.ReducedMotionEnabled then
+			outline.Transparency = opacity
+		else
+			local nextTween = TweenService:Create(outline, TweenInfo.new(0.12), { Transparency = opacity })
+			tween = nextTween
+			nextTween:Play()
+		end
+	end
+	button.MouseEnter:Connect(function()
+		hovered = true
+		highlight()
+		if os.clock() - lastHover >= 0.09 then
+			lastHover = os.clock()
+			playSound(AssetIds.UiHover)
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		hovered = false
+		highlight()
+	end)
+	button.SelectionGained:Connect(function()
+		selected = true
+		highlight()
+	end)
+	button.SelectionLost:Connect(function()
+		selected = false
+		highlight()
+	end)
+	button.Activated:Connect(function()
+		playSound(AssetIds.UiClick)
+		callback()
+	end)
 	return button
 end
 
@@ -132,7 +199,7 @@ function Ui.Create()
 	panel.BackgroundTransparency = 0
 	panel.BackgroundColor3 = Ui.Color.Night
 	Ui.Trim(panel, 14)
-	Ui.Outline(panel, Ui.Color.Edge)
+	Ui.Outline(panel, Ui.Color.Ice).Transparency = 0.49
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize = Vector2.new(520, 620)
 	bounds.Parent = panel
@@ -178,12 +245,52 @@ function Ui.Create()
 	toastBounds.MaxSize = Vector2.new(460, 58)
 	toastBounds.Parent = toast
 
+	local centered = UDim2.fromScale(0.5, 0.5)
+	local lowered = UDim2.new(0.5, 0, 0.5, 18)
+	local panelTween: Tween? = nil
+	local veilTween: Tween? = nil
+	local function animate(show: boolean)
+		if panelTween then
+			panelTween:Cancel()
+		end
+		if veilTween then
+			veilTween:Cancel()
+		end
+		if GuiService.ReducedMotionEnabled then
+			panel.Position = centered
+			veil.BackgroundTransparency = 0.34
+			veil.Visible = show
+			return
+		end
+		if show and not veil.Visible then
+			panel.Position = lowered
+			veil.BackgroundTransparency = 1
+		end
+		veil.Visible = true
+		local animation = TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local slide = TweenService:Create(panel, animation, { Position = if show then centered else lowered })
+		local fade =
+			TweenService:Create(veil, animation, { BackgroundTransparency = if show then 0.34 else 1 })
+		panelTween = slide
+		veilTween = fade
+		fade.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed and veilTween == fade and not show then
+				veil.Visible = false
+			end
+		end)
+		slide:Play()
+		fade:Play()
+	end
+
 	local active: string? = nil
 	local noticeId = 0
 	local changed = Instance.new("BindableEvent")
 	local function close()
+		if not active then
+			return
+		end
 		active = nil
-		veil.Visible = false
+		animate(false)
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then
 			GuiService.SelectedObject = nil
 		end
@@ -192,6 +299,9 @@ function Ui.Create()
 	local dismiss = Ui.Button(panel, "✕", close)
 	dismiss.Position = UDim2.new(1, -53, 0, 8)
 	dismiss.Size = UDim2.fromOffset(44, 44)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.AspectRatio = 1
+	square.Parent = dismiss
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if active and not processed and input.KeyCode == Enum.KeyCode.ButtonB then
 			close()
@@ -209,16 +319,23 @@ function Ui.Create()
 			if active ~= key then
 				body.CanvasPosition = Vector2.zero
 			end
+			local comingFromLobby = active == nil
 			active = key
 			heading.Text = title
 			Ui.Clear(body)
 			render(body)
-			veil.Visible = true
+			if comingFromLobby then
+				animate(true)
+			end
 			changed:Fire()
 		end,
 		Notice = function(message: string)
 			noticeId += 1
 			local current = noticeId
+			local aboveTouchControls = active == nil
+				and player:GetAttribute("ExpressRunId") ~= nil
+				and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			toast.Position = UDim2.new(0.5, 0, 1, if aboveTouchControls then -114 else -8)
 			toast.Text = message
 			toast.Visible = true
 			task.delay(4, function()
