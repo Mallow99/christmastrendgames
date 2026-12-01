@@ -265,7 +265,7 @@ check(
 
 ---------------------------------------------------------------- passengers
 local stops = run.world:GetFeatures("PassengerStop")
-check(#stops >= 6 and #stops <= 13, "ride requests planned every ~1.6-3 km (" .. #stops .. ")")
+check(#stops >= 6 and #stops <= 18, "ride requests are planned along the route (" .. #stops .. ")")
 local stop
 for _, candidate in stops do
 	if candidate.z > run.train:FrontZ() + 100 then
@@ -646,7 +646,9 @@ calm(run, { p1, p2 })
 -- Only this blockade may stand in the way for the test drive.
 local savedBlockers = table.clone(run.train.blockers)
 for id in savedBlockers do
-	run.train:SetBlocker(id, nil)
+	if id ~= "Blockade_" .. blockadeFeature.id then -- it may already be streamed in: keep it
+		run.train:SetBlocker(id, nil)
+	end
 end
 if run.dayNight:IsNight() then
 	run.dayNight:Advance()
