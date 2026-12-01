@@ -11,6 +11,12 @@ local Ui = require("./Ui")
 local ClientState = require("./ClientState")
 local LobbyUiClient = {}
 
+local waitingMessages: { [Types.DepartureBlocker]: string } = {
+	Seats = "Waiting for the rest of your crew.",
+	Profile = "Waiting for every crew member’s save to be ready.",
+	Platform = "Another crew is boarding. Wait for the platform to clear.",
+}
+
 function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 	local events = Remotes.Get()
 	local remote = events.PartyAction
@@ -32,7 +38,7 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 	end
 
 	local function open()
-		screen.Open("Boarding", "Midnight departure", function(body)
+		screen.Open("Boarding", "Boarding Station", function(body)
 			local profile = ClientState.Get()
 			local title = if profile.title ~= "" then "  ·  " .. profile.title else ""
 			Ui.Label(
@@ -83,18 +89,16 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 					)
 					Ui.Label(body, table.concat(party.memberNames, ", "), 40, 14, Ui.Color.Muted)
 					if party.phase == "Arrival" then
-						Ui.Label(
-							body,
-							"Your train is arriving. Meet by the front door.",
-							48,
-							16,
-							Ui.Color.Gold
-						)
+						Ui.Label(body, "Your train is arriving at Track 01.", 48, 16, Ui.Color.Gold)
 					else
-						if party.leaderId == player.UserId and #party.memberNames == party.size then
+						if party.departureBlocker then
+							Ui.Label(body, waitingMessages[party.departureBlocker], 48, 14, Ui.Color.Muted)
+						elseif party.leaderId == player.UserId then
 							Ui.Button(body, "Depart", function()
 								send("Depart", nil)
 							end, true)
+						else
+							Ui.Label(body, "Crew ready. Your leader can depart.", 40, 14, Ui.Color.Ice)
 						end
 						Ui.Button(body, "Leave crew", function()
 							send("Leave", nil)
@@ -105,11 +109,18 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			end
 
 			Ui.Label(body, "Create a crew", 26, 17)
+			Ui.Label(
+				body,
+				"Friends can join your Roblox server and find your crew here.",
+				46,
+				14,
+				Ui.Color.Muted
+			)
 			local sizes = Ui.Row(body, "CrewSize", 44)
 			for _, value in GameConfig.PartySizes do
 				local button = Ui.Button(
 					sizes,
-					if value == 1 then "Solo" else string.format("%d players", value),
+					if value == 1 then "Solo" elseif value == 2 then "Duo" else "4 players",
 					function()
 						size = value
 						open()
@@ -173,8 +184,15 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			end
 		elseif payload.kind == "Arrival" then
 			screen.Close()
-			cue("A horn cuts through the snowfall. The North Pole Express has arrived.", payload.seconds)
+			cue("The North Pole Express is pulling in at Track 01.", payload.seconds)
 		elseif payload.kind == "Message" then
+			if
+				payload.reopenBoarding
+				and screen.Active() == nil
+				and player:GetAttribute("ExpressRunId") == nil
+			then
+				open()
+			end
 			screen.Notice(payload.text)
 		end
 	end)

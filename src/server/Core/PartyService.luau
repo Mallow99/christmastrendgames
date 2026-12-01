@@ -30,6 +30,36 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	local nextId = 0
 	local arriving = false
 
+	local function optionsFor(party: Party): Types.RunOptions?
+		local options: Types.RunOptions = {
+			difficulty = party.difficulty,
+			classes = {},
+			startingPassengerCars = 0,
+			armoredCaboose = false,
+		}
+		for _, member in party.members do
+			local selection = getOptions(member)
+			if not selection then
+				return nil
+			end
+			options.classes[member.UserId] = selection.classId
+			options.startingPassengerCars = if selection.startingCar then 1 else options.startingPassengerCars
+			options.armoredCaboose = options.armoredCaboose or selection.armoredCaboose
+		end
+		return options
+	end
+
+	local function departureBlocker(party: Party): Types.DepartureBlocker?
+		if #party.members ~= party.size then
+			return "Seats"
+		elseif not optionsFor(party) then
+			return "Profile"
+		elseif arriving then
+			return "Platform"
+		end
+		return nil
+	end
+
 	local function sendList(target: Player?)
 		local views: { Types.PartyView } = {}
 		for _, party in parties do
@@ -48,6 +78,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 					friendsOnly = party.friendsOnly,
 					difficulty = party.difficulty,
 					phase = party.phase,
+					departureBlocker = if party.phase == "Lobby" then departureBlocker(party) else nil,
 				})
 			end
 		end
@@ -71,9 +102,9 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		end
 	end
 
-	local function message(player: Player, content: string)
+	local function message(player: Player, content: string, reopenBoarding: boolean?)
 		if player.Parent == Players then
-			remote:FireClient(player, { kind = "Message", text = content })
+			remote:FireClient(player, { kind = "Message", text = content, reopenBoarding = reopenBoarding })
 		end
 	end
 
@@ -93,84 +124,67 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		sendList(nil)
 	end
 
-	local function optionsFor(party: Party): Types.RunOptions?
-		local options: Types.RunOptions = {
-			difficulty = party.difficulty,
-			classes = {},
-			startingPassengerCars = 0,
-			armoredCaboose = false,
-		}
-		for _, member in party.members do
-			local selection = getOptions(member)
-			if not selection then
-				return nil
-			end
-			options.classes[member.UserId] = selection.classId
-			options.startingPassengerCars = if selection.startingCar then 1 else options.startingPassengerCars
-			options.armoredCaboose = options.armoredCaboose or selection.armoredCaboose
-		end
-		return options
-	end
+	local blockerMessages: { [string]: string } = {
+		Seats = "Fill every crew seat before departing.",
+		Profile = "Every crew member needs a writable save before departure.",
+		Platform = "Another crew is boarding. Try again in a moment.",
+	}
 
 	local function depart(player: Player, party: Party)
 		if party.members[1] ~= player or party.phase ~= "Lobby" then
 			return
 		end
-		if arriving then
-			message(player, "Another crew is boarding. Try again in a moment.")
+		local blocker = departureBlocker(party)
+		if blocker then
+			message(player, blockerMessages[blocker])
 			return
 		end
-		if #party.members ~= party.size then
-			message(player, "Fill every crew seat before departing.")
-			return
-		end
-		if not optionsFor(party) then
-			message(player, "Every crew member needs a loaded save before departure.")
-			return
-		end
+
 		arriving = true
 		party.phase = "Arrival"
 		sendList(nil)
 		for _, member in party.members do
 			remote:FireClient(member, { kind = "Arrival", seconds = GameConfig.ArrivalSeconds })
 		end
+
 		task.spawn(function()
-			local animated, animationError = pcall(function()
+			local members = table.clone(party.members)
+			local ok, started, reason = pcall(function(): (boolean, string?)
 				lobby.Arrival()
+				local options = optionsFor(party)
+				members = table.clone(party.members)
+				if #members ~= party.size or not options then
+					return false,
+						"Boarding reopened because a crew member left or their save became unavailable."
+				end
+				return RunBridge.StartRun(members, options)
+			end)
+			local reset, resetError = pcall(function()
+				lobby.ResetArrival()
 				return nil
 			end)
 			arriving = false
-			if not animated then
-				warn("[North Pole Express] Arrival animation failed: " .. tostring(animationError))
+			if not reset then
+				warn("[North Pole Express] Station reset failed: " .. tostring(resetError))
 			end
-			local options = optionsFor(party)
-			local members = table.clone(party.members)
-			if #members ~= party.size or not options then
-				party.phase = "Lobby"
+
+			if ok and started == true then
+				parties[party.id] = nil
 				for _, member in members do
+					membership[member] = nil
+				end
+			else
+				if not ok then
+					warn("[North Pole Express] Boarding failed: " .. tostring(started))
+				end
+				party.phase = "Lobby"
+				for _, member in party.members do
 					message(
 						member,
-						"Departure paused because a crew member left or their save became unavailable."
+						if ok and reason then reason else "The station could not finish boarding. Try again.",
+						true
 					)
 				end
-				sendList(nil)
-				return
-			end
-			local ok, reason = RunBridge.StartRun(members, options)
-			if not ok then
-				party.phase = "Lobby"
-				for _, member in members do
-					if member.Parent == Players then
-						member.RespawnLocation = lobby.Spawn
-						message(member, reason or "Departure is unavailable.")
-					end
-				end
-				sendList(nil)
-				return
-			end
-			parties[party.id] = nil
-			for _, member in members do
-				membership[member] = nil
 			end
 			sendList(nil)
 		end)
@@ -271,6 +285,11 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	end
 
 	local function added(player: Player)
+		player:GetAttributeChangedSignal("ExpressDataReady"):Connect(function()
+			if membership[player] then
+				sendList(nil)
+			end
+		end)
 		local function onCharacter(character: Model)
 			local humanoid = character:WaitForChild("Humanoid", 10)
 			if humanoid and humanoid:IsA("Humanoid") then

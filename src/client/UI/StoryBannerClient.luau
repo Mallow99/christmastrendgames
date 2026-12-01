@@ -27,7 +27,7 @@ local steps = {
 	{
 		title = "Board at midnight",
 		icon = "⌂   →   ▰",
-		text = "Open Boarding to start a solo run or form a crew. When the horn sounds, look toward the frosted windows.",
+		text = "Open Boarding in the HUD or follow the candy canes to the station. Create a crew or join a friend in this server.",
 	},
 	{
 		title = "Rescue stranded kids",
@@ -71,10 +71,9 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 	end)
 
 	local step = 1
-	local presented = false
 	local recorded = false
 	local function record()
-		if not recorded then
+		if not recorded and ClientState.Get().status == "Ready" and not ClientState.Get().onboardingSeen then
 			recorded = true
 			events.ShopAction:FireServer({ action = "OnboardingSeen" })
 		end
@@ -108,27 +107,10 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 			)
 		end)
 	end
-	local function maybeShow()
-		local data = ClientState.Get()
-		if
-			not presented
-			and not data.onboardingSeen
-			and data.status == "Ready"
-			and player:GetAttribute("ExpressRunId") == nil
-			and screen.Active() == nil
-		then
-			presented = true
-			show()
-		end
+	return function()
+		step = 1
+		show()
 	end
-	ClientState.Changed:Connect(maybeShow)
-	screen.Changed:Connect(function()
-		if presented and screen.Active() ~= "Onboarding" then
-			record()
-		end
-		maybeShow()
-	end)
-	maybeShow()
 end
 
 return table.freeze(StoryBannerClient)

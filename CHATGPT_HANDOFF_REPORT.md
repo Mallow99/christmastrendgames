@@ -4,11 +4,11 @@
 
 Branch `feat/lobby-monetization-ui` starts from `origin/main` at `db6c1b2`. The Express place uses the existing Rojo and Wally toolchain and the pinned ProfileStore 1.0.3 dependency. The project maps new server folders beneath `ServerScriptService.Server`, client folders beneath `StarterPlayer.StarterPlayerScripts`, and contracts beneath `ReplicatedStorage.Contracts`. Gift Wrap Rush's original source remains in Git. The Express place excludes its server and client startup code and legacy-only directories.
 
-The lodge and platform are procedural placeholders. Players spawn inside the house and can open crew, class, train and daily reward screens from the HUD. The Class Board and Boarding Zone open the corresponding panels. Parties are server-local, use 1, 2 or 4 seats, and check Roblox friendships for friends-only access. The leader can depart once every seat is filled and every member has a writable save. The departure plays the five-second arrival before calling gameplay.
+Midnight Dream Town is a procedural Roblox lobby. Players spawn facing the town from its open-front warming lodge. The Crew Classes and Train Shop storefronts open the existing shops, and the Boarding Station opens the same-server crew queue. The leader can depart when every seat is filled, every member has a writable save, and the platform is clear. The five-second arrival plays before gameplay starts.
 
 ## Gameplay merge
 
-The combined place was verified against `feat/train-world-core` at `dbc13ea`. Rojo maps the gameplay modules under `ServerScriptService.Server.Gameplay`. Core starts `RunManager` directly and the project excludes the gameplay-only bootstrap, so the standalone dev lobby does not start runs alongside the lodge. Core creates all 11 shared remotes beneath `ReplicatedStorage.Remotes` and gameplay reuses the seven instances it handles.
+The combined place was verified against `feat/train-world-core` at `4f2f708`. Rojo maps the gameplay modules under `ServerScriptService.Server.Gameplay`. Core starts `RunManager` directly and the project excludes the gameplay-only bootstrap, so the standalone dev lobby does not start runs alongside the lodge. Core creates all 11 shared remotes beneath `ReplicatedStorage.Remotes` and gameplay reuses the seven instances it handles.
 
 - `RunBridge` passes difficulty, lobby class IDs by user ID, the starting passenger-car count, the armored caboose flag, and a dawn callback to `StartRun`. Gameplay maps Traveler to Conductor, Conductor to Engineer, Santa's Guard to Gunner, Elf Medic to Medic, Krampus Hunter to Brawler, and Rich Kid to Scavenger. Gameplay owns `ExpressRunId` and the active `ExpressClass` attribute.
 - The bridge applies the shared 150 Jingle Buck price before gameplay reads its purchase and station-shop config. A starting passenger-car pass adds one four-seat car per crew. An armored-caboose pass upgrades the standard two-seat caboose to the native four-seat variant with factory shutters and a mounted turret.
@@ -34,7 +34,7 @@ Studio testing remains pending. In a fresh session, spawn at the lodge, create a
 
 ## Stretch 1 · Story and onboarding
 
-The Conductor calls out the 0, 5, 10, 15 and 20 km milestones using the shared HUD stream. Safe-zone callouts share the same subtitle space. A skippable three-step lodge walkthrough covers boarding, rescuing kids and upgrading the train. Completing or skipping it records a saved preference.
+The Conductor calls out the 0, 5, 10, 15 and 20 km milestones using the shared HUD stream. Safe-zone callouts share the same subtitle space. An on-demand three-step travel guide at the lodge covers boarding, rescuing kids and upgrading the train. Completing or skipping it records a saved preference.
 
 ## Stretch 2 · Quests and milestones
 
@@ -64,7 +64,7 @@ The standalone Rojo build passed. All 176 tracked and task-owned Luau files comp
 
 ## Combined verification
 
-A temporary Git merge tree combined the feature branches without conflicts. The refreshed place built with a single server bootstrap. Selene, StyLua, strict analysis of all 118 mapped Luau files, all 48 existing regression suites, and all 313 require paths passed. Agent 1's gameplay and presentation suites passed 219 server checks and 26 client checks with zero warnings. Studio, live Roblox marketplace, DataStore, and device checks remain pending.
+A temporary Git merge tree combined the feature branches without conflicts. The refreshed place built with a single server bootstrap. Selene, StyLua, strict analysis of all 122 mapped Luau files, all 48 baseline regression suites, and all 327 require paths passed. Agent 1's client suite passed 33 checks with zero warnings. After an initial frostbite assertion failure, the combined gameplay rerun passed 265 checks with zero warnings. Studio, live Roblox marketplace, DataStore, and device checks remain pending.
 
 The combined Core smoke test used Agent 1's Roblox engine mock and the real gameplay, bridge, quest, and settlement modules. It checked departure, the 150 Jingle Buck purchase, paid car credit, starting passenger car, native armored caboose, class perks, dawn progress, individual payouts and checkpoints, and return to the lodge.
 
@@ -77,10 +77,21 @@ Robux buttons show availability using the same ID validation as the server. Zero
 
 ## Studio playtest order
 
-1. Open the combined `build/north-pole-express-merged.rbxl`. Test solo and two-player departure from inside the lodge. Confirm one arrival sequence and no automatic standalone run.
+1. Open the combined `build/north-pole-express-merged.rbxl`. Start at the lodge, face the town, and locate both storefronts and the Boarding Station without using the HUD. Read the optional guide. Test solo and two-player departure from the station, including the five-second arrival and platform reset.
 2. Claim the first daily reward, equip a class, and try the zero-ID Studio purchase flow. Verify that a purchase adds one token, that using the token is a separate action, and that an unused token remains available after the revive timer expires.
 3. Compare the standard and armored cabooses and the starting passenger car. Confirm the HUD purchase and the station shop both charge 150 Jingle Bucks for the extra passenger car.
 4. Finish a run with two players. Compare individual Ornaments rewards with ownership modifiers, confirm the quest and lifetime stats, and rejoin to verify the saved balances.
 5. Use the phone emulator for boarding, shop scrolling, vehicle controls and the revive screen. In an isolated published test experience, repeat purchase, cross-server gift, ordered leaderboard, and save-outage checks with real Roblox services.
 
 Creator Hub configuration lives in `src/shared/Contracts/MonetizationConfig.luau`. The current catalog has six regular developer products, eight gamepasses, and eight separate gift products. Enter positive IDs for the offers you intend to enable. The shared audio and group settings are in `AssetIds.luau` and `SocialConfig.luau`. Gameplay audio is in Agent 1's `ExpressConfig.Sounds`.
+
+
+## Midnight Dream Town lobby
+
+The warming lodge opens onto a snowy promenade lined with oversized candy canes. The Crew Classes storefront is left, the Train Shop is right, and the station is straight ahead. The town has its own starfield, moon, illuminated storefronts, and physical leaderboard boards. Controls and camera are available immediately. The guide lives at the lodge and in the compact HUD's secondary menu alongside quests, gifts, rewards, and the holiday shop.
+
+Friends join the same Roblox server and use the existing Solo, Duo, or four-player queue. Boarding shows blockers for open seats, unavailable saves, and another crew's arrival. The leading player can depart when the crew is ready. The gate and train reset after launch or interruption. An interrupted crew receives the reason and the boarding panel reopens if its players have no other panel open.
+
+Run `lune run src/server/Core/tests/DreamTown` from the combined source tree. The headless smoke test exercises the spawn sightline, storefront paths, prompt destinations, friend gate, competing departures, all three crew sizes, interrupted arrivals, failed run startup, and return. The locally built lobby uses 589 parts before leaderboard stands. A headless render of the generated scenery is available at `build/dream-town-preview.png`. Studio still needs to confirm the actual lighting, Roblox spawn camera, and portrait and landscape appearance.
+
+The stock `tests/ExpressBridge` assertion still expects the retired two-seat armored flatbed. An isolated copy with the native four-seat armored caboose assertion passed all 19 bridge checks. The supplied gameplay test is tracked in Agent 1’s paths.
