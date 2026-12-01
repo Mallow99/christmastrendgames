@@ -819,6 +819,9 @@ function SafeZoneService._sellItems(self: SafeZoneService, station: Station)
 	for _, state in self.run.players do
 		bonus = math.max(bonus, state.perks.SellBonus)
 	end
+	if self.run.hands then
+		bonus *= self.run.hands:SellMultiplier() -- Quartermaster haggling
+	end
 	for _, part in parts do
 		if part.Parent == self.run.itemsFolder and part:GetAttribute("HeldBy") == 0 then
 			local value = part:GetAttribute("SellValue")

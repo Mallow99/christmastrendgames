@@ -72,6 +72,9 @@ export type Run = {
 	hints: any,
 	houses: any,
 	presents: any,
+	hands: any,
+	quests: any,
+	rareFinds: any,
 	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
 	hazards: any,
 }

@@ -24,6 +24,8 @@ local ItemDragService = require(script.Parent.ItemDragService)
 local HintService = require(script.Parent.HintService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
 local PresentService = require(script.Parent.PresentService)
+local HiredHandService = require(script.Parent.HiredHandService)
+local SideQuestService = require(script.Parent.SideQuestService)
 local RecoveryService = require(script.Parent.RecoveryService)
 local RunUtil = require(script.Parent.RunUtil)
 local TurretService = require(script.Parent.TurretService)
@@ -31,6 +33,7 @@ local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
 local DayNightService = require(script.Parent.Parent.World.DayNightService)
 local HouseService = require(script.Parent.Parent.World.HouseService)
+local RareFindService = require(script.Parent.Parent.World.RareFindService)
 local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local SafeZoneService = require(script.Parent.Parent.World.SafeZoneService)
@@ -267,6 +270,17 @@ local function stepRun(run: Run, dt: number)
 			run.houses:Step(elapsed)
 		end
 	end)
+	every("Extras", 0.25, function(elapsed)
+		if run.hands then
+			run.hands:Step(elapsed)
+		end
+		if run.quests then
+			run.quests:Step(elapsed)
+		end
+		if run.rareFinds then
+			run.rareFinds:Step(elapsed)
+		end
+	end)
 	every("Recovery", 0.5, function(elapsed)
 		if run.recovery then
 			run.recovery:Step(elapsed)
@@ -324,14 +338,24 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.cleaner:Add(run.passengers)
 	run.train.OnCarsChanged = function()
 		run.passengers:OnCarsChanged()
+		if run.hands then
+			run.hands:OnCarsChanged()
+		end
 	end
 	run.hazards = TrackHazardService.new(run)
 	run.cleaner:Add(run.hazards)
-	-- Houses plan last so they fill the gaps between blockades, POIs and ride requests.
+	run.rareFinds = RareFindService.new(run)
+	run.cleaner:Add(run.rareFinds)
+	-- Houses plan last so they fill the gaps between blockades, POIs, rare finds and ride requests.
 	run.houses = HouseService.new(run)
 	run.cleaner:Add(run.houses)
 	run.presents = PresentService.new(run)
 	run.cleaner:Add(run.presents)
+	run.hands = HiredHandService.new(run)
+	run.cleaner:Add(run.hands)
+	run.quests = SideQuestService.new(run)
+	run.cleaner:Add(run.quests)
+	SideQuestService.RegisterStationFixtures(run)
 	run.recovery = RecoveryService.new(run)
 	run.cleaner:Add(run.recovery)
 	run.hints = HintService.new(run)
@@ -404,6 +428,9 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		hints = nil,
 		houses = nil,
 		presents = nil,
+		hands = nil,
+		quests = nil,
+		rareFinds = nil,
 		hooks = {},
 		hazards = nil,
 	}

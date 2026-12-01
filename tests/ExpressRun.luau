@@ -2309,6 +2309,180 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- hired hands, side quests, rare finds
+do
+	local ExpeditionConfig = Engine.require(SSS.Gameplay.ExpeditionConfig)
+	local HandConfig = ExpeditionConfig.HiredHands
+	local ph = Engine.newPlayer(game, 981, "Hal")
+	local id = RunManager.StartRun({ ph }, { difficulty = "Normal" })
+	local hr = RunUtil.GetRun(id)
+	hr.enemies.spawnClock = -1e9
+	frames(10)
+	local stations = hr.safeZones:GetStations()
+	check(#hr.hands:GetOffer(1) == HandConfig.OffersPerPost, "each Hired Hand Post offers two specialists")
+	check(
+		#hr.world:GetFeatures("StationFixtures") == #stations - 1,
+		"every station gets a Quest Board and Hand Post"
+	)
+
+	-- Hiring costs Jingle Bucks and puts the hand aboard.
+	RunUtil.AddBucks(hr, 2000)
+	local bucks = hr.jingleBucks
+	check(hr.hands:Hire(nil, "Tinkerer", nil), "hire the Rail Tinkerer")
+	check(bucks - hr.jingleBucks == HandConfig.Roster.Tinkerer.Cost, "hiring charges the hand's price")
+	local tinkerer = hr.hands:GetHands()[1]
+	check(tinkerer.root:FindFirstChild("RideWeld") ~= nil, "the hand rides welded to the train")
+	check(not hr.hands:Hire(nil, "Tinkerer", nil), "each specialist can be hired once")
+	local tailCar = hr.train:GetCars()[#hr.train:GetCars()]
+	tailCar:SetAttribute("Health", 100)
+	hr.hands:Step(2)
+	check(tailCar:GetAttribute("Health") > 100, "the Tinkerer patches the most damaged car")
+
+	check(hr.hands:Hire(nil, "Medic", nil) and hr.hands:Hire(nil, "Quartermaster", nil), "hire two more")
+	check(hr.hands:ReviveMultiplier() == HandConfig.MedicReviveMultiplier, "a Medic aboard speeds revives")
+	check(
+		hr.hands:SellMultiplier() == HandConfig.QuartermasterSellBonus,
+		"a Quartermaster haggles at the Sell Pad"
+	)
+	check(not hr.hands:Hire(nil, "Stoker", nil), `no more than {HandConfig.MaxActive} hands at once`)
+	check(hr.folder:GetAttribute("HiredHandCount") == 3, "the roster is published for the HUD")
+
+	-- Monsters that reach a hand knock it out until the next Safe Zone.
+	local medic = hr.hands:GetHands()[2]
+	local biter = hr.enemies:Spawn(
+		"ElfZombie",
+		CFrame.new(medic.root.Position + Vector3.new(0, 0, 2)),
+		{ forced = true }
+	)
+	biter:FindFirstChildOfClass("Humanoid").__frozen = true
+	hr.enemies:GetEnemy(biter).root.Anchored = true
+	hr.hands:Step(20)
+	check(medic.knockedOut, "a hand swarmed by monsters is knocked out")
+	check(hr.hands:ReviveMultiplier() == 1, "a knocked-out Medic does nothing")
+	hr.enemies:ClearNonBosses()
+	hr.hands:OnDock()
+	check(
+		not medic.knockedOut and medic.health == HandConfig.MaxHealth,
+		"docking at a Safe Zone brings them round"
+	)
+
+	-- Side quests.
+	local quests = hr.quests
+	check(quests:GetOffer(1) ~= nil, "each Quest Board offers a quest")
+	quests.offers[1] = "MonsterBounty"
+	check(quests:Accept(nil, 1), "accept the Monster Bounty")
+	check(hr.folder:GetAttribute("QuestState") == "Active", "the active quest is published for the HUD")
+	check(not quests:Accept(nil, 1), "a board's quest can only be taken once")
+	local ornaments = hr.ornaments
+	bucks = hr.jingleBucks
+	hr.enemiesKilled += ExpeditionConfig.SideQuests.Types.MonsterBounty.Goal
+	quests:Step(0.25)
+	check(quests:GetActive().state == "Done", "reaching the goal completes the quest")
+	check(hr.jingleBucks > bucks and hr.ornaments > ornaments, "...and pays out")
+
+	quests.active = nil
+	quests.offers[2] = "FragileExpress"
+	check(quests:Accept(nil, 2), "accept Fragile Express")
+	local parcel = quests:GetActive().parcel
+	check(
+		parcel and parcel:GetAttribute("ItemId") == "FragileParcel",
+		"the board hands over a Fragile Parcel"
+	)
+	parcel:Destroy()
+	quests:Step(0.25)
+	check(quests:GetActive().state == "Failed", "losing the parcel fails the quest")
+
+	quests.active = nil
+	quests.offers[3] = "HouseCalls"
+	check(quests:Accept(nil, 3), "accept House Calls")
+	quests:OnDock(4)
+	check(quests:GetActive().state == "Failed", "arriving at the next station unfinished fails it")
+
+	quests.active = nil
+	quests.taken[1] = nil
+	quests.offers[1] = "NightWatch"
+	check(quests:Accept(nil, 1), "accept Night Watch")
+	quests:_onPhase(true)
+	quests:_onPhase(false)
+	check(quests:GetActive().state == "Done", "surviving a night unbreached completes Night Watch")
+	check(hr.hands.freeHires == 1, "...and earns a free Hired Hand")
+
+	-- Rare finds.
+	local finds = hr.rareFinds:GetFinds()
+	local cfg = ExpeditionConfig.RareFinds
+	check(#finds >= cfg.PerRunMin and #finds <= cfg.PerRunMax, `1-2 rare finds per run ({#finds})`)
+	local seenKinds = {}
+	for _, find in finds do
+		check(not seenKinds[find.kind], "no duplicate rare finds in a run")
+		seenKinds[find.kind] = true
+		for _, stationRef in stations do
+			check(
+				math.abs(stationRef.z - find.z) >= cfg.StationClearance,
+				"rare finds keep clear of stations"
+			)
+		end
+	end
+	local vault = {
+		id = "TestVault",
+		kind = "SantasLostVault",
+		def = cfg.Kinds.SantasLostVault,
+		z = hr.train:FrontZ() + 60,
+		origin = CFrame.new(hr.laneX + 40, 0, hr.train:FrontZ() + 60),
+		state = "Sealed",
+		announced = true,
+		guards = {},
+	}
+	table.insert(hr.rareFinds.finds, vault)
+	ensureUp(hr, ph)
+	teleport(ph, vault.origin.Position + Vector3.new(0, 3, -8))
+	check(hr.rareFinds:CrackVault(vault, ph), "crack the vault")
+	check(
+		#vault.guards == #cfg.VaultGuards and vault.state == "Guarded",
+		"cracking it sets off the guard wave"
+	)
+	for _, guard in vault.guards do
+		hr.enemies:Damage(guard, 1e7, ph, "SnowShovel")
+	end
+	task.wait()
+	local orn = hr.ornaments
+	hr.rareFinds:Step(0.25)
+	check(vault.state == "Looted" and hr.ornaments > orn, "beating the guards opens the vault")
+	local gold, starlight = 0, 0
+	for _, child in hr.itemsFolder:GetChildren() do
+		local itemId = child:GetAttribute("ItemId")
+		gold += if itemId == "GoldenGift" then 1 else 0
+		starlight += if itemId == "StarlightCoal" then 1 else 0
+	end
+	check(gold >= 2 and starlight >= 2, "the vault holds Golden Presents and Starlight Coal")
+	local gotShotgun = false
+	for _, tool in ph:FindFirstChildOfClass("Backpack"):GetChildren() do
+		gotShotgun = gotShotgun or tool:GetAttribute("WeaponId") == "IcicleShotgun"
+	end
+	check(gotShotgun, "elves at the vault get top-tier gear")
+
+	local shrine = {
+		id = "TestShrine",
+		kind = "AuroraShrine",
+		def = cfg.Kinds.AuroraShrine,
+		z = hr.train:FrontZ() + 60,
+		origin = CFrame.new(hr.laneX - 40, 0, hr.train:FrontZ() + 60),
+		state = "Sealed",
+		announced = true,
+		guards = {},
+	}
+	tailCar:SetAttribute("Health", 10)
+	hr.hazards:StartWhiteout(30)
+	check(hr.rareFinds:Pray(shrine, ph), "pray at the Aurora Shrine")
+	check(tailCar:GetAttribute("Health") == tailCar:GetAttribute("MaxHealth"), "the shrine repairs the train")
+	check(not hr.hazards:IsWhiteout(), "...and lifts the whiteout")
+	check(not hr.rareFinds:Pray(shrine, ph), "a shrine answers once")
+
+	RunManager.EndRun(id, false, "extras test")
+	Players.PlayerRemoving:Fire(ph)
+	ph.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

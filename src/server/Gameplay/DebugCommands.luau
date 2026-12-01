@@ -12,11 +12,14 @@
 --   /win  /lose            end the run
 --   /route                 what this run rolled (next stops; full plan in Output)
 --   /leg <1-4>             jump to the start of a route leg
+--   /hire <role>           hire a hand free         /quest [station]   accept that station's side quest
+--   /rare                  jump to the next Rare Find
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local CrewService = require(script.Parent.CrewService)
+local ExpeditionConfig = require(script.Parent.ExpeditionConfig)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
@@ -144,6 +147,49 @@ register("bucks", function(run, _player, args)
 	local amount = tonumber(args[1] or "") or 1000
 	RunUtil.AddBucks(run, amount)
 	return `+{amount} Jingle Bucks.`
+end)
+
+register("hire", function(run, _player, args)
+	if not run.hands then
+		return "No Hired Hand service in this run."
+	end
+	local role = args[1] or ""
+	for key in ExpeditionConfig.HiredHands.Roster do
+		if string.lower(key) == string.lower(role) then
+			run.hands:GrantFreeHire()
+			return if run.hands:Hire(nil, key, nil) then `Hired {key}.` else `Could not hire {key}.`
+		end
+	end
+	local keys = {}
+	for key in ExpeditionConfig.HiredHands.Roster do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	return `Usage: /hire {table.concat(keys, "|")}`
+end)
+
+register("quest", function(run, _player, args)
+	if not run.quests then
+		return "No side quests in this run."
+	end
+	local index = tonumber(args[1]) or 1
+	local kind = run.quests:GetOffer(index)
+	if not kind then
+		return `Station {index} has no quest.`
+	end
+	return if run.quests:Accept(nil, index) then `Accepted {kind}.` else `Could not accept {kind}.`
+end)
+
+register("rare", function(run)
+	local finds = if run.rareFinds then run.rareFinds:GetFinds() else {}
+	local front = run.train:FrontZ()
+	for _, find in finds do
+		if find.z > front + 50 then
+			jumpTrain(run, find.z - 60)
+			return `Jumped to {find.def.DisplayName} ({math.floor(find.z / 100) / 10} km).`
+		end
+	end
+	return "No Rare Find ahead."
 end)
 
 register("night", function(run)

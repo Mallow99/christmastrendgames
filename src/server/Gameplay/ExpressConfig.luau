@@ -533,6 +533,20 @@ ExpressConfig.Items = (
 			Deliver = 320,
 			Size = Vector3.new(2, 2, 2),
 		}),
+		-- High-grade fuel from Rare Finds: burns hot and long.
+		StarlightCoal = table.freeze({
+			DisplayName = "Starlight Coal",
+			Fuel = 60,
+			Sell = 40,
+			Size = Vector3.new(2, 1.4, 2),
+		}),
+		-- Side quest cargo (Fragile Express): worthless to sell, ruinous to burn.
+		FragileParcel = table.freeze({
+			DisplayName = "Fragile Parcel",
+			Fuel = 2,
+			Sell = 0,
+			Size = Vector3.new(2.2, 1.6, 1.6),
+		}),
 		AmmoBox = table.freeze({
 			DisplayName = "Ammo Box",
 			Fuel = 0,

@@ -4,6 +4,31 @@ Branches: `feat/train-world-core` (gameplay; mirrored to `claude/kind-newton-8um
 (gameplay merged with Agent 2's `feat/lobby-monetization-ui` — **build and playtest this one**), `archive/old-game`
 (Gift Wrap Rush snapshot). Everything is pure code; **nothing has run in Roblox Studio yet** (headless VM).
 
+## Hired Hands, Side Quests, Rare Finds (Dec 1, round 4: Task 5 of `docs/HANDOFF-CHATGPT-ROUTE.md`)
+
+Built on today's 20 km route but independent of the route length: everything plans from the station list, the boss
+gates and `Track.FinishZ`, so it carries over to the 60 km spine. All data lives in the new
+`src/server/Gameplay/ExpeditionConfig.luau` (kept out of `ExpressConfig` so the unpushed route rewrite merges
+cleanly). Every entry has `DisplayName`, `Tier`, `Description`, `WhereFound`, plus its numbers, for the wiki export.
+
+| System | What it does |
+|---|---|
+| **Hired Hands** (`Gameplay/HiredHandService.luau`) | Five specialists. Each station's **Hired Hand Post** offers two of them (rolled per run). They ride for the whole run, 3 at most. **Bellows Bertie** (Stoker, 160 JB) burns coal/wood riding in the train when fuel drops below 35%, never presents. **Tinsel-Eye Tess** (Roof Sharpshooter, 240) shoots from the caboose roof (18 damage / 1.2 s, 70 studs). **Sprocket** (Rail Tinkerer, 180) repairs the most damaged car at 6/s. **Ledger Lou** (Quartermaster, 260) adds +20% on the Sell Pad and gives rumours of Rare Finds ahead. **Nurse Juniper** (Tundra Medic, 220) heals within 25 studs at 3/s and makes revives 35% quicker. Monsters reaching a hand knock it out; it recovers at the next Safe Zone. |
+| **Side Quests** (`Gameplay/SideQuestService.luau`) | Every station has a **Quest Board** with one rolled quest; one active at a time. Quests: **Monster Bounty** (15 kills), **House Calls** (3 houses), **Silent Night** (3 deliveries, never caught), **Good Samaritan** (2 riders dropped off), **Night Watch** (a night with no car breached; also a free Hired Hand), **Fragile Express** (carry a Fragile Parcel to the next station). Most are "before the next station", judged when the train docks there. |
+| **Rare Finds** (`World/RareFindService.luau`) | 1–2 per run, no duplicates, at least 4 km apart, 400 studs clear of stations and boss gates, never before 3.5 km. **Santa's Lost Vault** (Mythic): crack it (an 8 s hold, divided among elves at the door), beat the 5-guard wave, then loot 2 Golden Presents, 2 Starlight Coal, 2 Ammo Boxes, an Icicle Shotgun for everyone nearby and 15 Ornaments. **Gilded Steam Wreck** (Legendary): a guarded salvage pile (Starlight Coal ×2, shutter, planks, Golden Present). **Aurora Shrine** (Legendary): pray once for a full train repair, crew heal, whiteout lifted, a Golden Present and 5 Ornaments. The crew gets a toast at 350 studs. |
+| New items | **Starlight Coal** (60 fuel, sells for 40) and **Fragile Parcel** (quest cargo), in `ExpressConfig.Items`. |
+| Station fixtures | Quest Board and Hand Post are their own streamed feature (`StationFixtures`, 75–130 studs before each station marker, on the platform), so `SafeZoneService` only gained one line (the Quartermaster's sell bonus). |
+| Debug | `/hire <role>`, `/quest [station]`, `/rare`. |
+
+**For the HUD (Agent 2):** run folder attributes `HiredHands` (names, "(out)" when knocked out),
+`HiredHandCount`, `QuestName`, `QuestText`, `QuestProgress`, `QuestGoal`, `QuestState` (`Active`/`Done`/`Failed`,
+cleared 6 s after finishing), `QuestsCompleted`. Hand NPCs carry `HiredHand = <role>` and `KnockedOut`. Add
+`ExpeditionConfig` to `scripts/export-wiki.luau`.
+
+**When the 60 km route lands:** wire the Rare slot kinds to `RareFindService` (or let it keep planning its own),
+and point the Quest Board / Hand Post at the themed station anchors (currently placed relative to each station's
+z on the platform side).
+
 ## Elf delivery pivot (Dec 1, round 3)
 
 Owner direction: the crew are **elves delivering presents** along the line (the train look stays). There are about 20
