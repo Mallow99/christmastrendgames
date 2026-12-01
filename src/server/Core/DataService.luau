@@ -99,6 +99,7 @@ function DataService.Publish(player: Player)
 	Remotes.Get().PlayerDataSync:FireClient(player, {
 		status = if writable then "Ready" elseif state.status == "Loading" then "Loading" else "ReadOnly",
 		ornaments = if data then data.Ornaments else 0,
+		donatedRobux = if data then data.DonatedRobux else 0,
 		reviveTokens = if data then data.ReviveTokens else 0,
 		extraCarCredits = if data then data.ExtraCarCredits else 0,
 		ownedClasses = if data then data.OwnedClasses else { Traveler = true },
@@ -341,7 +342,7 @@ function DataService.Start()
 				state.profile = profile
 				state.status = "Ready"
 				profile.OnAfterSave:Connect(function(snapshot)
-					saved:Fire(player.UserId, snapshot.Stats, player)
+					saved:Fire(player.UserId, snapshot.Stats, player, snapshot.DonatedRobux)
 				end)
 				profile.OnSessionEnd:Connect(function()
 					if states[player] == state then

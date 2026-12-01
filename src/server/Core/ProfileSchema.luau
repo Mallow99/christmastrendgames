@@ -10,6 +10,7 @@ function ProfileSchema.New(): Types.Profile
 	return {
 		Version = 1,
 		Ornaments = 0,
+		DonatedRobux = 0,
 		ReviveTokens = 0,
 		ExtraCarCredits = 0,
 		PendingCreditUses = {},
@@ -56,6 +57,7 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 	if
 		data.Version ~= 1
 		or not count(data.Ornaments)
+		or not count(data.DonatedRobux)
 		or not count(data.ReviveTokens)
 		or not count(data.ExtraCarCredits)
 	then

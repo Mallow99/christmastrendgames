@@ -45,20 +45,30 @@
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 0,
-        "Brightness": 1.4,
+        "ClockTime": 0.25,
+        "Brightness": 1.8,
+        "ExposureCompensation": 0.15,
+        "EnvironmentDiffuseScale": 0.65,
+        "EnvironmentSpecularScale": 0.85,
         "Ambient": {
           "Color3": [
+            0.28,
             0.33,
-            0.36,
             0.46
           ]
         },
         "OutdoorAmbient": {
           "Color3": [
             0.34,
-            0.43,
-            0.6
+            0.44,
+            0.64
+          ]
+        },
+        "ColorShift_Top": {
+          "Color3": [
+            0.55,
+            0.72,
+            0.96
           ]
         },
         "GlobalShadows": true

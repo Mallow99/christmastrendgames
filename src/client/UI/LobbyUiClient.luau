@@ -37,6 +37,69 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 		})
 	end
 
+	local function difficultySummary(diff: Types.Difficulty): string
+		local info = GameConfig.DifficultyInfo[diff]
+		if info then
+			return info.Summary
+		end
+		return diff
+	end
+
+	local function difficultyTag(diff: Types.Difficulty): string
+		local info = GameConfig.DifficultyInfo[diff]
+		if info then
+			return string.format("%s · %.1fx", info.Label, info.RewardMultiplier)
+		end
+		return diff
+	end
+
+	local function sendConfigure(nextSize: number, nextDiff: Types.Difficulty, nextFriends: boolean)
+		remote:FireServer({
+			action = "Configure",
+			size = nextSize,
+			difficulty = nextDiff,
+			friendsOnly = nextFriends,
+		})
+	end
+
+	local function addDifficultyRows(
+		body: ScrollingFrame,
+		prefix: string,
+		current: Types.Difficulty,
+		onSelect: (Types.Difficulty) -> ()
+	)
+		local row1 = Ui.Row(body, prefix .. "1", 44)
+		local easy: Types.Difficulty = "Easy"
+		local normal: Types.Difficulty = "Normal"
+		Ui.Split(
+			Ui.Button(row1, difficultyTag(easy), function()
+				onSelect(easy)
+			end, current == easy),
+			2
+		)
+		Ui.Split(
+			Ui.Button(row1, difficultyTag(normal), function()
+				onSelect(normal)
+			end, current == normal),
+			2
+		)
+		local row2 = Ui.Row(body, prefix .. "2", 44)
+		local hard: Types.Difficulty = "Hard"
+		local nightmare: Types.Difficulty = "Nightmare"
+		Ui.Split(
+			Ui.Button(row2, difficultyTag(hard), function()
+				onSelect(hard)
+			end, current == hard),
+			2
+		)
+		Ui.Split(
+			Ui.Button(row2, difficultyTag(nightmare), function()
+				onSelect(nightmare)
+			end, current == nightmare),
+			2
+		)
+	end
+
 	local function open()
 		screen.Open("Boarding", "Boarding Station", function(body)
 			local profile = ClientState.Get()
@@ -75,30 +138,65 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			for _, party in parties do
 				local isOwn = party.leaderId == player.UserId or ownId == party.id
 				if isOwn then
+					local padPrefix = if party.padId then string.format("Pad %d · ", party.padId) else ""
 					Ui.Label(
 						body,
 						string.format(
-							"%s · %d / %d crew%s",
-							party.difficulty,
+							"%s%s · %d / %d players%s",
+							padPrefix,
+							difficultyTag(party.difficulty),
 							#party.memberNames,
 							party.size,
 							if party.friendsOnly then " · Friends" else ""
 						),
 						32,
-						16
+						16,
+						Ui.Color.Ice
 					)
-					Ui.Label(body, table.concat(party.memberNames, ", "), 40, 14, Ui.Color.Muted)
+					Ui.Label(body, difficultySummary(party.difficulty), 24, 13, Ui.Color.Gold)
+					Ui.Label(body, "Crew: " .. table.concat(party.memberNames, ", "), 34, 14, Ui.Color.Muted)
 					if party.phase == "Arrival" then
 						Ui.Label(body, "Your train is arriving at Track 01.", 48, 16, Ui.Color.Gold)
 					else
+						if party.leaderId == player.UserId then
+							Ui.Label(body, "Max players in your square", 24, 14)
+							local sizeRow = Ui.Row(body, "LiveCrewSize", 44)
+							for _, value in GameConfig.PartySizes do
+								local allowed = value >= #party.memberNames
+								local btn = Ui.Button(
+									sizeRow,
+									if value == 1 then "1 (Solo)" else tostring(value),
+									function()
+										sendConfigure(value, party.difficulty, party.friendsOnly)
+									end,
+									party.size == value,
+									allowed
+								)
+								Ui.Split(btn, #GameConfig.PartySizes)
+							end
+
+							Ui.Label(body, "Difficulty & reward modifier", 24, 14)
+							addDifficultyRows(body, "LiveDiffRow", party.difficulty, function(nextDiff)
+								sendConfigure(party.size, nextDiff, party.friendsOnly)
+							end)
+
+							Ui.Button(
+								body,
+								if party.friendsOnly then "Privacy: Friends only" else "Privacy: Everyone",
+								function()
+									sendConfigure(party.size, party.difficulty, not party.friendsOnly)
+								end
+							)
+						end
+
 						if party.departureBlocker then
-							Ui.Label(body, waitingMessages[party.departureBlocker], 48, 14, Ui.Color.Muted)
+							Ui.Label(body, waitingMessages[party.departureBlocker], 40, 14, Ui.Color.Muted)
 						elseif party.leaderId == player.UserId then
-							Ui.Button(body, "Depart", function()
+							Ui.Button(body, "Depart now", function()
 								send("Depart", nil)
 							end, true)
 						else
-							Ui.Label(body, "Crew ready. Your leader can depart.", 40, 14, Ui.Color.Ice)
+							Ui.Label(body, "Crew ready. Your leader can depart.", 36, 14, Ui.Color.Ice)
 						end
 						Ui.Button(body, "Leave crew", function()
 							send("Leave", nil)
@@ -108,42 +206,24 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 				end
 			end
 
-			Ui.Label(body, "Create a crew", 26, 17)
-			Ui.Label(
-				body,
-				"Friends can join your Roblox server and find your crew here.",
-				46,
-				14,
-				Ui.Color.Muted
-			)
+			Ui.Label(body, "Create a crew (or step on a Boarding Pad)", 26, 16)
+			Ui.Label(body, difficultySummary(difficulty), 24, 13, Ui.Color.Gold)
 			local sizes = Ui.Row(body, "CrewSize", 44)
 			for _, value in GameConfig.PartySizes do
-				local button = Ui.Button(
-					sizes,
-					if value == 1 then "Solo" elseif value == 2 then "Duo" else "4 players",
-					function()
-						size = value
-						open()
-					end,
-					size == value
-				)
+				local button = Ui.Button(sizes, if value == 1 then "1 (Solo)" else tostring(value), function()
+					size = value
+					open()
+				end, size == value)
 				Ui.Split(button, #GameConfig.PartySizes)
 			end
-			local settings = Ui.Row(body, "CrewSettings", 44)
-			Ui.Split(
-				Ui.Button(settings, if friendsOnly then "Friends only" else "Everyone", function()
-					friendsOnly = not friendsOnly
-					open()
-				end),
-				2
-			)
-			Ui.Split(
-				Ui.Button(settings, difficulty, function()
-					difficulty = if difficulty == "Normal" then "Hard" else "Normal"
-					open()
-				end),
-				2
-			)
+			addDifficultyRows(body, "DiffRow", difficulty, function(nextDiff)
+				difficulty = nextDiff
+				open()
+			end)
+			Ui.Button(body, if friendsOnly then "Privacy: Friends only" else "Privacy: Everyone", function()
+				friendsOnly = not friendsOnly
+				open()
+			end)
 			Ui.Button(body, "Create crew", function()
 				send("Create", nil)
 			end, true)
@@ -153,14 +233,16 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			for _, party in parties do
 				if party.phase == "Lobby" and #party.memberNames < party.size then
 					found = true
+					local padLabel = if party.padId then string.format("Pad %d · ", party.padId) else ""
 					Ui.Button(
 						body,
 						string.format(
-							"%s · %d / %d · %s%s",
+							"%s%s · %d / %d · %s%s",
+							padLabel,
 							party.leaderName,
 							#party.memberNames,
 							party.size,
-							party.difficulty,
+							difficultyTag(party.difficulty),
 							if party.friendsOnly then " · Friends" else ""
 						),
 						function()
@@ -180,6 +262,10 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			parties = payload.parties
 			ownId = payload.ownId
 			if screen.Active() == "Boarding" then
+				open()
+			end
+		elseif payload.kind == "PadEntered" then
+			if screen.Active() == nil and player:GetAttribute("ExpressRunId") == nil then
 				open()
 			end
 		elseif payload.kind == "Arrival" then

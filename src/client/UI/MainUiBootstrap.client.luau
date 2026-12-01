@@ -9,6 +9,7 @@ local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClassShop = require("./ClassShopUiClient")
 local ClientState = require("./ClientState")
 local DailyReward = require("./DailyRewardUiClient")
+local Donations = require("./DonationUiClient")
 local Hud = require("./HudClient")
 local Gift = require("./GiftUiClient")
 local Holiday = require("./HolidayUiClient")
@@ -27,6 +28,7 @@ local cue = Hud.Start(screen, openTrain)
 local openLobby = Lobby.Start(screen, cue)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
+local openDonations = Donations.Start(screen)
 local openQuests = Quest.Start(screen)
 local openGifts = Gift.Start(screen)
 Revive.Start(screen)
@@ -40,6 +42,11 @@ local destinations: { [string]: () -> () } = {
 	ExpressBoarding = openLobby,
 	ExpressPlatform = openLobby,
 	ExpressGuide = openGuide,
+	ExpressDonations = openDonations,
+	ExpressDaily = openDaily,
+	ExpressQuests = openQuests,
+	ExpressGifts = openGifts,
+	ExpressHoliday = openHoliday,
 }
 
 local function openTownMenu()
@@ -48,6 +55,7 @@ local function openTownMenu()
 			{
 				{ name = "Daily rewards", open = openDaily },
 				{ name = "Quests", open = openQuests },
+				{ name = "Donations", open = openDonations },
 				{ name = "Gifts", open = openGifts },
 				{ name = "Holiday shop", open = openHoliday },
 				{ name = "Travel guide", open = openGuide },

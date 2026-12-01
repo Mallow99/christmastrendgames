@@ -25,19 +25,19 @@ local milestones = {
 
 local steps = {
 	{
-		title = "Board at midnight",
-		icon = "⌂   →   ▰",
-		text = "Open Boarding in the HUD or follow the candy canes to the station. Create a crew or join a friend in this server.",
+		title = "Welcome to North Pole Express",
+		icon = "★   →   ⌂",
+		text = "Talk to the Elf Quartermaster on the left to pick a Class, or check Daily Rewards, Quests, and the Donation Spot around the plaza.",
 	},
 	{
-		title = "Rescue stranded kids",
-		icon = "✦   →   ▣",
-		text = "Watch the roadside. Help stranded kids aboard, then keep the train moving toward the North Pole Sanctuary.",
+		title = "Step onto a Boarding Pad",
+		icon = "▣   →   ▰",
+		text = "Follow the candy canes to Track 01 and step into a glowing Boarding Pad. As leader, set Difficulty (higher = more Ornaments!) and how many players can join your square.",
 	},
 	{
-		title = "Make room for more",
-		icon = "▣   +   ▣",
-		text = "Spend Jingle Bucks on an Extra Passenger Car. Extra seats mean more kids can make it to the Sanctuary.",
+		title = "Rescue kids & upgrade",
+		icon = "✦   +   ▣",
+		text = "Keep the train fueled, rescue stranded kids on the 20 km run, and spend Jingle Bucks on Extra Passenger Cars to bring more kids to the Sanctuary.",
 	},
 }
 
@@ -72,6 +72,7 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 
 	local step = 1
 	local recorded = false
+	local autoPrompted = false
 	local function record()
 		if not recorded and ClientState.Get().status == "Ready" and not ClientState.Get().onboardingSeen then
 			recorded = true
@@ -84,18 +85,19 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 	end
 	local function show()
 		local page = steps[step]
-		screen.Open("Onboarding", page.title, function(body)
+		screen.Open("Onboarding", string.format("%s (%d/%d)", page.title, step, #steps), function(body)
 			local sign = Ui.Label(body, page.icon, 65, 31, Ui.Color.Ice)
 			sign.BackgroundTransparency = 0
 			sign.BackgroundColor3 = Ui.Color.Panel
 			sign.TextXAlignment = Enum.TextXAlignment.Center
 			Ui.Trim(sign, 8)
-			local detail = Ui.Label(body, page.text, 68, 16)
+			local detail = Ui.Label(body, page.text, 0, 16)
+			detail.AutomaticSize = Enum.AutomaticSize.Y
 			detail.TextYAlignment = Enum.TextYAlignment.Top
 			local row = Ui.Row(body, "GuideNavigation", 44)
 			Ui.Split(Ui.Button(row, "Skip guide", finish), 2)
 			Ui.Split(
-				Ui.Button(row, if step == #steps then "Ready to board" else "Next", function()
+				Ui.Button(row, if step == #steps then "Let's go!" else "Next", function()
 					if step == #steps then
 						finish()
 					else
@@ -107,6 +109,26 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 			)
 		end)
 	end
+
+	local function maybeAutoOpen()
+		if autoPrompted then
+			return
+		end
+		local state = ClientState.Get()
+		if
+			state.status == "Ready"
+			and not state.onboardingSeen
+			and player:GetAttribute("ExpressRunId") == nil
+			and screen.Active() == nil
+		then
+			autoPrompted = true
+			step = 1
+			show()
+		end
+	end
+	ClientState.Changed:Connect(maybeAutoOpen)
+	maybeAutoOpen()
+
 	return function()
 		step = 1
 		show()

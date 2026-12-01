@@ -131,6 +131,7 @@ function MonetizationService.Start()
 		if not current.ProcessedReceipts[purchaseId] then
 			local edited = DataService.Edit(player, function(data)
 				data.Ornaments += product.Ornaments or 0
+				data.DonatedRobux += product.DonationRobux or 0
 				data.ReviveTokens += product.Revives or 0
 				data.ExtraCarCredits += product.Cars or 0
 				if product.GiftPass then

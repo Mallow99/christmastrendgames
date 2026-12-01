@@ -1,9 +1,18 @@
 --!strict
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+
+export type QueuePad = {
+	id: number,
+	center: Vector3,
+	halfSize: number,
+	label: TextLabel,
+	trim: { Part },
+}
 
 local LobbyBuilder = {}
 local origin = Vector3.new(GameConfig.LobbyX, 0, GameConfig.LobbyZ)
@@ -717,7 +726,7 @@ local function buildLodge(town: Model): SpawnLocation
 	return spawn
 end
 
-local function buildStation(town: Model): Part
+local function buildStation(town: Model): (Part, { QueuePad })
 	local station = model(town, "Boarding Station")
 	part(
 		station,
@@ -766,9 +775,9 @@ local function buildStation(town: Model): Part
 	local ticket = sign(
 		station,
 		"Crew Queue Sign",
-		"CREW QUEUE\nCreate or join a crew",
-		Vector3.new(8.1, 3.8, -33.9),
-		7.2,
+		"CREW QUEUE\nStep on a pad or browse",
+		Vector3.new(23.5, 3.8, -33.9),
+		7.6,
 		3.2
 	)
 	prompt(ticket, "ExpressBoarding", "Open boarding", "Crew Queue")
@@ -777,6 +786,112 @@ local function buildStation(town: Model): Part
 	platformMarker.Transparency = 1
 	platformMarker.CanQuery = false
 	prompt(platformMarker, "ExpressPlatform", "Open boarding", "Track 01")
+
+	local pads: { QueuePad } = {}
+	local padColor = Color3.fromRGB(123, 211, 232)
+	local padBase = Color3.fromRGB(27, 42, 60)
+	for index, padX in { -15, 0, 15 } do
+		local padModel = model(station, "Boarding Pad " .. tostring(index))
+		local center = Vector3.new(padX, 0, -31.5)
+		local half = 5
+		local mat = festiveProp(
+			padModel,
+			"Pad Floor",
+			Vector3.new(half * 2, 0.12, half * 2),
+			center + Vector3.new(0, 0.08, 0),
+			padBase,
+			Enum.Material.SmoothPlastic
+		)
+		mat.Transparency = 0.25
+		local trim: { Part } = {}
+		local edges = {
+			{ size = Vector3.new(half * 2 + 0.35, 0.16, 0.32), offset = Vector3.new(0, 0.14, -half) },
+			{ size = Vector3.new(half * 2 + 0.35, 0.16, 0.32), offset = Vector3.new(0, 0.14, half) },
+			{ size = Vector3.new(0.32, 0.16, half * 2 + 0.35), offset = Vector3.new(-half, 0.14, 0) },
+			{ size = Vector3.new(0.32, 0.16, half * 2 + 0.35), offset = Vector3.new(half, 0.14, 0) },
+		}
+		for _, edge in edges do
+			local strip = festiveProp(
+				padModel,
+				"Pad Border",
+				edge.size,
+				center + edge.offset,
+				padColor,
+				Enum.Material.Neon
+			)
+			strip.CastShadow = false
+			table.insert(trim, strip)
+		end
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local post = festiveProp(
+					padModel,
+					"Pad Bollard",
+					Vector3.new(0.38, 1.4, 0.38),
+					center + Vector3.new(sx * (half + 0.15), 0.72, sz * (half + 0.15)),
+					iron,
+					Enum.Material.Metal
+				)
+				post.CastShadow = false
+				local cap = festiveProp(
+					padModel,
+					"Pad Cap",
+					Vector3.one * 0.44,
+					center + Vector3.new(sx * (half + 0.15), 1.54, sz * (half + 0.15)),
+					gold,
+					Enum.Material.Neon
+				)
+				cap.Shape = Enum.PartType.Ball
+				cap.CastShadow = false
+			end
+		end
+		local anchor = festiveProp(
+			padModel,
+			"Pad Sign Anchor",
+			Vector3.one * 0.5,
+			center + Vector3.new(0, 0.4, 0),
+			padColor
+		)
+		anchor.Transparency = 1
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "PadStatus"
+		billboard.Size = UDim2.fromOffset(250, 92)
+		billboard.StudsOffset = Vector3.new(0, 6.2, 0)
+		billboard.MaxDistance = 75
+		billboard.AlwaysOnTop = false
+		billboard.Parent = anchor
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.fromRGB(17, 30, 40)
+		bg.BackgroundTransparency = 0.18
+		bg.BorderSizePixel = 0
+		bg.Parent = billboard
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = bg
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = padColor
+		stroke.Thickness = 1.5
+		stroke.Parent = bg
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, -12, 1, -8)
+		label.Position = UDim2.fromOffset(6, 4)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextColor3 = Color3.fromRGB(243, 240, 226)
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.Text = string.format("BOARDING PAD %d\nStep in to host a crew", index)
+		label.Parent = bg
+		table.insert(pads, {
+			id = index,
+			center = origin + center,
+			halfSize = half,
+			label = label,
+			trim = trim,
+		})
+	end
+
 	local gate = part(
 		station,
 		"Boarding Gate",
@@ -825,7 +940,7 @@ local function buildStation(town: Model): Part
 			Enum.Material.Wood
 		)
 	end
-	return gate
+	return gate, pads
 end
 
 local function aurora(parent: Model)
@@ -947,7 +1062,501 @@ local function buildScenery(town: Model)
 	moon.CanQuery = false
 end
 
+local function setupLighting()
+	pcall(function()
+		Lighting.ClockTime = 0.25
+		Lighting.Brightness = 1.8
+		Lighting.ExposureCompensation = 0.15
+		Lighting.EnvironmentDiffuseScale = 0.65
+		Lighting.EnvironmentSpecularScale = 0.85
+		Lighting.Ambient = Color3.fromRGB(72, 84, 118)
+		Lighting.OutdoorAmbient = Color3.fromRGB(88, 112, 164)
+		Lighting.ColorShift_Top = Color3.fromRGB(140, 184, 246)
+		Lighting.GlobalShadows = true
+	end)
+	pcall(function()
+		(Lighting :: any).LightingStyle = Enum.LightingStyle.Realistic
+	end)
+	local atmosphere = Lighting:FindFirstChild("ExpressAtmosphere")
+	if not atmosphere then
+		local atmo = Instance.new("Atmosphere")
+		atmo.Name = "ExpressAtmosphere"
+		atmo.Density = 0.24
+		atmo.Offset = 0.25
+		atmo.Color = Color3.fromRGB(142, 174, 224)
+		atmo.Decay = Color3.fromRGB(48, 66, 108)
+		atmo.Glare = 0.35
+		atmo.Haze = 1.4
+		atmo.Parent = Lighting
+	end
+	if not Lighting:FindFirstChild("ExpressBloom") then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Name = "ExpressBloom"
+		bloom.Intensity = 0.42
+		bloom.Size = 24
+		bloom.Threshold = 0.95
+		bloom.Parent = Lighting
+	end
+	if not Lighting:FindFirstChild("ExpressColorCorrection") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "ExpressColorCorrection"
+		cc.Brightness = 0.04
+		cc.Contrast = 0.1
+		cc.Saturation = 0.14
+		cc.TintColor = Color3.fromRGB(238, 244, 255)
+		cc.Parent = Lighting
+	end
+	if not Lighting:FindFirstChild("ExpressSky") then
+		local sky = Instance.new("Sky")
+		sky.Name = "ExpressSky"
+		sky.StarCount = 3500
+		sky.CelestialBodiesShown = true
+		sky.Parent = Lighting
+	end
+end
+
+local function buildSnowfall(town: Model)
+	local emitterPart =
+		festiveProp(town, "Lobby Snowfall", Vector3.new(130, 1, 110), Vector3.new(0, 42, -5), snow)
+	emitterPart.Transparency = 1
+	emitterPart.CastShadow = false
+	local snowEmitter = Instance.new("ParticleEmitter")
+	snowEmitter.Name = "Snowflakes"
+	snowEmitter.Color = ColorSequence.new(Color3.fromRGB(240, 248, 255))
+	snowEmitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.22),
+		NumberSequenceKeypoint.new(1, 0.14),
+	})
+	snowEmitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(0.85, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	snowEmitter.Lifetime = NumberRange.new(7, 11)
+	snowEmitter.Rate = 48
+	snowEmitter.Speed = NumberRange.new(4.5, 7)
+	snowEmitter.SpreadAngle = Vector2.new(16, 16)
+	snowEmitter.EmissionDirection = Enum.NormalId.Bottom
+	snowEmitter.Parent = emitterPart
+end
+
+local function buildClassesElf(town: Model)
+	-- Stands right beside the Crew Classes entrance facing the Shop Walk so players see the Elf immediately.
+	local elf = model(town, "Classes Elf")
+	local base = Vector3.new(-31.2, 0.12, 10.2)
+	local skin = Color3.fromRGB(248, 206, 178)
+	local cheek = Color3.fromRGB(240, 134, 138)
+	local elfGreen = Color3.fromRGB(32, 132, 72)
+
+	-- Festive display mat
+	local mat = festiveProp(elf, "Elf Mat", Vector3.new(3.8, 0.12, 3.8), base, hollyRed, Enum.Material.Fabric)
+	mat.Shape = Enum.PartType.Cylinder
+	mat.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+
+	-- Boots & legs
+	for _, side in { -1, 1 } do
+		festiveProp(
+			elf,
+			"Elf Boot",
+			Vector3.new(0.76, 0.65, 1.15),
+			base + Vector3.new(side * 0.44, 0.38, 0.12),
+			darkWood,
+			Enum.Material.Leather
+		)
+		festiveProp(
+			elf,
+			"Elf Leg",
+			Vector3.new(0.68, 1.35, 0.68),
+			base + Vector3.new(side * 0.44, 1.32, 0),
+			if side == -1 then hollyRed else cream,
+			Enum.Material.Fabric
+		)
+	end
+
+	-- Green tunic torso + red collar + gold belt & buckle
+	local torso = festiveProp(
+		elf,
+		"Elf Torso",
+		Vector3.new(1.75, 1.95, 1.05),
+		base + Vector3.new(0, 2.95, 0),
+		elfGreen,
+		Enum.Material.Fabric
+	)
+	festiveProp(
+		elf,
+		"Elf Collar",
+		Vector3.new(1.9, 0.34, 1.18),
+		base + Vector3.new(0, 3.82, 0),
+		hollyRed,
+		Enum.Material.Fabric
+	)
+	festiveProp(
+		elf,
+		"Elf Belt",
+		Vector3.new(1.84, 0.32, 1.14),
+		base + Vector3.new(0, 2.38, 0),
+		iron,
+		Enum.Material.Leather
+	)
+	festiveProp(
+		elf,
+		"Elf Buckle",
+		Vector3.new(0.56, 0.44, 0.18),
+		base + Vector3.new(0, 2.38, 0.56),
+		gold,
+		Enum.Material.Metal
+	)
+
+	-- Arms (right arm holds a golden Class Ledger)
+	festiveProp(
+		elf,
+		"Elf Left Arm",
+		Vector3.new(0.58, 1.75, 0.58),
+		base + Vector3.new(-1.18, 2.95, 0),
+		elfGreen,
+		Enum.Material.Fabric
+	)
+	festiveProp(elf, "Elf Left Hand", Vector3.one * 0.52, base + Vector3.new(-1.18, 2.02, 0), skin).Shape =
+		Enum.PartType.Ball
+	local rightArm = festiveProp(
+		elf,
+		"Elf Right Arm",
+		Vector3.new(0.58, 1.65, 0.58),
+		base + Vector3.new(1.18, 3.05, 0.35),
+		elfGreen,
+		Enum.Material.Fabric
+	)
+	rightArm.CFrame *= CFrame.Angles(math.rad(-42), 0, 0)
+	festiveProp(elf, "Elf Right Hand", Vector3.one * 0.52, base + Vector3.new(1.18, 2.48, 0.92), skin).Shape =
+		Enum.PartType.Ball
+	local ledger = festiveProp(
+		elf,
+		"Class Ledger",
+		Vector3.new(0.95, 1.15, 0.14),
+		base + Vector3.new(1.18, 2.68, 1.15),
+		gold,
+		Enum.Material.Metal
+	)
+	ledger.CFrame *= CFrame.Angles(math.rad(-25), 0, 0)
+
+	-- Head, face, and pointed elf ears
+	local head =
+		festiveProp(elf, "Elf Head", Vector3.new(1.32, 1.32, 1.32), base + Vector3.new(0, 4.62, 0), skin)
+	head.Shape = Enum.PartType.Ball
+	for _, side in { -1, 1 } do
+		local ear = festiveProp(
+			elf,
+			"Elf Ear",
+			Vector3.new(0.56, 0.26, 0.24),
+			base + Vector3.new(side * 0.78, 4.66, 0),
+			skin
+		)
+		ear.CFrame *= CFrame.Angles(0, 0, side * math.rad(22))
+		local eye =
+			festiveProp(elf, "Elf Eye", Vector3.one * 0.17, base + Vector3.new(side * 0.24, 4.74, 0.58), iron)
+		eye.Shape = Enum.PartType.Ball
+		local blush = festiveProp(
+			elf,
+			"Elf Cheek",
+			Vector3.new(0.22, 0.14, 0.12),
+			base + Vector3.new(side * 0.36, 4.54, 0.56),
+			cheek
+		)
+		blush.Shape = Enum.PartType.Ball
+	end
+	festiveProp(elf, "Elf Smile", Vector3.new(0.38, 0.1, 0.1), base + Vector3.new(0, 4.4, 0.6), hollyRed)
+
+	-- Pointed Elf Hat with white fur trim and jingle bell
+	festiveProp(
+		elf,
+		"Elf Hat Trim",
+		Vector3.new(1.56, 0.34, 1.56),
+		base + Vector3.new(0, 5.18, 0),
+		snow,
+		Enum.Material.Fabric
+	).Shape =
+		Enum.PartType.Ball
+	local hatLower = festiveProp(
+		elf,
+		"Elf Hat Base",
+		Vector3.new(1.22, 0.95, 1.22),
+		base + Vector3.new(0.06, 5.65, -0.05),
+		elfGreen,
+		Enum.Material.Fabric
+	)
+	hatLower.CFrame *= CFrame.Angles(math.rad(-8), 0, math.rad(-10))
+	local hatTip = festiveProp(
+		elf,
+		"Elf Hat Tip",
+		Vector3.new(0.68, 0.95, 0.68),
+		base + Vector3.new(0.32, 6.22, -0.22),
+		hollyRed,
+		Enum.Material.Fabric
+	)
+	hatTip.CFrame *= CFrame.Angles(math.rad(-26), 0, math.rad(-26))
+	local bell = festiveProp(
+		elf,
+		"Elf Hat Bell",
+		Vector3.one * 0.36,
+		base + Vector3.new(0.56, 6.56, -0.45),
+		gold,
+		Enum.Material.Neon
+	)
+	bell.Shape = Enum.PartType.Ball
+	bell.CastShadow = false
+
+	-- Warm spotlight + overhead nameplate + interaction prompt
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 224, 160)
+	light.Brightness = 1.4
+	light.Range = 14
+	light.Parent = torso
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "ElfTag"
+	billboard.Size = UDim2.fromOffset(210, 58)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.MaxDistance = 55
+	billboard.Parent = head
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.fromScale(1, 1)
+	tag.BackgroundColor3 = Color3.fromRGB(17, 30, 40)
+	tag.BackgroundTransparency = 0.2
+	tag.Font = Enum.Font.GothamBold
+	tag.TextColor3 = gold
+	tag.TextScaled = true
+	tag.Text = "ELF QUARTERMASTER\nCrew Classes"
+	tag.Parent = billboard
+	local tagCorner = Instance.new("UICorner")
+	tagCorner.CornerRadius = UDim.new(0, 8)
+	tagCorner.Parent = tag
+	prompt(torso, "ExpressClasses", "Talk to Elf", "Crew Classes")
+end
+
+local function buildDonationSpot(town: Model): TextLabel
+	local spot = model(town, "Donation Spot")
+	local center = Vector3.new(36, 0, 38.2)
+	sign(spot, "Donation Banner", "DONATIONS & GOALS", center + Vector3.new(0, 7.7, 0), 24, 2.3)
+
+	-- Centerpiece Donation Kiosk / Tip Jar Stand
+	part(
+		spot,
+		"Donation Pedestal",
+		Vector3.new(5.8, 2.4, 3.6),
+		center + Vector3.new(0, 1.2, 0),
+		darkWood,
+		Enum.Material.Wood
+	)
+	part(
+		spot,
+		"Donation Counter",
+		Vector3.new(6.4, 0.28, 4.1),
+		center + Vector3.new(0, 2.52, 0),
+		gold,
+		Enum.Material.Metal
+	)
+	local jar = festiveProp(
+		spot,
+		"Donation Jar",
+		Vector3.new(2.2, 2.2, 2.2),
+		center + Vector3.new(0, 3.72, 0),
+		Color3.fromRGB(185, 232, 255),
+		Enum.Material.Glass
+	)
+	jar.Transparency = 0.35
+	jar.Shape = Enum.PartType.Cylinder
+	jar.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+	local coins = festiveProp(
+		spot,
+		"Donation Glow",
+		Vector3.new(1.5, 1.2, 1.5),
+		center + Vector3.new(0, 3.35, 0),
+		gold,
+		Enum.Material.Neon
+	)
+	coins.Shape = Enum.PartType.Cylinder
+	coins.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 214, 118)
+	glow.Brightness = 1.8
+	glow.Range = 18
+	glow.Parent = coins
+	local standSign = sign(
+		spot,
+		"Donation Stand Sign",
+		"SUPPORT THE EXPRESS\nDonate Robux",
+		center + Vector3.new(0, 5.55, 0),
+		6.8,
+		1.9
+	)
+	prompt(standSign, "ExpressDonations", "Donate", "Donation Spot")
+
+	-- Left side: Donation Goals Board
+	local goalLabel = LobbyBuilder.Board(
+		spot,
+		"DonationGoalsBoard",
+		Vector3.new(26.5, 3.7, 38.2),
+		"DONATION GOALS\n\n0 / 100 R$\nNext: Warm Hearth"
+	)
+	return goalLabel
+end
+
+local function buildBaseLobbyExtras(town: Model)
+	local extras = model(town, "Base Lobby Extras")
+
+	-- Welcome Archway over the Station Walk (clears spawn sightline by > 6 studs)
+	for _, side in { -1, 1 } do
+		part(
+			extras,
+			"Welcome Arch Post",
+			Vector3.new(0.95, 10.6, 0.95),
+			Vector3.new(side * 6.8, 5.3, 27.5),
+			darkWood,
+			Enum.Material.Wood
+		)
+		lamp(extras, Vector3.new(side * 6.8, 9.6, 26.6), 14)
+	end
+	part(
+		extras,
+		"Welcome Arch Beam",
+		Vector3.new(15.2, 1.2, 1.1),
+		Vector3.new(0, 10.7, 27.5),
+		darkWood,
+		Enum.Material.Wood
+	)
+	sign(extras, "Welcome Arch Sign", "NORTH POLE EXPRESS", Vector3.new(0, 10.7, 28.2), 13.6, 2.2)
+
+	-- What's New / Quick Guide Board outside Warming Lodge
+	sign(
+		extras,
+		"Welcome Notice Board",
+		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Rescue kids to 20 km!",
+		Vector3.new(11.2, 3.7, 33.8),
+		7.6,
+		3.5
+	)
+
+	-- Daily Rewards Kiosk near the Christmas Tree
+	local dailySign = sign(
+		extras,
+		"Daily Rewards Sign",
+		"DAILY REWARDS\nClaim your streak",
+		Vector3.new(-15.2, 3.6, 5.2),
+		6.8,
+		2.8
+	)
+	prompt(dailySign, "ExpressDaily", "Claim rewards", "Daily Rewards")
+
+	-- Quests & Milestones Board on the west plaza
+	local questSign =
+		sign(extras, "Quests Board", "DAILY QUESTS\n& MILESTONES", Vector3.new(-15.5, 3.6, 23.2), 6.8, 2.8)
+	prompt(questSign, "ExpressQuests", "View quests", "Daily Quests")
+
+	-- Gift Postbox & Holiday Shop Booth on the east plaza
+	local holidaySign = sign(
+		extras,
+		"Holiday Shop Booth",
+		"HOLIDAY SHOP\n& PROMO CODES",
+		Vector3.new(15.5, 3.6, 23.2),
+		6.8,
+		2.8
+	)
+	prompt(holidaySign, "ExpressHoliday", "Open shop", "Holiday & Codes")
+	local postbox = part(
+		extras,
+		"Gift Postbox",
+		Vector3.new(2.2, 3.8, 2.2),
+		Vector3.new(15.5, 1.9, 5.2),
+		hollyRed,
+		Enum.Material.Metal
+	)
+	festiveProp(
+		extras,
+		"Postbox Cap",
+		Vector3.new(2.6, 0.55, 2.6),
+		Vector3.new(15.5, 4, 5.2),
+		gold,
+		Enum.Material.Metal
+	)
+	LobbyBuilder.Sign(postbox, "SEND\nA GIFT")
+	prompt(postbox, "ExpressGifts", "Send a gift", "Gift Postbox")
+
+	-- Cozy Benches along the plaza
+	for _, side in { -1, 1 } do
+		local bx = side * 9.5
+		part(
+			extras,
+			"Plaza Bench Seat",
+			Vector3.new(1.6, 0.35, 5.2),
+			Vector3.new(bx, 1.3, 21),
+			wood,
+			Enum.Material.Wood
+		)
+		part(
+			extras,
+			"Plaza Bench Back",
+			Vector3.new(0.28, 1.5, 5.2),
+			Vector3.new(bx + side * 0.72, 2.1, 21),
+			darkWood,
+			Enum.Material.Wood
+		)
+	end
+
+	-- Friendly Snowman near the north-west lawn
+	local sm = Vector3.new(-17, 0, -16)
+	festiveProp(
+		extras,
+		"Snowman Base",
+		Vector3.one * 3.1,
+		sm + Vector3.new(0, 1.4, 0),
+		snow,
+		Enum.Material.Snow
+	).Shape =
+		Enum.PartType.Ball
+	festiveProp(
+		extras,
+		"Snowman Mid",
+		Vector3.one * 2.3,
+		sm + Vector3.new(0, 3.4, 0),
+		snow,
+		Enum.Material.Snow
+	).Shape =
+		Enum.PartType.Ball
+	festiveProp(
+		extras,
+		"Snowman Head",
+		Vector3.one * 1.6,
+		sm + Vector3.new(0, 4.9, 0),
+		snow,
+		Enum.Material.Snow
+	).Shape =
+		Enum.PartType.Ball
+	festiveProp(
+		extras,
+		"Snowman Scarf",
+		Vector3.new(1.8, 0.38, 1.8),
+		sm + Vector3.new(0, 4.2, 0),
+		hollyRed,
+		Enum.Material.Fabric
+	)
+	festiveProp(
+		extras,
+		"Snowman Hat",
+		Vector3.new(1.3, 1.2, 1.3),
+		sm + Vector3.new(0, 6.0, 0),
+		iron,
+		Enum.Material.Fabric
+	)
+	festiveProp(
+		extras,
+		"Snowman Nose",
+		Vector3.new(0.26, 0.26, 0.85),
+		sm + Vector3.new(0, 4.9, 0.9),
+		Color3.fromRGB(245, 134, 48)
+	)
+end
+
 function LobbyBuilder.Build()
+	setupLighting()
 	local town = model(workspace, "Midnight Dream Town")
 	part(town, "Snowfield", Vector3.new(166, 1, 142), Vector3.new(0, -0.53, -11), snow, Enum.Material.Snow)
 	local walk = Color3.fromRGB(132, 149, 175)
@@ -981,6 +1590,16 @@ function LobbyBuilder.Build()
 			Enum.Material.Cobblestone
 		)
 	)
+	decor(
+		part(
+			town,
+			"Donation Walk",
+			Vector3.new(42, 0.09, 5),
+			Vector3.new(31, 0.03, 42),
+			walk,
+			Enum.Material.Cobblestone
+		)
+	)
 	for _, side in { -1, 1 } do
 		local edge =
 			part(town, "Town Boundary", Vector3.new(1, 8, 142), Vector3.new(side * 82.7, 3.5, -11), snow)
@@ -998,11 +1617,15 @@ function LobbyBuilder.Build()
 	local spawn = buildLodge(town)
 	storefront(town, Vector3.new(-36, 0, 2), "Crew Classes", pine, "Classes")
 	storefront(town, Vector3.new(36, 0, 2), "Train Shop", burgundy, "TrainShop")
+	buildClassesElf(town)
 	sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2)
 	sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2)
 	sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-39.5, 7.7, 38.2), 24, 2.3)
-	local gate = buildStation(town)
+	local donationGoalLabel = buildDonationSpot(town)
+	local gate, pads = buildStation(town)
 	buildScenery(town)
+	buildBaseLobbyExtras(town)
+	buildSnowfall(town)
 
 	local train, horn, beam, arrived = buildTrain(town)
 	local parked = train:GetPivot()
@@ -1041,6 +1664,8 @@ function LobbyBuilder.Build()
 	return {
 		Model = town,
 		Spawn = spawn,
+		Pads = pads,
+		DonationGoalLabel = donationGoalLabel,
 		ResetArrival = resetArrival,
 		Arrival = function()
 			resetArrival()
