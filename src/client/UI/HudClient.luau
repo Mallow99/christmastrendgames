@@ -56,12 +56,11 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	local buy = Ui.Button(lower, "Buy Extra Car", openTrainShop)
 	buy.Size = UDim2.new(0.43, -6, 1, 0)
 
-	local subtitle = Ui.Label(screen.Gui, "", 46, 15, Ui.Color.Gold)
-	subtitle.Name = "RunSubtitle"
+	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.88, 0, 0, 46))
+	local subtitleText = Ui.Label(subtitle, "", 46, 15, Ui.Color.Gold)
+	subtitleText.TextXAlignment = Enum.TextXAlignment.Center
 	subtitle.AnchorPoint = Vector2.new(0.5, 0)
 	subtitle.Position = UDim2.new(0.5, 0, 0, 145)
-	subtitle.Size = UDim2.new(0.88, 0, 0, 46)
-	subtitle.TextXAlignment = Enum.TextXAlignment.Center
 	subtitle.BackgroundTransparency = 0.12
 	subtitle.BackgroundColor3 = Ui.Color.Night
 	subtitle.Visible = false
@@ -69,12 +68,24 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	local subtitleBounds = Instance.new("UISizeConstraint")
 	subtitleBounds.MaxSize = Vector2.new(590, 46)
 	subtitleBounds.Parent = subtitle
+	local skip = Ui.Button(subtitle, "Skip", function()
+		subtitle.Visible = false
+	end)
+	skip.AnchorPoint = Vector2.new(1, 0.5)
+	skip.Position = UDim2.new(1, -3, 0.5, 0)
+	skip.Size = UDim2.fromOffset(54, 44)
+	skip.Visible = false
+	local textPadding = Instance.new("UIPadding")
+	textPadding.PaddingLeft = UDim.new(0, 7)
+	textPadding.Parent = subtitleText
 	local cueId = 0
-	local function cue(text: string, seconds: number)
+	local function cue(text: string, seconds: number, skippable: boolean?)
 		cueId += 1
 		local id = cueId
 		subtitle.Visible = true
-		subtitle.Text = text
+		subtitleText.Text = text
+		subtitleText.Size = UDim2.new(1, if skippable then -60 else -7, 0, 46)
+		skip.Visible = skippable == true
 		task.delay(seconds, function()
 			if cueId == id then
 				subtitle.Visible = false
@@ -82,8 +93,6 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 		end)
 	end
 
-	local safe = false
-	local seen = false
 	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
 		panel.Visible = true
 		route.Text = string.format("%.1f / %g km", update.distanceKm, GameConfig.RouteDistanceKm)
@@ -104,20 +113,11 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 		local full = update.maxSeats > 0 and update.passengersOnboard >= update.maxSeats
 		buy.Text = if full then "Buy Extra Car!" else "Train Shop"
 		buy.BackgroundColor3 = if full then Ui.Color.Pine else Ui.Color.Panel
-		if not seen then
-			cue("Conductor · Look for stranded kids. The Sanctuary is 20 km ahead.", 5)
-			seen = true
-		elseif update.safeZoneNearby and not safe then
-			cue("Conductor · Safe zone ahead. Check your fuel and give the crew a breather.", 4)
-		end
-		safe = update.safeZoneNearby
 	end)
 
 	events.RunEnded.OnClientEvent:Connect(function(result: Types.RunEnded)
 		panel.Visible = false
 		subtitle.Visible = false
-		seen = false
-		safe = false
 		screen.Open(
 			"Results",
 			if result.victory then "Sanctuary reached" else "End of the line",
@@ -139,8 +139,6 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
 		if Players.LocalPlayer:GetAttribute("ExpressRunId") == nil then
 			panel.Visible = false
-			seen = false
-			safe = false
 		end
 	end)
 	return cue

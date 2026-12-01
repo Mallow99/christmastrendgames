@@ -13,6 +13,7 @@ local Lobby = require("./LobbyUiClient")
 local MobileControls = require("./MobileControlsClient")
 local Revive = require("./ReviveUiClient")
 local TrainShop = require("./TrainShopUiClient")
+local StoryBanner = require("./StoryBannerClient")
 local Ui = require("./Ui")
 
 local player = Players.LocalPlayer
@@ -24,6 +25,7 @@ local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
 Revive.Start(screen)
 MobileControls.Start(screen)
+StoryBanner.Start(screen, cue)
 
 local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.new(0.93, 0, 0, 95))
 dock.AnchorPoint = Vector2.new(0.5, 0)

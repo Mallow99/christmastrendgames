@@ -24,8 +24,13 @@ UTC days drive the seven-day streak. Days 1, 3 and 7 grant 10 Ornaments, one rev
 
 ## Headless checks
 
-Rojo built the Express place. All 147 static require paths in the place resolved, all 11 remote names matched the contract, and JSON and source ownership checks passed. Selene and StyLua passed across `src` and `tests`. The Express files passed strict `luau-lsp analyze` with the Express sourcemap. The unchanged legacy game sources passed strict analysis with the baseline project mapping. Focused Lune checks covered placeholder IDs, class and car values, and UTC streak rollover.
+Rojo built the Express place. All 147 static require paths in the place resolved, all 11 remote names matched the contract, and JSON and source ownership checks passed. Selene and StyLua passed across `src` and `tests`. The Express files passed strict `luau-lsp analyze` with the Express sourcemap. The unchanged legacy game sources passed strict analysis with the baseline project mapping. All 48 existing Lune suites passed. Focused Lune checks covered placeholder IDs, class and car values, and UTC streak rollover.
 
 ## Studio and Creator Hub
 
 Studio testing remains pending. In a fresh session, spawn at the lodge, create a solo Normal crew, interact with the board and claim the first daily reward. Depart to see the arrival. On the merged build, verify run starts, payouts, the 15-second revive and car attachments, then check the same screens with the phone emulator. Test live saves and receipt retries in an isolated experience with the configured products. The owner supplies marketplace IDs, the arrival horn, and UI sound IDs in the shared configs. Audio cues with zero IDs are silent. No active Studio test version has been deployed.
+
+
+## Stretch 1 · Story and onboarding
+
+The Conductor calls out the 0, 5, 10, 15 and 20 km milestones using the shared HUD stream. Safe-zone callouts share the same subtitle space. A skippable three-step lodge walkthrough covers boarding, rescuing kids and upgrading the train. Completing or skipping it records a saved preference.
