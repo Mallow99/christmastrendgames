@@ -17,6 +17,14 @@ local slate = Color3.fromRGB(69, 88, 117)
 local pine = Color3.fromRGB(33, 75, 85)
 local cream = Color3.fromRGB(255, 238, 214)
 local burgundy = Color3.fromRGB(95, 43, 58)
+local hollyRed = Color3.fromRGB(206, 39, 52)
+local evergreen = Color3.fromRGB(28, 107, 64)
+local needleGreen = Color3.fromRGB(39, 139, 80)
+local lightColors = {
+	Color3.fromRGB(255, 200, 102),
+	Color3.fromRGB(255, 94, 83),
+	Color3.fromRGB(144, 233, 148),
+}
 
 local function part(
 	parent: Instance,
@@ -147,6 +155,80 @@ local function decor(piece: Part): Part
 	return piece
 end
 
+local function festiveProp(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	position: Vector3,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local piece = decor(part(parent, name, size, position, color, material))
+	piece.CanQuery = false
+	return piece
+end
+
+local function stringLights(parent: Instance, start: Vector3, finish: Vector3, sag: number, bulbCount: number)
+	local strand = model(parent, "Christmas Lights")
+	local previous = start
+	for index = 1, bulbCount + 1 do
+		local alpha = index / (bulbCount + 1)
+		local position = start:Lerp(finish, alpha) - Vector3.yAxis * (4 * sag * alpha * (1 - alpha))
+		local length = (position - previous).Magnitude
+		local wire = festiveProp(
+			strand,
+			"Light String",
+			Vector3.new(0.13, 0.13, length + 0.05),
+			(previous + position) * 0.5,
+			evergreen
+		)
+		wire.CFrame = CFrame.lookAt(wire.Position, origin + position)
+		wire.CastShadow = false
+		previous = position
+		if index <= bulbCount then
+			local bulb = festiveProp(
+				strand,
+				"Christmas Bulb",
+				Vector3.new(0.38, 0.62, 0.38),
+				position - Vector3.yAxis * 0.24,
+				lightColors[(index - 1) % #lightColors + 1],
+				Enum.Material.Neon
+			)
+			bulb.Shape = Enum.PartType.Ball
+			bulb.CastShadow = false
+		end
+	end
+end
+
+local function wreath(parent: Instance, center: Vector3, scale: number, face: number)
+	local group = model(parent, "Christmas Wreath")
+	for index = 1, 10 do
+		local angle = index * math.pi / 5
+		local leaves = festiveProp(
+			group,
+			"Holly Leaves",
+			Vector3.new(0.82, 0.67, 0.5) * scale,
+			center + Vector3.new(math.cos(angle), math.sin(angle), 0) * (1.12 * scale),
+			if index % 2 == 0 then needleGreen else evergreen
+		)
+		leaves.Shape = Enum.PartType.Ball
+		leaves.CFrame *= CFrame.Angles(0, 0, angle + math.pi / 2)
+	end
+	local bow = center + Vector3.new(0, -1.04, 0.35 * face) * scale
+	for _, side in { -1, 1 } do
+		local ribbon = festiveProp(
+			group,
+			"Wreath Bow",
+			Vector3.new(0.66, 0.43, 0.25) * scale,
+			bow + Vector3.xAxis * (side * 0.4 * scale),
+			hollyRed,
+			Enum.Material.Fabric
+		)
+		ribbon.CFrame *= CFrame.Angles(0, 0, side * 0.34)
+	end
+	festiveProp(group, "Bow Knot", Vector3.one * (0.31 * scale), bow, hollyRed, Enum.Material.Fabric)
+end
+
 local function lamp(parent: Instance, position: Vector3, radius: number)
 	decor(part(parent, "Lantern Cap", Vector3.new(1.25, 0.2, 1.25), position + Vector3.new(0, 0.77, 0), iron))
 	decor(
@@ -273,6 +355,13 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 		)
 		window(shop, center + Vector3.new(side * 7.8, 5.3, 8.64))
 		lamp(shop, center + Vector3.new(side * 4, 6.9, 9.05), 11)
+		stringLights(
+			shop,
+			center + Vector3.new(side * 12.5, 9.75, 9.08),
+			center + Vector3.new(side * 7.25, 9.75, 9.08),
+			0.55,
+			4
+		)
 	end
 	part(
 		shop,
@@ -286,6 +375,15 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 	local ridgeOffset = if center.X < 0 then -3.5 else 2.8
 	roof(shop, center + Vector3.new(0, 10.15, 0), 27, 19.5, 10.4, ridgeOffset)
 	sign(shop, "Storefront Sign", string.upper(stock), center + Vector3.new(0, 8.55, 8.95), 13.5, 2.65)
+	festiveProp(
+		shop,
+		"Wreath Timber",
+		Vector3.new(0.78, 9.65, 1.12),
+		center + Vector3.new(ridgeOffset * 0.35, 14.35, 9.32),
+		darkWood,
+		Enum.Material.Wood
+	)
+	wreath(shop, center + Vector3.new(ridgeOffset * 0.35, 12.6, 10.08), 1.15, 1)
 	local counter = part(
 		shop,
 		"Counter",
@@ -364,7 +462,7 @@ local function candyCane(parent: Instance, foot: Vector3, scale: number, hookSid
 	for index = 2, #points do
 		local first, second = points[index - 1], points[index]
 		local delta = second - first
-		local stripe = if index % 2 == 0 then red else cream
+		local stripe = if index % 2 == 0 then hollyRed else cream
 		local cylinder = decor(
 			part(
 				group,
@@ -394,7 +492,7 @@ local function candyCane(parent: Instance, foot: Vector3, scale: number, hookSid
 end
 
 local function fir(parent: Instance, position: Vector3, height: number, festive: boolean?)
-	local group = model(parent, if festive then "Lantern Tree" else "Snow Fir")
+	local group = model(parent, if festive then "Christmas Tree" else "Snow Fir")
 	decor(
 		part(
 			group,
@@ -408,13 +506,14 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 	for tier = 1, 4 do
 		local width = height * (0.58 - 0.1 * tier)
 		local center = position + Vector3.new(0, height * (0.13 + 0.16 * tier), 0)
+		local green = if festive then evergreen else pine
 		local branches = decor(
 			part(
 				group,
 				"Fir Tier",
 				Vector3.new(width, height * 0.28, width),
 				center,
-				if tier % 2 == 0 then pine else Color3.fromRGB(28, 59, 74)
+				if tier % 2 == 0 then green:Lerp(snow, 0.09) else green
 			)
 		)
 		branches.Shape = Enum.PartType.Ball
@@ -430,40 +529,84 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 		)
 		cap.Shape = Enum.PartType.Ball
 		if festive then
-			for index = 1, 6 do
-				local angle = index * math.pi / 3 + tier * 0.33
+			for index = 1, 8 do
+				local angle = index * math.pi / 4 + tier * 0.35
 				local offset = Vector3.new(
 					math.cos(angle) * width * 0.44,
 					-height * 0.02,
 					math.sin(angle) * width * 0.44
 				)
-				local bauble = decor(
-					part(
-						group,
-						"Tree Light",
-						Vector3.one * 0.48,
-						center + offset,
-						if index % 2 == 0 then gold else Color3.fromRGB(244, 118, 126),
-						Enum.Material.Neon
-					)
+				local isLight = index % 2 == 0
+				local bauble = festiveProp(
+					group,
+					if isLight then "Tree Light" else "Christmas Bauble",
+					Vector3.one * (if isLight then height * 0.025 else height * 0.04),
+					center + offset,
+					if isLight then lightColors[1] else hollyRed,
+					if isLight then Enum.Material.Neon else Enum.Material.Glass
 				)
 				bauble.Shape = Enum.PartType.Ball
+				bauble.CastShadow = false
 			end
 		end
 	end
 	if festive then
-		local tip = decor(
-			part(
+		local crown = position + Vector3.yAxis * (height * 0.99)
+		for index = 0, 3 do
+			local ray = festiveProp(
 				group,
-				"Crown Lantern",
-				Vector3.one * 1.24,
-				position + Vector3.new(0, height * 0.97, 0),
-				gold,
+				"Tree Topper",
+				Vector3.new(0.24, if index % 2 == 0 then 3.3 else 1.95, 0.24) * (height / 21),
+				crown,
+				lightColors[1],
 				Enum.Material.Neon
 			)
+			ray.CFrame *= CFrame.Angles(0, 0, index * math.pi / 4)
+			ray.CastShadow = false
+		end
+		local star = festiveProp(
+			group,
+			"Tree Star",
+			Vector3.one * (height * 0.065),
+			crown,
+			lightColors[1],
+			Enum.Material.Neon
 		)
-		tip.CFrame *= CFrame.Angles(0, 0, math.rad(45))
+		star.CFrame *= CFrame.Angles(0, 0, math.pi / 4)
+		star.CastShadow = false
 		lamp(group, position + Vector3.new(0, height * 0.79, 0), 17)
+	end
+end
+
+local function presents(parent: Instance, center: Vector3)
+	local group = model(parent, "Christmas Presents")
+	local boxes = {
+		{ offset = Vector3.new(2.85, 0, 2.8), size = Vector3.new(2.6, 2.1, 2.2), wrap = hollyRed },
+		{ offset = Vector3.new(0.15, 0, 4.4), size = Vector3.new(2.8, 1.7, 2.5), wrap = evergreen },
+		{ offset = Vector3.new(-2.5, 0, 3), size = Vector3.new(2.1, 2.65, 2.15), wrap = hollyRed },
+		{ offset = Vector3.new(3.25, 0, 5), size = Vector3.new(1.4, 1.2, 1.4), wrap = evergreen },
+	}
+	for index, box in boxes do
+		local height = box.size.Y
+		local gift = festiveProp(
+			group,
+			"Wrapped Gift",
+			box.size,
+			center + box.offset + Vector3.yAxis * (height / 2),
+			box.wrap
+		)
+		gift.CFrame *= CFrame.Angles(0, (index - 2) * 0.18, 0)
+		local ribbon = if index % 2 == 0 then gold else cream
+		for _, size in
+			{
+				Vector3.new(0.37, height + 0.035, box.size.Z + 0.055),
+				Vector3.new(box.size.X + 0.055, height + 0.04, 0.36),
+			}
+		do
+			local band =
+				festiveProp(group, "Gift Ribbon", size, gift.Position - origin, ribbon, Enum.Material.Fabric)
+			band.CFrame = gift.CFrame
+		end
 	end
 end
 
@@ -513,6 +656,7 @@ local function buildLodge(town: Model): SpawnLocation
 		Enum.Material.Wood
 	)
 	roof(lodge, Vector3.new(0, 9.6, 44.3), 37, 21, 10, -3.1)
+	stringLights(lodge, Vector3.new(-13.7, 8.24, 35.04), Vector3.new(13.7, 8.24, 35.04), 0.85, 12)
 	part(
 		lodge,
 		"Lodge Runner",
@@ -554,6 +698,7 @@ local function buildLodge(town: Model): SpawnLocation
 	fire.Heat = 5
 	fire.Parent = hearth
 	lamp(lodge, Vector3.new(-10.2, 2.4, 51), 14)
+	wreath(lodge, Vector3.new(-10.2, 6.3, 52.66), 1.2, -1)
 	local guide =
 		sign(lodge, "Travel Guide", "FIRST TRIP?\nRead the travel guide", Vector3.new(9.6, 3.7, 45), 7, 3.25)
 	guide.CFrame *= CFrame.Angles(0, math.pi, 0)
@@ -609,6 +754,15 @@ local function buildStation(town: Model): Part
 	)
 	canopySnow.CFrame *= CFrame.Angles(math.rad(5), 0, 0)
 	sign(station, "Station Sign", "BOARDING STATION", Vector3.new(0, 8.4, -39.35), 24, 3.05)
+	for _, side in { -1, 1 } do
+		stringLights(
+			station,
+			Vector3.new(side * 29.9, 9.15, -39.46),
+			Vector3.new(side * 12.75, 9.15, -39.46),
+			0.75,
+			7
+		)
+	end
 	local ticket = sign(
 		station,
 		"Crew Queue Sign",
@@ -730,12 +884,12 @@ local function buildScenery(town: Model)
 			part(
 				scenery,
 				"Path Lantern Post",
-				Vector3.new(0.26, 7.3, 0.26),
-				position + Vector3.new(0, 2.75, 0),
+				Vector3.new(0.26, 8.45, 0.26),
+				position + Vector3.new(0, 4.12, 0),
 				iron,
 				Enum.Material.Metal
 			)
-			lamp(scenery, position + Vector3.new(0, 7.4, 0), 14)
+			lamp(scenery, position + Vector3.new(0, 9.23, 0), 16)
 		end
 		for i = 1, 4 do
 			local drift = decor(
@@ -751,7 +905,12 @@ local function buildScenery(town: Model)
 			drift.Shape = Enum.PartType.Ball
 		end
 	end
-	fir(scenery, Vector3.new(-21.5, 0, -22), 21, true)
+	for _, z in { 20, -16 } do
+		stringLights(scenery, Vector3.new(-7.4, 8.56, z), Vector3.new(7.4, 8.56, z), 1.25, 10)
+	end
+	local townTree = Vector3.new(-12.5, 0, 1)
+	fir(scenery, townTree, 24, true)
+	presents(scenery, townTree)
 	fir(scenery, Vector3.new(22.5, 0, -23.5), 16, true)
 
 	local skyline = model(town, "Dream Skyline")

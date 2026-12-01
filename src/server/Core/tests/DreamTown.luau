@@ -138,6 +138,7 @@ assert(town:FindFirstChild("Dream Skyline"), "the lobby needs its own skyline")
 local solids = {}
 local promptNames: { [string]: boolean } = {}
 local sceneryParts = 0
+local bulbs, wreaths, stars, gifts = 0, 0, 0, 0
 for _, descendant in town:GetDescendants() do
 	if descendant:IsA("BasePart") then
 		sceneryParts += 1
@@ -147,8 +148,23 @@ for _, descendant in town:GetDescendants() do
 	elseif descendant:IsA("ProximityPrompt") then
 		promptNames[descendant.Name] = true
 	end
+	if descendant.Name == "Christmas Bulb" then
+		bulbs += 1
+		assert(descendant.Position.Y > 6.5 and not descendant.CanQuery, "strings must clear the walkways")
+	elseif descendant.Name == "Christmas Wreath" then
+		wreaths += 1
+	elseif descendant.Name == "Tree Star" then
+		stars += 1
+	elseif descendant.Name == "Wrapped Gift" then
+		gifts += 1
+		assert(not descendant.CanCollide and not descendant.CanQuery, "gifts are decorative")
+	end
 end
-assert(sceneryParts < 640, "the town should stay within its decorative part budget")
+assert(sceneryParts < 840, "the town should stay within its decorative part budget")
+assert(
+	bulbs >= 60 and wreaths == 3 and stars == 2 and gifts == 4,
+	"Christmas lights, wreaths, tree stars, and gifts should dress the town"
+)
 local ribbons = 0
 local tallestStripe = 0
 for _, descendant in town:GetDescendants() do
