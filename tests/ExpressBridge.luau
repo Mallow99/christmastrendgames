@@ -90,13 +90,14 @@ check(
 	"Core class ids reach gameplay classes"
 )
 local cars = run.train:GetCars()
-local last = cars[#cars]
+local armored = cars[2]
 check(
-	last:GetAttribute("CarType") == "ArmoredFlatbed" and last:GetAttribute("Seats") == 2,
-	"Core's armored caboose: flatbed with 2 seats"
+	armored:GetAttribute("CarType") == "ArmoredCaboose" and armored:GetAttribute("Seats") == 4,
+	"Core's armored caboose entitlement fits the native Armored Caboose"
 )
+check(cars[3] and cars[3]:GetAttribute("CarType") == "PassengerCar", "starting passenger car coupled")
 local seats = run.passengers:GetCapacity()
-check(seats == 2 + 4 + 2, "capacity counts caboose, starting car and armored seats (" .. seats .. ")")
+check(seats == 4 + 4, "capacity counts the armored caboose and starting car (" .. seats .. ")")
 check(run.turrets:Count() == 1, "armored caboose turret mounted")
 
 -- Paid revive through the bridge.
