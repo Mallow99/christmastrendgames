@@ -724,6 +724,11 @@ ExpressConfig.Shop = table.freeze({
 	RepairPlanks = 80,
 }) :: { [string]: number }
 
+ExpressConfig.Debug = table.freeze({
+	-- Chat commands (/help) are always on in Studio. List user IDs here to allow them in a private live test place.
+	AllowedUserIds = table.freeze({}) :: { number },
+})
+
 ExpressConfig.Hud = table.freeze({
 	Interval = 0.25,
 	SafeZoneNearbyDistance = 400,
