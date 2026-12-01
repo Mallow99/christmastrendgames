@@ -708,7 +708,7 @@ function PassengerRescueService._mutate(self: PassengerRescueService, passenger:
 	if car then
 		for _, other in self.passengers do
 			if other ~= passenger and other.state == "Aboard" and other.car == car then
-				self:_damagePassenger(other, RescueConfig.MimicMutateDamage)
+				self:_damagePassenger(other, RescueConfig.MimicMutateDamage * run.diff.EnemyDamage)
 			end
 		end
 	end

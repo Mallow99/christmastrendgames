@@ -295,9 +295,10 @@ function BossMechanics._stepKrampus(self: BossMechanics, state: BossState, now: 
 	if stunned then
 		return
 	end
-	if now >= state.nextSummon then
+	-- Only ring for minions once someone is close enough to fight them.
+	if now >= state.nextSummon and nearestPlayer(run, root.Position, 0, 160) then
 		state.nextSummon = now + KrampusConfig.SummonInterval[state.phase]
-		self:_summon(root.Position, KrampusConfig.SummonCount[state.phase])
+		self:_summon(root.Position, RunUtil.ScaleCount(run, KrampusConfig.SummonCount[state.phase]))
 	end
 	if state.phase == 2 and now >= state.nextChain and now >= enemy.busyUntil then
 		if nearestPlayer(run, root.Position, 0, KrampusConfig.ChainRadius + 4) then

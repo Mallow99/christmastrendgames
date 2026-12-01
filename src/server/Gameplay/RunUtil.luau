@@ -225,6 +225,11 @@ function RunUtil.AddOrnaments(run: Run, amount: number)
 	run.folder:SetAttribute("Ornaments", run.ornaments)
 end
 
+-- Scales a spawn count by the difficulty's SpawnRate (Hard/Nightmare bring more friends).
+function RunUtil.ScaleCount(run: Run, base: number): number
+	return math.max(1, math.floor(base * run.diff.SpawnRate + 0.5))
+end
+
 -- Payouts scale with the difficulty bonus.
 function RunUtil.Payout(run: Run, base: number): number
 	return math.floor(base * run.diff.Payout + 0.5)

@@ -390,8 +390,10 @@ function TrackHazardService.Step(self: TrackHazardService, dt: number)
 				"Warning"
 			)
 			if run.enemies then
-				local count =
+				local count = RunUtil.ScaleCount(
+					run,
 					self.rng:NextInteger(HazardConfig.BlockadeAmbush[1], HazardConfig.BlockadeAmbush[2])
+				)
 				for index = 1, count do
 					local side = if index % 2 == 0 then -1 else 1
 					local position = Vector3.new(

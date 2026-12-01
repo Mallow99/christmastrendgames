@@ -399,6 +399,7 @@ ExpressConfig.Enemies = (
 ExpressConfig.Spawning = table.freeze({
 	MaxAliveBase = 16,
 	MaxAlivePerPlayer = 4,
+	HardCap = 45, -- absolute ceiling per run, forced spawns included (bosses exempt)
 	DayInterval = 26,
 	NightInterval = 9,
 	NightGroup = table.freeze({ 1, 3 }),

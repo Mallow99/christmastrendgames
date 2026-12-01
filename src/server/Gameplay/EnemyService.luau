@@ -176,6 +176,9 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		return nil
 	end
 	local forced = opts.forced == true or opts.boss == true
+	if not opts.boss and not def.IsBoss and self.count >= Spawning.HardCap then
+		return nil -- performance ceiling: even forced spawns stop here
+	end
 	if not forced then
 		if self:GetCount(false) >= self:_cap() then
 			return nil
@@ -511,13 +514,15 @@ function EnemyService._checkAmbushes(self: EnemyService)
 					and (root.Position - ambush.position).Magnitude <= ambush.radius
 				then
 					ambush.triggered = true
-					local extra = if run.dayNight and run.dayNight:IsNight() then 1 else 0
-					for index, point in ambush.points do
+					local total = RunUtil.ScaleCount(run, #ambush.points)
+						+ (if run.dayNight and run.dayNight:IsNight() then 1 else 0)
+					for index = 1, total do
+						local point = ambush.points[(index - 1) % #ambush.points + 1]
 						local kind = ambush.kinds[(index - 1) % #ambush.kinds + 1]
-						self:Spawn(kind, point, { forced = true })
-					end
-					for _ = 1, extra do
-						self:Spawn("ElfZombie", ambush.points[1], { forced = true })
+						local jitter = if index > #ambush.points
+							then CFrame.new(run.rng:NextNumber(-4, 4), 0, run.rng:NextNumber(-4, 4))
+							else CFrame.new()
+						self:Spawn(kind, point * jitter, { forced = true })
 					end
 					RunUtil.Toast(run, "Ambush! Something was waiting in there...", "Danger")
 					break
