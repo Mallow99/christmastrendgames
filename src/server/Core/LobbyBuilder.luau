@@ -184,12 +184,21 @@ local function sign(
 	return board
 end
 
-local function roof(parent: Instance, center: Vector3, width: number, depth: number)
-	local angle = math.rad(22)
-	local length = width / (2 * math.cos(angle))
+local function roof(
+	parent: Instance,
+	center: Vector3,
+	width: number,
+	depth: number,
+	rise: number,
+	ridgeOffset: number
+)
+	local ridge = center + Vector3.new(ridgeOffset, rise, 0)
 	for _, side in { -1, 1 } do
-		local position = center + Vector3.new(side * width / 4, 0, 0)
-		local rotation = CFrame.Angles(0, 0, -side * angle)
+		local edge = center + Vector3.new(side * width / 2, 0, 0)
+		local slope = ridge - edge
+		local position = (edge + ridge) / 2
+		local rotation = CFrame.Angles(0, 0, math.atan(slope.Y / slope.X))
+		local length = slope.Magnitude + 0.24
 		local panel =
 			part(parent, "Slate Roof", Vector3.new(length, 0.75, depth), position, slate, Enum.Material.Slate)
 		panel.CFrame *= rotation
@@ -198,36 +207,36 @@ local function roof(parent: Instance, center: Vector3, width: number, depth: num
 				parent,
 				"Snow on Roof",
 				Vector3.new(length + 0.35, 0.38, depth + 0.35),
-				position + Vector3.new(0, 0.52, 0),
+				position,
 				snow,
 				Enum.Material.Snow
 			)
 		)
-		cap.CFrame *= rotation
+		cap.CFrame = panel.CFrame * CFrame.new(0, 0.52, 0)
 	end
 end
 
 local function window(parent: Instance, position: Vector3)
-	decor(part(parent, "Window Frame", Vector3.new(5.1, 4.4, 0.5), position, darkWood, Enum.Material.Wood))
+	decor(part(parent, "Window Frame", Vector3.new(4.15, 5.85, 0.5), position, darkWood, Enum.Material.Wood))
 	decor(
 		part(
 			parent,
 			"Window Glow",
-			Vector3.new(4.32, 3.65, 0.52),
+			Vector3.new(3.46, 5.05, 0.52),
 			position + Vector3.new(0, 0, 0.1),
 			gold,
 			Enum.Material.Neon
 		)
 	)
-	for _, size in { Vector3.new(0.19, 3.75, 0.22), Vector3.new(4.45, 0.19, 0.22) } do
+	for _, size in { Vector3.new(0.19, 5.13, 0.22), Vector3.new(3.56, 0.19, 0.22) } do
 		decor(part(parent, "Window Lattice", size, position + Vector3.new(0, 0, 0.43), darkWood))
 	end
 	decor(
 		part(
 			parent,
 			"Frosted Sill",
-			Vector3.new(5.32, 0.26, 1.35),
-			position + Vector3.new(0, -2.05, 0.41),
+			Vector3.new(4.42, 0.26, 1.35),
+			position + Vector3.new(0, -2.8, 0.41),
 			snow,
 			Enum.Material.Snow
 		)
@@ -240,8 +249,8 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 	part(
 		shop,
 		"Rear Wall",
-		Vector3.new(24, 9, 0.65),
-		center + Vector3.new(0, 4.5, -8.2),
+		Vector3.new(24, 10.5, 0.65),
+		center + Vector3.new(0, 5.25, -8.2),
 		color,
 		Enum.Material.WoodPlanks
 	)
@@ -249,32 +258,33 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 		part(
 			shop,
 			"Side Wall",
-			Vector3.new(0.65, 9, 17),
-			center + Vector3.new(side * 11.7, 4.5, 0),
+			Vector3.new(0.65, 10.5, 17),
+			center + Vector3.new(side * 11.7, 5.25, 0),
 			color,
 			Enum.Material.WoodPlanks
 		)
 		part(
 			shop,
 			"Front Window Wall",
-			Vector3.new(8.3, 9, 0.65),
-			center + Vector3.new(side * 7.8, 4.5, 8.2),
+			Vector3.new(8.3, 10.5, 0.65),
+			center + Vector3.new(side * 7.8, 5.25, 8.2),
 			color,
 			Enum.Material.WoodPlanks
 		)
-		window(shop, center + Vector3.new(side * 7.8, 4.4, 8.64))
+		window(shop, center + Vector3.new(side * 7.8, 5.3, 8.64))
 		lamp(shop, center + Vector3.new(side * 4, 6.9, 9.05), 11)
 	end
 	part(
 		shop,
 		"Door Header",
-		Vector3.new(7.5, 2.4, 0.7),
-		center + Vector3.new(0, 7.8, 8.2),
+		Vector3.new(7.5, 3.9, 0.7),
+		center + Vector3.new(0, 8.55, 8.2),
 		darkWood,
 		Enum.Material.Wood
 	)
 	part(shop, "Shop Step", Vector3.new(8, 0.26, 3), center + Vector3.new(0, 0.05, 9.5), slate)
-	roof(shop, center + Vector3.new(0, 10.5, 0), 27, 19.5)
+	local ridgeOffset = if center.X < 0 then -3.5 else 2.8
+	roof(shop, center + Vector3.new(0, 10.15, 0), 27, 19.5, 10.4, ridgeOffset)
 	sign(shop, "Storefront Sign", string.upper(stock), center + Vector3.new(0, 8.55, 8.95), 13.5, 2.65)
 	local counter = part(
 		shop,
@@ -330,16 +340,25 @@ end
 local function candyCane(parent: Instance, foot: Vector3, scale: number, hookSide: number)
 	local group = model(parent, "Candy Cane")
 	local points = { foot }
-	local shaft, radius, thickness = 11 * scale, 2.7 * scale, 1.05 * scale
+	local shaft, radius, thickness = 17 * scale, 3.4 * scale, 1.12 * scale
 	local shaftSegments, arcSegments = 9, 9
 	for step = 1, shaftSegments do
-		table.insert(points, foot + Vector3.new(0, shaft * step / shaftSegments, 0))
-	end
-	for step = 1, arcSegments do
-		local angle = math.pi * step / arcSegments
+		local rise = step / shaftSegments
 		table.insert(
 			points,
-			foot + Vector3.new(hookSide * radius * (1 - math.cos(angle)), shaft + radius * math.sin(angle), 0)
+			foot + Vector3.new(-hookSide * 1.9 * scale * rise ^ 2, shaft * rise, -scale * rise ^ 2)
+		)
+	end
+	for step = 1, arcSegments do
+		local angle = math.rad(199) * step / arcSegments
+		table.insert(
+			points,
+			foot
+				+ Vector3.new(
+					hookSide * (radius * (1 - math.cos(angle)) - 1.9 * scale),
+					shaft + radius * 1.36 * math.sin(angle),
+					-scale * math.cos(angle)
+				)
 		)
 	end
 	for index = 2, #points do
@@ -357,7 +376,7 @@ local function candyCane(parent: Instance, foot: Vector3, scale: number, hookSid
 			)
 		)
 		cylinder.Shape = Enum.PartType.Cylinder
-		cylinder.CFrame *= CFrame.Angles(0, 0, math.atan2(delta.Y, delta.X))
+		cylinder.CFrame = CFrame.lookAlong(cylinder.Position, delta) * CFrame.Angles(0, math.pi / 2, 0)
 		if index > shaftSegments + 1 then
 			local joint = decor(
 				part(
@@ -387,7 +406,7 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 		)
 	)
 	for tier = 1, 4 do
-		local width = height * (0.83 - 0.15 * tier)
+		local width = height * (0.58 - 0.1 * tier)
 		local center = position + Vector3.new(0, height * (0.13 + 0.16 * tier), 0)
 		local branches = decor(
 			part(
@@ -493,7 +512,7 @@ local function buildLodge(town: Model): SpawnLocation
 		wood,
 		Enum.Material.Wood
 	)
-	roof(lodge, Vector3.new(0, 10.75, 44.3), 37, 21)
+	roof(lodge, Vector3.new(0, 9.6, 44.3), 37, 21, 10, -3.1)
 	part(
 		lodge,
 		"Lodge Runner",
@@ -655,6 +674,39 @@ local function buildStation(town: Model): Part
 	return gate
 end
 
+local function aurora(parent: Model)
+	-- The ribbons sit beyond the platform and belong to the lobby skyline.
+	local cool = Color3.fromRGB(95, 189, 195)
+	local violet = Color3.fromRGB(127, 121, 204)
+	for ribbon = 1, 2 do
+		local function point(index: number): Vector3
+			local x = -110 + index * 24 + ribbon * 10
+			local height = 30 + ribbon * 6 + math.sin(index * 0.51 + ribbon) * (6 + ribbon * 2)
+			return Vector3.new(x, height, -148 - ribbon * 6 + 3 * math.sin(index * 0.8))
+		end
+		for index = 1, 9 do
+			local first, second = point(index - 1), point(index)
+			local delta = second - first
+			local color = cool:Lerp(violet, index / 10)
+			local ribbonPart = decor(
+				part(
+					parent,
+					"Aurora Ribbon",
+					Vector3.new(delta.Magnitude + 0.2, 1.7 + ribbon, 0.18),
+					(first + second) / 2,
+					color,
+					Enum.Material.Neon
+				)
+			)
+			ribbonPart.CFrame = CFrame.lookAlong(ribbonPart.Position, delta)
+				* CFrame.Angles(0, math.pi / 2, 0)
+			ribbonPart.Transparency = 0.72 + 0.11 * math.abs(index - 5) / 4
+			ribbonPart.CastShadow = false
+			ribbonPart.CanQuery = false
+		end
+	end
+end
+
 local function buildScenery(town: Model)
 	local scenery = model(town, "Town Scenery")
 	for _, side in { -1, 1 } do
@@ -662,7 +714,7 @@ local function buildScenery(town: Model)
 			candyCane(
 				scenery,
 				Vector3.new(side * (if z == -9 then 14 else 12), 0, z),
-				if z == -30 then 1.12 else 0.85,
+				if z == -30 then 1.21 elseif side == -1 then 0.98 else 0.9,
 				-side
 			)
 		end
@@ -670,7 +722,7 @@ local function buildScenery(town: Model)
 			fir(
 				scenery,
 				Vector3.new(side * (if z == -67 then 51 else 67), 0, z),
-				if z % 2 == 0 then 12 else 16
+				if z % 2 == 0 then 16 else 22
 			)
 		end
 		for _, z in { 20, -16 } do
@@ -678,12 +730,12 @@ local function buildScenery(town: Model)
 			part(
 				scenery,
 				"Path Lantern Post",
-				Vector3.new(0.26, 5.5, 0.26),
+				Vector3.new(0.26, 7.3, 0.26),
 				position + Vector3.new(0, 2.75, 0),
 				iron,
 				Enum.Material.Metal
 			)
-			lamp(scenery, position + Vector3.new(0, 5.6, 0), 12)
+			lamp(scenery, position + Vector3.new(0, 7.4, 0), 14)
 		end
 		for i = 1, 4 do
 			local drift = decor(
@@ -699,10 +751,11 @@ local function buildScenery(town: Model)
 			drift.Shape = Enum.PartType.Ball
 		end
 	end
-	fir(scenery, Vector3.new(-21.5, 0, -22), 14, true)
-	fir(scenery, Vector3.new(22.5, 0, -23.5), 11, true)
+	fir(scenery, Vector3.new(-21.5, 0, -22), 21, true)
+	fir(scenery, Vector3.new(22.5, 0, -23.5), 16, true)
 
 	local skyline = model(town, "Dream Skyline")
+	aurora(skyline)
 	local random = Random.new(414)
 	for index = 1, 44 do
 		local size = random:NextNumber(0.19, 0.59)
@@ -712,7 +765,10 @@ local function buildScenery(town: Model)
 			random:NextNumber(-154, -101)
 		)
 		local color = if index % 4 == 0 then Color3.fromRGB(175, 208, 244) else cream
-		local star = decor(part(skyline, "Star", Vector3.one * size, position, color, Enum.Material.Neon))
+		local glint = if index % 5 == 0
+			then Vector3.new(size, size * 2.15, size * 0.7)
+			else Vector3.one * size
+		local star = decor(part(skyline, "Star", glint, position, color, Enum.Material.Neon))
 		star.CFrame *= CFrame.Angles(0, 0, math.rad(45))
 		star.CastShadow = false
 		star.CanQuery = false
@@ -721,8 +777,8 @@ local function buildScenery(town: Model)
 		part(
 			skyline,
 			"Winter Moon",
-			Vector3.one * 8,
-			Vector3.new(32, 36, -126),
+			Vector3.one * 11,
+			Vector3.new(36, 46, -126),
 			Color3.fromRGB(213, 230, 254),
 			Enum.Material.Neon
 		)

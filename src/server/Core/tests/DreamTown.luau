@@ -148,7 +148,21 @@ for _, descendant in town:GetDescendants() do
 		promptNames[descendant.Name] = true
 	end
 end
-assert(sceneryParts < 600, "the town should stay within its decorative part budget")
+assert(sceneryParts < 640, "the town should stay within its decorative part budget")
+local ribbons = 0
+local tallestStripe = 0
+for _, descendant in town:GetDescendants() do
+	if descendant.Name == "Aurora Ribbon" then
+		ribbons += 1
+		assert(not descendant.CanCollide and not descendant.CanQuery, "the aurora should be decorative")
+	elseif descendant.Name == "Peppermint Stripe" then
+		tallestStripe = math.max(tallestStripe, descendant.Position.Y)
+	end
+end
+assert(
+	ribbons == 18 and tallestStripe > 21,
+	"the skyline should have aurora ribbons and stretched candy canes"
+)
 local client = fs.readFile("src/client/UI/MainUiBootstrap.client.luau")
 for name, action in
 	{
