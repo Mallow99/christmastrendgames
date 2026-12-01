@@ -86,7 +86,7 @@ local run = RunUtil.GetRunForPlayer(p1)
 check(run ~= nil and p1:GetAttribute("ExpressRunId") == run.id, "crew is tagged with the gameplay run id")
 frames(5)
 check(
-	run.players[p1].className == "Brawler" and run.players[p2].className == "Medic",
+	run.players[p1].className == "KrampusHunter" and run.players[p2].className == "ElfMedic",
 	"Core class ids reach gameplay classes"
 )
 local cars = run.train:GetCars()

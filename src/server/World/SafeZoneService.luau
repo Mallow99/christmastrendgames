@@ -30,6 +30,8 @@ export type ShopEntry = {
 	label: string,
 	kind: string, -- "Car" | "Item" | "Tool"
 	cost: number,
+	itemId: string?, -- the item spawned, when it differs from `key`
+	count: number?, -- how many spawn (default 1)
 }
 
 SafeZoneService.ShopEntries = {
@@ -46,6 +48,14 @@ SafeZoneService.ShopEntries = {
 		cost = ExpressConfig.Shop.ArmoredFlatbed,
 	},
 	{ key = "Coal", label = "Coal Sack", kind = "Item", cost = ExpressConfig.Shop.Coal },
+	{
+		key = "PresentSack",
+		label = "Present Sack (x3)",
+		kind = "Item",
+		cost = ExpressConfig.Shop.PresentSack,
+		itemId = "Present",
+		count = 3,
+	},
 	{ key = "AmmoBox", label = "Ammo Box", kind = "Item", cost = ExpressConfig.Shop.AmmoBox },
 	{ key = "Medkit", label = "Candy Medkit", kind = "Item", cost = ExpressConfig.Shop.Medkit },
 	{
@@ -53,6 +63,18 @@ SafeZoneService.ShopEntries = {
 		label = "Snowball Turret",
 		kind = "Tool",
 		cost = ExpressConfig.Shop.SnowballTurret,
+	},
+	{
+		key = "CandyCaneRifle",
+		label = "Candy-Cane Rifle",
+		kind = "Tool",
+		cost = ExpressConfig.Shop.CandyCaneRifle,
+	},
+	{
+		key = "PresentCannon",
+		label = "Present Cannon (lobs cargo down chimneys)",
+		kind = "Tool",
+		cost = ExpressConfig.Shop.PresentCannon,
 	},
 	{
 		key = "IcicleShotgun",
@@ -86,6 +108,7 @@ type Station = {
 	spawnCFrame: CFrame,
 	docked: boolean,
 	visited: boolean,
+	restocked: boolean,
 }
 
 type Fields = {
@@ -128,6 +151,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			spawnCFrame = CFrame.new(run.laneX + PLATFORM_X, PLATFORM_HEIGHT, config.Z),
 			docked = false,
 			visited = false,
+			restocked = false,
 		}
 		table.insert(self.stations, station)
 		world:AddFeature("SafeZone", config.Z, 1, { stationIndex = index }, {
@@ -149,6 +173,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		spawnCFrame = CFrame.new(run.laneX + PLATFORM_X, PLATFORM_HEIGHT, finish + 40),
 		docked = false,
 		visited = false,
+		restocked = false,
 	}
 	table.insert(self.stations, sanctuary)
 	world:AddFeature("Sanctuary", finish, 0, { stationIndex = sanctuary.index }, {
@@ -410,7 +435,8 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 			CanCollide = false,
 		}
 	)
-	BuildUtil.Sign(sellSign, "SELL PAD — drop loot here", Enum.NormalId.Left, Palette.White)
+	BuildUtil.Sign(sellSign, "SELL PAD — loot & found presents", Enum.NormalId.Left, Palette.White)
+	self:_buildPresentPile(model, station, CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT, z - 22))
 	station.sellRegion = sellCF * CFrame.new(0, 2.5, 0)
 
 	-- Kid delivery zone.
@@ -448,6 +474,55 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	return model
 end
 
+-- Santa's workshop sends a sack of presents down the line: once per station, free, carried aboard by hand.
+function SafeZoneService._buildPresentPile(
+	self: SafeZoneService,
+	model: Model,
+	station: Station,
+	origin: CFrame
+)
+	local sack = station_piece(
+		model,
+		"PresentPile",
+		Vector3.new(4, 3, 4),
+		origin * CFrame.new(0, 1.5, 0),
+		Palette.Red,
+		Enum.Material.Fabric
+	)
+	BuildUtil.Billboard(sack, "Workshop Presents", 3, Palette.Gold, 120)
+	if station.restocked then
+		return
+	end
+	local prompt = BuildUtil.Prompt(
+		sack,
+		`Unload {ExpressConfig.Presents.RestockCount} presents`,
+		"Workshop Restock",
+		0.5,
+		Enum.KeyCode.E,
+		10
+	)
+	prompt.Triggered:Connect(function(player: Player)
+		local run = self.run
+		if station.restocked or RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+			return
+		end
+		station.restocked = true
+		prompt:Destroy()
+		for index = 1, ExpressConfig.Presents.RestockCount do
+			ItemFactory.Spawn(
+				run,
+				"Present",
+				origin * CFrame.new(-3 + (index - 1) * 2.4, 1.2, -4) * CFrame.Angles(0, index, 0)
+			)
+		end
+		RunUtil.Toast(
+			run,
+			`The workshop sent {ExpressConfig.Presents.RestockCount} presents! Load them aboard.`,
+			"Good"
+		)
+	end)
+end
+
 function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin: CFrame)
 	station_piece(
 		model,
@@ -483,7 +558,8 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 	BuildUtil.Sign(header, "SANTA'S SUPPLY SHOP", Enum.NormalId.Left, Palette.Gold)
 	local entries = SafeZoneService.ShopEntries
 	for index, entry in entries do
-		local offsetZ = (index - (#entries + 1) / 2) * 4.6
+		local spacing = math.min(4.6, 44 / math.max(1, #entries - 1)) -- stays on the 48-stud counter
+		local offsetZ = (index - (#entries + 1) / 2) * spacing
 		local stand = station_piece(
 			model,
 			`Stand_{entry.key}`,
@@ -556,7 +632,13 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 		end
 		local root = RunUtil.GetRoot(player)
 		local spawnAt = if root then root.CFrame * CFrame.new(0, 1, -4) else self.stations[1].spawnCFrame
-		ItemFactory.Spawn(run, entry.key, CFrame.new(spawnAt.Position))
+		for index = 1, entry.count or 1 do
+			ItemFactory.Spawn(
+				run,
+				entry.itemId or entry.key,
+				CFrame.new(spawnAt.Position + Vector3.new((index - 1) * 2.4, 0, 0))
+			)
+		end
 	end
 	RunUtil.ToastTo(player, `Bought {entry.label} for {cost} Jingle Bucks.`, "Good")
 	return true
@@ -706,7 +788,7 @@ function SafeZoneService._onDock(self: SafeZoneService, station: Station)
 	if firstVisit then
 		RunUtil.Toast(
 			run,
-			`Docked at {station.name}! Safe Zone — sell loot, deliver kids, resupply.`,
+			`Docked at {station.name}! Safe Zone — drop off riders, restock presents, sell loot.`,
 			"Good"
 		)
 		run.train:RepairAll(ZoneConfig.RepairFraction)
@@ -779,7 +861,7 @@ function SafeZoneService.Step(self: SafeZoneService, _dt: number)
 
 	local current = self.dockedStation
 	if current and run.passengers then
-		run.passengers:DeliverAll(current.deliveryCFrame or current.spawnCFrame, current.name)
+		run.passengers:DeliverAll(current.deliveryCFrame or current.spawnCFrame, current.name, current.index)
 	end
 
 	if current and current.isSanctuary and not self.victoryClaimed then

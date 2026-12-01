@@ -388,6 +388,17 @@ for _, entry in sentToServer do
 	end
 end
 check(dropped, "releasing the mouse drops the item")
+cas.__actions.ExpressThrow("ExpressThrow", roblox.Enum.UserInputState.Begin)
+local thrown
+for _, entry in sentToServer do
+	if entry.remote == "DragAction" and entry.payload.action == "Drop" and entry.payload.throw then
+		thrown = entry.payload.throw
+	end
+end
+check(
+	typeof(thrown) == "Vector3" and math.abs(thrown.Magnitude - 55) < 0.01,
+	"T throws the carried item straight ahead (Drop + throw velocity)"
+)
 
 -- Touch: taps grab loot; our carry buttons step aside for Core's touch panel.
 do

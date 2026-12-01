@@ -133,6 +133,7 @@ function ItemDragService.Grab(player: Player, item: any): boolean
 	unweld(part)
 	part.Anchored = false
 	part.CanCollide = false
+	part:SetAttribute("LastHeldBy", player.UserId)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "DragAttachment"
 	attachment.Parent = part
@@ -190,15 +191,35 @@ local function nearFurnace(run: RunUtil.Run, position: Vector3, extra: number): 
 	return mouth ~= nil and (mouth.Position - position).Magnitude <= ExpressConfig.Fuel.FurnaceReach + extra
 end
 
-function ItemDragService.Drop(player: Player): boolean
+-- A flick: the client reports how fast it was swinging the item; the server clamps it and adds an arc.
+local function throwVelocity(throw: any): Vector3?
+	if typeof(throw) ~= "Vector3" then
+		return nil
+	end
+	local v = throw :: Vector3
+	if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z or v.Magnitude < ExpressConfig.Presents.ThrowMinSpeed then
+		return nil
+	end
+	if v.Magnitude > ExpressConfig.Presents.ThrowMaxSpeed then
+		v = v.Unit * ExpressConfig.Presents.ThrowMaxSpeed
+	end
+	return v + Vector3.new(0, ExpressConfig.Presents.ThrowLift, 0)
+end
+
+function ItemDragService.Drop(player: Player, throw: any?): boolean
 	local hold = holds[player]
 	if not hold then
 		return false
 	end
 	local run = hold.run
 	local item = release(player)
+	local velocity = throwVelocity(throw)
 	if item and item.Parent and nearFurnace(run, item.Position, 0) then
 		ItemDragService.Burn(run, item, nil)
+	elseif item and item.Parent and velocity then
+		item.Anchored = false
+		item.AssemblyLinearVelocity = velocity
+		RunUtil.Fx(run, { kind = "Throw", position = item.Position })
 	elseif item and item.Parent and ExpressConfig.Train.CarryMode == "ClientDelta" then
 		-- Without conveyor velocity, loose loot would slide off a moving car: drop it welded instead.
 		local car = run.train:GetCarAtPosition(item.Position, DragConfig.WeldSearchPadding)
@@ -376,7 +397,7 @@ local function onDragAction(player: Player, payload: any)
 	if action == "Grab" then
 		ItemDragService.Grab(player, target)
 	elseif action == "Drop" then
-		ItemDragService.Drop(player)
+		ItemDragService.Drop(player, payload.throw)
 	elseif action == "Weld" then
 		ItemDragService.Weld(player, target)
 	elseif action == "Fuel" then

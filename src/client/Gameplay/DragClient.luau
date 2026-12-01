@@ -2,8 +2,9 @@
 -- Grab, carry, drop, weld and burn physical loot.
 --   Mouse: hold Left Click on loot (no weapon equipped) to carry it, release to drop.
 --   Touch: tap loot to pick it up; on-screen Drop / Weld / Burn buttons while carrying.
+--   Flick: swing the mouse and let go mid-swing to throw (presents down chimneys!). T throws straight ahead.
 --   Keys: F welds the carried (or pointed-at) item to the train, G burns it in the furnace.
---   Gamepad: R2 grabs/drops what is in the centre of the screen, Y welds, X burns.
+--   Gamepad: R2 grabs/drops what is in the centre of the screen, B throws, Y welds, X burns.
 -- The server owns validation; this module only moves the AlignPosition target of the item the server handed us.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -28,12 +29,42 @@ local ACTION_DROP = "ExpressDrop"
 local ACTION_WELD = "ExpressWeld"
 local ACTION_FUEL = "ExpressFuel"
 local ACTION_GRAB_PAD = "ExpressGrabPad"
+local ACTION_THROW = "ExpressThrow"
+local FLICK_WINDOW = 0.12 -- seconds of carry motion used to measure a flick
+local STRAIGHT_THROW_SPEED = 55
 
-local function send(action: string, target: Instance?)
+-- Recent carry targets, newest last, for measuring how fast the item was swinging at release.
+local samples: { { t: number, p: Vector3 } } = {}
+
+local function send(action: string, target: Instance?, throw: Vector3?)
 	local remote = dragRemote
 	if remote then
-		remote:FireServer({ action = action, target = target })
+		remote:FireServer({ action = action, target = target, throw = throw })
 	end
+end
+
+local function flickVelocity(): Vector3?
+	local newest = samples[#samples]
+	if not newest then
+		return nil
+	end
+	local oldest = newest
+	for index = #samples, 1, -1 do
+		if newest.t - samples[index].t > FLICK_WINDOW then
+			break
+		end
+		oldest = samples[index]
+	end
+	local dt = newest.t - oldest.t
+	if dt < 1 / 120 then
+		return nil
+	end
+	return (newest.p - oldest.p) / dt
+end
+
+local function throwStraight()
+	local camera = workspace.CurrentCamera
+	send("Drop", nil, camera.CFrame.LookVector * STRAIGHT_THROW_SPEED)
 end
 
 local function itemsFolder(): Instance?
@@ -83,6 +114,7 @@ end
 
 local TOUCH_BUTTONS = {
 	{ name = ACTION_DROP, title = "Drop", action = "Drop", position = UDim2.new(1, -170, 1, -210) },
+	{ name = "ExpressThrowTouch", title = "Throw", action = "Throw", position = UDim2.new(1, -100, 1, -250) },
 	{ name = "ExpressWeldTouch", title = "Weld", action = "Weld", position = UDim2.new(1, -240, 1, -150) },
 	{ name = "ExpressFuelTouch", title = "Burn", action = "Fuel", position = UDim2.new(1, -240, 1, -230) },
 }
@@ -93,7 +125,11 @@ local function bindCarryButtons(enable: boolean)
 		if enable then
 			ContextActionService:BindAction(button.name, function(_, state)
 				if state == Enum.UserInputState.Begin then
-					send(button.action, if button.action == "Drop" then nil else held)
+					if button.action == "Throw" then
+						throwStraight()
+					else
+						send(button.action, if button.action == "Drop" then nil else held)
+					end
 				end
 				return Enum.ContextActionResult.Sink
 			end, true)
@@ -149,7 +185,8 @@ end
 
 local function onInputEnded(input: InputObject, _processed: boolean)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 and held then
-		send("Drop", nil)
+		send("Drop", nil, flickVelocity())
+		table.clear(samples)
 	end
 end
 
@@ -192,6 +229,10 @@ local function update()
 			end
 			point = Vector3.new(point.X, math.max(point.Y, root.Position.Y - 2), point.Z)
 			align.Position = point
+			table.insert(samples, { t = os.clock(), p = point })
+			if #samples > 24 then
+				table.remove(samples, 1)
+			end
 			if orient and orient:IsA("AlignOrientation") then
 				local _, yaw = camera.CFrame:ToOrientation()
 				orient.CFrame = CFrame.Angles(0, yaw, 0)
@@ -246,6 +287,13 @@ function DragClient.Start()
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonX)
+	ContextActionService:BindAction(ACTION_THROW, function(_, state)
+		if state == Enum.UserInputState.Begin and held then
+			throwStraight()
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.T, Enum.KeyCode.ButtonB)
 	ContextActionService:BindAction(ACTION_GRAB_PAD, function(_, state)
 		if state ~= Enum.UserInputState.Begin or not ClientRun.GetRunId() then
 			return Enum.ContextActionResult.Pass

@@ -6,7 +6,7 @@
 --   /station               jump to the next Safe Zone                  /boss snowman|krampus
 --   /fuel [pct]            set fuel (default 100)   /bucks <n>         add Jingle Bucks
 --   /night  /day           change the phase         /whiteout [sec]    start a blizzard whiteout
---   /spawn <enemy> [n]     spawn enemies ahead      /kids [n]          stranded passengers + a Mimic
+--   /spawn <enemy> [n]     spawn enemies ahead      /kids [n]          ride-request riders + a Mimic
 --   /loot <item> [n]       spawn loot beside you    /car <type>        couple a free car
 --   /god                   toggle invulnerability   /heal  /down  /revive
 --   /win  /lose            end the run
@@ -202,7 +202,7 @@ register("kids", function(run, _player, args)
 		)
 		passengers:_spawnPassenger(archetype, index == count, feet, nil, run.rng)
 	end
-	return `{count} stranded passengers beside the train (the last one is a Mimic).`
+	return `{count} riders asking for a lift beside the train (the last one is a Mimic).`
 end)
 
 register("loot", function(run, player, args)

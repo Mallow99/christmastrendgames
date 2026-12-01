@@ -359,7 +359,10 @@ handlers.Throwable = function(run, player, tool, def, origin, direction, weaponI
 		bomb:SetNetworkOwner(nil)
 	end)
 	run.cleaner:Add(bomb)
-	local damage = def.Damage * damageMultiplier(run, player, "Ranged")
+	local state = run.players[player]
+	local damage = def.Damage
+		* damageMultiplier(run, player, "Ranged")
+		* (if state then state.perks.ThrowableDamage else 1)
 	task.delay(throwables.Fuse, function()
 		if run.ended or not bomb.Parent then
 			return

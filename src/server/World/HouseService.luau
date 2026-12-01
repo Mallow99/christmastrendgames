@@ -1,0 +1,730 @@
+--!strict
+-- Houses along the line: the elves' delivery route.
+--
+-- Every few hundred studs a cottage sits beside the track with a wish list (1-3 presents). Two ways to deliver:
+--   * Sneak in through the front door and leave the present under the tree (pays SneakBonus more), without
+--     the house's night owl seeing you. Stay in its sight cone too long and the house is spoiled: no more
+--     deliveries there, and the commotion draws monsters.
+--   * Flick-throw (or Present Cannon) the present down the chimney. Safe, but pays the base rate.
+-- Some houses are fast asleep. Night owls sweep the room and doze off now and then: that's the window.
+--
+-- Deliverable items carry a `DeliverValue` attribute (Present, Lost Present, Golden Present).
+
+local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
+local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
+local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
+local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+
+local Palette = BuildUtil.Palette
+local HouseConfig = ExpressConfig.Houses
+
+local HouseService = {}
+HouseService.__index = HouseService
+
+local WIDTH = 20 -- local X
+local DEPTH = 16 -- local Z (-Z faces the track: the front door)
+local WALL = 10
+local ROOF = 5
+local DOOR_WIDTH = 5
+local DOOR_HEIGHT = 7.5
+local CHIMNEY_LOCAL = Vector3.new(5, 0, 4)
+local TREE_LOCAL = Vector3.new(-6, 0, 4.5)
+local WATCHER_LOCAL = Vector3.new(7, 0.6, 5.5)
+local WATCHER_LOOK_LOCAL = Vector3.new(-3, 0.6, -2) -- the middle of the sweep: door and tree both in view
+local AWAKE_SECONDS = 9
+local DOZE_SECONDS = 5
+
+export type House = {
+	id: string,
+	family: string,
+	wants: number,
+	delivered: number,
+	caught: boolean,
+	asleep: boolean, -- nobody awake at all
+	phaseOffset: number,
+	origin: CFrame,
+	chimneyTop: Vector3,
+	treeBase: Vector3,
+	interiorCFrame: CFrame,
+	interiorSize: Vector3,
+	model: Model?,
+	watcher: Model?,
+	watcherHead: BasePart?,
+	label: TextLabel?,
+	watcherLabel: TextLabel?,
+	lights: { BasePart },
+	notice: { [Player]: number },
+	facing: Vector3, -- current look direction (world, flat)
+	dozing: boolean,
+}
+
+type Fields = {
+	run: RunUtil.Run,
+	houses: { [string]: House },
+	order: { House },
+	clock: number,
+}
+
+export type HouseService = typeof(setmetatable({} :: Fields, HouseService))
+
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-4 then f.Unit else Vector3.new(0, 0, 1)
+end
+
+-- Plans every house on the route. Call after stations, POIs and passenger stops so houses take the gaps.
+function HouseService.new(run: RunUtil.Run): HouseService
+	local self = setmetatable({ run = run, houses = {}, order = {}, clock = 0 } :: Fields, HouseService)
+	local world = run.world
+	local rng = Random.new(run.seed + 29)
+	local families = table.clone(HouseConfig.Families)
+	local z = HouseConfig.FirstZ
+	local index = 0
+	while z < ExpressConfig.Track.FinishZ - 400 do
+		local houseZ = z + rng:NextNumber(-HouseConfig.Jitter, HouseConfig.Jitter)
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		local offset = rng:NextNumber(HouseConfig.MinOffset, HouseConfig.MaxOffset)
+		local x = side * offset
+		local half = Vector2.new(WIDTH / 2 + 3, DEPTH / 2 + 3)
+		local fp = { xMin = x - half.X, xMax = x + half.X, zMin = houseZ - half.Y, zMax = houseZ + half.Y }
+		local safe = run.safeZones and run.safeZones:IsSafeZoneNearby(houseZ, 220)
+		if not safe and world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 12) then
+			index += 1
+			local family = families[(index - 1) % #families + 1]
+			local feature = world:AddFeature("House", houseZ, side, { offsetX = x }, fp)
+			local origin = CFrame.lookAt(
+				Vector3.new(run.laneX + x, ExpressConfig.Track.GroundY, houseZ),
+				Vector3.new(run.laneX, ExpressConfig.Track.GroundY, houseZ)
+			)
+			local house: House = {
+				id = feature.id,
+				family = family,
+				wants = rng:NextInteger(HouseConfig.WantsMin, HouseConfig.WantsMax),
+				delivered = 0,
+				caught = false,
+				asleep = rng:NextNumber() < HouseConfig.AsleepChance,
+				phaseOffset = rng:NextNumber(0, AWAKE_SECONDS + DOZE_SECONDS),
+				origin = origin,
+				chimneyTop = (origin * CFrame.new(CHIMNEY_LOCAL.X, WALL + ROOF + 2, CHIMNEY_LOCAL.Z)).Position,
+				treeBase = (origin * CFrame.new(TREE_LOCAL)).Position,
+				interiorCFrame = origin * CFrame.new(0, WALL / 2, 0),
+				interiorSize = Vector3.new(WIDTH - 1, WALL, DEPTH - 1),
+				model = nil,
+				watcher = nil,
+				watcherHead = nil,
+				label = nil,
+				watcherLabel = nil,
+				lights = {},
+				notice = {},
+				facing = Vector3.new(0, 0, 1),
+				dozing = false,
+			}
+			self.houses[feature.id] = house
+			table.insert(self.order, house)
+		end
+		z += HouseConfig.Spacing
+	end
+	world:RegisterHandler("House", {
+		Spawn = function(feature)
+			return (self :: any):_spawn(feature)
+		end,
+		Despawn = function(feature)
+			local house = self.houses[feature.id]
+			if house then
+				house.model = nil
+				house.watcher = nil
+				house.watcherHead = nil
+				house.label = nil
+				house.watcherLabel = nil
+				table.clear(house.lights)
+				table.clear(house.notice)
+			end
+		end,
+	})
+	return self
+end
+
+function HouseService.GetHouses(self: HouseService): { House }
+	return self.order
+end
+
+local function piece(
+	model: Model,
+	origin: CFrame,
+	name: string,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	options: { [string]: any }?
+): BasePart
+	return BuildUtil.Static(model, name, size, origin * offset, color, material, options)
+end
+
+local WALL_COLORS = {
+	Color3.fromRGB(196, 72, 64),
+	Color3.fromRGB(92, 128, 168),
+	Color3.fromRGB(226, 206, 160),
+	Color3.fromRGB(110, 150, 110),
+	Color3.fromRGB(176, 140, 196),
+}
+
+function HouseService._build(self: HouseService, house: House): Model
+	local origin = house.origin
+	local model = BuildUtil.Model(`House_{house.family}`)
+	model:SetAttribute("House", true)
+	model:SetAttribute("HouseId", house.id)
+	local rng = Random.new(self.run.seed + math.floor(origin.Position.Z))
+	local wallColor = WALL_COLORS[rng:NextInteger(1, #WALL_COLORS)]
+
+	piece(
+		model,
+		origin,
+		"Floor",
+		Vector3.new(WIDTH, 0.6, DEPTH),
+		CFrame.new(0, 0.3, 0),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	piece(
+		model,
+		origin,
+		"Ceiling",
+		Vector3.new(WIDTH, 0.4, DEPTH),
+		CFrame.new(0, WALL + 0.2, 0),
+		Palette.Snow,
+		Enum.Material.SmoothPlastic
+	)
+	piece(
+		model,
+		origin,
+		"WallBack",
+		Vector3.new(WIDTH, WALL, 1),
+		CFrame.new(0, WALL / 2, DEPTH / 2 - 0.5),
+		wallColor,
+		Enum.Material.WoodPlanks
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			model,
+			origin,
+			"WallSide",
+			Vector3.new(1, WALL, DEPTH),
+			CFrame.new(side * (WIDTH / 2 - 0.5), WALL / 2, 0),
+			wallColor,
+			Enum.Material.WoodPlanks
+		)
+		-- Front wall halves either side of the door, each with a lit window.
+		local segment = (WIDTH - DOOR_WIDTH) / 2
+		local cx = side * (DOOR_WIDTH / 2 + segment / 2)
+		piece(
+			model,
+			origin,
+			"WallFront",
+			Vector3.new(segment, WALL, 1),
+			CFrame.new(cx, WALL / 2, -DEPTH / 2 + 0.5),
+			wallColor,
+			Enum.Material.WoodPlanks
+		)
+		local window = piece(
+			model,
+			origin,
+			"Window",
+			Vector3.new(3, 2.6, 0.3),
+			CFrame.new(cx, 5.5, -DEPTH / 2 - 0.05),
+			Palette.Warm,
+			Enum.Material.Neon,
+			{ CanCollide = false }
+		)
+		table.insert(house.lights, window)
+	end
+	piece(
+		model,
+		origin,
+		"Lintel",
+		Vector3.new(DOOR_WIDTH, WALL - DOOR_HEIGHT, 1),
+		CFrame.new(0, DOOR_HEIGHT + (WALL - DOOR_HEIGHT) / 2, -DEPTH / 2 + 0.5),
+		wallColor,
+		Enum.Material.WoodPlanks
+	)
+	piece(
+		model,
+		origin,
+		"Doormat",
+		Vector3.new(4, 0.1, 2.4),
+		CFrame.new(0, 0.05, -DEPTH / 2 - 1.6),
+		Palette.Red,
+		Enum.Material.Fabric,
+		{ CanCollide = false }
+	)
+	local wreath = piece(
+		model,
+		origin,
+		"Wreath",
+		Vector3.new(0.4, 2, 2),
+		CFrame.new(0, DOOR_HEIGHT + 1.2, -DEPTH / 2 - 0.1) * CFrame.Angles(0, math.pi / 2, 0),
+		Palette.Pine,
+		Enum.Material.Grass,
+		{ Shape = Enum.PartType.Cylinder, CanCollide = false }
+	)
+	wreath.CastShadow = false
+
+	-- Pitched roof: ridge runs front to back.
+	for _, side in { -1, 1 } do
+		local roof = BuildUtil.Part({
+			Name = "Roof",
+			ClassName = "WedgePart",
+			Size = Vector3.new(DEPTH + 2, ROOF, WIDTH / 2 + 1),
+			CFrame = origin
+				* CFrame.new(side * (WIDTH / 4 + 0.5), WALL + 0.4 + ROOF / 2, 0)
+				* CFrame.Angles(0, -side * math.pi / 2, 0),
+			Color = Palette.Snow,
+			Material = Enum.Material.Snow,
+			Parent = model,
+		})
+		roof.Anchored = true
+	end
+	local chimneyHeight = ROOF + 3
+	piece(
+		model,
+		origin,
+		"Chimney",
+		Vector3.new(3.2, chimneyHeight, 3.2),
+		CFrame.new(CHIMNEY_LOCAL.X, WALL + chimneyHeight / 2, CHIMNEY_LOCAL.Z),
+		Palette.Stone,
+		Enum.Material.Brick
+	)
+	local smoke = piece(
+		model,
+		origin,
+		"ChimneyMouth",
+		Vector3.new(2.4, 0.2, 2.4),
+		CFrame.new(CHIMNEY_LOCAL.X, WALL + chimneyHeight + 0.05, CHIMNEY_LOCAL.Z),
+		Palette.Coal,
+		Enum.Material.Slate,
+		{ CanCollide = false }
+	)
+	smoke:SetAttribute("ChimneyMouth", true)
+
+	-- Fireplace under the chimney.
+	local hearth = piece(
+		model,
+		origin,
+		"Fireplace",
+		Vector3.new(4, 3.4, 1.4),
+		CFrame.new(CHIMNEY_LOCAL.X, 2.3, DEPTH / 2 - 1.5),
+		Palette.Stone,
+		Enum.Material.Brick
+	)
+	local fire = piece(
+		model,
+		origin,
+		"Fire",
+		Vector3.new(2.2, 1.2, 0.4),
+		CFrame.new(CHIMNEY_LOCAL.X, 1.4, DEPTH / 2 - 2.3),
+		Color3.fromRGB(255, 140, 60),
+		Enum.Material.Neon,
+		{ CanCollide = false }
+	)
+	table.insert(house.lights, fire)
+	BuildUtil.PointLight(hearth, Palette.Warm, 1.2, 18)
+
+	-- The tree, with a glowing rug marking where presents go.
+	local tree = TREE_LOCAL
+	piece(
+		model,
+		origin,
+		"TreeRug",
+		Vector3.new(0.12, HouseConfig.TreeRadius * 2, HouseConfig.TreeRadius * 2),
+		CFrame.new(tree.X, 0.62, tree.Z) * CFrame.Angles(0, 0, math.pi / 2),
+		Palette.Gold,
+		Enum.Material.Neon,
+		{ Shape = Enum.PartType.Cylinder, CanCollide = false, Transparency = 0.55 }
+	)
+	piece(
+		model,
+		origin,
+		"TreeTrunk",
+		Vector3.new(0.8, 1.6, 0.8),
+		CFrame.new(tree.X, 1.4, tree.Z),
+		Palette.DarkWood,
+		Enum.Material.Wood
+	)
+	local y = 2.2
+	for tier = 1, 3 do
+		local width = 5.2 - tier * 1.3
+		piece(
+			model,
+			origin,
+			"TreeTier",
+			Vector3.new(width, 2, width),
+			CFrame.new(tree.X, y + 1, tree.Z) * CFrame.Angles(0, tier * math.pi / 4, 0),
+			Palette.Pine,
+			Enum.Material.Grass
+		)
+		y += 1.6
+	end
+	local star = piece(
+		model,
+		origin,
+		"TreeStar",
+		Vector3.new(0.8, 0.8, 0.8),
+		CFrame.new(tree.X, y + 0.8, tree.Z),
+		Palette.Gold,
+		Enum.Material.Neon,
+		{ CanCollide = false }
+	)
+	table.insert(house.lights, star)
+
+	-- Armchair for the night owl.
+	piece(
+		model,
+		origin,
+		"Armchair",
+		Vector3.new(3, 1.6, 3),
+		CFrame.new(WATCHER_LOCAL.X, 1.4, WATCHER_LOCAL.Z + 0.6),
+		Palette.DeepRed,
+		Enum.Material.Fabric
+	)
+
+	-- Sign out front with the family name and wish list.
+	local post = piece(
+		model,
+		origin,
+		"Mailbox",
+		Vector3.new(0.5, 4, 0.5),
+		CFrame.new(-WIDTH / 2 + 1, 2, -DEPTH / 2 - 5),
+		Palette.DarkWood,
+		Enum.Material.Wood
+	)
+	local gui = BuildUtil.Billboard(post, "", 9, Palette.Gold, 260)
+	gui.Size = UDim2.fromOffset(260, 56)
+	house.label = gui:FindFirstChild("Text") :: TextLabel?
+
+	if not house.asleep then
+		local watcher = NpcBuilder.Build({
+			name = "NightOwl",
+			scale = 0.8,
+			skin = Palette.Skin,
+			shirt = Color3.fromRGB(80, 110, 190),
+			pants = Color3.fromRGB(60, 60, 80),
+			hat = "Beanie",
+			hatColor = Palette.Red,
+			humanoid = false,
+			displayName = "Night Owl",
+		}, origin * CFrame.new(WATCHER_LOCAL))
+		watcher.Parent = model
+		house.watcher = watcher
+		local head = watcher:FindFirstChild("Head")
+		house.watcherHead = if head and head:IsA("BasePart") then head else nil
+		if house.watcherHead then
+			local owlGui = BuildUtil.Billboard(house.watcherHead :: BasePart, "", 2.4, Palette.White, 120)
+			owlGui.Size = UDim2.fromOffset(80, 40)
+			house.watcherLabel = owlGui:FindFirstChild("Text") :: TextLabel?
+		end
+		house.facing = flat(origin:VectorToWorldSpace(WATCHER_LOOK_LOCAL - WATCHER_LOCAL))
+	end
+	return model
+end
+
+function HouseService._spawn(self: HouseService, feature: any): Instance?
+	local house = self.houses[feature.id]
+	if not house then
+		return nil
+	end
+	local model = self:_build(house)
+	model.Parent = self.run.world:GetFeatureFolder()
+	house.model = model
+	self:_refresh(house)
+	return model
+end
+
+function HouseService._refresh(_self: HouseService, house: House)
+	local label = house.label
+	if label then
+		if house.caught then
+			label.Text = `The {house.family} — spoiled tonight`
+			label.TextColor3 = Palette.Flare
+		elseif house.delivered >= house.wants then
+			label.Text = `The {house.family} — all delivered!`
+			label.TextColor3 = Color3.fromRGB(120, 230, 140)
+		else
+			label.Text = `The {house.family} — wants {house.wants - house.delivered} present(s)`
+		end
+	end
+	if house.caught then
+		for _, light in house.lights do
+			if light.Parent then
+				light.Color = Color3.fromRGB(255, 240, 220)
+			end
+		end
+	end
+end
+
+function HouseService.IsOpen(_self: HouseService, house: House): boolean
+	return not house.caught and house.delivered < house.wants
+end
+
+-- The open house whose chimney is closest to a ray (Present Cannon lock-on), within `maxOffset` of the line.
+function HouseService.FindChimneyNear(
+	self: HouseService,
+	origin: Vector3,
+	direction: Vector3,
+	range: number,
+	maxOffset: number
+): House?
+	local best: House? = nil
+	local bestOffset = maxOffset
+	for _, house in self.order do
+		if self:IsOpen(house) then
+			local toChimney = house.chimneyTop - origin
+			local along = toChimney:Dot(direction)
+			if along > 0 and toChimney.Magnitude <= range then
+				local offset = (toChimney - direction * along).Magnitude
+				if offset <= bestOffset then
+					best = house
+					bestOffset = offset
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function deliverer(item: BasePart): Player?
+	local userId = item:GetAttribute("LastHeldBy")
+	if type(userId) ~= "number" then
+		return nil
+	end
+	for _, player in game:GetService("Players"):GetPlayers() do
+		if player.UserId == userId then
+			return player
+		end
+	end
+	return nil
+end
+
+-- Credits a delivery. `method` is "Tree" (sneaked in), "Chimney" (thrown) or "Cannon".
+function HouseService.Deliver(
+	self: HouseService,
+	house: House,
+	item: BasePart?,
+	method: string,
+	by: Player?,
+	carriedValue: number?
+): boolean
+	local run = self.run
+	if run.ended or not self:IsOpen(house) then
+		return false
+	end
+	local value = carriedValue or ExpressConfig.Items.Present.Deliver or 45
+	if item then
+		local raw = item:GetAttribute("DeliverValue")
+		value = if type(raw) == "number" then raw else value
+		by = by or deliverer(item)
+		item:Destroy()
+	end
+	house.delivered += 1
+	run.presentsDelivered += 1
+	local bonus = math.max(1, RunUtil.CrewPerk(run, "DeliveryBonus", "max"))
+	local sneak = if method == "Tree" then HouseConfig.SneakBonus else 1
+	local payout = RunUtil.Payout(run, value * bonus * sneak)
+	RunUtil.AddBucks(run, payout)
+	local state = if by then run.players[by] else nil
+	if state then
+		state.deliveries += 1
+	end
+	local how = if method == "Tree"
+		then "under the tree"
+		elseif method == "Cannon" then "by cannon"
+		else "down the chimney"
+	RunUtil.Toast(run, `Delivered to the {house.family} {how}! +{payout} JB`, "Good")
+	RunUtil.Fx(run, {
+		kind = "Delivered",
+		position = if method == "Tree" then house.treeBase else house.chimneyTop,
+		amount = payout,
+		method = method,
+	})
+	if house.delivered >= house.wants then
+		run.housesCompleted += 1
+		RunUtil.AddOrnaments(run, HouseConfig.CompleteOrnaments)
+		RunUtil.Toast(
+			run,
+			`The {house.family}' wish list is complete! +{HouseConfig.CompleteOrnaments} Ornaments`,
+			"Good"
+		)
+	end
+	self:_refresh(house)
+	return true
+end
+
+function HouseService.Catch(self: HouseService, house: House, player: Player)
+	local run = self.run
+	if house.caught then
+		return
+	end
+	house.caught = true
+	run.housesSpoiled += 1
+	table.clear(house.notice)
+	player:SetAttribute("Noticed", nil)
+	if house.watcherLabel then
+		house.watcherLabel.Text = "!!"
+		house.watcherLabel.TextColor3 = Palette.Flare
+	end
+	RunUtil.Toast(
+		run,
+		`The {house.family}' night owl spotted {player.DisplayName}! That house is spoiled.`,
+		"Danger"
+	)
+	RunUtil.Fx(run, { kind = "Caught", position = house.interiorCFrame.Position, player = player })
+	self:_refresh(house)
+	-- The commotion draws monsters out of the dark.
+	if run.enemies then
+		for index = 1, HouseConfig.CaughtAmbush do
+			local angle = index / HouseConfig.CaughtAmbush * math.pi * 2
+			local at = house.origin.Position + Vector3.new(math.cos(angle) * 30, 0, math.sin(angle) * 30)
+			run.enemies:Spawn("ElfZombie", CFrame.new(at), { forced = true })
+		end
+	end
+end
+
+function HouseService._stepWatcher(self: HouseService, house: House, dt: number)
+	local watcher = house.watcher
+	local head = house.watcherHead
+	if not watcher or not head or house.caught then
+		return
+	end
+	local cycle = (self.clock + house.phaseOffset) % (AWAKE_SECONDS + DOZE_SECONDS)
+	local dozing = cycle >= AWAKE_SECONDS
+	house.dozing = dozing
+	local base = flat(house.origin:VectorToWorldSpace(WATCHER_LOOK_LOCAL - WATCHER_LOCAL))
+	if not dozing then
+		local sweep = math.rad(HouseConfig.SweepDegrees / 2)
+			* math.sin(self.clock * 2 * math.pi / HouseConfig.SweepPeriod + house.phaseOffset)
+		house.facing = (CFrame.fromAxisAngle(Vector3.yAxis, sweep) :: CFrame):VectorToWorldSpace(base)
+	end
+	local pivot = watcher:GetPivot().Position
+	watcher:PivotTo(CFrame.lookAt(pivot, pivot + house.facing))
+
+	local strongest = 0
+	local range = HouseConfig.WatcherRange
+	local halfFov = math.rad(HouseConfig.WatcherFovDegrees / 2)
+	local eye = head.Position
+	for player in self.run.players do
+		local previous = house.notice[player] or 0
+		local seen = false
+		if not dozing and RunUtil.IsUp(self.run, player) then
+			local root = RunUtil.GetRoot(player)
+			if
+				root
+				and RunUtil.DistanceToBox(root.Position, house.interiorCFrame, house.interiorSize) <= 0.5
+			then
+				local offset = root.Position - eye
+				local distance = offset.Magnitude
+				if distance <= range then
+					local angle = math.acos(math.clamp(flat(offset):Dot(house.facing), -1, 1))
+					if angle <= halfFov then
+						local params = RaycastParams.new()
+						params.FilterType = Enum.RaycastFilterType.Exclude
+						local ignore: { Instance } = { watcher, self.run.itemsFolder }
+						for other in self.run.players do
+							if other.Character then
+								table.insert(ignore, other.Character)
+							end
+						end
+						params.FilterDescendantsInstances = ignore
+						seen = workspace:Raycast(eye, offset, params) == nil
+					end
+				end
+			end
+		end
+		local value = previous
+		if seen then
+			local state = self.run.players[player]
+			local stealth = if state then math.max(0.1, state.perks.StealthBonus) else 1
+			value += dt / (HouseConfig.NoticeSeconds * stealth)
+		else
+			value -= dt * HouseConfig.NoticeDecayPerSecond
+		end
+		value = math.clamp(value, 0, 1)
+		if value ~= previous then
+			if value > 0 then
+				house.notice[player] = value
+			else
+				house.notice[player] = nil
+			end
+			player:SetAttribute("Noticed", if value > 0 then math.floor(value * 100) / 100 else nil)
+		end
+		if value >= 1 then
+			self:Catch(house, player)
+			return
+		end
+		strongest = math.max(strongest, value)
+	end
+	local label = house.watcherLabel
+	if label then
+		label.Text = if dozing then "Zzz" elseif strongest > 0.5 then "!" elseif strongest > 0 then "?" else ""
+		label.TextColor3 = if strongest > 0.5 then Palette.Flare else Palette.White
+	end
+end
+
+function HouseService._stepDeliveries(self: HouseService, house: House)
+	if not self:IsOpen(house) or not house.model then
+		return
+	end
+	local catchRadius = HouseConfig.ChimneyCatchRadius
+	local treeRadius = HouseConfig.TreeRadius
+	for _, child in self.run.itemsFolder:GetChildren() do
+		if not self:IsOpen(house) then
+			return
+		end
+		if child:IsA("BasePart") and child:GetAttribute("DeliverValue") ~= nil then
+			local position = child.Position
+			local toChimney = position - house.chimneyTop
+			local horizontal = Vector3.new(toChimney.X, 0, toChimney.Z).Magnitude
+			if
+				horizontal <= catchRadius
+				and toChimney.Y >= -1.5
+				and toChimney.Y <= HouseConfig.ChimneyCatchHeight
+				and child:GetAttribute("HeldBy") == 0
+			then
+				self:Deliver(house, child, "Chimney", nil)
+			else
+				local toTree = position - house.treeBase
+				if
+					Vector3.new(toTree.X, 0, toTree.Z).Magnitude <= treeRadius
+					and toTree.Y <= 4
+					and child:GetAttribute("HeldBy") == 0
+				then
+					self:Deliver(house, child, "Tree", nil)
+				end
+			end
+		end
+	end
+end
+
+-- Every frame: deliveries must catch fast throws. Watchers think every frame too (cheap: few houses live).
+function HouseService.Step(self: HouseService, dt: number)
+	if self.run.ended then
+		return
+	end
+	self.clock += dt
+	for _, house in self.order do
+		if house.model then
+			self:_stepDeliveries(house)
+			self:_stepWatcher(house, dt)
+		end
+	end
+end
+
+function HouseService.Destroy(self: HouseService)
+	for player in self.run.players do
+		if player.Parent then
+			player:SetAttribute("Noticed", nil)
+		end
+	end
+	table.clear(self.houses)
+	table.clear(self.order)
+end
+
+return HouseService
