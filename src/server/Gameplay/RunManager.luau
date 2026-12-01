@@ -18,6 +18,10 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 local RunUtil = require(script.Parent.RunUtil)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
+local DayNightService = require(script.Parent.Parent.World.DayNightService)
+local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
+local SafeZoneService = require(script.Parent.Parent.World.SafeZoneService)
+local WorldStreamer = require(script.Parent.Parent.World.WorldStreamer)
 
 type Run = RunUtil.Run
 
@@ -240,6 +244,21 @@ local function buildSubsystems(run: Run, extraCars: number)
 	for _ = 1, extraCars do
 		run.extraCars:Attach("PassengerCar", { charge = false, silent = true })
 	end
+
+	run.dayNight = DayNightService.new(run)
+	run.cleaner:Add(run.dayNight)
+	run.world = WorldStreamer.new(run)
+	run.cleaner:Add(run.world)
+	-- Feature planners register in priority order: stations first, then POIs avoid them.
+	run.safeZones = SafeZoneService.new(run)
+	run.cleaner:Add(run.safeZones)
+	run.safeZones.OnVictory = function()
+		RunManager.EndRun(run.id, true, "Reached the North Pole Sanctuary.")
+	end
+	run.pois = PoiFactory.new(run)
+	run.cleaner:Add(run.pois)
+
+	run.world:Prewarm()
 end
 
 local function newRun(difficultyName: string, laneIndex: number): Run
