@@ -562,8 +562,8 @@ ExpressConfig.Recovery = table.freeze({
 	SupplyDropSearchRadius = 160,
 	SupplyDropFreeCount = 3, -- the first drops bring 2 coal sacks, later ones 1
 	-- Eliminated crew rejoin aboard after this long instead of spectating until the next Safe Zone (0 = off).
-	-- A full-crew wipe still ends the run: defeat is checked before anyone could rejoin.
-	EliminatedRespawnSeconds = 90,
+	-- Off by owner decision (Dec 1): elimination should carry real weight, so revives stay worth buying.
+	EliminatedRespawnSeconds = 0,
 })
 
 ExpressConfig.Combat = table.freeze({

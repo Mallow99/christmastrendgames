@@ -1822,14 +1822,13 @@ do
 	local rj = RunUtil.GetRun(id)
 	rj.enemies.spawnClock = -1e9 -- no ambient enemies: this section measures timers and counters
 	frames(3)
-	-- Eliminated crew rejoin aboard after the timer (no Safe Zone needed).
+	-- Eliminated crew wait for a Safe Zone: there is no timed rejoin (owner decision).
 	CrewService.Eliminate(rj, ps, "test")
-	frames(30 * 60)
-	check(rj.players[ps].state == "Eliminated", "eliminated crew wait out the rejoin timer")
-	frames(30 * (ExpressConfig.Recovery.EliminatedRespawnSeconds - 55))
-	check(rj.players[ps].state == "Up", "eliminated crew rejoin aboard after the timer")
-	local _, gap = rj.train:GetNearestCar(root(ps).Position)
-	check(gap < 10, "they rejoin on the train")
+	frames(30 * 120)
+	check(rj.players[ps].state == "Eliminated", "eliminated crew stay out until a Safe Zone")
+	CrewService.RespawnEliminated(rj, rj.train:GetSpawnCFrames()[1])
+	task.wait()
+	check(rj.players[ps].state == "Up", "a Safe Zone dock brings them back")
 	-- Revive and rescue stats.
 	CrewService.DamagePlayer(rj, ps, 1e6, nil)
 	pr.Character:PivotTo(root(ps).CFrame * CFrame.new(2, 0, 0))
