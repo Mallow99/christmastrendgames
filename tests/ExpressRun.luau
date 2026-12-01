@@ -154,10 +154,7 @@ check(#run.train:GetCars() == 3, "locomotive + caboose + 1 extra car")
 frames(5)
 check(p1.Character and root(p1), "players get characters")
 check(run.players[p1].state == "Up" and run.players[p2].state == "Up", "both players are Up")
-check(
-	run.players[p1].className == "Conductor" and run.players[p2].className == "ElfMedic",
-	"class map resolves"
-)
+check(run.players[p1].className == "Engineer" and run.players[p2].className == "Medic", "class map resolves")
 local backpack = p1:FindFirstChildOfClass("Backpack")
 local toolIds = {}
 for _, tool in backpack:GetChildren() do
@@ -165,7 +162,7 @@ for _, tool in backpack:GetChildren() do
 end
 check(
 	toolIds.SnowShovel and toolIds.CandyCaneRifle and toolIds.SnowballTurret,
-	"conductor loadout: shovel, rifle, turret"
+	"engineer loadout: shovel, rifle, turret"
 )
 local spawnZ = root(p1).Position.Z
 check(
@@ -1376,8 +1373,8 @@ do
 	local core = RunUtil.GetRun(id)
 	frames(5)
 	check(
-		core.players[pd].className == "KrampusHunter" and core.players[pe].className == "RichKid",
-		"classes keyed by user id resolve"
+		core.players[pd].className == "Brawler" and core.players[pe].className == "Scavenger",
+		"ClassConfig ids by user id map like Core's bridge"
 	)
 	check(
 		core.jingleBucks == ExpressConfig.Difficulty.Hard.StartBucks + 150,
@@ -1385,9 +1382,9 @@ do
 	)
 	local coreCars = core.train:GetCars()
 	check(
-		#cars == 3
-			and cars[2]:GetAttribute("CarType") == "ArmoredCaboose"
-			and cars[3]:GetAttribute("CarType") == "PassengerCar",
+		#coreCars == 3
+			and coreCars[2]:GetAttribute("CarType") == "ArmoredCaboose"
+			and coreCars[3]:GetAttribute("CarType") == "PassengerCar",
 		"armored caboose + starting passenger car"
 	)
 	check(
@@ -1461,6 +1458,40 @@ do
 	RunUtil.SetPlayerRun(pe, nil)
 	check(pe:GetAttribute("ExpressRunId") == "NEXT-RUN", "cleanup never clears a newer run tag")
 	pe:SetAttribute("ExpressRunId", nil)
+end
+
+---------------------------------------------------------------- Core RunBridge path (OnRunEnded settlement)
+do
+	local pf = Engine.newPlayer(game, 501, "Fay")
+	local seen
+	local unsubscribe = RunManager.OnRunEnded(function(endedRunId, detail)
+		task.defer(function()
+			seen = { runId = endedRunId, detail = detail, attr = pf:GetAttribute("ExpressRunId") }
+			RunManager.RemovePlayer(pf) -- what Core's retireRun does after settling
+		end)
+	end)
+	local id = RunManager.StartRun(
+		{ pf },
+		{ difficulty = "Normal", extraCars = 1, classMap = { [pf] = "Scavenger" } }
+	)
+	frames(5)
+	check(pf:GetAttribute("ExpressRunId") == id, "gameplay tags the player with its run id")
+	RunManager.EndRun(id, false, "bridge test")
+	task.wait()
+	task.wait()
+	check(
+		seen and seen.runId == id and seen.attr == id,
+		"run tag is still set when Core settles in OnRunEnded"
+	)
+	check(
+		table.find(seen.detail.players, pf) ~= nil and seen.detail.ornamentsEarned ~= nil,
+		"OnRunEnded detail lists the crew and the base reward"
+	)
+	check(
+		pf:GetAttribute("ExpressRunId") == nil and RunUtil.GetRunForPlayer(pf) == nil,
+		"RemovePlayer after settlement releases the player"
+	)
+	unsubscribe()
 end
 
 ---------------------------------------------------------------- summary

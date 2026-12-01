@@ -608,11 +608,12 @@ export type ClassPerks = {
 	StartBucks: number, -- added to the crew wallet at departure
 }
 
--- Class IDs match Agent 2's `Contracts.ClassConfig` (Traveler is the free default). Lookup is case-insensitive;
--- the older gameplay names stay as aliases so tests and dev tools keep working.
+-- Gameplay class keys. Agent 2's Core translates its `Contracts.ClassConfig` IDs to these names before StartRun
+-- (RunBridge.gameplayClasses); `ClassConfigIds` below applies the same mapping when raw IDs arrive via
+-- `options.classes`. Lookup is case-insensitive; unknown names get Conductor (the free baseline).
 ExpressConfig.Classes = (
 	table.freeze({
-		Traveler = table.freeze({
+		Conductor = table.freeze({ -- ClassConfig "Traveler": the free seat
 			FuelBurn = 1,
 			RangedDamage = 1,
 			MeleeDamage = 1,
@@ -622,7 +623,7 @@ ExpressConfig.Classes = (
 			SellBonus = 1,
 			StartBucks = 0,
 		}),
-		Conductor = table.freeze({ -- "for crew who take the controls"
+		Engineer = table.freeze({ -- ClassConfig "Conductor": takes the controls
 			FuelBurn = 0.8,
 			RangedDamage = 1,
 			MeleeDamage = 1,
@@ -632,17 +633,7 @@ ExpressConfig.Classes = (
 			SellBonus = 1,
 			StartBucks = 0,
 		}),
-		SantasGuard = table.freeze({ -- "for crew who hold the line"
-			FuelBurn = 1,
-			RangedDamage = 1,
-			MeleeDamage = 1.5,
-			BossDamage = 1,
-			MaxHealth = 135,
-			ExtraLoadout = table.freeze({ "PresentBomb" }),
-			SellBonus = 1,
-			StartBucks = 0,
-		}),
-		ElfMedic = table.freeze({ -- "for crew who watch each other's backs"
+		Medic = table.freeze({ -- ClassConfig "ElfMedic"
 			FuelBurn = 1,
 			ReviveHold = 1.5,
 			RangedDamage = 1,
@@ -653,17 +644,27 @@ ExpressConfig.Classes = (
 			SellBonus = 1,
 			StartBucks = 0,
 		}),
-		KrampusHunter = table.freeze({ -- "for crew who track the monsters"
+		Gunner = table.freeze({ -- ClassConfig "SantasGuard": holds the line at range
 			FuelBurn = 1,
-			RangedDamage = 1.2,
+			RangedDamage = 1.25,
 			MeleeDamage = 1,
-			BossDamage = 1.35,
-			MaxHealth = 100,
+			BossDamage = 1,
+			MaxHealth = 115,
 			ExtraLoadout = table.freeze({ "IcicleShotgun" }),
 			SellBonus = 1,
 			StartBucks = 0,
 		}),
-		RichKid = table.freeze({ -- "for crew with a taste for train upgrades"
+		Brawler = table.freeze({ -- ClassConfig "KrampusHunter": tracks the monsters up close
+			FuelBurn = 1,
+			RangedDamage = 1,
+			MeleeDamage = 1.5,
+			BossDamage = 1.35,
+			MaxHealth = 135,
+			ExtraLoadout = table.freeze({ "PresentBomb" }),
+			SellBonus = 1,
+			StartBucks = 0,
+		}),
+		Scavenger = table.freeze({ -- ClassConfig "RichKid": a taste for train upgrades
 			FuelBurn = 1,
 			RangedDamage = 1,
 			MeleeDamage = 1,
@@ -676,27 +677,36 @@ ExpressConfig.Classes = (
 	}) :: any
 ) :: { [string]: ClassPerks }
 
-ExpressConfig.DefaultClass = "Traveler"
+ExpressConfig.DefaultClass = "Conductor"
+
+-- Agent 2's ClassConfig IDs -> gameplay classes (identical to Core's RunBridge mapping).
+ExpressConfig.ClassConfigIds = table.freeze({
+	Traveler = "Conductor",
+	Conductor = "Engineer",
+	SantasGuard = "Gunner",
+	ElfMedic = "Medic",
+	KrampusHunter = "Brawler",
+	RichKid = "Scavenger",
+}) :: { [string]: string }
 
 ExpressConfig.ClassAliases = table.freeze({
-	traveler = "Traveler",
-	default = "Traveler",
 	conductor = "Conductor",
-	engineer = "Conductor",
-	stoker = "Conductor",
-	santasguard = "SantasGuard",
-	guard = "SantasGuard",
-	brawler = "SantasGuard",
-	tank = "SantasGuard",
-	elfmedic = "ElfMedic",
-	medic = "ElfMedic",
-	healer = "ElfMedic",
-	krampushunter = "KrampusHunter",
-	hunter = "KrampusHunter",
-	gunner = "KrampusHunter",
-	richkid = "RichKid",
-	scavenger = "RichKid",
-	scout = "RichKid",
+	default = "Conductor",
+	traveler = "Conductor",
+	engineer = "Engineer",
+	stoker = "Engineer",
+	medic = "Medic",
+	elfmedic = "Medic",
+	healer = "Medic",
+	gunner = "Gunner",
+	santasguard = "Gunner",
+	guard = "Gunner",
+	brawler = "Brawler",
+	krampushunter = "Brawler",
+	hunter = "Brawler",
+	scavenger = "Scavenger",
+	richkid = "Scavenger",
+	scout = "Scavenger",
 }) :: { [string]: string }
 
 ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel", "CandyCaneRifle" })

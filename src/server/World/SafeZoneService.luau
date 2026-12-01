@@ -496,7 +496,14 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 			}
 		)
 		stand.Transparency = 0.2
-		local prompt = BuildUtil.Prompt(stand, `Buy ({entry.cost} JB)`, entry.label, 0.3, Enum.KeyCode.E, 8)
+		local prompt = BuildUtil.Prompt(
+			stand,
+			`Buy ({SafeZoneService.PriceOf(entry)} JB)`,
+			entry.label,
+			0.3,
+			Enum.KeyCode.E,
+			8
+		)
 		prompt.Name = "ShopPrompt"
 		prompt.Triggered:Connect(function(player: Player)
 			self:Purchase(player, entry)
@@ -504,7 +511,17 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 	end
 end
 
+-- Prices are read at use time so a host (Core) can override ExpressConfig.Shop / Cars after this module loads.
+function SafeZoneService.PriceOf(entry: ShopEntry): number
+	if entry.kind == "Car" then
+		local car = ExpressConfig.Cars[entry.key]
+		return if car then car.Cost else entry.cost
+	end
+	return ExpressConfig.Shop[entry.key] or entry.cost
+end
+
 function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: ShopEntry): boolean
+	local cost = SafeZoneService.PriceOf(entry)
 	local run = self.run
 	if RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
 		return false
@@ -517,8 +534,8 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 	if entry.kind == "Car" then
 		return run.extraCars:Attach(entry.key, { charge = true, player = player })
 	end
-	if run.jingleBucks < entry.cost then
-		RunUtil.ToastTo(player, `Not enough Jingle Bucks ({run.jingleBucks}/{entry.cost}).`, "Warning")
+	if run.jingleBucks < cost then
+		RunUtil.ToastTo(player, `Not enough Jingle Bucks ({run.jingleBucks}/{cost}).`, "Warning")
 		return false
 	end
 	if entry.kind == "Tool" then
@@ -526,22 +543,22 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 		if not giveTool then
 			return false
 		end
-		if not RunUtil.SpendBucks(run, entry.cost) then
+		if not RunUtil.SpendBucks(run, cost) then
 			return false
 		end
 		if not giveTool(run, player, entry.key) then
-			RunUtil.AddBucks(run, entry.cost) -- refund
+			RunUtil.AddBucks(run, cost) -- refund
 			return false
 		end
 	else
-		if not RunUtil.SpendBucks(run, entry.cost) then
+		if not RunUtil.SpendBucks(run, cost) then
 			return false
 		end
 		local root = RunUtil.GetRoot(player)
 		local spawnAt = if root then root.CFrame * CFrame.new(0, 1, -4) else self.stations[1].spawnCFrame
 		ItemFactory.Spawn(run, entry.key, CFrame.new(spawnAt.Position))
 	end
-	RunUtil.ToastTo(player, `Bought {entry.label} for {entry.cost} Jingle Bucks.`, "Good")
+	RunUtil.ToastTo(player, `Bought {entry.label} for {cost} Jingle Bucks.`, "Good")
 	return true
 end
 
