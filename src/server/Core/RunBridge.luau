@@ -5,26 +5,20 @@ local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
-local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local RunSettlement = require("./RunSettlement")
 
-type Train = {
-	GetCars: (Train) -> { Model },
-	OnCarsChanged: (() -> ())?,
-}
-type Cycle = {
-	cycle: number,
-	OnPhaseChanged: (Cycle, (boolean) -> ()) -> () -> (),
-}
 type Run = {
 	id: string,
-	ended: boolean,
 	players: { [Player]: { state: string, reviveDeadline: number } },
-	train: Train,
-	dayNight: Cycle?,
 }
-type GameplayOptions = { difficulty: Types.Difficulty, extraCars: number, classMap: { [Player]: string } }
+type GameplayOptions = {
+	difficulty: Types.Difficulty,
+	classes: { [number]: string },
+	startingPassengerCars: number,
+	armoredCaboose: boolean,
+	recordNight: (Player, number) -> boolean,
+}
 type EndDetail = {
 	players: { Player },
 	victory: boolean,
@@ -43,10 +37,9 @@ type Manager = {
 	RevivePlayer: (Player) -> boolean,
 	AttachExtraCar: (string, string) -> boolean,
 }
-type Registration = { receiptId: string, stopNights: (() -> ())? }
 
 local RunBridge = {}
-local registered: { [string]: Registration } = {}
+local registered: { [string]: string } = {}
 local manager: Manager? = nil
 local returnToLobby: ((Player) -> ())? = nil
 local lastWarning: string? = nil
@@ -76,19 +69,16 @@ local function applyPricing(gameplay: Instance)
 end
 
 local function retireRun(current: Manager, runId: string, detail: EndDetail, lobbyReturn: (Player) -> ())
-	local entry = registered[runId]
-	if not entry then
+	local receiptId = registered[runId]
+	if not receiptId then
 		return
 	end
 	registered[runId] = nil
-	if entry.stopNights then
-		entry.stopNights()
-	end
 	-- RunManager publishes its shared summary and marks the world ended in its own callback.
 	task.defer(function()
 		for _, player in detail.players do
 			if player.Parent == Players and player:GetAttribute("ExpressRunId") == runId then
-				RunSettlement.Finish(player, runId, entry.receiptId, detail)
+				RunSettlement.Finish(player, runId, receiptId, detail)
 				current.RemovePlayer(player)
 				lobbyReturn(player)
 			end
@@ -143,83 +133,40 @@ function RunBridge.Start(lobbyReturn: (Player) -> ())
 	end)
 end
 
-local function addArmoredCaboose(current: Manager, run: Run)
-	if not current.AttachExtraCar(run.id, "ArmoredFlatbed") then
-		warn("[North Pole Express] Starting armored caboose could not be coupled.")
-		return
-	end
-	local cars = run.train:GetCars()
-	local caboose = cars[#cars]
-	local chassis = caboose and caboose.PrimaryPart
-	if not chassis or caboose:GetAttribute("CarType") ~= "ArmoredFlatbed" then
-		warn("[North Pole Express] Starting armored caboose has no chassis for passenger seats.")
-		return
-	end
-	for index = 1, Cars.ArmoredCaboose.AdditionalSeats do
-		local seat = Instance.new("Attachment")
-		seat.Name = `PassengerSeat{index}`
-		local side = if index % 2 == 1 then -1 else 1
-		seat.CFrame = CFrame.new(side * 2.6, 0.5, -5) * CFrame.Angles(0, side * math.pi / 2, 0)
-		seat.Parent = chassis
-	end
-	caboose:SetAttribute("Seats", Cars.ArmoredCaboose.AdditionalSeats)
-	if run.train.OnCarsChanged then
-		run.train.OnCarsChanged()
-	end
-end
-
 function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (boolean, string?)
 	local current = findManager()
 	if not current then
 		return false, "The rescue train is unavailable in this build."
 	end
-	local classMap: { [Player]: string } = {}
-	for _, player in players do
-		local class = ClassConfig.ById[options.classes[player.UserId]]
-			or ClassConfig.ById[ClassConfig.Default]
-		classMap[player] = class.GameplayClass
-	end
-	local ok, id = pcall(current.StartRun, players, {
+	local activeRunId: string? = nil
+	local gameplayOptions: GameplayOptions = {
 		difficulty = options.difficulty,
-		extraCars = options.startingPassengerCars,
-		classMap = classMap,
-	})
+		classes = options.classes,
+		startingPassengerCars = options.startingPassengerCars,
+		armoredCaboose = options.armoredCaboose,
+		recordNight = function(player, nightNumber)
+			local id = activeRunId
+			local run = current.GetRunForPlayer(player)
+			local state = run and run.players[player]
+			if id and state and (state.state == "Up" or state.state == "Downed") then
+				return RunSettlement.RecordNight(player, id, nightNumber)
+			end
+			return false
+		end,
+	}
+	local ok, id = pcall(current.StartRun, players, gameplayOptions)
 	if not ok or type(id) ~= "string" or id == "" then
 		if not ok then
 			warn("[North Pole Express] RunManager.StartRun failed: " .. tostring(id))
 		end
 		return false, "The train could not depart. Please retry."
 	end
-	local run = current.GetRun(id)
-	if not run then
+	if not current.GetRun(id) then
 		warn("[North Pole Express] RunManager returned an unregistered run: " .. id)
 		return false, "The train could not depart. Please retry."
 	end
-
-	local entry: Registration = { receiptId = HttpService:GenerateGUID(false) }
-	registered[id] = entry
-	local cycle = run.dayNight
-	if cycle then
-		entry.stopNights = cycle:OnPhaseChanged(function(isNight)
-			if isNight or run.ended then
-				return
-			end
-			for player, state in run.players do
-				if state.state == "Up" or state.state == "Downed" then
-					RunSettlement.RecordNight(player, id, cycle.cycle - 1)
-				end
-			end
-		end)
-	end
-	if options.armoredCaboose then
-		local attached, reason = pcall(function()
-			addArmoredCaboose(current, run)
-			return nil
-		end)
-		if not attached then
-			warn("[North Pole Express] Starting armored caboose could not be fitted: " .. tostring(reason))
-		end
-	end
+	activeRunId = id
+	registered[id] = HttpService:GenerateGUID(false)
 	return true
 end
 
