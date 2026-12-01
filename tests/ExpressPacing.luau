@@ -56,7 +56,7 @@ local archetypeWeight = { 5, 2, 2, 2, 1 }
 
 local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 	local diff = C.Difficulty[difficultyName]
-	local fuelClass = if hasEngineer then C.Classes.Engineer.FuelBurn else 1
+	local fuelClass = if hasEngineer then C.Classes.Conductor.FuelBurn else 1
 	local burnPerStud = C.Fuel.BurnPerSecond.FULL / C.Train.Speeds.FULL
 	local state = {
 		z = C.Track.StartZ,
