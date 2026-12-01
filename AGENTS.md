@@ -6,30 +6,28 @@ This file is for any AI coding agent working in this repo (Codex, ChatGPT, Claud
 
 A Roblox game business built for **maximum profit for minimum owner time**. The owner directs AI agents; agents do the building. The method is fast, AI-built, pass-heavy Roblox games that ride a trend that is already hot on Roblox, launched at the right moment and cut loose when the trend dies.
 
-**Current game: Gift Wrap Rush** (working title), a **walkable Christmas shop roguelite** on Holly Lane, phones first (spec: **`docs/BIBLE.md`**). You inherit a gift shop on a snowy dusk street with a 500-Buck bank loan: walk around your shop, carry crates from the backroom to stock shelves, grab physical paper rolls and ribbon spools from the wrapping walls, wrap gifts for walking customers (including Kid, Grandparent, Couple, and golden shoppers), order stock/hire staff/draw credit at the backroom computer, survive Payment Day (Dec 26), borrow for warehouses off-season, or go bankrupt to earn permanent **Legacy** unlocks and start stronger — solo or with a Roblox friend co-op partner. (`docs/DESIGN.md` and `Loops/GiftShop` are the retired fixed-counter prototype kept in the repo for reference and regression tests.)
+**Current game (on `integrate/express`): [🎄] North Pole Express**, a **co-op Christmas train survival roguelite** (Dead Rails–inspired, phones first). Crews depart Midnight Dream Town aboard a steam locomotive to deliver presents, rescue stranded passengers (while spotting disguised Mimics), survive blizzards, enemies, and three sealed boss gates (Abominable Snowman, Nutcracker King, Krampus), and reach the North Pole Sanctuary. *(The retired Gift Wrap Rush shop game is preserved on `archive/old-game` / `main`.)*
+
+**Wiki / Trello & Community Depth Standard (Mandatory — Dec 1, 2026):** The game **must** have enough named, distinct, discoverable systems, items, classes, biome variants, unique POIs, rare finds, enemies, elites, bosses, hired hands, side quests, weapons/tools, train cars, lore notes, and badges to sustain a genuine **community Trello board or Wiki**, plus in-game hooks (codes board, group perk stand, screenshot-ready run summary cards, Nightmare LFG incentive) that feed a **Discord community** the owner can carry into future games. Keep all content data-driven in `ExpressConfig.luau` / `src/shared/Contracts/*` so it can be auto-exported to a Trello/Wiki reference (`docs/BETA-ROADMAP.md`).
 
 **Owner's goal, in their words:** "maximize profit and minimize time spent on it, work done, or quality needed." First target was about $100 a month; the owner now wants to aim much higher and ideally earn back a $2,000 PC. Treat every dollar figure in `docs/RESEARCH.md` as a scenario, not a forecast.
 
 ## Current phase (update this line whenever the phase changes)
 
-**Phase 3 (Walkable Shop Beta Prep), Nov 30, 2026 (Central).** `Loops/Active` runs the walkable `Shop` loop (`docs/BIBLE.md`) on `main` with full cloud checks passing (`selene`, `stylua`, `wally`, `luau-lsp analyze` 0 strict errors, `rojo build`, 48/48 Lune suites + `prototypes/shop/Sim`). Batches 1–6 (`WS1–WS11`) are complete on `main`: responsive phone HUD (`Bucks`, non-overlapping top row, `>= 44 px` touch targets, scrollable modals, `ActiveModal` precedence), monotonic onboarding funnel (`FunnelLogged` + standalone `PlayerRejoined`), atomic Payment Day warning guard, co-op/bankruptcy cleanup, 4.2-stud behind-counter walkway with split Paper/Ribbon walls, opening Start Solo/Partner screen with skippable loan letter & Holly Lane camera sweep (`OpeningController`), the in-season **Second Wrap Station** upgrade, walkable sound and holiday dressing, and owned warehouses and shop decor. Nothing has run in Studio yet; owner's first phone-emulator playtest (`docs/PLAYTEST.md` §2) and walkable pass lineup sign-off are pending. Target public 16+ beta Dec 5–7.
+**North Pole Express — 60 km Route Overhaul & Beta Finish-Line Prep (Dec 1, 2026).** `integrate/express` (`7cd4506`) combines the 20 km 4-leg route, 22 elf classes, present delivery/houses, core lobby/monetization/settlement, and full headless verification. Next up: ChatGPT picks up Claude's 60 km / 6-leg / variant-leg / enemy / hired-hand / side-quest / rare-find / 2h pacing work (`docs/HANDOFF-CHATGPT-ROUTE.md`, checking for Claude's unpushed WIP branch first so nothing is remade), followed by the beta finish-line items (story, weapons/tools/gimmicks, 22-class lobby sync, Wiki/Trello export, Discord hooks) in `docs/BETA-ROADMAP.md`.
 
 ## Coordination board
 
-Agents working at the same time talk through `board/` using the **Relay Protocol** (`board/README.md`, live dashboard in `board/STATE.md`): one status file per agent (`board/status/<agent>.md`), one file per message, 2-hour file leases while `ACTIVE`, and zero stranded local work. **Run `git pull --rebase origin main && bash scripts/board.sh` before starting any task.**
+Agents working at the same time talk through `board/` using the **Relay Protocol** (`board/README.md`, live dashboard in `board/STATE.md`): one status file per agent (`board/status/<agent>.md`), one file per message, 2-hour file leases while `ACTIVE`, and zero stranded local work. **Run `git fetch --all && git status` before starting any task.**
 
-## Start here: read order
+## Start here: read order (North Pole Express)
 
 1. `AGENTS.md` (this file)
-2. `board/STATE.md` (or run `bash scripts/board.sh`) — live relay queue, active file leases, build health
-3. `docs/BIBLE.md` — **the active game spec** (walkable Christmas shop roguelite on Holly Lane; wins over older design docs)
-4. `docs/PLAYTEST.md` — Studio phone-emulator checklist and Studio debug shortcuts
-5. `docs/PLAN.md` — locked decisions, timeline, Roblox 16+ vs All Ages requirements, decisions log
-6. `docs/TASKS.md` — ordered backlog (active walkable Shop tasks first, retired counter tasks archived below)
-7. `docs/ASSETS.md` — replaceable-art rules and per-kind asset contracts (`Storefront`, `HollyLane`, `Props`, `Gifts`, `Parcels`)
-8. `docs/TOOLS.md` — toolchain (`rokit` + SHA-256 fallback in `scripts/setup-agent-env.sh`) and skills setup
-9. `docs/LOOPS.md` & `docs/PACING.md` — server loop contracts, funnel steps, and pacing simulation results
-10. `docs/DESIGN.md`, `docs/CHATGPT-DESIGN.md`, `docs/RESEARCH.md`, `docs/REVIEWS.md` — historical counter design, market research, and January backlog reference
+2. `docs/HANDOFF-CHATGPT-ROUTE.md` — **active pickup handoff** for the 60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, and rare finds
+3. `docs/BETA-ROADMAP.md` — **finished-beta roadmap**, unified story premise, weapons/tools/gimmicks, **Wiki/Trello content standard**, and Discord community hooks
+4. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
+5. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
+6. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
 
 ## Hard rules
 
@@ -123,19 +121,16 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: Walkable Shop beta prep. WS1–WS11 and provisional beta art are on main.
-Branch / commit and active Studio test version: main at 6e77072. Holiday test branch at 0f38771.
-  No Studio session has run yet.
-Changes made and files touched: M1 icon, alternate icon and thumbnail under assets/marketing.
-  Holiday branch adds a limited visitor, reward save, countdown name, cue and placeholder display.
-How to see the changes: Build with bash scripts/check.sh and open build/game.rbxl in a landscape phone
-  emulator. For holiday branch testing, use OpenHoliday and the Sleigh Parcel steps in docs/PLAYTEST.md.
-Checks run and results: Both builds passed Selene, StyLua, Wally, strict Luau, Rojo and all 48 Lune suites.
-  The holiday branch also passed pacing and Opus's 17,500-step fuzz (20,194 snapshots checked).
-Known bugs and decisions: The owner confirmed placeholder models until they provide a visual design.
-  Audio IDs are still silent. The scheduled holiday flag is off.
-Next task, file ownership, and done condition: Opus owns beta prep and can take the teddy reveal.
-  ChatGPT released Loop, World and Playtest. Keep the holiday branch staged for the holiday release.
-Owner steps: First Studio phone test, isolated save/co-op test, title/audio/pass decisions, artwork upload,
-  Creator Hub age check and content questions, and beta publishing.
+Milestone and task: North Pole Express — ChatGPT pickup handoff for Claude's 60 km route overhaul + finished-beta roadmap (story, weapons/tools/gimmicks, 22-class sync, Wiki/Trello content depth, Discord community loop).
+Branch / commit and active Studio test version: integrate/express (base 7cd4506). Lobby updates at origin/feat/lobby-monetization-ui (87cf5cb). No Studio session has run yet.
+Changes made and files touched: Added docs/HANDOFF-CHATGPT-ROUTE.md, docs/BETA-ROADMAP.md, and updated AGENTS.md on integrate/express.
+How to see the change in a fresh play session: Docs-only planning & handoff commit; gameplay build unchanged on integrate/express.
+Checks run with expected and observed results: Docs-only edit; git status and branch verification clean.
+Known bugs and decisions that still matter:
+  - Claude's in-progress 60 km / biome-variant / themed-safe-zone work from session cshk_017CZHfaunzKShbdxP2MJ2AKDnVQ5NQVQ4HcSD3bjR8YFZ has NOT been pushed to GitHub as of 2026-12-01 19:27 UTC. Check for a newly pushed branch before starting so completed work is not remade.
+  - ExpressConfig.Classes has 22 elf classes while Core's ClassConfig.luau currently exposes only 6.
+  - Mandatory product rule: build enough data-driven depth for a community Trello/Wiki + Discord retention loop (docs/BETA-ROADMAP.md).
+Next task, file ownership, and done condition: ChatGPT executes docs/HANDOFF-CHATGPT-ROUTE.md (Tasks 1–6) and verifies with bash scripts/check.sh, then proceeds through docs/BETA-ROADMAP.md Sessions B–C.
+Owner steps needed: Push Claude's WIP branch from the Claude session (if still available) so ChatGPT doesn't redo Tasks 2–3; later: Studio phone/co-op playtest, audio IDs, Creator Hub IDs, Roblox Group + Discord + Trello setup.
 ```
+
