@@ -1,55 +1,70 @@
 {
-  "name": "Gift Wrap Rush",
+  "name": "[🎄] North Pole Express",
   "servePort": 34873,
+  "globIgnorePaths": [
+    "src/server/Bootstrap.server.luau",
+    "src/server/Gameplay/ExpressBootstrap.server.luau",
+    "src/client/Bootstrap.client.luau",
+    "src/server/Data",
+    "src/server/Loops",
+    "src/server/Progression",
+    "src/server/Registry.luau",
+    "src/server/Services",
+    "src/server/Utils",
+    "src/client/Controllers",
+    "src/client/Registry.luau"
+  ],
   "tree": {
     "$className": "DataModel",
-    "$ignoreUnknownInstances": true,
     "ReplicatedStorage": {
-      "$ignoreUnknownInstances": true,
       "$path": "src/shared",
-      "Packages": { "$path": { "optional": "Packages" } },
-      "Assets": { "$path": "assets" }
+      "Packages": {
+        "$path": {
+          "optional": "Packages"
+        }
+      },
+      "Assets": {
+        "$path": "assets"
+      }
     },
     "ServerScriptService": {
-      "$ignoreUnknownInstances": true,
-      "$path": "src/server",
-      "ServerPackages": { "$path": "ServerPackages" }
-    },
-    "Players": {
-      "$properties": { "CharacterAutoLoads": false }
-    },
-    "Lighting": {
-      "$properties": {
-        "ClockTime": 18.3,
-        "Brightness": 1.2,
-        "Ambient": { "Color3": [0.42, 0.36, 0.34] },
-        "OutdoorAmbient": { "Color3": [0.36, 0.4, 0.54] },
-        "EnvironmentDiffuseScale": 0.6,
-        "EnvironmentSpecularScale": 0.5,
-        "GlobalShadows": true,
-        "Technology": "Future"
+      "Server": {
+        "$path": "src/server"
       },
-      "Atmosphere": {
-        "$className": "Atmosphere",
-        "$properties": {
-          "Density": 0.3,
-          "Offset": 0.1,
-          "Color": { "Color3": [0.6, 0.62, 0.78] },
-          "Decay": { "Color3": [0.45, 0.32, 0.46] },
-          "Glare": 0.15,
-          "Haze": 1.4
+      "ServerPackages": {
+        "$path": {
+          "optional": "ServerPackages"
         }
       }
     },
-    "StarterPlayer": {
-      "$ignoreUnknownInstances": true,
+    "Players": {
       "$properties": {
-        "DevTouchMovementMode": "UserChoice",
-        "DevComputerMovementMode": "UserChoice",
-        "EnableMouseLockOption": true
-      },
+        "CharacterAutoLoads": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 0,
+        "Brightness": 1.4,
+        "Ambient": {
+          "Color3": [
+            0.33,
+            0.36,
+            0.46
+          ]
+        },
+        "OutdoorAmbient": {
+          "Color3": [
+            0.34,
+            0.43,
+            0.6
+          ]
+        },
+        "GlobalShadows": true
+      }
+    },
+    "StarterPlayer": {
       "StarterPlayerScripts": {
-        "$ignoreUnknownInstances": true,
         "$path": "src/client"
       }
     }

@@ -1,0 +1,71 @@
+# [🎄] North Pole Express
+
+## Core handoff
+
+Branch `feat/lobby-monetization-ui` starts from `origin/main` at `db6c1b2`. The Express place uses the existing Rojo and Wally toolchain and the pinned ProfileStore 1.0.3 dependency. The project maps new server folders beneath `ServerScriptService.Server`, client folders beneath `StarterPlayer.StarterPlayerScripts`, and contracts beneath `ReplicatedStorage.Contracts`. Gift Wrap Rush's original source remains in Git. The Express place excludes its server and client startup code and legacy-only directories.
+
+The lodge and platform are procedural placeholders. Players spawn inside the house and can open crew, class, train and daily reward screens from the HUD. The Class Board and Boarding Zone open the corresponding panels. Parties are server-local, use 1, 2 or 4 seats, and check Roblox friendships for friends-only access. The leader can depart once every seat is filled and every member has a writable save. The departure plays the five-second arrival before calling gameplay.
+
+## Gameplay merge
+
+The combined place was verified against `feat/train-world-core` at `45fd135`. Rojo maps the gameplay modules under `ServerScriptService.Server.Gameplay`. Core starts `RunManager` directly and the project excludes the gameplay-only bootstrap, so the standalone dev lobby does not start runs alongside the lodge. Core creates all 11 shared remotes beneath `ReplicatedStorage.Remotes` and gameplay reuses the seven instances it handles.
+
+- `RunBridge` calls `StartRun(players, {difficulty, extraCars, classMap})` with class keys indexed by Player. It maps Traveler to Conductor, Conductor to Engineer, Santa's Guard to Gunner, Elf Medic to Medic, Krampus Hunter to Brawler, and Rich Kid to Scavenger. Gameplay owns `ExpressRunId` and the active `ExpressClass` attribute.
+- The bridge applies the shared 150 Jingle Buck price before gameplay reads its purchase and station-shop config. A starting passenger-car pass adds one four-seat car per crew. An armored-caboose pass attaches the gameplay armored turret flatbed and adds two usable passenger seat markers. The base caboose has two seats.
+- The Jingle Bucks car button keeps sending `TrainControl` with `action = "BuyExtraCar"` and `value = "PassengerCar"`. A paid credit uses `AttachExtraCar(runId, "PassengerCar")` without a Jingle Bucks charge. Touch throttle sends relative `UP` and `DOWN` commands so it follows the crew's current throttle setting.
+- Paid or token revives use `RevivePlayer(player)` after checking the live run's deadline. A false `PlayerDowned.canRevive` means there is no teammate available to help. A solo player can still use a token or buy a revive within the same 15-second window.
+- Core subscribes to `OnRunEnded`, records each player's stats and reward once per run, applies the player's earnings modifiers, removes their gameplay membership and respawns them at the lodge. Gameplay sends the shared `RunEnded` packet. The Core results panel displays the individual payout from settlement.
+- Gameplay owns the HUD update and input validation. Fuel uses percentage points (0–100), and the timer displays seconds remaining in the current day/night phase. Without gameplay, the lodge starts on its own and offers a departure diagnostic.
+
+## Saves and commerce
+
+ProfileStore locks and retries player sessions. Live profiles use `NorthPoleExpress_Player_v1`. Studio uses the mock store. Receipts grant and record their purchase ID together, then return `PurchaseGranted` only when the saved snapshot includes that ID. A paid revive or instant car is a durable credit, so a purchase can still be used after a late confirmation. Studio simulates known products and passes with placeholder IDs. Live prompts require configured IDs.
+
+UTC days drive the seven-day streak. Days 1, 3 and 7 grant 10 Ornaments, one revive token and 50 Ornaments respectively. A missed day resets the streak.
+
+## Headless checks
+
+Rojo built the Express place. All 147 static require paths in the place resolved, all 11 remote names matched the contract, and JSON and source ownership checks passed. Selene and StyLua passed across `src` and `tests`. The Express files passed strict `luau-lsp analyze` with the Express sourcemap. The unchanged legacy game sources passed strict analysis with the baseline project mapping. All 48 existing Lune suites passed. Focused Lune checks covered placeholder IDs, class and car values, and UTC streak rollover.
+
+## Studio and Creator Hub
+
+Studio testing remains pending. In a fresh session, spawn at the lodge, create a solo Normal crew, interact with the board and claim the first daily reward. Depart to see the arrival. On the merged build, verify run starts, payouts, the 15-second revive and car attachments, then check the same screens with the phone emulator. Test live saves and receipt retries in an isolated experience with the configured products. The owner supplies marketplace IDs, the arrival horn, and UI sound IDs in the shared configs. Audio cues with zero IDs are silent. No active Studio test version has been deployed.
+
+
+## Stretch 1 · Story and onboarding
+
+The Conductor calls out the 0, 5, 10, 15 and 20 km milestones using the shared HUD stream. Safe-zone callouts share the same subtitle space. A skippable three-step lodge walkthrough covers boarding, rescuing kids and upgrading the train. Completing or skipping it records a saved preference.
+
+## Stretch 2 · Quests and milestones
+
+Three quests rotate daily at midnight UTC. Rescue totals and best distance advance from the authoritative run result. Core subscribes to gameplay's phase changes and records each completed night for players who are still up or downed when dawn arrives. Duplicate and stale callbacks do not award progress. Lifetime milestones award Ornaments and unlock titles automatically. The lodge quest screen shows progress and lets players claim daily rewards.
+
+## Stretch 3 · Lodge leaderboards and group bonus
+
+The three physical boards use OrderedDataStore for rescued kids, best distance and Sanctuary wins. Updates come from saved profile stats and only increase each recorded value. Studio uses local board data. Set `SocialConfig.GroupId` to enable the join prompt. Server-verified members get a Frost Aura and 10% extra run Ornaments. Roblox membership caching can delay the bonus until a fresh join.
+
+## Stretch 4 · Promo codes and holiday shop
+
+The holiday shop opens Dec 1, 2026 at 00:00 UTC and closes Dec 26 at 00:00 UTC. Its lodge countdown follows server time. It offers a revive token for 20 Ornaments and a car credit for 35 Ornaments. The same screen redeems per-account `NORTHPOLE` for 20 Ornaments, `RESCUE` for 15 Ornaments and the in-window `SANTA2026` for a revive token. The server validates dates, prices and one-time claims.
+
+## Stretch 5 · UI polish
+
+The screen manager animates panel opening and closing, supports configurable hover and click cues, and respects Roblox's reduced-motion setting. Buttons retain 44-pixel targets and the run controls reflow for portrait and landscape. Low fuel pulses the fuel gauge outline and nightfall briefly pulses the clock, with steady color cues when reduced motion is enabled. Layout code was checked headlessly. Screen composition still needs the Studio phone and ultrawide playtest.
+
+## Stretch 6 · Gift delivery and save outages
+
+Gifts use dedicated developer products at the corresponding pass or class price. A receipt first creates a saved gift credit. Players choose a Roblox username and spend the credit to queue a delivery. The server retries pending deliveries and removes the sender's entry after the recipient saves and acknowledges the grant. A recipient who already owns the item receives a transferable credit. Gamepass gifts grant the equivalent in-experience benefit. Roblox's native pass ownership is managed by Roblox. The server checks Roblox paid-item transfer eligibility before prompting for or sending a gift.
+
+The server rate-limits PartyAction, ShopAction and DailyRewardAction, validates recipient names and caps pending gifts per account. During a save outage the client shows a read-only status, shop writes and new runs are paused, and the live server retries transient profile loads. A corrupt or lost session remains read-only until a fresh join or save recovery. Already-earned run results can be applied to an active profile for ProfileStore to flush when persistence recovers. Product receipts stay pending until a saved profile confirms the grant. An unresolved revive or car-credit reservation is restored next time the profile loads.
+
+## Final verification
+
+The final Rojo build passed. All 176 tracked and task-owned Luau files compiled, and all 198 static requires in the built place resolved. Selene, StyLua, strict Express analysis, all 48 existing Lune suites and the legacy shop simulator passed. Focused Lune simulations exercised unsaved and repeated receipts, Studio zero-ID handling, interrupted credit recovery, gift retry and acknowledgment, duplicate delivery, daily rollover, quest claims and the holiday close boundary. A temporary Rojo fixture confirmed that all four Agent 1 directories sync to their expected locations. This was the standalone pass. The combined results follow below.
+
+## Combined verification
+
+A temporary Git merge tree combined both feature branches without conflicts. Rojo built the combined place with a single server bootstrap. Selene, StyLua, strict analysis of all 117 mapped Luau files, all 48 existing Lune suites and all 304 require paths passed. The standalone place also built and passed its 199 require-path checks.
+
+The merged smoke test loaded the real `RunManager`, day/night service, extra-car manager, Core bridge and settlement with a mocked Roblox engine and selected subsystems. It exercised departure, the 150 Jingle Buck purchase, paid car credits, starting passenger and armored cars, class mappings, revive expiry, dawn progress, single settlement and lodge return. Studio, live Roblox marketplace, DataStore and device checks remain pending.
+
+For the merged playtest, confirm the five-second arrival, solo and crew departure, dawn quest progress, revive and car purchases, individual results, and return to the lodge. Test gifting with two Studio clients before configuring gift product IDs. In the isolated live experience, test marketplace receipts, cross-server gifts, group membership, ordered boards and a failed save. Only the Express project file, the Contracts, Core and UI directories, and this handoff changed on the feature branch.
