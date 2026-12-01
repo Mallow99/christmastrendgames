@@ -136,9 +136,12 @@ assert(
 assert(town:FindFirstChild("Dream Skyline"), "the lobby needs its own skyline")
 
 local lighting = game:GetService("Lighting")
+local assets = Engine.require(shared.Contracts.AssetIds)
+assert(assets.LobbyMusic > 0, "lobby should have a configured Christmas music audio ID")
 assert(lighting:FindFirstChild("ExpressAtmosphere"), "lobby should configure an Atmosphere")
 assert(lighting:FindFirstChild("ExpressBloom"), "lobby should configure a BloomEffect")
 assert(town:FindFirstChild("Classes Elf"), "Crew Classes should have an Elf NPC")
+assert(town:FindFirstChild("Train Shop Conductor"), "Train Shop should have a Conductor NPC")
 assert(town:FindFirstChild("Donation Spot"), "lobby should have a Donation Spot")
 assert(lobby.DonationGoalLabel ~= nil, "lobby should expose the Donation Goals board label")
 assert(lobby.Pads and #lobby.Pads == 3, "Boarding Station should have 3 physical queue pads")

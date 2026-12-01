@@ -40,6 +40,7 @@ return table.freeze({
 	Title = "[🎄] North Pole Express",
 	RouteDistanceKm = 20,
 	ArrivalSeconds = 5,
+	PadAutoDepartSeconds = 8,
 	ReviveWindowSec = 15,
 	BasePassengerSeats = 2,
 	PartySizes = table.freeze({ 1, 2, 3, 4 }),

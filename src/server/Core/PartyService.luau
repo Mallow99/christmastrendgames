@@ -17,6 +17,7 @@ type Party = {
 	difficulty: Types.Difficulty,
 	phase: "Lobby" | "Arrival",
 	padId: number?,
+	countdownEndsAt: number?,
 }
 
 type PlayerOptions = { classId: string, startingCar: boolean, armoredCaboose: boolean }
@@ -80,9 +81,14 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				local info = GameConfig.DifficultyInfo[party.difficulty]
 				local mult = if info then string.format("%.1fx", info.RewardMultiplier) else "1.0x"
 				local lock = if party.friendsOnly then " · Friends" else ""
+				local remaining = if party.countdownEndsAt
+					then math.max(1, math.ceil(party.countdownEndsAt - os.clock()))
+					else nil
 				local status = if party.phase == "Arrival"
 					then "Train arriving!"
-					elseif departureBlocker(party) == nil then "Ready to depart!"
+					elseif departureBlocker(party) == nil then (if remaining
+						then string.format("Departing in %ds...", remaining)
+						else "Ready to depart!")
 					else "Waiting for crew..."
 				text = string.format(
 					"PAD %d · %s\n%d / %d Players · %s (%s)%s\n%s",
@@ -262,6 +268,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 
 		arriving = true
 		party.phase = "Arrival"
+		party.countdownEndsAt = nil
 		sendList(nil)
 		for _, member in party.members do
 			remote:FireClient(member, { kind = "Arrival", seconds = GameConfig.ArrivalSeconds })
@@ -366,6 +373,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				changed = true
 			end
 			if changed then
+				party.countdownEndsAt = nil
 				sendList(nil)
 			end
 		elseif
@@ -467,6 +475,31 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 							end
 						end
 					end
+				end
+				local padsDirty = false
+				local now = os.clock()
+				for _, pad in lobby.Pads do
+					local party = padParties[pad.id]
+					if party and party.phase == "Lobby" and departureBlocker(party) == nil then
+						if not party.countdownEndsAt then
+							party.countdownEndsAt = now + GameConfig.PadAutoDepartSeconds
+							padsDirty = true
+						elseif now >= party.countdownEndsAt then
+							party.countdownEndsAt = nil
+							local leader = party.members[1]
+							if leader then
+								depart(leader, party)
+							end
+						else
+							padsDirty = true
+						end
+					elseif party and party.countdownEndsAt then
+						party.countdownEndsAt = nil
+						padsDirty = true
+					end
+				end
+				if padsDirty then
+					refreshPads()
 				end
 			end
 		end)

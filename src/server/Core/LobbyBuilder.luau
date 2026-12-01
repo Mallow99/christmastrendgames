@@ -980,9 +980,11 @@ local function buildScenery(town: Model)
 	local scenery = model(town, "Town Scenery")
 	for _, side in { -1, 1 } do
 		for _, z in { 26, -9, -30 } do
+			local caneX = if z == -30 then 23 elseif z == -9 then 14 else 12
+			local caneZ = if z == -30 then -28 else z
 			candyCane(
 				scenery,
-				Vector3.new(side * (if z == -9 then 14 else 12), 0, z),
+				Vector3.new(side * caneX, 0, caneZ),
 				if z == -30 then 1.21 elseif side == -1 then 0.98 else 0.9,
 				-side
 			)
@@ -1332,6 +1334,177 @@ local function buildClassesElf(town: Model)
 	prompt(torso, "ExpressClasses", "Talk to Elf", "Crew Classes")
 end
 
+local function buildTrainConductor(town: Model)
+	-- Mirrors the Elf Quartermaster on the Train Shop side facing the Shop Walk.
+	local npc = model(town, "Train Shop Conductor")
+	local base = Vector3.new(31.2, 0.12, 10.2)
+	local skin = Color3.fromRGB(242, 198, 170)
+	local navy = Color3.fromRGB(28, 44, 72)
+
+	local mat =
+		festiveProp(npc, "Conductor Mat", Vector3.new(3.8, 0.12, 3.8), base, navy, Enum.Material.Fabric)
+	mat.Shape = Enum.PartType.Cylinder
+	mat.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+
+	for _, side in { -1, 1 } do
+		festiveProp(
+			npc,
+			"Conductor Boot",
+			Vector3.new(0.8, 0.68, 1.18),
+			base + Vector3.new(side * 0.46, 0.38, 0.12),
+			iron,
+			Enum.Material.Leather
+		)
+		festiveProp(
+			npc,
+			"Conductor Leg",
+			Vector3.new(0.72, 1.4, 0.72),
+			base + Vector3.new(side * 0.46, 1.38, 0),
+			navy,
+			Enum.Material.Fabric
+		)
+	end
+
+	local torso = festiveProp(
+		npc,
+		"Conductor Coat",
+		Vector3.new(1.85, 2.05, 1.1),
+		base + Vector3.new(0, 3.05, 0),
+		burgundy,
+		Enum.Material.Fabric
+	)
+	for _, rowY in { 2.65, 3.15, 3.6 } do
+		for _, side in { -1, 1 } do
+			festiveProp(
+				npc,
+				"Brass Button",
+				Vector3.one * 0.18,
+				base + Vector3.new(side * 0.34, rowY, 0.56),
+				gold,
+				Enum.Material.Metal
+			).Shape =
+				Enum.PartType.Ball
+		end
+	end
+	festiveProp(
+		npc,
+		"Conductor Scarf",
+		Vector3.new(1.96, 0.34, 1.2),
+		base + Vector3.new(0, 3.95, 0),
+		gold,
+		Enum.Material.Fabric
+	)
+
+	-- Arms (left arm holds a glowing brass lantern)
+	festiveProp(
+		npc,
+		"Conductor Right Arm",
+		Vector3.new(0.6, 1.8, 0.6),
+		base + Vector3.new(1.24, 3.02, 0),
+		burgundy,
+		Enum.Material.Fabric
+	)
+	festiveProp(npc, "Conductor Right Hand", Vector3.one * 0.54, base + Vector3.new(1.24, 2.08, 0), skin).Shape =
+		Enum.PartType.Ball
+	local leftArm = festiveProp(
+		npc,
+		"Conductor Left Arm",
+		Vector3.new(0.6, 1.65, 0.6),
+		base + Vector3.new(-1.24, 3.1, 0.35),
+		burgundy,
+		Enum.Material.Fabric
+	)
+	leftArm.CFrame *= CFrame.Angles(math.rad(-40), 0, 0)
+	festiveProp(npc, "Conductor Left Hand", Vector3.one * 0.54, base + Vector3.new(-1.24, 2.55, 0.9), skin).Shape =
+		Enum.PartType.Ball
+	local lantern = festiveProp(
+		npc,
+		"Conductor Lantern",
+		Vector3.new(0.62, 0.88, 0.62),
+		base + Vector3.new(-1.24, 2.0, 1.02),
+		gold,
+		Enum.Material.Neon
+	)
+	lantern.CastShadow = false
+
+	-- Head, mustache, and peaked Conductor Cap
+	local head = festiveProp(
+		npc,
+		"Conductor Head",
+		Vector3.new(1.34, 1.34, 1.34),
+		base + Vector3.new(0, 4.74, 0),
+		skin
+	)
+	head.Shape = Enum.PartType.Ball
+	for _, side in { -1, 1 } do
+		festiveProp(
+			npc,
+			"Conductor Eye",
+			Vector3.one * 0.17,
+			base + Vector3.new(side * 0.24, 4.86, 0.58),
+			iron
+		).Shape =
+			Enum.PartType.Ball
+	end
+	festiveProp(
+		npc,
+		"Conductor Mustache",
+		Vector3.new(0.76, 0.22, 0.24),
+		base + Vector3.new(0, 4.54, 0.62),
+		snow,
+		Enum.Material.Fabric
+	)
+	festiveProp(
+		npc,
+		"Conductor Cap Brim",
+		Vector3.new(1.52, 0.16, 1.85),
+		base + Vector3.new(0, 5.26, 0.22),
+		iron,
+		Enum.Material.Leather
+	)
+	festiveProp(
+		npc,
+		"Conductor Cap Crown",
+		Vector3.new(1.48, 0.72, 1.48),
+		base + Vector3.new(0, 5.66, 0),
+		navy,
+		Enum.Material.Fabric
+	)
+	festiveProp(
+		npc,
+		"Conductor Cap Badge",
+		Vector3.new(0.42, 0.34, 0.14),
+		base + Vector3.new(0, 5.62, 0.74),
+		gold,
+		Enum.Material.Metal
+	)
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 214, 146)
+	light.Brightness = 1.4
+	light.Range = 14
+	light.Parent = lantern
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "ConductorTag"
+	billboard.Size = UDim2.fromOffset(210, 58)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.MaxDistance = 55
+	billboard.Parent = head
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.fromScale(1, 1)
+	tag.BackgroundColor3 = Color3.fromRGB(17, 30, 40)
+	tag.BackgroundTransparency = 0.2
+	tag.Font = Enum.Font.GothamBold
+	tag.TextColor3 = gold
+	tag.TextScaled = true
+	tag.Text = "CHIEF CONDUCTOR\nTrain Shop"
+	tag.Parent = billboard
+	local tagCorner = Instance.new("UICorner")
+	tagCorner.CornerRadius = UDim.new(0, 8)
+	tagCorner.Parent = tag
+	prompt(torso, "ExpressTrainShop", "Talk to Conductor", "Train Shop")
+end
+
 local function buildDonationSpot(town: Model): TextLabel
 	local spot = model(town, "Donation Spot")
 	local center = Vector3.new(36, 0, 38.2)
@@ -1618,6 +1791,7 @@ function LobbyBuilder.Build()
 	storefront(town, Vector3.new(-36, 0, 2), "Crew Classes", pine, "Classes")
 	storefront(town, Vector3.new(36, 0, 2), "Train Shop", burgundy, "TrainShop")
 	buildClassesElf(town)
+	buildTrainConductor(town)
 	sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2)
 	sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2)
 	sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-39.5, 7.7, 38.2), 24, 2.3)
