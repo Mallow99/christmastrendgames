@@ -293,7 +293,8 @@ function WorldStreamer._spawnFeature(self: WorldStreamer, feature: Feature)
 end
 
 function WorldStreamer._despawnFeature(self: WorldStreamer, feature: Feature)
-	feature.state = "Done"
+	-- Persistent features (stations, the Sanctuary) rebuild if the crew ever reverses back to them.
+	feature.state = if feature.alwaysSpawn then "Pending" else "Done"
 	local handler = self.handlers[feature.kind]
 	if handler and handler.Despawn then
 		local despawn = handler.Despawn

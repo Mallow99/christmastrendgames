@@ -115,7 +115,7 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
 | `bash scripts/check.sh` (whole repo) | exit 0 — every existing Lune suite still passes |
 | Remote-name audit | all server lookups go through `_ContractFallback.GetRemote`, which asserts the name is one of the 7 contract names; client uses the same literals |
 | Leak audit | per-run `Cleaner` owns every connection/instance/subsystem; module-level per-player tables cleared on leave; verified by the harness (Heartbeat connection count returns to baseline) |
-| **Headless runtime harness** | **123–124 checks pass, 4/4 repeated runs, 0 runtime warnings** |
+| **Headless runtime harness** | **160–161 checks pass, 6/6 repeated runs, 0 runtime warnings** (count varies with random stop sizes) |
 
 The runtime harness (`Engine.luau` + `Run.luau`, kept in the session scratchpad, not committed because `tests/` is
 outside my ownership) mocks the engine — instances, signals, weld/Motor6D propagation, humanoid walking, raycasts
@@ -123,8 +123,9 @@ and box queries — around Lune's real CFrame/Vector3 math, loads the **actual s
 drive → buy car while moving → board/kick/re-board → mimic boarding & nightfall mutation → drag/weld/burn → rifle,
 shovel and turret kills → downed/medic revive/two-pump revive/API revive → POI ambush → dock, deliver, sell, shop,
 respawn → Snowman gate → armored flatbed → Krampus → Sanctuary victory → cleanup → solo bleed-out defeat →
-mid-run disconnects. It found and fixed one real issue: a train pinned against a boss gate with the throttle open
-kept burning full-rate fuel; it now idles while blocked.
+mid-run disconnects, plus every stretch feature. It found and fixed two real issues: a train pinned against a boss
+gate with the throttle open kept burning full-rate fuel (now idles while blocked), and a station the train had run
+far past despawned for good, so reversing back docked at an invisible station (stations now rebuild on approach).
 
 ## Known risks (need a Studio playtest to confirm)
 
@@ -149,7 +150,7 @@ kept burning full-rate fuel; it now idles while blocked.
 |---|---|---|
 | 1 | Icicle Shotgun, Present Bomb, Barricade Repair / Steel Shutters | ✅ Shotgun (7 pellets, 7° spread, 6 shells; Gunner starts with it), Present Bomb (thrown physics gift, 1.5 s fuse, 18-stud falloff blast, x3; Brawler starts with them), Repair Planks (weld onto a car: +200 HP), Reinforced Steel Shutters (weld near a window: snaps over it, +120 max HP, -10% car damage each, cap -50%). All in the Supply Shop and POI/enemy loot. |
 | 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | ✅ `World/TrackHazardService`. Whiteout: rolled every 35 s (18% day / 40% night, 90 s cooldown, never while docked), 40–70 s, `Visibility` 0.3 (client fog/snow) and ×1.5 fuel burn. Blockades: 2–3 per run, away from stations/gates; the train stops short, 3–5 Elf Zombies ambush, the crew shovels 5 pieces (≈15 swings) or clears it with one Present Bomb. Sleigh Crash Site: 1–2 per run, 2–3 guaranteed Golden Gifts, 6 heavy guards. |
-| 3 | 5 passenger archetypes + 4 Mimic tells | pending |
+| 3 | 5 passenger archetypes + 4 Mimic tells | ✅ Lost Kid; Injured Elf Engineer (+10% train speed each, cap +30%); Rich Caroler (2x JB); Hot Cocoa Vendor (heals crew within 22 studs, 4 HP/s); Lantern Grandma (1.5x Ornaments; Mimics in her car show every tell constantly). Prompts show each ability. Mimics draw 2 of 5 tells: red eye flash, backwards head glance, frost breath indoors (humans fog outdoors only), no footprints (humans leave a trail to the stop), wrong shadow. A Mimic posing as an engineer grants nothing. |
 | 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | pending |
 | 5 | Client juice (rattle/sway, recoil, directional vignette, snow screen, headlight beam) | pending |
 | 6 | Difficulty scaling audit + isolation edge cases | pending |

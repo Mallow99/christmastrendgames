@@ -158,15 +158,22 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		zMax = finish + 260,
 	}, true)
 
+	local function forget(feature: any)
+		local station = self.stations[feature.data.stationIndex]
+		station.model = nil
+		station.sellRegion = nil
+	end
 	world:RegisterHandler("SafeZone", {
 		Spawn = function(feature)
 			return self:_buildStation(self.stations[feature.data.stationIndex])
 		end,
+		Despawn = forget,
 	})
 	world:RegisterHandler("Sanctuary", {
 		Spawn = function(feature)
 			return self:_buildSanctuary(self.stations[feature.data.stationIndex])
 		end,
+		Despawn = forget,
 	})
 	return self
 end
@@ -748,7 +755,7 @@ function SafeZoneService.Step(self: SafeZoneService, _dt: number)
 	end
 
 	for _, candidate in self.stations do
-		if candidate.model and candidate.sellRegion then
+		if candidate.model and candidate.model.Parent and candidate.sellRegion then
 			self:_sellItems(candidate)
 		end
 	end

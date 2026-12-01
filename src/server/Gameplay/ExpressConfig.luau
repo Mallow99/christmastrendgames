@@ -113,6 +113,15 @@ ExpressConfig.Rescue = table.freeze({
 	FullText = "Train Full — Buy an Extra Passenger Car!",
 })
 
+ExpressConfig.PassengerAbilities = table.freeze({
+	EngineerSpeedBonus = 0.1, -- each Injured Elf Engineer aboard: +10% train speed
+	MaxSpeedBonus = 0.3,
+	CocoaHealPerSecond = 4, -- Hot Cocoa Vendor heals crew within CocoaRadius
+	CocoaRadius = 22,
+	GrandmaBlinkInterval = table.freeze({ 1.2, 2.2 }), -- Lantern Grandma makes Mimics in her car twitch constantly
+	MimicTellCount = 2, -- tells per Mimic, drawn from RedEyes / BackwardsGlance / FrostBreath / NoFootprints / WrongShadow
+})
+
 ExpressConfig.SafeZones = table.freeze({
 	Stations = table.freeze({
 		table.freeze({ Z = 5000, Name = "Candy Cane Junction" }),

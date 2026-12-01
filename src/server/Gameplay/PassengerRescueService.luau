@@ -2,17 +2,28 @@
 -- Stranded roadside passengers waving red flares every ~1-1.5 km. Stop the train, board them with the
 -- ProximityPrompt (or RescueAction), and deliver them alive to the next Safe Zone for Jingle Bucks + Ornaments.
 --
--- 1 in 5 (difficulty-scaled) is a disguised Mimic. Tells are visual only and never replicated as data:
--- a red eye blink every few seconds and a wrong shadow (no cast shadow; a blob shadow that falls the wrong way).
+-- Five archetypes, some with abilities while aboard:
+--   Lost Kid · Injured Elf Engineer (+10% train speed each) · Rich Caroler (2x Jingle Bucks) ·
+--   Hot Cocoa Vendor (heals nearby crew) · Lantern Grandma (Mimics in her car can't keep the act up).
+--
+-- 1 in 5 (difficulty-scaled) is a disguised Mimic with two visual tells drawn from five. Tells are never
+-- replicated as data — only as things a sharp-eyed player can see:
+--   RedEyes          eyes flash red every few seconds
+--   BackwardsGlance  the head snaps all the way around for a moment
+--   FrostBreath      breath fogs indoors (inside a warm car) but not out in the cold — the reverse of a human
+--   NoFootprints     no trail of footprints leading to where it stands
+--   WrongShadow      casts no real shadow; its blob shadow falls the wrong way
 -- At nightfall every Mimic aboard mutates into a Mimic Horror inside its car unless the crew kicked it off first.
 
 local BuildUtil = require(script.Parent.BuildUtil)
+local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local NpcBuilder = require(script.Parent.NpcBuilder)
 local RunUtil = require(script.Parent.RunUtil)
 
 local Palette = BuildUtil.Palette
 local RescueConfig = ExpressConfig.Rescue
+local Abilities = ExpressConfig.PassengerAbilities
 
 local PassengerRescueService = {}
 PassengerRescueService.__index = PassengerRescueService
@@ -20,20 +31,21 @@ PassengerRescueService.__index = PassengerRescueService
 export type Archetype = {
 	id: string,
 	displayName: string,
+	blurb: string?, -- shown on the prompt so the crew knows what they're getting
 	weight: number,
 	scale: number,
 	payout: number, -- Jingle Bucks multiplier
 	ornaments: number, -- Ornament multiplier
 	hat: string,
 	palette: { Color3 },
+	ability: string?, -- "SpeedBoost" | "Heal" | "Reveal"
 }
 
--- Archetype table. Abilities are applied by id in `_applyAboardEffects`.
 PassengerRescueService.Archetypes = {
 	{
 		id = "LostKid",
 		displayName = "Lost Kid",
-		weight = 6,
+		weight = 5,
 		scale = 0.7,
 		payout = 1,
 		ornaments = 1,
@@ -41,16 +53,56 @@ PassengerRescueService.Archetypes = {
 		palette = { Palette.Red, Palette.Green, Color3.fromRGB(60, 110, 200), Color3.fromRGB(230, 150, 40) },
 	},
 	{
-		id = "HolidayTraveler",
-		displayName = "Holiday Traveler",
-		weight = 3,
+		id = "InjuredElfEngineer",
+		displayName = "Injured Elf Engineer",
+		blurb = "+10% train speed",
+		weight = 2,
+		scale = 0.75,
+		payout = 1.2,
+		ornaments = 1,
+		hat = "ElfHat",
+		palette = { Palette.Green, Palette.DeepGreen },
+		ability = "SpeedBoost",
+	},
+	{
+		id = "RichCaroler",
+		displayName = "Rich Caroler",
+		blurb = "pays 2x Jingle Bucks",
+		weight = 2,
+		scale = 1,
+		payout = 2,
+		ornaments = 1,
+		hat = "TopHat",
+		palette = { Palette.DeepRed, Color3.fromRGB(80, 40, 110), Palette.Gold },
+	},
+	{
+		id = "HotCocoaVendor",
+		displayName = "Hot Cocoa Vendor",
+		blurb = "heals nearby crew",
+		weight = 2,
 		scale = 1,
 		payout = 1,
 		ornaments = 1,
 		hat = "Earmuffs",
-		palette = { Color3.fromRGB(110, 70, 140), Palette.DeepGreen, Palette.DeepRed },
+		palette = { Color3.fromRGB(120, 72, 40), Palette.White },
+		ability = "Heal",
+	},
+	{
+		id = "LanternGrandma",
+		displayName = "Lantern Grandma",
+		blurb = "Mimics near her slip up",
+		weight = 1,
+		scale = 0.9,
+		payout = 1,
+		ornaments = 1.5,
+		hat = "Beanie",
+		palette = { Color3.fromRGB(150, 110, 170), Color3.fromRGB(90, 120, 160) },
+		ability = "Reveal",
 	},
 } :: { Archetype }
+
+local TELLS = { "RedEyes", "BackwardsGlance", "FrostBreath", "NoFootprints", "WrongShadow" }
+PassengerRescueService.Tells = TELLS
 
 type Passenger = {
 	id: number,
@@ -58,6 +110,7 @@ type Passenger = {
 	root: BasePart,
 	archetype: Archetype,
 	isMimic: boolean,
+	tells: { [string]: boolean },
 	health: number,
 	state: string, -- "Stranded" | "Aboard" | "Delivered" | "Dead" | "Mutated" | "Gone"
 	featureId: string?,
@@ -65,6 +118,7 @@ type Passenger = {
 	seatIndex: number?,
 	prompt: ProximityPrompt?,
 	nextBlink: number,
+	nextGlance: number,
 	homeCFrame: CFrame,
 }
 
@@ -75,6 +129,7 @@ type Fields = {
 	counter: number,
 	fullNoticeAt: { [Player]: number },
 	unsubscribeNight: (() -> ())?,
+	healAccumulator: number,
 }
 
 export type PassengerRescueService = typeof(setmetatable({} :: Fields, PassengerRescueService))
@@ -88,6 +143,7 @@ function PassengerRescueService.new(run: RunUtil.Run): PassengerRescueService
 			counter = 0,
 			fullNoticeAt = {},
 			unsubscribeNight = nil,
+			healAccumulator = 0,
 		} :: Fields,
 		PassengerRescueService
 	)
@@ -165,6 +221,17 @@ local function pickArchetype(rng: Random): Archetype
 	return PassengerRescueService.Archetypes[1]
 end
 
+local function pickTells(rng: Random): { [string]: boolean }
+	local pool = table.clone(TELLS)
+	local tells = {}
+	for _ = 1, math.min(Abilities.MimicTellCount, #pool) do
+		local index = rng:NextInteger(1, #pool)
+		tells[pool[index]] = true
+		table.remove(pool, index)
+	end
+	return tells
+end
+
 function PassengerRescueService._spawnStop(self: PassengerRescueService, feature: any): Instance?
 	local run = self.run
 	local rng = Random.new(feature.data.seed)
@@ -204,9 +271,7 @@ function PassengerRescueService._spawnStop(self: PassengerRescueService, feature
 		CFrame.new(baseX - side * 2, 0.8, z + 3),
 		Palette.Flare,
 		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
+		{ CanCollide = false }
 	)
 	local flareLight = BuildUtil.PointLight(flare, Palette.Flare, 4, 40)
 	flareLight.Name = "FlareLight"
@@ -230,10 +295,7 @@ function PassengerRescueService._spawnStop(self: PassengerRescueService, feature
 		CFrame.new(baseX - side * 2, 18, z + 3),
 		Palette.Flare,
 		Enum.Material.Neon,
-		{
-			CanCollide = false,
-			Transparency = 1,
-		}
+		{ CanCollide = false, Transparency = 1 }
 	)
 	BuildUtil.Billboard(glow, "🔥 STRANDED PASSENGERS", 0, Palette.Flare, 700)
 
@@ -248,9 +310,41 @@ function PassengerRescueService._spawnStop(self: PassengerRescueService, feature
 			),
 			Vector3.new(run.laneX, 0, z)
 		)
-		self:_spawnPassenger(archetype, isMimic, feet, feature.id, rng)
+		local passenger = self:_spawnPassenger(archetype, isMimic, feet, feature.id, rng)
+		-- Real people trudged here through the snow; a Mimic with the NoFootprints tell simply appeared.
+		if not passenger.tells.NoFootprints then
+			self:_footprints(model, feet, side, rng)
+		end
 	end
 	return model
+end
+
+function PassengerRescueService._footprints(
+	_self: PassengerRescueService,
+	model: Model,
+	feet: CFrame,
+	side: number,
+	rng: Random
+)
+	local start = feet.Position
+	for step = 1, 6 do
+		local offset = Vector3.new(
+			side * step * 2.4,
+			0,
+			(if step % 2 == 0 then 0.5 else -0.5) + rng:NextNumber(-0.2, 0.2)
+		)
+		local footprint = BuildUtil.Static(
+			model,
+			"Footprint",
+			Vector3.new(0.9, 0.08, 0.45),
+			CFrame.new(start + offset + Vector3.new(0, 0.05, 0))
+				* CFrame.Angles(0, math.rad(90 + rng:NextNumber(-12, 12)), 0),
+			Color3.fromRGB(170, 180, 200),
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false, CanQuery = false, CastShadow = false }
+		)
+		footprint.Transparency = 0.35
+	end
 end
 
 function PassengerRescueService._spawnPassenger(
@@ -263,6 +357,8 @@ function PassengerRescueService._spawnPassenger(
 ): Passenger
 	local run = self.run
 	local palette = archetype.palette
+	local tells: { [string]: boolean } = if isMimic then pickTells(rng) else {}
+	local wrongShadow = tells.WrongShadow == true
 	local npc = NpcBuilder.Build({
 		name = archetype.displayName,
 		scale = archetype.scale,
@@ -273,15 +369,15 @@ function PassengerRescueService._spawnPassenger(
 		hatColor = palette[rng:NextInteger(1, #palette)],
 		scarf = palette[rng:NextInteger(1, #palette)],
 		humanoid = false,
-		castShadow = not isMimic, -- tell: a mimic casts no real shadow
+		castShadow = not wrongShadow,
 	}, feet)
 	npc:SetAttribute("ExpressPassenger", true)
 	npc:SetAttribute("Waving", true)
 	npc:SetAttribute("Archetype", archetype.id)
 	local root = npc.PrimaryPart :: BasePart
 
-	-- Blob shadow: falls toward -X for everyone; a mimic's falls the wrong way.
-	local shadowSide = if isMimic then 1 else -1
+	-- Blob shadow: falls toward -X for everyone; with the WrongShadow tell it falls the other way.
+	local shadowSide = if wrongShadow then 1 else -1
 	local shadow = BuildUtil.Part({
 		Name = "BlobShadow",
 		Size = Vector3.new(0.1, 3.2 * archetype.scale, 1.8 * archetype.scale),
@@ -298,7 +394,42 @@ function PassengerRescueService._spawnPassenger(
 		Parent = npc,
 	})
 	BuildUtil.Weld(root, shadow, "ShadowWeld")
-	BuildUtil.Billboard(root, archetype.displayName, 3.2 * archetype.scale + 0.6, Palette.White, 60)
+
+	-- Breath fog lives on the head; `_updateBreath` decides when it shows.
+	local head = npc:FindFirstChild("Head")
+	if head then
+		local breath = Instance.new("ParticleEmitter")
+		breath.Name = "Breath"
+		breath.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		breath.Color = ColorSequence.new(Color3.new(1, 1, 1))
+		breath.Transparency = NumberSequence.new(0.55, 1)
+		breath.Size = NumberSequence.new(0.25 * archetype.scale, 0.9 * archetype.scale)
+		breath.Lifetime = NumberRange.new(0.6, 1)
+		breath.Speed = NumberRange.new(1.5, 2.5)
+		breath.Rate = 2.5
+		breath.EmissionDirection = Enum.NormalId.Front
+		breath.Parent = head
+	end
+	if archetype.ability == "Reveal" then
+		local arm = npc:FindFirstChild("Left Arm")
+		if arm and arm:IsA("BasePart") then
+			local lantern = BuildUtil.Child(
+				arm,
+				npc,
+				"Lantern",
+				Vector3.new(0.6, 0.8, 0.6) * archetype.scale,
+				CFrame.new(0, -1.3 * archetype.scale, 0),
+				Palette.Warm,
+				Enum.Material.Neon,
+				{ CanCollide = false, CastShadow = false }
+			)
+			BuildUtil.PointLight(lantern, Palette.Warm, 1.5, 16)
+		end
+	end
+	local title = if archetype.blurb
+		then `{archetype.displayName} ({archetype.blurb})`
+		else archetype.displayName
+	BuildUtil.Billboard(root, title, 3.2 * archetype.scale + 0.6, Palette.White, 60)
 
 	npc.Parent = run.npcFolder
 	self.counter += 1
@@ -308,6 +439,7 @@ function PassengerRescueService._spawnPassenger(
 		root = root,
 		archetype = archetype,
 		isMimic = isMimic,
+		tells = tells,
 		health = RescueConfig.PassengerMaxHealth,
 		state = "Stranded",
 		featureId = featureId,
@@ -315,12 +447,28 @@ function PassengerRescueService._spawnPassenger(
 		seatIndex = nil,
 		prompt = nil,
 		nextBlink = os.clock() + rng:NextNumber(2, 6),
+		nextGlance = os.clock() + rng:NextNumber(3, 8),
 		homeCFrame = feet,
 	}
 	table.insert(self.passengers, passenger)
 	self.byModel[npc] = passenger
+	self:_updateBreath(passenger)
 	self:_setPrompt(passenger)
 	return passenger
+end
+
+-- Humans breathe fog out in the cold and not inside a heated car. A Mimic with FrostBreath gets it backwards.
+function PassengerRescueService._updateBreath(_self: PassengerRescueService, passenger: Passenger)
+	local head = passenger.npc:FindFirstChild("Head")
+	local breath = head and head:FindFirstChild("Breath")
+	if breath and breath:IsA("ParticleEmitter") then
+		local indoors = passenger.state == "Aboard"
+		local fog = not indoors
+		if passenger.tells.FrostBreath then
+			fog = indoors
+		end
+		breath.Enabled = fog
+	end
 end
 
 function PassengerRescueService._setPrompt(self: PassengerRescueService, passenger: Passenger)
@@ -342,7 +490,10 @@ function PassengerRescueService._setPrompt(self: PassengerRescueService, passeng
 		prompt = created
 	end
 	local active = prompt :: ProximityPrompt
-	active.ObjectText = passenger.archetype.displayName
+	local archetype = passenger.archetype
+	active.ObjectText = if archetype.blurb
+		then `{archetype.displayName} · {archetype.blurb}`
+		else archetype.displayName
 	if passenger.state == "Stranded" then
 		local seats, onboard = self:GetCapacity()
 		active.ActionText = if onboard >= seats then RescueConfig.FullText else "Board Train"
@@ -482,6 +633,7 @@ function PassengerRescueService._seat(
 	passenger.featureId = nil -- no longer belongs to the roadside stop
 	npc:SetAttribute("Waving", false)
 	npc:SetAttribute("Aboard", true)
+	self:_updateBreath(passenger)
 	self:_setPrompt(passenger)
 	self:_applyAboardEffects()
 end
@@ -526,6 +678,7 @@ function PassengerRescueService.Kick(self: PassengerRescueService, player: Playe
 	else
 		passenger.state = "Stranded"
 		passenger.npc:SetAttribute("Waving", true)
+		self:_updateBreath(passenger)
 		self:_setPrompt(passenger)
 		RunUtil.Toast(
 			run,
@@ -713,8 +866,78 @@ function PassengerRescueService._onNightfall(self: PassengerRescueService)
 	end
 end
 
--- Hook for archetype abilities (passengers that boost the train or the crew while aboard).
-function PassengerRescueService._applyAboardEffects(_self: PassengerRescueService) end
+-- Recomputes aboard abilities. Engineers stack a speed bonus; Mimics posing as engineers grant nothing.
+function PassengerRescueService._applyAboardEffects(self: PassengerRescueService)
+	local engineers = 0
+	for _, passenger in self.passengers do
+		if
+			passenger.state == "Aboard"
+			and not passenger.isMimic
+			and passenger.archetype.ability == "SpeedBoost"
+		then
+			engineers += 1
+		end
+	end
+	local bonus = math.min(Abilities.MaxSpeedBonus, engineers * Abilities.EngineerSpeedBonus)
+	self.run.speedMultiplier = 1 + bonus
+	self.run.folder:SetAttribute("PassengerSpeedBonus", if bonus > 0 then bonus else nil)
+end
+
+function PassengerRescueService._hasGrandmaInCar(self: PassengerRescueService, car: Model?): boolean
+	if not car then
+		return false
+	end
+	for _, passenger in self.passengers do
+		if
+			passenger.state == "Aboard"
+			and passenger.car == car
+			and passenger.archetype.ability == "Reveal"
+			and not passenger.isMimic
+		then
+			return true
+		end
+	end
+	return false
+end
+
+function PassengerRescueService._showTells(self: PassengerRescueService, passenger: Passenger, now: number)
+	local run = self.run
+	local npc = passenger.npc
+	local revealed = passenger.state == "Aboard" and self:_hasGrandmaInCar(passenger.car)
+	-- Under Lantern Grandma's watch every tell fires — even ones this Mimic would normally hide.
+	if (passenger.tells.RedEyes or revealed) and now >= passenger.nextBlink then
+		passenger.nextBlink = now
+			+ (
+				if revealed
+					then run.rng:NextNumber(
+						Abilities.GrandmaBlinkInterval[1],
+						Abilities.GrandmaBlinkInterval[2]
+					)
+					else run.rng:NextNumber(3.5, 7.5)
+			)
+		NpcBuilder.SetEyes(npc, Palette.Flare, true)
+		task.delay(0.22, function()
+			if npc.Parent then
+				NpcBuilder.SetEyes(npc, Palette.Black, false)
+			end
+		end)
+	end
+	if (passenger.tells.BackwardsGlance or revealed) and now >= passenger.nextGlance then
+		passenger.nextGlance = now
+			+ (if revealed then run.rng:NextNumber(2, 4) else run.rng:NextNumber(5, 10))
+		local torso = npc:FindFirstChild("Torso")
+		local neck = torso and torso:FindFirstChild("Neck")
+		if neck and neck:IsA("Motor6D") then
+			local original = neck.C0
+			neck.C0 = original * CFrame.Angles(0, math.pi, 0)
+			task.delay(0.6, function()
+				if neck.Parent then
+					neck.C0 = original
+				end
+			end)
+		end
+	end
+end
 
 function PassengerRescueService._despawnStop(self: PassengerRescueService, featureId: string)
 	for _, passenger in self.passengers do
@@ -726,7 +949,7 @@ function PassengerRescueService._despawnStop(self: PassengerRescueService, featu
 	end
 end
 
-function PassengerRescueService.Step(self: PassengerRescueService, _dt: number)
+function PassengerRescueService.Step(self: PassengerRescueService, dt: number)
 	local run = self.run
 	if run.ended then
 		return
@@ -734,19 +957,17 @@ function PassengerRescueService.Step(self: PassengerRescueService, _dt: number)
 	local now = os.clock()
 	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
 	local alive = {}
+	self.healAccumulator += dt
+	local healTick = self.healAccumulator >= 1
+	if healTick then
+		self.healAccumulator = 0
+	end
 	for _, passenger in self.passengers do
 		local state = passenger.state
 		if state == "Stranded" or state == "Aboard" then
 			table.insert(alive, passenger)
-			if passenger.isMimic and now >= passenger.nextBlink then
-				passenger.nextBlink = now + run.rng:NextNumber(3.5, 7.5)
-				local npc = passenger.npc
-				NpcBuilder.SetEyes(npc, Palette.Flare, true)
-				task.delay(0.22, function()
-					if npc.Parent then
-						NpcBuilder.SetEyes(npc, Palette.Black, false)
-					end
-				end)
+			if passenger.isMimic then
+				self:_showTells(passenger, now)
 			end
 			if state == "Stranded" and passenger.isMimic and isNight then
 				for player in run.players do
@@ -756,6 +977,19 @@ function PassengerRescueService.Step(self: PassengerRescueService, _dt: number)
 					then
 						self:_mutate(passenger, "A stranded passenger twists into a MIMIC HORROR!")
 						break
+					end
+				end
+			end
+			-- Hot Cocoa Vendor: a warm cup for anyone close by while she rides the train.
+			if
+				healTick
+				and state == "Aboard"
+				and not passenger.isMimic
+				and passenger.archetype.ability == "Heal"
+			then
+				for player in run.players do
+					if playerNear(player, passenger.root.Position, Abilities.CocoaRadius) then
+						CrewService.Heal(run, player, Abilities.CocoaHealPerSecond)
 					end
 				end
 			end
@@ -779,6 +1013,7 @@ function PassengerRescueService.Destroy(self: PassengerRescueService)
 	end
 	table.clear(self.passengers)
 	table.clear(self.byModel)
+	self.run.speedMultiplier = 1
 end
 
 return PassengerRescueService
