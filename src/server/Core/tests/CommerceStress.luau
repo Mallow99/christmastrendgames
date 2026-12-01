@@ -173,6 +173,9 @@ function store.StartSessionAsync(_store: any, key: string, options: any)
 	return profile
 end
 function store:MessageAsync(key: string, message: any)
+	if self.blockedAckKey == key and message.kind == "GiftAck" then
+		fakeTask.wait(40)
+	end
 	local envelope = { message = copy(message), acknowledged = false }
 	local inbox = mail[key] or {}
 	mail[key] = inbox
@@ -489,9 +492,25 @@ assert(
 	saved.User_7.ProcessedRuns["outage-run"] and saved.User_7.Ornaments == balance + 17,
 	"checkpoint should resume when the profile becomes writable"
 )
+store.blockedAckKey = "User_7"
+players.names.NewRecipient = 9
+attempt(receipt(103, "second-gift-order"), decisions.PurchaseGranted)
+advance(4)
+assert(gifts.Send(buyer, "Conductor", "Recipient"))
+advance(8)
+local recipient = players:GetPlayerByUserId(8)
+assert(
+	data.Get(recipient).GiftCredits.Conductor == 1,
+	"an already owned durable gift becomes a transferable credit"
+)
+assert(gifts.Send(recipient, "Conductor", "NewRecipient"))
+advance(12)
+assert(mail.User_9 and #mail.User_9 == 1, "a stalled incoming acknowledgment must not block outgoing gifts")
+advance(30)
+assert(next(saved.User_7.GiftOutbox) == nil, "the delayed acknowledgment must still settle")
 print(
 	string.format(
 		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, and run checkpoints",
-		count * 5 + 2
+		count * 5 + 3
 	)
 )

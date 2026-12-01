@@ -11,11 +11,12 @@ local DataService = require("./DataService")
 local PassEntitlement = require("./PassEntitlement")
 
 type Message = { kind: "Gift" | "GiftAck", id: string, fromUserId: number, pass: string }
-type InboxItem = { message: Message, processed: { () -> () } }
+type InboxItem = { message: Message, processed: { () -> () }, retryAt: number, announce: boolean }
+type Worker = "inbox" | "outbox"
 type State = {
 	inbox: { [string]: InboxItem },
 	retryAt: { [string]: number },
-	working: boolean,
+	working: { [Worker]: boolean },
 }
 
 local GiftService = {}
@@ -58,7 +59,8 @@ local function notify(player: Player, message: string)
 	end
 end
 
-local function handle(player: Player, message: Message): boolean
+local function handle(player: Player, item: InboxItem): boolean
+	local message = item.message
 	local data = DataService.Get(player)
 	if not data or not DataService.IsWritable(player) then
 		return false
@@ -98,13 +100,17 @@ local function handle(player: Player, message: Message): boolean
 		if not edited then
 			return false
 		end
-		notify(player, "A train gift arrived. Check your classes, upgrades or gift credits.")
+		item.announce = true
 	end
 	local saved = DataService.SaveUntil(player, function(snapshot)
 		return snapshot.ReceivedGifts[id] == true
 	end)
 	if not saved then
 		return false
+	end
+	if item.announce then
+		item.announce = false
+		notify(player, "A train gift arrived. Check your classes, upgrades or gift credits.")
 	end
 	-- Keep the sender's outbox entry until the destination's grant is durable.
 	return DataService.Message(message.fromUserId, {
@@ -115,21 +121,31 @@ local function handle(player: Player, message: Message): boolean
 	})
 end
 
-local function work(player: Player, state: State)
+local function deliverInbox(player: Player, state: State)
 	if states[player] ~= state or not DataService.IsWritable(player) then
 		return
 	end
+	local now = os.clock()
 	for key, item in state.inbox do
-		if handle(player, item.message) then
-			for _, processed in item.processed do
-				processed()
+		if item.retryAt <= now then
+			item.retryAt = now + 24
+			if handle(player, item) then
+				for _, processed in item.processed do
+					processed()
+				end
+				state.inbox[key] = nil
+				if item.message.kind == "GiftAck" then
+					state.retryAt[item.message.id] = nil
+				end
 			end
-			state.inbox[key] = nil
-			if item.message.kind == "GiftAck" then
-				state.retryAt[item.message.id] = nil
-			end
+			return
 		end
-		break
+	end
+end
+
+local function deliverOutbox(player: Player, state: State)
+	if states[player] ~= state then
+		return
 	end
 	local data = DataService.Get(player)
 	if not data or not DataService.IsWritable(player) then
@@ -151,35 +167,47 @@ local function work(player: Player, state: State)
 					pass = gift.pass,
 				})
 			then
-				state.retryAt[id] = now + 120
-				DataService.EditEarned(player, function(draft)
-					local queued = draft.GiftOutbox[id]
-					if queued then
-						queued.lastSentAt = now
-					end
-					return true
-				end)
+				local current = DataService.Get(player)
+				if current and current.GiftOutbox[id] then
+					state.retryAt[id] = now + 120
+					DataService.EditEarned(player, function(draft)
+						draft.GiftOutbox[id].lastSentAt = now
+						return true
+					end)
+				else
+					state.retryAt[id] = nil
+				end
 			end
 			break
 		end
 	end
 end
 
-local function schedule(player: Player, state: State)
-	if state.working then
+local function startWork(player: Player, state: State, worker: Worker, deliver: (Player, State) -> ())
+	if state.working[worker] then
 		return
 	end
-	state.working = true
+	state.working[worker] = true
 	task.spawn(function()
 		local ok, reason = pcall(function()
-			work(player, state)
+			deliver(player, state)
 			return nil
 		end)
-		state.working = false
+		state.working[worker] = false
 		if not ok then
 			warn("[North Pole Express] Gift delivery deferred: " .. tostring(reason))
 		end
 	end)
+end
+
+local function schedule(player: Player, state: State)
+	if next(state.inbox) then
+		startWork(player, state, "inbox", deliverInbox)
+	end
+	local data = DataService.Get(player)
+	if data and next(data.GiftOutbox) then
+		startWork(player, state, "outbox", deliverOutbox)
+	end
 end
 
 function GiftService.Send(player: Player, passId: string, entered: any): (boolean, string?)
@@ -244,7 +272,7 @@ end
 
 function GiftService.Start()
 	DataService.Loaded:Connect(function(player: Player)
-		local state: State = { inbox = {}, retryAt = {}, working = false }
+		local state: State = { inbox = {}, retryAt = {}, working = { inbox = false, outbox = false } }
 		states[player] = state
 		DataService.HandleMessages(player, function(raw, processed)
 			if states[player] ~= state or type(raw) ~= "table" then
@@ -268,7 +296,8 @@ function GiftService.Start()
 			if item then
 				table.insert(item.processed, processed)
 			else
-				state.inbox[key] = { message = raw :: Message, processed = { processed } }
+				state.inbox[key] =
+					{ message = raw :: Message, processed = { processed }, retryAt = 0, announce = false }
 			end
 			schedule(player, state)
 		end)
