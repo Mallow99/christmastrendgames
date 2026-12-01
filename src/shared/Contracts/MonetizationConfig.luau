@@ -34,6 +34,10 @@ for classId, class in ClassConfig.ById do
 	end
 end
 
+for key, pass in passes do
+	products["Gift" .. key] = { Id = 0, Robux = pass.Robux, GiftPass = key }
+end
+
 for _, product in products do
 	table.freeze(product)
 end

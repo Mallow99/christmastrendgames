@@ -21,6 +21,7 @@ export type Snapshot = {
 	stats: Types.LifetimeStats?,
 	title: string,
 	giftCredits: { [string]: number },
+	pendingGifts: number,
 }
 
 local ClientState = {}
@@ -42,6 +43,7 @@ local current: Snapshot = {
 	milestones = {},
 	title = "",
 	giftCredits = {},
+	pendingGifts = 0,
 }
 
 function ClientState.Get(): Snapshot

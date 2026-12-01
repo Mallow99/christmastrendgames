@@ -52,7 +52,7 @@ local function invoke(method: string, ...: any): (boolean, string?)
 		warn("[North Pole Express] RunManager." .. method .. " failed: " .. tostring(accepted))
 		return false, "The train action failed. Please retry."
 	end
-	if accepted == false then
+	if accepted == false or (method ~= "StartRun" and accepted ~= true) then
 		return false, "The train cannot accept this action right now."
 	end
 	return true

@@ -49,11 +49,13 @@ export type LifetimeStats = {
 	sanctuaryWins: number,
 	nightsSurvived: number,
 }
+export type Credit = "ReviveTokens" | "ExtraCarCredits"
 export type Profile = {
 	Version: number,
 	Ornaments: number,
 	ReviveTokens: number,
 	ExtraCarCredits: number,
+	PendingCreditUses: { [string]: Credit },
 	SelectedClass: string,
 	OwnedClasses: { [string]: boolean },
 	Entitlements: { [string]: boolean },
@@ -68,7 +70,7 @@ export type Profile = {
 	Title: string,
 	RedeemedCodes: { [string]: boolean },
 	GiftCredits: { [string]: number },
-	GiftOutbox: { [string]: { userId: number, pass: string } },
+	GiftOutbox: { [string]: { userId: number, pass: string, lastSentAt: number? } },
 	ReceivedGifts: { [string]: boolean },
 }
 

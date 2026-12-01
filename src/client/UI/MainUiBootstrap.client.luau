@@ -3,12 +3,14 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClassShop = require("./ClassShopUiClient")
 local ClientState = require("./ClientState")
 local DailyReward = require("./DailyRewardUiClient")
 local Hud = require("./HudClient")
+local Gift = require("./GiftUiClient")
 local Holiday = require("./HolidayUiClient")
 local Lobby = require("./LobbyUiClient")
 local MobileControls = require("./MobileControlsClient")
@@ -26,6 +28,7 @@ local openLobby = Lobby.Start(screen, cue)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
 local openQuests = Quest.Start(screen)
+local openGifts = Gift.Start(screen)
 Revive.Start(screen)
 MobileControls.Start(screen)
 StoryBanner.Start(screen, cue)
@@ -62,17 +65,48 @@ do
 	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 4)
 end
 
-Ui.Split(Ui.Button(extras, "Quests", openQuests), 2)
-Ui.Split(Ui.Button(extras, "Holiday shop", openHoliday), 2)
+Ui.Split(Ui.Button(extras, "Quests", openQuests), 3)
+Ui.Split(Ui.Button(extras, "Holiday shop", openHoliday), 3)
+Ui.Split(Ui.Button(extras, "Gifts", openGifts), 3)
+
+local saveBanner = Ui.Label(
+	screen.Gui,
+	"Saved data is read-only. Purchases and new departures are paused.",
+	38,
+	14,
+	Ui.Color.Gold
+)
+saveBanner.Name = "SaveStatus"
+saveBanner.AnchorPoint = Vector2.new(0.5, 1)
+saveBanner.Size = UDim2.new(0.91, 0, 0, 38)
+saveBanner.TextXAlignment = Enum.TextXAlignment.Center
+saveBanner.BackgroundColor3 = Ui.Color.Night
+saveBanner.BackgroundTransparency = 0.04
+saveBanner.ZIndex = 25
+Ui.Trim(saveBanner, 8)
+Ui.Outline(saveBanner, Ui.Color.Gold)
+Ui.Pad(saveBanner, 5)
+local bannerBounds = Instance.new("UISizeConstraint")
+bannerBounds.MaxSize = Vector2.new(570, 38)
+bannerBounds.Parent = saveBanner
 
 local function refresh()
-	local compact = screen.Gui.AbsoluteSize.Y < 370
+	local viewport = screen.Gui.AbsoluteSize
+	local compact = viewport.Y < 370
 	title.Visible = not compact
 	dock.Size = UDim2.new(0.93, 0, 0, if compact then 137 else 170)
-	dock.Visible = player:GetAttribute("ExpressRunId") == nil and screen.Active() == nil
+	local inRun = player:GetAttribute("ExpressRunId") ~= nil
+	dock.Visible = not inRun and screen.Active() == nil
+	saveBanner.Visible = ClientState.Get().status == "ReadOnly"
+	local aboveControls = inRun
+		and screen.Active() == nil
+		and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	saveBanner.Position =
+		UDim2.new(0.5, 0, 1, if aboveControls then (if viewport.Y > viewport.X then -168 else -115) else -8)
 end
 screen.Changed:Connect(refresh)
 screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh)
 ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 	if who ~= player or player:GetAttribute("ExpressRunId") ~= nil then
@@ -89,6 +123,7 @@ Remotes.Get().ShopAction.OnClientEvent:Connect(function(payload)
 		screen.Notice(payload.text)
 	end
 end)
+ClientState.Changed:Connect(refresh)
 ClientState.Start()
 refresh()
 script:SetAttribute("Ready", true)

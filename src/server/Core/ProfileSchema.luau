@@ -12,6 +12,7 @@ function ProfileSchema.New(): Types.Profile
 		Ornaments = 0,
 		ReviveTokens = 0,
 		ExtraCarCredits = 0,
+		PendingCreditUses = {},
 		SelectedClass = ClassConfig.Default,
 		OwnedClasses = { Traveler = true },
 		Entitlements = {},
@@ -95,10 +96,14 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 				and entry.value < math.huge
 				and boolean(entry.claimed)
 		end)
+		and map(data.PendingCreditUses, function(value)
+			return value == "ReviveTokens" or value == "ExtraCarCredits"
+		end)
 		and map(data.GiftCredits, count)
 		and map(data.GiftOutbox, function(entry)
 			return type(entry) == "table"
-				and count(entry.userId, 1)
+				and count(math.abs(if type(entry.userId) == "number" then entry.userId else 0), 1)
+				and (entry.lastSentAt == nil or count(entry.lastSentAt))
 				and type(entry.pass) == "string"
 				and MonetizationConfig.Gamepasses[entry.pass] ~= nil
 		end)
@@ -110,8 +115,16 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 		and map(data.ReceivedGifts, boolean)
 end
 
+function ProfileSchema.RecoverCredits(data: Types.Profile)
+	for id, field in data.PendingCreditUses do
+		data[field] += 1
+		data.PendingCreditUses[id] = nil
+	end
+end
+
 function ProfileSchema.Copy(data: Types.Profile): Types.Profile
 	local copy = table.clone(data)
+	copy.PendingCreditUses = table.clone(data.PendingCreditUses)
 	copy.OwnedClasses = table.clone(data.OwnedClasses)
 	copy.Entitlements = table.clone(data.Entitlements)
 	copy.ProcessedReceipts = table.clone(data.ProcessedReceipts)

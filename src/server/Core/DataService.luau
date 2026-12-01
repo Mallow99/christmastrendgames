@@ -31,7 +31,8 @@ type Store = {
 type State = {
 	profile: Profile?,
 	status: "Loading" | "Ready" | "ReadOnly",
-	saving: boolean,
+	loading: boolean,
+	retryable: boolean,
 	nextSave: number,
 }
 
@@ -84,6 +85,12 @@ function DataService.Publish(player: Player)
 		player:SetAttribute("ExpressTitle", data.Title)
 	end
 	local today = DailyRewardConfig.Day(os.time())
+	local pendingGifts = 0
+	if data then
+		for _ in data.GiftOutbox do
+			pendingGifts += 1
+		end
+	end
 	Remotes.Get().PlayerDataSync:FireClient(player, {
 		status = if writable then "Ready" elseif state.status == "Loading" then "Loading" else "ReadOnly",
 		ornaments = if data then data.Ornaments else 0,
@@ -101,6 +108,7 @@ function DataService.Publish(player: Player)
 		stats = if data then data.Stats else nil,
 		title = if data then data.Title else "",
 		giftCredits = if data then data.GiftCredits else {},
+		pendingGifts = pendingGifts,
 	})
 end
 
@@ -149,9 +157,16 @@ function DataService.EditEarned(
 	return edit(player, update, true)
 end
 
-function DataService.RestoreCredit(player: Player, field: "ReviveTokens" | "ExtraCarCredits")
+function DataService.ResolveCredit(player: Player, id: string, accepted: boolean)
 	edit(player, function(data)
-		data[field] += 1
+		local field = data.PendingCreditUses[id]
+		if not field then
+			return false
+		end
+		data.PendingCreditUses[id] = nil
+		if not accepted then
+			data[field] += 1
+		end
 		return true
 	end, true)
 end
@@ -176,14 +191,12 @@ function DataService.SaveUntil(player: Player, predicate: (Types.Profile) -> boo
 		if now >= deadline or not DataService.IsWritable(player) then
 			break
 		end
-		if not state.saving and now >= state.nextSave then
-			state.saving = true
-			state.nextSave = now + 2
+		if now >= state.nextSave then
+			state.nextSave = now + 3
 			local ok, err = pcall(function()
 				profile:Save()
 				return nil
 			end)
-			state.saving = false
 			if not ok then
 				warn("[North Pole Express] Profile save request failed: " .. tostring(err))
 			end
@@ -258,10 +271,20 @@ function DataService.Start()
 	end
 
 	local function load(player: Player)
-		if closing or player.Parent ~= Players or states[player] then
+		local previous = states[player]
+		if
+			closing
+			or player.Parent ~= Players
+			or (previous and (previous.loading or not previous.retryable or previous.profile))
+		then
 			return
 		end
-		local state: State = { status = "Loading", saving = false, nextSave = 0 }
+		local state: State = {
+			status = if previous then "ReadOnly" else "Loading",
+			loading = true,
+			retryable = true,
+			nextSave = 0,
+		}
 		states[player] = state
 		DataService.Publish(player)
 		local deadline = os.clock() + GameConfig.ProfileLoadTimeoutSec
@@ -294,6 +317,7 @@ function DataService.Start()
 			return
 		end
 
+		state.loading = false
 		if profile and profile:IsActive() then
 			if overwritten[key] then
 				overwritten[key] = nil
@@ -303,6 +327,7 @@ function DataService.Start()
 				profile:Reconcile()
 			end
 			if ProfileSchema.Validate(profile.Data) then
+				ProfileSchema.RecoverCredits(profile.Data)
 				profile:AddUserId(player.UserId)
 				state.profile = profile
 				state.status = "Ready"
@@ -312,6 +337,7 @@ function DataService.Start()
 				profile.OnSessionEnd:Connect(function()
 					if states[player] == state then
 						state.profile = nil
+						state.retryable = false
 						state.status = "ReadOnly"
 						DataService.Publish(player)
 					end
@@ -320,6 +346,7 @@ function DataService.Start()
 				loaded:Fire(player)
 				return
 			end
+			state.retryable = false
 			profile:EndSession()
 			warn("[North Pole Express] Save schema needs recovery for " .. key)
 		end
@@ -329,6 +356,23 @@ function DataService.Start()
 
 	Players.PlayerAdded:Connect(load)
 	Players.PlayerRemoving:Connect(unload)
+	task.spawn(function()
+		while not closing do
+			task.wait(30)
+			if
+				store
+				and (
+					isStudio or (profileStore.DataStoreState == "Access" and not profileStore.IsCriticalState)
+				)
+			then
+				for player, state in states do
+					if state.status == "ReadOnly" and state.retryable and not state.loading then
+						task.spawn(load, player)
+					end
+				end
+			end
+		end
+	end)
 	game:BindToClose(function()
 		closing = true
 		-- ProfileStore releases and flushes active sessions in its own close callback.

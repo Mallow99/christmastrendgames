@@ -11,12 +11,13 @@ local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local CodeService = require("./CodeService")
 local DataService = require("./DataService")
+local GiftService = require("./GiftService")
+local PassEntitlement = require("./PassEntitlement")
 local GroupBonusService = require("./GroupBonusService")
 local RateLimiter = require("./RateLimiter")
 local QuestService = require("./QuestService")
 local RunBridge = require("./RunBridge")
 
-type Credit = "ReviveTokens" | "ExtraCarCredits"
 type Receipt = { PlayerId: number, ProductId: number, PurchaseId: string }
 
 local MonetizationService = {}
@@ -41,13 +42,6 @@ local function idsFor<T>(offers: { [string]: T }, getId: (T) -> number, category
 		end
 	end
 	return index
-end
-
-local function grantPass(data: Types.Profile, key: string, pass: Config.Pass)
-	data.Entitlements[key] = true
-	if pass.ClassId then
-		data.OwnedClasses[pass.ClassId] = true
-	end
 end
 
 local function applyReceipt(player: Player, purchaseId: string, product: Config.Product): boolean
@@ -81,19 +75,21 @@ end
 
 local function spendCredit(
 	player: Player,
-	field: Credit,
+	field: Types.Credit,
 	perform: (Player) -> (boolean, string?)
 ): (boolean, string?)
 	if spending[player] or player:GetAttribute("ExpressRunId") == nil then
 		return false, "This action requires an active run."
 	end
 	spending[player] = true
+	local attemptId = HttpService:GenerateGUID(false)
 	local used, reason = DataService.Edit(player, function(data)
 		if data[field] < 1 then
 			return false,
 				if field == "ReviveTokens" then "You have no revive tokens." else "You have no car credits."
 		end
 		data[field] -= 1
+		data.PendingCreditUses[attemptId] = field
 		return true
 	end)
 	if not used then
@@ -101,9 +97,7 @@ local function spendCredit(
 		return false, reason
 	end
 	local ok, applied, failure = pcall(perform, player)
-	if not ok or not applied then
-		DataService.RestoreCredit(player, field)
-	end
+	DataService.ResolveCredit(player, attemptId, ok and applied == true)
 	spending[player] = nil
 	return ok and applied == true, if ok then failure else "The train could not use this credit."
 end
@@ -134,7 +128,7 @@ function MonetizationService.Start()
 		local current = DataService.Get(player)
 		if ok and owns and current and not current.Entitlements[key] then
 			DataService.Edit(player, function(data)
-				grantPass(data, key, pass)
+				PassEntitlement.Grant(data, key, pass)
 				return true
 			end)
 		end
@@ -182,12 +176,17 @@ function MonetizationService.Start()
 		if not offer then
 			return
 		end
+		if product and product.GiftPass and not GiftService.CanSend(player) then
+			reply(player, "Roblox gifting is unavailable for this account right now.")
+			return
+		end
+		if not DataService.IsWritable(player) then
+			reply(player, "The shop needs a writable save.")
+			return
+		end
 		if pass then
 			local current = DataService.Get(player)
-			if
-				current
-				and (current.Entitlements[key] or (pass.ClassId and current.OwnedClasses[pass.ClassId]))
-			then
+			if current and PassEntitlement.Has(current, key, pass) then
 				reply(player, "You already own this item.")
 				return
 			end
@@ -203,7 +202,7 @@ function MonetizationService.Start()
 				end
 			elseif pass then
 				local ok, reason = DataService.Edit(player, function(data)
-					grantPass(data, key, pass)
+					PassEntitlement.Grant(data, key, pass)
 					return true
 				end)
 				reply(
@@ -264,7 +263,10 @@ function MonetizationService.Start()
 		if type(key) ~= "string" or #key > 48 then
 			return
 		end
-		if action == "RedeemCode" then
+		if action == "SendGift" then
+			local _, message = GiftService.Send(player, key, request.recipient)
+			reply(player, message or "Gift sending is unavailable.")
+		elseif action == "RedeemCode" then
 			local _, message = CodeService.Redeem(player, key)
 			reply(player, message or "This code is unavailable.")
 		elseif action == "BuyHolidayOffer" then
