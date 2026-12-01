@@ -59,6 +59,7 @@ export type Run = {
 	bosses: any,
 	bossMechanics: any,
 	recovery: any,
+	hints: any,
 	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
 	hazards: any,
 }
