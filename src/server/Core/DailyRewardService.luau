@@ -16,20 +16,21 @@ function DailyRewardService.Start()
 		if not allow(player) or type(request) ~= "table" then
 			return
 		end
-		local action, day = request.action, request.day
+		local action, date = request.action, request.date
 		if
-			(action ~= "Claim" and action ~= "UseEarlyUnlock")
-			or type(day) ~= "number"
+			(action ~= "Claim" and action ~= "UseTicket")
+			or type(date) ~= "string"
+			or #date ~= 10
 			or player:GetAttribute("ExpressRunId") ~= nil
 		then
 			return
 		end
 		local claimed, message = DataService.Edit(player, function(data)
-			return Advent.Claim(data, os.time(), day, action == "UseEarlyUnlock")
+			return Advent.Claim(data, os.time(), date, action == "UseTicket")
 		end)
 		if claimed then
 			task.spawn(DataService.SaveUntil, player, function(snapshot: Types.Profile)
-				return snapshot.Advent ~= nil and snapshot.Advent.claimed >= day
+				return snapshot.CalendarClaims ~= nil and snapshot.CalendarClaims[date] == true
 			end)
 		end
 		remote:FireClient(player, { kind = "Message", text = message })

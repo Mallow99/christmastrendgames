@@ -14,7 +14,7 @@ local steps = {
 	{
 		title = "Welcome to North Pole Express",
 		icon = "★   →   ⌂",
-		text = "Talk to the Elf Quartermaster on the left to pick a Class, or check the Advent Board, Quests, and the Donation Spot around the plaza.",
+		text = "Talk to the Elf Quartermaster on the left to pick a Class, or check the holiday calendar board, Quests, and the Donation Spot around the plaza.",
 	},
 	{
 		title = "Step onto a Boarding Pad",

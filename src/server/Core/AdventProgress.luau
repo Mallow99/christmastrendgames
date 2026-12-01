@@ -6,35 +6,29 @@ local Types = require(ReplicatedStorage.Contracts.Types)
 
 local AdventProgress = {}
 
-function AdventProgress.AddEarlyUnlock(data: Types.Profile)
-	if data.Advent.claimed >= #Config.Advent.Rewards then
-		data.Ornaments += Config.Advent.CompletionOrnamentsPerCredit
-	else
-		data.Advent.earlyUnlocks += 1
-	end
-end
-
 function AdventProgress.Claim(
 	data: Types.Profile,
 	now: number,
-	expectedDay: number,
-	useCredit: boolean
+	date: string,
+	useTicket: boolean
 ): (boolean, string?)
-	local progress = data.Advent
-	local day = progress.claimed + 1
-	local reward = Config.Advent.Rewards[day]
-	if not reward then
-		return false, "You finished the Advent calendar."
-	elseif day ~= expectedDay then
-		return false, "The calendar changed. Check the current reward."
+	local day = Config.Calendar.ByDate[date]
+	if not day or now < day.StartsAt then
+		return false, "That date has not opened yet."
 	end
-	if now < progress.availableAt then
-		if not useCredit or progress.earlyUnlocks < 1 then
-			return false, "This reward is still counting down."
+	if data.CalendarClaims[date] then
+		return false, "You already opened this date."
+	end
+	if now >= day.EndsAt then
+		if not useTicket or data.CalendarTickets < 1 then
+			return false, "This date needs one Missed Day Ticket."
 		end
-		progress.earlyUnlocks -= 1
+		data.CalendarTickets -= 1
+	elseif useTicket then
+		return false, "Today's reward is free to claim."
 	end
 
+	local reward = day.Reward
 	data.Ornaments += reward.Ornaments or 0
 	data.ReviveTokens += reward.Revives or 0
 	data.ExtraCarCredits += reward.Cars or 0
@@ -44,15 +38,8 @@ function AdventProgress.Claim(
 	if reward.Livery then
 		data.OwnedTrainLiveries[reward.Livery] = true
 	end
-
-	progress.claimed = day
-	progress.availableAt = now + Config.Advent.WaitSeconds
-	if day == #Config.Advent.Rewards then
-		data.Ornaments += progress.earlyUnlocks * Config.Advent.CompletionOrnamentsPerCredit
-		progress.earlyUnlocks = 0
-		progress.availableAt = 0
-	end
-	return true, string.format("Advent Day %d claimed.", day)
+	data.CalendarClaims[date] = true
+	return true, day.Label .. " reward opened."
 end
 
 return table.freeze(AdventProgress)

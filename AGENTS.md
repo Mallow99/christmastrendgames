@@ -16,7 +16,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 **North Pole Express — Beta integration (Dec 1, 2026).** `feat/beta-content-and-lobby` completes Tasks 1–5 in `docs/HANDOFF-CHATGPT-BETA.md` on the 20 km integration base. It merges the Midnight Dream Town lobby updates and adds all 22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, and the Wiki exporter. Claude's 60 km route, world, enemies, and in-run quests are the parallel merge lane in `docs/HANDOFF-CHATGPT-ROUTE.md`.
 
-`feat/express-advent-and-offers` builds on the beta content branch with a rolling Advent calendar, a first-run starter offer, and gift selection. Its changes are in Core, UI, and shared contracts.
+`feat/express-holiday-calendar` builds on `feat/express-advent-and-offers` with dated Christmas and New Year rewards, missed-date tickets, and seasonal art. The starter offer, gifting, and creator codes carry forward.
 
 ## Coordination board
 
@@ -124,47 +124,35 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task
-Selected and implemented the Advent, starter offer, and creator-code configuration gaps in the
-monetization handoff. Added in-server gift selection to the existing durable gifts.
+Milestone and branch
+feat/express-holiday-calendar builds on feat/express-advent-and-offers at a5c96d0.
+Creator codes still redeem in-game rewards through the established code path.
 
-Branch and Studio version
-feat/express-advent-and-offers is based on feat/beta-content-and-lobby at 51e4749.
-build/game.rbxl is the verified headless build. Studio playtests are pending.
+Holiday schedule
+Christmas Advent runs Dec 14–25, 2026. Midnight Express runs Dec 26, 2026–Jan 1, 2027.
+Each free reward opens at Central midnight for its date. Players can skip earlier dates
+and still claim the current reward. Dec 20 unlocks Toy Packer. Dec 25 awards Golden Polar
+Express. Jan 1 awards Midnight 2027, with a countdown and fireworks at midnight Central.
 
-Changes and files
-MonetizationConfig holds the 12-day Advent rewards, livery options, new fixed-price products,
-creator codes, and separate ID slots for class passes and gift products. Core retains the sole
-live ProcessReceipt handler with the full durable receipt ledger. Profile v3 keeps earned rewards
-and backfills completed runs before starting the Advent track at Day 1.
-Advent preserves progress during missed days and opens each free claim 20 hours after the last.
-The paid Early Unlock grants a durable credit. Each credit still unused after Day 12 becomes
-30 Ornaments. Day 7 unlocks Toy Packer and Day 12 awards the Golden Polar Express livery.
-The starter offer appears in the first completed run's report and stays available in the lodge
-until purchased. It grants 75 Ornaments, two revive tokens, a car credit, and ten percentage
-points of starting fuel for the train while an owner is aboard. The crew fuel perk applies once.
-Gift selection uses the established username and ProfileStore delivery path.
-The Wiki export includes the live Advent rewards.
+Catch-up and saves
+CalendarCatchup is the single 49 Robux Missed Day Ticket product. The durable receipt
+grants one ticket. Spending it on an unclaimed past date grants only that date's reward.
+The shop sells tickets through Jan 7 Central. Owned tickets remain redeemable afterward.
+Profile v4 preserves saved rewards and converts legacy rolling-credit balances into tickets.
 
-Fresh session
-Finish the travel guide and open Advent from the lobby popup or the Advent Board. Claim Day 1.
-In Studio, use the placeholder Early Unlock purchase to collect the next day during cooldown.
-Equip an earned livery at the Train Shop and lead a crew to see it on the locomotive.
-Finish or wipe on a fresh save to see the starter offer. Pick a player from the gift shop roster.
+Art and playback
+Find the enamel Holiday Calendar Board next to the town tree. Both tabs have original
+seasonal patterns. Equip a livery in Train Shop and lead a departure to preview the
+metal finish, tread plate, and patterned nameplates. New Year fireworks use built-in particles.
 
 Verification
-bash scripts/check.sh passed with zero errors, including 55 Lune suites. Commerce tests exercised
-repeat receipts, a simulated save outage, late Advent receipts, v1/v2 migration, and rejoining.
-The live run bridge test verified the paint change and that multiple pack owners share one fuel bonus.
-The Dream Town headless smoke passed.
-
-Decisions and next work
-Reused Ornaments, revive tokens, and car credits to match the live Express economy. Existing promo
-redemptions, gifts, and the Double Ornaments pass use their established systems. Paid boss removal,
-server boosts, new emergency products, and creator admin controls were deferred.
-The parallel Claude route, world, and enemy lane can merge independently.
+bash scripts/check.sh covers Selene, StyLua, Wally, strict Luau, Rojo, and 55 Lune suites.
+Commerce tests cover calendar boundaries, exact-date rewards, legacy migration and retries.
+Dream Town smoke covers the Christmas artwork, New Year countdown, and single midnight show.
+The gameplay bridge test checks that the texture finish and nameplates appear on the train.
+Claude's route, world, enemy, and train gameplay files stay in their branch.
 
 Owner steps
-Preview the calendar and starter offer in Studio. Enter approved WelcomePack and AdventEarly
-product IDs in MonetizationConfig, and add campaign codes when ready.
+Preview the board, liveries and event presentation in Studio using build/game.rbxl.
+Paste the approved CalendarCatchup product ID in MonetizationConfig for live sales.
 ```

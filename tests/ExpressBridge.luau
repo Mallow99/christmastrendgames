@@ -115,6 +115,12 @@ check(
 	"leader's owned livery changes the live locomotive paint"
 )
 
+local namePlate = engine:FindFirstChild("NamePlate"):FindFirstChildOfClass("SurfaceGui")
+check(
+	namePlate:FindFirstChild("EnamelArtwork") and engine.Boiler.Reflectance > 0,
+	"selected livery uses a metallic finish and patterned name plates"
+)
+
 frames(5)
 check(
 	run.players[p1].className == "KrampusHunter" and run.players[p2].className == "ElfMedic",

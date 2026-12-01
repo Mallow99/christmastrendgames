@@ -9,6 +9,7 @@ local DataService = require("./DataService")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local LoreJournal = require("./LoreJournal")
+local TrainLiveryVisuals = require("./TrainLiveryVisuals")
 local RunSettlement = require("./RunSettlement")
 
 type Run = {
@@ -189,22 +190,8 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 	-- The leader's saved livery supplies the crew locomotive. Pass ownership never changes with paint.
 	local leader = players[1]
 	local profile = leader and run.players[leader] and DataService.Get(leader)
-	if profile and profile.SelectedTrainLivery ~= "Classic" then
-		local livery = Config.TrainLiveries[profile.SelectedTrainLivery]
-		if livery and profile.OwnedTrainLiveries[profile.SelectedTrainLivery] then
-			local engine = run.train:GetLocomotive()
-			local body, trim = Color3.fromHex(livery.Body), Color3.fromHex(livery.Trim)
-			for _, part in engine:GetChildren() do
-				if part:IsA("BasePart") then
-					if part.Name == "Boiler" or part.Name == "SmokeBox" then
-						part.Color = body
-					elseif part.Name == "BoilerBand" or part.Name == "SteamDome" then
-						part.Color = trim
-					end
-				end
-			end
-			engine:SetAttribute("TrainLivery", profile.SelectedTrainLivery)
-		end
+	if profile and profile.OwnedTrainLiveries[profile.SelectedTrainLivery] then
+		TrainLiveryVisuals.Apply(run.train:GetLocomotive(), profile.SelectedTrainLivery)
 	end
 	return true
 end

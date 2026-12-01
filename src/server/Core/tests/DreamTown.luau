@@ -62,7 +62,11 @@ local partyModule = server.Core.PartyService
 local originalEnv = Engine.makeEnv
 function Engine.makeEnv(scriptInstance: any)
 	local environment = originalEnv(scriptInstance)
-	if scriptInstance == builderModule or scriptInstance == partyModule then
+	if
+		scriptInstance == builderModule
+		or scriptInstance == partyModule
+		or scriptInstance == server.Core.SeasonalLobby
+	then
 		environment.task = taskMock
 	end
 	if scriptInstance == builderModule then
@@ -98,6 +102,17 @@ function Engine.makeEnv(scriptInstance: any)
 	end
 	return environment
 end
+
+local holidayTime: number? = nil
+local rockets = 0
+Engine.method("GetServerTimeNow", function()
+	return holidayTime or Engine.clock
+end, "Workspace")
+Engine.method("Emit", function(emitter: any, count: number)
+	if emitter.Name == "MidnightFirework" then
+		rockets += count
+	end
+end, "ParticleEmitter")
 
 Engine.method("IsFriendsWithAsync", function(player: any, leaderId: number)
 	return player.UserId == 3 and leaderId == 2
@@ -384,10 +399,39 @@ assert(
 	"pad-hosted crew should depart with its configured difficulty"
 )
 
+local calendar = Engine.require(shared.Contracts.MonetizationConfig).Calendar
+local holidaySign = town:FindFirstChild("Holiday Calendar Board", true)
+assert(
+	holidaySign and holidaySign.Material == roblox.Enum.Material.Metal,
+	"holiday board uses a proper metal face"
+)
+local seasonFace = holidaySign:FindFirstChildOfClass("SurfaceGui")
+local seasonText = seasonFace:FindFirstChildOfClass("TextLabel")
+assert(
+	seasonFace:FindFirstChild("EnamelArtwork") and string.find(seasonText.Text, "CHRISTMAS ADVENT", 1, true),
+	"Advent board displays the patterned Christmas face"
+)
+holidayTime = calendar.NewYearStartsAt
+advance(1.1)
+assert(
+	string.find(seasonText.Text, "UNTIL 2027", 1, true) and rockets == 0,
+	"New Year signage starts at the scheduled countdown with fireworks idle"
+)
+holidayTime = calendar.Midnight
+advance(1.1)
+assert(
+	string.find(seasonText.Text, "HAPPY NEW YEAR", 1, true) and rockets > 0,
+	"the midnight boundary displays the New Year greeting and emits fireworks"
+)
+advance(10)
+local completedBursts = rockets
+advance(5)
+assert(rockets == completedBursts, "each lobby only runs the midnight fireworks once")
+
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
 print(
 	string.format(
-		"Dream-town smoke passed (%d parts): lighting, Elf NPC, Donation Spot, queue pads, live config, and departure",
+		"Dream-town smoke passed (%d parts): lighting, Elf NPC, Donation Spot, queue pads, departure, Advent art, and midnight celebration",
 		sceneryParts
 	)
 )

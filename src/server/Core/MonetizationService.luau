@@ -10,7 +10,6 @@ local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
-local Advent = require("./AdventProgress")
 local CodeService = require("./CodeService")
 local DataService = require("./DataService")
 local GiftService = require("./GiftService")
@@ -98,7 +97,7 @@ function MonetizationService.Start()
 			if next(pending) == nil then
 				pendingReceipts[player] = nil
 			end
-			if key == "WelcomePack" or key == "AdventEarly" then
+			if key == "WelcomePack" or key == "CalendarCatchup" then
 				closePrompt(player, "Product", Config.DevProducts[key].Id)
 			end
 			if player.Parent == Players then
@@ -144,8 +143,8 @@ function MonetizationService.Start()
 				if key == "WelcomePack" then
 					-- A late paid repeat receipt still receives the supplies. The fuel perk is permanent and never stacks.
 					data.StarterPackBought = true
-				elseif key == "AdventEarly" then
-					Advent.AddEarlyUnlock(data)
+				elseif key == "CalendarCatchup" or key == "AdventEarly" then
+					data.CalendarTickets += 1
 				end
 				data.Ornaments += product.Ornaments or 0
 				data.DonatedRobux += product.DonationRobux or 0
@@ -245,7 +244,7 @@ function MonetizationService.Start()
 		if player then
 			local key = productIds[id]
 			-- Keep a contextual offer pending while Roblox delivers a successful purchase receipt.
-			if purchased and (key == "WelcomePack" or key == "AdventEarly") then
+			if purchased and (key == "WelcomePack" or key == "CalendarCatchup") then
 				return
 			end
 			closePrompt(player, "Product", id)
@@ -304,14 +303,17 @@ function MonetizationService.Start()
 				return
 			end
 		elseif key == "AdventEarly" then
-			local advent = profile.Advent
+			reply(player, "Use the holiday calendar for missed dates.")
+			return
+		elseif key == "CalendarCatchup" then
+			local epochNow = os.time()
 			if
-				advent.claimed >= #Config.Advent.Rewards
-				or os.time() >= advent.availableAt
-				or advent.earlyUnlocks > 0
+				epochNow >= Config.Calendar.CatchupSalesEnd
+				or profile.CalendarTickets > 0
+				or not Config.Calendar.HasMissedDay(profile.CalendarClaims, epochNow)
 				or player:GetAttribute("ExpressRunId") ~= nil
 			then
-				reply(player, "An Early Unlock is available while your next Advent reward is waiting.")
+				reply(player, "A ticket is available when you have an unopened past date at the lodge.")
 				return
 			end
 		end
@@ -410,7 +412,7 @@ function MonetizationService.Start()
 			end
 			local ok, message = DataService.Edit(player, function(data)
 				if not data.OwnedTrainLiveries[key] then
-					return false, "Unlock this livery in the Advent calendar."
+					return false, "Unlock this livery in the holiday calendar."
 				end
 				data.SelectedTrainLivery = key
 				return true

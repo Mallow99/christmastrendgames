@@ -103,9 +103,8 @@ function DataService.Publish(player: Player)
 		ownedClasses = if data then data.OwnedClasses else { Traveler = true },
 		selectedClass = if data then data.SelectedClass else "Traveler",
 		entitlements = if data then data.Entitlements else {},
-		adventClaimed = if data then data.Advent.claimed else 0,
-		adventAvailableAt = if data then data.Advent.availableAt else 0,
-		adventEarlyUnlocks = if data then data.Advent.earlyUnlocks else 0,
+		calendarClaims = if data then data.CalendarClaims else {},
+		calendarTickets = if data then data.CalendarTickets else 0,
 		ownedTrainLiveries = if data then data.OwnedTrainLiveries else { Classic = true },
 		selectedTrainLivery = if data then data.SelectedTrainLivery else "Classic",
 		starterPackBought = if data then data.StarterPackBought else false,
@@ -341,6 +340,7 @@ function DataService.Start()
 				profile.Data.Version == ProfileSchema.Version
 				or profile.Data.Version == 1
 				or profile.Data.Version == 2
+				or profile.Data.Version == 3
 				or (profile.Data.Version == nil and next(profile.Data) == nil)
 			then
 				profile:Reconcile()

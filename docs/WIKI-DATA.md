@@ -427,57 +427,90 @@ The live configuration covers 20 km.
 `NightmareSurvivor` · Win a 60 km Nightmare run. Reward · 150 Ornaments.
 
 
-## Advent calendar
+## Christmas Advent
 
-Claim in order. The next free reward opens 20 hours after your last claim, and missed days preserve progress.
+Dates follow Central Time. Claim on the date shown or use one Missed Day Ticket for that date after it closes.
 
-### Day 1
+### Dec 14
 
-`AdventDay1` · 15 Ornaments
+`2026-12-14` · 15 Ornaments
 
-### Day 2
+### Dec 15
 
-`AdventDay2` · 1 revive token
+`2026-12-15` · 1 revive token
 
-### Day 3
+### Dec 16
 
-`AdventDay3` · 20 Ornaments
+`2026-12-16` · 20 Ornaments
 
-### Day 4
+### Dec 17
 
-`AdventDay4` · 25 Ornaments + 1 car credit
+`2026-12-17` · 25 Ornaments + 1 car credit
 
-### Day 5
+### Dec 18
 
-`AdventDay5` · 1 revive token
+`2026-12-18` · 1 revive token
 
-### Day 6
+### Dec 19
 
-`AdventDay6` · Snowplow Blue livery
+`2026-12-19` · Snowplow Blue livery
 
-### Day 7
+### Dec 20
 
-`AdventDay7` · 35 Ornaments + Toy Packer class
+`2026-12-20` · 35 Ornaments + Toy Packer class
 
-### Day 8
+### Dec 21
 
-`AdventDay8` · 35 Ornaments
+`2026-12-21` · 35 Ornaments
 
-### Day 9
+### Dec 22
 
-`AdventDay9` · 45 Ornaments + 1 revive token
+`2026-12-22` · 45 Ornaments + 1 revive token
 
-### Day 10
+### Dec 23
 
-`AdventDay10` · 55 Ornaments
+`2026-12-23` · 55 Ornaments
 
-### Day 11
+### Dec 24
 
-`AdventDay11` · 65 Ornaments + 1 car credit
+`2026-12-24` · 65 Ornaments + 1 car credit
 
-### Day 12
+### Dec 25
 
-`AdventDay12` · Golden Polar Express livery
+`2026-12-25` · Golden Polar Express livery
+
+
+## Midnight Express New Year
+
+Dates follow Central Time. Claim on the date shown or use one Missed Day Ticket for that date after it closes.
+
+### Dec 26
+
+`2026-12-26` · 20 Ornaments
+
+### Dec 27
+
+`2026-12-27` · 1 revive token
+
+### Dec 28
+
+`2026-12-28` · 25 Ornaments
+
+### Dec 29
+
+`2026-12-29` · 1 car credit
+
+### Dec 30
+
+`2026-12-30` · 35 Ornaments + 1 revive token
+
+### Dec 31
+
+`2026-12-31` · 50 Ornaments
+
+### Jan 1
+
+`2027-01-01` · Midnight 2027 livery
 
 
 ## Holiday shop and promo codes

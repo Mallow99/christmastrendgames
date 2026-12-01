@@ -15,6 +15,7 @@ export type QueuePad = {
 }
 
 local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
+local SeasonalLobby = require("./SeasonalLobby")
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 
 local LobbyBuilder = {}
@@ -1631,16 +1632,48 @@ local function buildBaseLobbyExtras(town: Model)
 	)
 	prompt(groupStand, "ExpressGroupPerk", "View perk", "Roblox Group")
 
-	-- Advent board near the Christmas Tree
-	local dailySign = sign(
-		extras,
-		"Advent Board",
-		"12-DAY ADVENT\nDAY 7 · TOY PACKER\nDAY 12 · GOLDEN POLAR",
-		Vector3.new(-15.2, 3.6, 5.2),
-		6.8,
-		2.8
-	)
-	prompt(dailySign, "ExpressDaily", "Open calendar", "12-Day Advent")
+	-- Holiday timetable near the Christmas tree, faced in enamel and aged brass.
+	local calendar = model(extras, "Holiday Calendar")
+	local calendarPosition = Vector3.new(-15.2, 3.7, 5.2)
+	local dailySign =
+		sign(calendar, "Holiday Calendar Board", "CHRISTMAS ADVENT", calendarPosition, 8.8, 3.65)
+	dailySign.Material = Enum.Material.Metal
+	prompt(dailySign, "ExpressDaily", "Open calendar", "Holiday Calendar")
+	local fireworks: { ParticleEmitter } = {}
+	for side = -1, 1, 2 do
+		local post = calendarPosition + Vector3.new(side * 4.65, -1.35, -0.15)
+		part(calendar, "Calendar Oak Post", Vector3.new(0.45, 4.7, 0.55), post, darkWood, Enum.Material.Wood)
+		decor(
+			part(
+				calendar,
+				"Calendar Brass Cap",
+				Vector3.new(0.67, 0.24, 0.75),
+				post + Vector3.new(0, 2.42, 0),
+				gold,
+				Enum.Material.Metal
+			)
+		)
+		lamp(calendar, post + Vector3.new(0, 3.05, 0), 13)
+		local fixture = decor(
+			part(
+				calendar,
+				"New Year Firework Mount",
+				Vector3.new(0.45, 0.45, 0.45),
+				calendarPosition + Vector3.new(side * 14, 14, 10),
+				gold
+			)
+		)
+		fixture.Transparency = 1
+		table.insert(
+			fireworks,
+			SeasonalLobby.BurstEmitter(fixture, if side < 0 then Color3.fromRGB(217, 189, 255) else gold)
+		)
+	end
+	local face = dailySign:FindFirstChildOfClass("SurfaceGui")
+	local label = face and face:FindFirstChildOfClass("TextLabel")
+	if label then
+		SeasonalLobby.Start(label, fireworks)
+	end
 
 	-- Quests & Milestones Board on the west plaza
 	local questSign =

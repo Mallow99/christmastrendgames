@@ -81,7 +81,7 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 				Ui.Label(body, "Locomotive liveries", 32, 18)
 				Ui.Label(
 					body,
-					"Your livery appears when you lead a crew. Unlock more in Advent.",
+					"Your livery appears when you lead a crew. Unlock more in the holiday calendar.",
 					38,
 					14,
 					Ui.Color.Muted
@@ -95,7 +95,7 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 							send("EquipTrainLivery", id)
 						end, false, data.status == "Ready")
 					else
-						Ui.Label(body, name .. " · Advent reward", 35, 15, Ui.Color.Muted)
+						Ui.Label(body, name .. " · Holiday reward", 35, 15, Ui.Color.Muted)
 					end
 				end
 			end

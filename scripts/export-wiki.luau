@@ -295,16 +295,20 @@ for _, milestone in Quests.Milestones do
 	)
 end
 
-column("Advent calendar")
-line(
-	string.format(
-		"Claim in order. The next free reward opens %g hours after your last claim, and missed days preserve progress.",
-		Commerce.Advent.WaitSeconds / 3600
+for _, event in
+	{
+		{ "Christmas Advent", Commerce.Calendar.Christmas },
+		{ "Midnight Express New Year", Commerce.Calendar.NewYear },
+	}
+do
+	column(event[1])
+	line(
+		"Dates follow Central Time. Claim on the date shown or use one Missed Day Ticket for that date after it closes."
 	)
-)
-line("")
-for day, reward in Commerce.Advent.Rewards do
-	card("Day " .. day, "AdventDay" .. day, Commerce.Advent.Describe(reward))
+	line("")
+	for _, day in event[2] do
+		card(day.Label, day.Id, Commerce.Calendar.Describe(day.Reward))
+	end
 end
 
 column("Holiday shop and promo codes")

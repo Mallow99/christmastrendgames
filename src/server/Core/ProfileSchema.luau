@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local MonetizationConfig = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
-local ProfileSchema = { Version = 3 }
+local ProfileSchema = { Version = 4 }
 
 function ProfileSchema.New(): Types.Profile
 	return {
@@ -18,7 +18,8 @@ function ProfileSchema.New(): Types.Profile
 		OwnedClasses = { Traveler = true },
 		Entitlements = {},
 		ProcessedReceipts = {},
-		Advent = { claimed = 0, availableAt = 0, earlyUnlocks = 0 },
+		CalendarClaims = {},
+		CalendarTickets = 0,
 		OwnedTrainLiveries = { Classic = true },
 		SelectedTrainLivery = "Classic",
 		StarterPackBought = false,
@@ -87,14 +88,10 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 	then
 		return false
 	end
-	local advent = data.Advent
 	local stats = data.Stats
 	if
-		type(advent) ~= "table"
-		or not count(advent.claimed)
-		or advent.claimed > #MonetizationConfig.Advent.Rewards
-		or not count(advent.availableAt)
-		or not count(advent.earlyUnlocks)
+		not map(data.CalendarClaims, boolean)
+		or not count(data.CalendarTickets)
 		or not count(data.RunsCompleted)
 		or not boolean(data.StarterPackBought)
 		or not map(data.OwnedTrainLiveries, boolean)
@@ -162,7 +159,7 @@ function ProfileSchema.Migrate(data: Types.Profile)
 		data.Version = 2
 	end
 	if data.Version == 2 then
-		-- Existing streak rewards stay earned. The new track begins at Day 1.
+		-- Existing streak rewards stay earned.
 		local completed = 0
 		if type(data.ProcessedRuns) == "table" then
 			for _, finished in data.ProcessedRuns do
@@ -174,6 +171,14 @@ function ProfileSchema.Migrate(data: Types.Profile)
 		data.RunsCompleted = completed
 		local legacy = data :: any
 		legacy.Daily = nil
+		data.Version = 3
+	end
+	if data.Version == 3 then
+		local legacy = data :: any
+		if type(legacy.Advent) == "table" and count(legacy.Advent.earlyUnlocks) then
+			data.CalendarTickets += legacy.Advent.earlyUnlocks
+		end
+		legacy.Advent = nil
 		data.Version = ProfileSchema.Version
 	end
 end
@@ -191,7 +196,7 @@ function ProfileSchema.Copy(data: Types.Profile): Types.Profile
 	copy.OwnedClasses = table.clone(data.OwnedClasses)
 	copy.Entitlements = table.clone(data.Entitlements)
 	copy.ProcessedReceipts = table.clone(data.ProcessedReceipts)
-	copy.Advent = table.clone(data.Advent)
+	copy.CalendarClaims = table.clone(data.CalendarClaims)
 	copy.OwnedTrainLiveries = table.clone(data.OwnedTrainLiveries)
 	copy.Stats = table.clone(data.Stats)
 	copy.ProcessedRuns = table.clone(data.ProcessedRuns)

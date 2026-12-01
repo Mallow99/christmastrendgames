@@ -34,8 +34,9 @@ for _, id in
 		"FrozenDepot",
 		"FrostWalker",
 		"AbominableSnowman",
-		"AdventDay7",
-		"AdventDay12",
+		"2026-12-20",
+		"2026-12-25",
+		"2027-01-01",
 		"MidnightKit",
 	}
 do

@@ -23,10 +23,21 @@ export type AdventReward = {
 	Livery: string?,
 }
 
-local liveries: { [string]: { Name: string, Body: string, Trim: string } } = table.freeze({
-	Classic = table.freeze({ Name = "Classic Express", Body = "", Trim = "" }),
-	Snowplow = table.freeze({ Name = "Snowplow Blue", Body = "3B6482", Trim = "AFDDEA" }),
-	GoldenPolar = table.freeze({ Name = "Golden Polar Express", Body = "B47D1D", Trim = "FFE6A0" }),
+local liveries: { [string]: { Name: string, Body: string, Trim: string, Pattern: string } } = table.freeze({
+	Classic = table.freeze({ Name = "Classic Express", Body = "", Trim = "", Pattern = "" }),
+	Snowplow = table.freeze({ Name = "Snowplow Blue", Body = "3B6482", Trim = "AFDDEA", Pattern = "Frost" }),
+	GoldenPolar = table.freeze({
+		Name = "Golden Polar Express",
+		Body = "B47D1D",
+		Trim = "FFE6A0",
+		Pattern = "Gilt",
+	}),
+	Midnight2027 = table.freeze({
+		Name = "Midnight 2027",
+		Body = "241B48",
+		Trim = "D6C2FF",
+		Pattern = "Starburst",
+	}),
 })
 
 local adventRewards: { AdventReward } = {
@@ -43,8 +54,72 @@ local adventRewards: { AdventReward } = {
 	{ Ornaments = 65, Cars = 1 },
 	{ Livery = "GoldenPolar" },
 }
-for _, reward in adventRewards do
-	table.freeze(reward)
+local newYearRewards: { AdventReward } = {
+	{ Ornaments = 20 },
+	{ Revives = 1 },
+	{ Ornaments = 25 },
+	{ Cars = 1 },
+	{ Ornaments = 35, Revives = 1 },
+	{ Ornaments = 50 },
+	{ Livery = "Midnight2027" },
+}
+
+export type CalendarDay = {
+	Id: string,
+	Label: string,
+	StartsAt: number,
+	EndsAt: number,
+	Reward: AdventReward,
+	Milestone: boolean,
+}
+
+-- Each window starts at local midnight in Chicago (06:00 UTC during this winter event).
+local daySeconds = 86400
+local christmasStart = 1797228000 -- Dec 14, 2026
+local newYearStart = 1798264800 -- Dec 26, 2026
+local midnight = 1798783200 -- Jan 1, 2027
+local catchupSalesEnd = 1799388000 -- Jan 8, 2027
+local byDate: { [string]: CalendarDay } = {}
+
+local function makeDays(
+	rewards: { AdventReward },
+	startAt: number,
+	startDate: number,
+	newYear: boolean
+): { CalendarDay }
+	local days = {}
+	for index, reward in rewards do
+		local date = startDate + index - 1
+		local january = date > 31
+		local dayOfMonth = if january then date - 31 else date
+		local id = if january
+			then string.format("2027-01-%02d", dayOfMonth)
+			else string.format("2026-12-%02d", dayOfMonth)
+		local opens = startAt + (index - 1) * daySeconds
+		local day = table.freeze({
+			Id = id,
+			Label = (if january then "Jan " else "Dec ") .. dayOfMonth,
+			StartsAt = opens,
+			EndsAt = opens + daySeconds,
+			Reward = table.freeze(reward),
+			Milestone = index == #rewards or (not newYear and index == 7),
+		})
+		byDate[id] = day
+		table.insert(days, day)
+	end
+	return table.freeze(days)
+end
+
+local christmasDays = makeDays(adventRewards, christmasStart, 14, false)
+local newYearDays = makeDays(newYearRewards, newYearStart, 26, true)
+
+local function hasMissedDay(claimed: { [string]: boolean }, now: number): boolean
+	for id, day in byDate do
+		if day.EndsAt <= now and not claimed[id] then
+			return true
+		end
+	end
+	return false
 end
 
 local products: { [string]: Product } = {
@@ -60,7 +135,9 @@ local products: { [string]: Product } = {
 		Cars = 1,
 		Label = "North Pole Starter Pack",
 	},
-	AdventEarly = { Id = 0, Robux = 49, Label = "Advent Early Unlock" },
+	-- The old ID remains receipt-only. Catch-up tickets use the new ID.
+	AdventEarly = { Id = 0, Robux = 49, Label = "Legacy Advent Credit" },
+	CalendarCatchup = { Id = 0, Robux = 49, Label = "Missed Day Ticket" },
 	ExtraCarInstant = { Id = 0, Robux = 49, Cars = 1 },
 	OrnamentsSmall = { Id = 0, Robux = 49, Ornaments = 30 },
 	OrnamentsMed = { Id = 0, Robux = 149, Ornaments = 110 },
@@ -80,7 +157,7 @@ local publicCodes: { [string]: CodeReward } = {
 	SANTA2026 = table.freeze({ reviveTokens = 1, holidayOnly = true }),
 }
 
--- Add campaign codes here. Creator codes are redeemable but are omitted from the public board and wiki.
+-- Add campaign codes here. Creator codes are redeemable but omitted from the public board and wiki.
 local creatorCodes: { [string]: CodeReward } = {
 	-- CREATOR1 = table.freeze({ ornaments = 20 }),
 }
@@ -202,17 +279,22 @@ end
 
 return table.freeze({
 	WelcomeDescription = welcomeDescription,
-	Advent = table.freeze({
-		Rewards = table.freeze(adventRewards),
+	Calendar = table.freeze({
+		Christmas = christmasDays,
+		NewYear = newYearDays,
+		ByDate = table.freeze(byDate),
+		ChristmasStartsAt = christmasStart,
+		NewYearStartsAt = newYearStart,
+		Midnight = midnight,
+		CatchupSalesEnd = catchupSalesEnd,
+		HasMissedDay = hasMissedDay,
 		Describe = adventDescription,
-		WaitSeconds = 20 * 60 * 60,
-		CompletionOrnamentsPerCredit = 30,
 	}),
 	TrainLiveries = liveries,
 	PublicCodes = table.freeze(publicCodes),
 	PublicCodeOrder = table.freeze({ "NORTHPOLE", "RESCUE", "SANTA2026" }),
 	CreatorCodes = table.freeze(creatorCodes),
-	TrainLiveryOrder = table.freeze({ "Classic", "Snowplow", "GoldenPolar" }),
+	TrainLiveryOrder = table.freeze({ "Classic", "Snowplow", "GoldenPolar", "Midnight2027" }),
 	WelcomeStartingFuel = welcomeStartingFuel,
 	DevProducts = table.freeze(products),
 	Gamepasses = table.freeze(passes),
