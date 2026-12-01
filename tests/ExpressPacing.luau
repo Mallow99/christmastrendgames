@@ -15,6 +15,7 @@ local game = Engine.newGame()
 Engine.game = game
 Engine.mount(ROOT .. "/src/server", game:GetService("ServerScriptService"))
 local C = Engine.require(game:GetService("ServerScriptService").Gameplay.ExpressConfig)
+local RouteGenerator = Engine.require(game:GetService("ServerScriptService").World.RouteGenerator)
 
 local RUNS = tonumber(process.args[1] or "") or 400
 
@@ -148,38 +149,27 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 		return true
 	end
 
-	-- Plan the route like the real planners.
+	-- Plan the route with the real route generator (World/RouteGenerator).
 	local events = {}
-	local z = C.Poi.FirstZ
-	local lastKind = nil
-	while z < C.Track.FinishZ - 700 do
-		local kind = C.Poi.Kinds[rng:NextInteger(1, #C.Poi.Kinds)]
-		if kind == lastKind then
-			kind = C.Poi.Kinds[(table.find(C.Poi.Kinds, kind)) % #C.Poi.Kinds + 1]
+	local plan = RouteGenerator.Generate(rng:NextInteger(1, 2 ^ 30))
+	for _, placement in plan.placements do
+		if placement.category == "Loot" then
+			table.insert(events, { z = placement.z, kind = "Poi", poi = placement.kind })
+		elseif placement.category == "Stop" then
+			table.insert(events, {
+				z = placement.z,
+				kind = "Stop",
+				count = rng:NextInteger(C.Rescue.PerStopMin, C.Rescue.PerStopMax),
+			})
+		elseif placement.category == "Blockade" then
+			table.insert(events, { z = placement.z, kind = "Blockade" })
 		end
-		lastKind = kind
-		table.insert(
-			events,
-			{ z = z + rng:NextNumber(-C.Poi.Jitter, C.Poi.Jitter), kind = "Poi", poi = kind }
-		)
-		z += C.Poi.Spacing
-	end
-	z = C.Rescue.FirstStopZ
-	while z < C.Track.FinishZ - 400 do
-		table.insert(
-			events,
-			{ z = z, kind = "Stop", count = rng:NextInteger(C.Rescue.PerStopMin, C.Rescue.PerStopMax) }
-		)
-		z += rng:NextNumber(C.Rescue.StopSpacingMin, C.Rescue.StopSpacingMax)
 	end
 	for _, station in C.SafeZones.Stations do
 		table.insert(events, { z = station.Z, kind = "Station" })
 	end
 	table.insert(events, { z = C.Bosses.Snowman.GateZ - 6, kind = "Boss", boss = "Snowman" })
 	table.insert(events, { z = C.Bosses.Krampus.GateZ - 6, kind = "Boss", boss = "Krampus" })
-	for _ = 1, rng:NextInteger(C.Hazards.BlockadeCount[1], C.Hazards.BlockadeCount[2]) do
-		table.insert(events, { z = rng:NextNumber(1800, C.Track.FinishZ - 1000), kind = "Blockade" })
-	end
 	table.insert(events, { z = C.Track.FinishZ, kind = "Finish" })
 	table.sort(events, function(a, b)
 		return a.z < b.z
