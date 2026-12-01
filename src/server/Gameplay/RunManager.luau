@@ -21,6 +21,7 @@ local DebugCommands = require(script.Parent.DebugCommands)
 local EnemyService = require(script.Parent.EnemyService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
+local HintService = require(script.Parent.HintService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
 local RecoveryService = require(script.Parent.RecoveryService)
 local RunUtil = require(script.Parent.RunUtil)
@@ -246,6 +247,11 @@ local function stepRun(run: Run, dt: number)
 			run.hazards:Step(elapsed)
 		end
 	end)
+	every("Hints", 1, function(elapsed)
+		if run.hints then
+			run.hints:Step(elapsed)
+		end
+	end)
 	every("Recovery", 0.5, function(elapsed)
 		if run.recovery then
 			run.recovery:Step(elapsed)
@@ -306,6 +312,8 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.cleaner:Add(run.hazards)
 	run.recovery = RecoveryService.new(run)
 	run.cleaner:Add(run.recovery)
+	run.hints = HintService.new(run)
+	run.cleaner:Add(run.hints)
 	run.train.OnStoke = function(player: Player)
 		ItemDragService.Fuel(player, nil)
 	end
@@ -366,6 +374,7 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		bosses = nil,
 		bossMechanics = nil,
 		recovery = nil,
+		hints = nil,
 		hooks = {},
 		hazards = nil,
 	}

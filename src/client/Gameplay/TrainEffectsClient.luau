@@ -26,6 +26,7 @@ local TONE_COLORS: { [string]: Color3 } = {
 	Good = Color3.fromRGB(120, 235, 150),
 	Warning = Color3.fromRGB(255, 210, 90),
 	Danger = Color3.fromRGB(255, 95, 95),
+	Tip = Color3.fromRGB(150, 210, 255),
 }
 
 local gui: ScreenGui? = nil

@@ -1734,6 +1734,55 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- contextual tips
+do
+	local HintService = Engine.require(SSS.Gameplay.HintService)
+	local po = Engine.newPlayer(game, 871, "Oli")
+	local function tips()
+		local list = {}
+		for _, entry in Engine.fired.ExpressFx or {} do
+			if entry.player == po and entry.payload.tone == "Tip" then
+				table.insert(list, entry.payload.text)
+			end
+		end
+		return list
+	end
+	local id = RunManager.StartRun({ po }, { difficulty = "Normal" })
+	local tr = RunUtil.GetRun(id)
+	frames(30 * 6)
+	check(#tips() == 1 and string.find(tips()[1], "cab") ~= nil, "first tip explains driving")
+	tr.train.fuel = 30
+	frames(30 * 5)
+	check(#tips() == 1, "tips are spaced out")
+	frames(30 * 20)
+	local shown = tips()
+	check(#shown == 2 and string.find(shown[2], "furnace") ~= nil, "low fuel brings the furnace tip")
+	tr.train.fuel = 30
+	frames(30 * 25)
+	local fuelTips = 0
+	for _, text in tips() do
+		if string.find(text, "furnace") then
+			fuelTips += 1
+		end
+	end
+	check(fuelTips == 1, "each tip shows only once")
+	RunManager.EndRun(id, false, "tips test")
+	task.wait(8.5)
+	frames(2)
+	local before = #tips()
+	local id2 = RunManager.StartRun({ po }, { difficulty = "Normal" })
+	frames(30 * 6)
+	check(
+		#tips() == before or not string.find(tips()[#tips()], "cab"),
+		"a new run on the same server does not repeat seen tips"
+	)
+	RunManager.EndRun(id2, false, "tips test 2")
+	HintService.Reset(nil)
+	Players.PlayerRemoving:Fire(po)
+	po.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

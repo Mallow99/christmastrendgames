@@ -1,0 +1,143 @@
+--!strict
+-- Contextual tips for new crews. Each tip fires once per player per server session, at the moment it matters,
+-- and no player gets more than one tip every `Gap` seconds. Sent as `ExpressFx {kind = "Toast", tone = "Tip"}`.
+
+local ExpressConfig = require(script.Parent.ExpressConfig)
+local RunUtil = require(script.Parent.RunUtil)
+
+local HintService = {}
+HintService.__index = HintService
+
+local GAP = 20
+local seen: { [number]: { [string]: boolean } } = {} -- userId -> tip -> shown (survives across runs on a server)
+
+HintService.Tips = table.freeze({
+	Drive = "Tip: drive from the cab — throttle up (E) and down (Q), or use the touch panel.",
+	Fuel = "Tip: fuel is dropping. Carry coal or firewood to the furnace in the cab and drop it in (or press G).",
+	Passengers = "Tip: red flares mean stranded passengers. Stop beside them and board them (E or tap).",
+	Loot = "Tip: loot stop ahead! Stop the train, grab supplies (click/tap), and carry them aboard.",
+	Station = "Tip: Safe Zone ahead. Stop at the platform to deliver passengers, sell loot and resupply.",
+	Mimics = "Tip: Mimics hide among passengers and turn at nightfall. Kick anything suspicious off (hold X).",
+	Revive = "Tip: a teammate is down! Hold E (or tap) on them to revive before time runs out.",
+	Weld = "Tip: press F (or tap Weld) on loot inside a car to bolt it down so it can't slide off.",
+}) :: { [string]: string }
+
+type Fields = {
+	run: RunUtil.Run,
+	lastShown: { [Player]: number },
+	clock: number,
+}
+
+export type HintService = typeof(setmetatable({} :: Fields, HintService))
+
+function HintService.new(run: RunUtil.Run): HintService
+	return setmetatable({ run = run, lastShown = {}, clock = 0 } :: Fields, HintService)
+end
+
+-- Shows `tip` to `player` if they have not seen it and are not mid-cooldown. Returns true if shown.
+function HintService.Show(self: HintService, player: Player, tip: string): boolean
+	local text = HintService.Tips[tip]
+	if not text or player.Parent == nil then
+		return false
+	end
+	local record = seen[player.UserId]
+	if not record then
+		record = {}
+		seen[player.UserId] = record
+	end
+	local now = os.clock()
+	if (record :: { [string]: boolean })[tip] or now - (self.lastShown[player] or -math.huge) < GAP then
+		return false
+	end
+	(record :: { [string]: boolean })[tip] = true
+	self.lastShown[player] = now
+	RunUtil.FxTo(player, { kind = "Toast", text = text, tone = "Tip" })
+	return true
+end
+
+function HintService.ShowAll(self: HintService, tip: string)
+	for player in self.run.players do
+		self:Show(player, tip)
+	end
+end
+
+local function featureAhead(run: RunUtil.Run, kind: string, maxAhead: number): boolean
+	if not run.world then
+		return false
+	end
+	local front = run.train:FrontZ()
+	for _, feature in run.world:GetFeatures(kind) do
+		local ahead = feature.z - front
+		if ahead > 0 and ahead <= maxAhead and feature.state ~= "Done" then
+			return true
+		end
+	end
+	return false
+end
+
+function HintService.Step(self: HintService, dt: number)
+	local run = self.run
+	if run.ended then
+		return
+	end
+	self.clock += dt
+	if self.clock > 4 then
+		self:ShowAll("Drive")
+	end
+	if run.train:GetFuelPercent() <= 40 then
+		self:ShowAll("Fuel")
+	end
+	if featureAhead(run, "PassengerStop", 300) then
+		self:ShowAll("Passengers")
+	end
+	if featureAhead(run, "Poi", 320) then
+		self:ShowAll("Loot")
+	end
+	if featureAhead(run, "SafeZone", 450) or featureAhead(run, "Sanctuary", 450) then
+		self:ShowAll("Station")
+	end
+	if run.dayNight and not run.dayNight:IsNight() and run.dayNight:GetTimeRemaining() <= 35 then
+		local carryingPassengers = run.passengers and select(2, run.passengers:GetCapacity()) > 0
+		if carryingPassengers then
+			self:ShowAll("Mimics")
+		end
+	end
+	for player, state in run.players do
+		if state.state == "Downed" then
+			for other, otherState in run.players do
+				if other ~= player and otherState.state == "Up" then
+					self:Show(other, "Revive")
+				end
+			end
+		end
+	end
+	if ExpressConfig.Train.CarryMode ~= "ClientDelta" then
+		for _, item in run.itemsFolder:GetChildren() do
+			if
+				item:IsA("BasePart")
+				and not item:GetAttribute("Welded")
+				and item:GetAttribute("HeldBy") == 0
+			then
+				if run.train:GetCarAtPosition(item.Position, 0.5) then
+					self:ShowAll("Weld")
+					break
+				end
+			end
+		end
+	end
+end
+
+function HintService.Destroy(self: HintService)
+	table.clear(self.lastShown)
+end
+
+-- Test hook: forget what a player has seen.
+function HintService.Reset(userId: number?)
+	if userId then
+		seen[userId] = nil
+	else
+		table.clear(seen)
+	end
+end
+
+return HintService
