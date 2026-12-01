@@ -15,11 +15,17 @@ Branches: `feat/train-world-core` (gameplay; mirrored to `claude/kind-newton-8um
 | Pacing model | See "Pacing" below. |
 | Mobile | Touch grabs are tap-only; my carry buttons hide while Core's touch panel is up (no duplicate controls). |
 | Performance | One run peaks around 2,800 parts (world ~2,000, train ~170, NPCs/enemies/loot the rest). |
+| Softlock fixes | Stuck enemies jump/sidestep (non-bosses stuck 8 s with no crew near are removed; bosses hop); crew more than 300 studs from the train for 10 s are hauled back aboard (15 frostbite, never lethal); a stranded train with an empty furnace and nothing burnable within 160 studs gets emergency coal after 25 s (120 s cooldown). Numbers in `ExpressConfig.Recovery`. |
+| Feedback | Floating health bars over damaged cars (BREACHED at zero). The horn now scatters ordinary enemies near the locomotive for 2.5 s (12 s cooldown). |
+| Onboarding | Eight one-time contextual tips (driving, low fuel, flares ahead, loot ahead, Safe Zone ahead, Mimics before nightfall, downed teammate, loose loot) — one per player per 20 s, remembered for the server session. |
+| Test stability | After the harness fixes, 16/16 consecutive full server-suite runs green. |
 
 ### Integration status
 
-Agent 2 adapted their `Core/RunBridge` to the original gameplay API at the same time as I adapted gameplay to
-their `RunOptions`. Both paths now work and are tested; the live one is theirs:
+Agent 2's latest `RunBridge` (merged into `integrate/express` at 3464e06) passes its options straight through:
+raw ClassConfig IDs, `startingPassengerCars`, `armoredCaboose` (the native Armored Caboose: 4 seats, factory
+shutters, turret) and a `recordNight` hook; it still settles in `OnRunEnded` and lets gameplay send `RunEnded`.
+`tests/ExpressBridge.luau` (20 checks) runs that exact code. History, for reference:
 
 - **Their bridge** translates class IDs (Traveler→Conductor, Conductor→Engineer, SantasGuard→Gunner,
   ElfMedic→Medic, KrampusHunter→Brawler, RichKid→Scavenger), passes `{difficulty, extraCars, classMap}`, records
