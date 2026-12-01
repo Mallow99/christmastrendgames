@@ -93,7 +93,7 @@ function HintService.Step(self: HintService, dt: number)
 	if featureAhead(run, "PassengerStop", 300) then
 		self:ShowAll("Passengers")
 	end
-	if featureAhead(run, "House", 260) then
+	if self.clock > 12 and featureAhead(run, "House", 260) then -- after the driving tip has had its turn
 		self:ShowAll("House")
 	end
 	if featureAhead(run, "Poi", 320) then

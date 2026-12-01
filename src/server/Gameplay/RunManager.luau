@@ -324,12 +324,13 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.train.OnCarsChanged = function()
 		run.passengers:OnCarsChanged()
 	end
+	run.hazards = TrackHazardService.new(run)
+	run.cleaner:Add(run.hazards)
+	-- Houses plan last so they fill the gaps between blockades, POIs and ride requests.
 	run.houses = HouseService.new(run)
 	run.cleaner:Add(run.houses)
 	run.presents = PresentService.new(run)
 	run.cleaner:Add(run.presents)
-	run.hazards = TrackHazardService.new(run)
-	run.cleaner:Add(run.hazards)
 	run.recovery = RecoveryService.new(run)
 	run.cleaner:Add(run.recovery)
 	run.hints = HintService.new(run)

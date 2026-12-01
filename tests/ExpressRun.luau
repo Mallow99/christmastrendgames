@@ -2203,7 +2203,8 @@ do
 		end
 	end
 	check(arcs == 1, "the present arcs toward the chimney")
-	frames(75) -- flight time is at most 2.2 s
+	task.wait(2.4) -- the landing is a real-time task.delay (flight time is at most 2.2 s)
+	frames(3)
 	check(cannonHouse.delivered == deliveredBefore + 1, "...and lands down it")
 
 	-- Bosses drop Golden Presents.
