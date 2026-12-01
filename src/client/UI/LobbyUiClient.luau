@@ -1,8 +1,10 @@
 --!strict
 
+local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local Ui = require("./Ui")
@@ -10,7 +12,8 @@ local ClientState = require("./ClientState")
 local LobbyUiClient = {}
 
 function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
-	local remote = Remotes.Get().PartyAction
+	local events = Remotes.Get()
+	local remote = events.PartyAction
 	local player = Players.LocalPlayer
 	local size = 1
 	local friendsOnly = false
@@ -39,6 +42,30 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 				16,
 				Ui.Color.Gold
 			)
+			if SocialConfig.GroupId > 0 then
+				if player:GetAttribute("ExpressFrostGroup") == true then
+					Ui.Label(body, "Frost Aura · Group earnings bonus active", 28, 14, Ui.Color.Ice)
+				else
+					Ui.Button(
+						body,
+						string.format(
+							"Join group · +%g%% run Ornaments",
+							SocialConfig.GroupOrnamentsBonus * 100
+						),
+						function()
+							local ok = pcall(GroupService.PromptJoinAsync, GroupService, SocialConfig.GroupId)
+							if ok then
+								task.delay(1, function()
+									events.ShopAction:FireServer({ action = "RefreshGroup" })
+								end)
+							else
+								screen.Notice("The Roblox group prompt could not open.")
+							end
+						end
+					)
+				end
+			end
+
 			for _, party in parties do
 				local isOwn = party.leaderId == player.UserId or ownId == party.id
 				if isOwn then
@@ -151,11 +178,13 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			screen.Notice(payload.text)
 		end
 	end)
-	ClientState.Changed:Connect(function()
+	local function refresh()
 		if screen.Active() == "Boarding" then
 			open()
 		end
-	end)
+	end
+	ClientState.Changed:Connect(refresh)
+	player:GetAttributeChangedSignal("ExpressFrostGroup"):Connect(refresh)
 	send("Sync", nil)
 	return open
 end

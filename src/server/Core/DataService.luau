@@ -20,6 +20,7 @@ type Profile = {
 	EndSession: (self: Profile) -> (),
 	Save: (self: Profile) -> (),
 	OnSessionEnd: { Connect: (self: any, listener: () -> ()) -> Connection },
+	OnAfterSave: { Connect: (self: any, listener: (Types.Profile) -> ()) -> Connection },
 	MessageHandler: (self: Profile, listener: (message: any, processed: () -> ()) -> ()) -> (),
 }
 
@@ -38,6 +39,8 @@ local DataService = {}
 local states: { [Player]: State } = {}
 local loaded = Instance.new("BindableEvent")
 DataService.Loaded = loaded.Event
+local saved = Instance.new("BindableEvent")
+DataService.Saved = saved.Event
 local store: Store? = nil
 local profileStore: any = nil
 local closing = false
@@ -303,6 +306,9 @@ function DataService.Start()
 				profile:AddUserId(player.UserId)
 				state.profile = profile
 				state.status = "Ready"
+				profile.OnAfterSave:Connect(function(snapshot)
+					saved:Fire(player.UserId, snapshot.Stats)
+				end)
 				profile.OnSessionEnd:Connect(function()
 					if states[player] == state then
 						state.profile = nil

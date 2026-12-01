@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
+local GroupBonusService = require("./GroupBonusService")
 local RateLimiter = require("./RateLimiter")
 local QuestService = require("./QuestService")
 local RunBridge = require("./RunBridge")
@@ -231,6 +232,15 @@ function MonetizationService.Start()
 		local action, key = request.action, request.key
 		if action == "Sync" then
 			DataService.Publish(player)
+			return
+		elseif action == "RefreshGroup" then
+			local hasBonus = GroupBonusService.Refresh(player)
+			reply(
+				player,
+				if hasBonus
+					then "Frost Aura and group earnings bonus active."
+					else "Group membership could not be verified yet."
+			)
 			return
 		elseif action == "UseRevive" then
 			local ok, reason = spendCredit(player, "ReviveTokens", RunBridge.RevivePlayer)

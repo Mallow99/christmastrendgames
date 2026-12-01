@@ -7,6 +7,7 @@ local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
 local QuestService = require("./QuestService")
+local GroupBonusService = require("./GroupBonusService")
 
 local RunSettlement = {}
 local returnToLobby: ((Player) -> ())? = nil
@@ -68,7 +69,12 @@ function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEn
 		if data.ProcessedRuns[runId] then
 			return false
 		end
-		payout = math.floor(result.ornamentsEarned * (if data.Entitlements.DoubleOrnaments then 2 else 1))
+		payout = math.floor(
+			result.ornamentsEarned
+					* (if data.Entitlements.DoubleOrnaments then 2 else 1)
+					* GroupBonusService.Multiplier(player)
+				+ 1e-9
+		)
 		data.ProcessedRuns[runId] = true
 		data.Ornaments += payout
 		data.Stats.kidsRescued += kids

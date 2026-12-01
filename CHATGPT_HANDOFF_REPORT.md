@@ -38,3 +38,7 @@ The Conductor calls out the 0, 5, 10, 15 and 20 km milestones using the shared H
 ## Stretch 2 · Quests and milestones
 
 Three quests rotate daily at midnight UTC. Rescue totals and best distance advance from the authoritative run result. Agent 1 should call `options.recordNight(player, nightNumber)` once for each surviving player at each successful night-to-day transition, using increasing positive night numbers per run. Duplicate and stale callbacks do not award progress. Lifetime milestones award Ornaments and unlock titles automatically. The lodge quest screen shows progress and lets players claim daily rewards.
+
+## Stretch 3 · Lodge leaderboards and group bonus
+
+The three physical boards use OrderedDataStore for rescued kids, best distance and Sanctuary wins. Updates come from saved profile stats and only increase each recorded value. Studio uses local board data. Set `SocialConfig.GroupId` to enable the join prompt. Server-verified members get a Frost Aura and 10% extra run Ornaments. Roblox membership caching can delay the bonus until a fresh join.
