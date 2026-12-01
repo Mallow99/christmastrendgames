@@ -5,15 +5,18 @@
 --   SideQuests                  (SideQuestService, one quest per line)
 --   HiredHands                  (HiredHandService, comma-separated)
 --   VaultTimer, VaultPaused     (RareFindService, while a vault alarm runs)
--- Presentation only; refreshes twice a second. The toggle button is 44 px for phones.
+-- Presentation only; refreshes twice a second on Heartbeat. The toggle button is 44 px for phones.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local ClientRun = require(script.Parent.ClientRun)
 
 local RouteTrackerClient = {}
 
 local started = false
+local connection: RBXScriptConnection? = nil
+local sinceRefresh = 0
 local gui: ScreenGui? = nil
 local body: TextLabel? = nil
 local frame: Frame? = nil
@@ -148,21 +151,27 @@ function RouteTrackerClient.Start()
 	end
 	started = true
 	build()
-	task.spawn(function()
-		while started do
-			local ok, message = pcall(function()
-				refresh()
-			end)
-			if not ok then
-				warn(`[RouteTrackerClient] {message}`)
-			end
-			task.wait(0.5)
+	connection = RunService.Heartbeat:Connect(function(dt: number)
+		sinceRefresh += dt
+		if sinceRefresh < 0.5 then
+			return
+		end
+		sinceRefresh = 0
+		local ok, message = pcall(function()
+			refresh()
+		end)
+		if not ok then
+			warn(`[RouteTrackerClient] {message}`)
 		end
 	end)
 end
 
 function RouteTrackerClient.Stop()
 	started = false
+	if connection then
+		connection:Disconnect()
+		connection = nil
+	end
 	if gui then
 		gui:Destroy()
 		gui = nil
