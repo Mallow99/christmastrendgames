@@ -119,6 +119,20 @@ local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
 local CrewService = Engine.require(SSS.Gameplay.CrewService)
 local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
 local ExpressConfig = Engine.require(SSS.Gameplay.ExpressConfig)
+
+-- Equip a weapon, granting it first when the player's class did not start with it (rifles come from
+-- classes, the Supply Shop and loot now, not the base loadout).
+local function arm(player, weaponId)
+	local tool = Engine.equip(player, weaponId)
+	if tool then
+		return tool
+	end
+	local owning = RunUtil.GetRunForPlayer(player)
+	if owning and Engine.require(SSS.Gameplay.CombatService).GiveTool(owning, player, weaponId) then
+		return Engine.equip(player, weaponId)
+	end
+	return nil
+end
 check(type(RunManager.StartRun) == "function", "RunManager exports StartRun")
 check(type(RunManager.RevivePlayer) == "function", "RunManager exports RevivePlayer")
 check(type(RunManager.AttachExtraCar) == "function", "RunManager exports AttachExtraCar")
@@ -154,16 +168,17 @@ check(#run.train:GetCars() == 3, "locomotive + caboose + 1 extra car")
 frames(5)
 check(p1.Character and root(p1), "players get characters")
 check(run.players[p1].state == "Up" and run.players[p2].state == "Up", "both players are Up")
-check(run.players[p1].className == "Engineer" and run.players[p2].className == "Medic", "class map resolves")
+check(
+	run.players[p1].className == "Conductor" and run.players[p2].className == "ElfMedic",
+	"class map resolves (legacy names alias to ClassConfig ids)"
+)
 local backpack = p1:FindFirstChildOfClass("Backpack")
 local toolIds = {}
 for _, tool in backpack:GetChildren() do
 	toolIds[tool:GetAttribute("WeaponId")] = true
 end
-check(
-	toolIds.SnowShovel and toolIds.CandyCaneRifle and toolIds.SnowballTurret,
-	"engineer loadout: shovel, rifle, turret"
-)
+check(toolIds.SnowShovel and toolIds.SnowballTurret, "conductor loadout: shovel and turret")
+check(not toolIds.CandyCaneRifle, "nobody departs with a Candy-Cane Rifle unless their class grants one")
 local spawnZ = root(p1).Position.Z
 check(
 	math.abs(root(p1).Position.X - run.laneX) < 6 and spawnZ < run.train:FrontZ(),
@@ -385,7 +400,7 @@ teleport(p1, front + Vector3.new(0, 3, -25))
 local zombie = run.enemies:Spawn("ElfZombie", CFrame.new(front), { forced = true })
 check(zombie and zombie:FindFirstChildOfClass("Humanoid"), "enemy spawns with a humanoid")
 local killsBefore = run.enemiesKilled
-local rifle = Engine.equip(p1, "CandyCaneRifle")
+local rifle = arm(p1, "CandyCaneRifle")
 check(rifle ~= nil, "rifle equips")
 local shots = 0
 while zombie:FindFirstChildOfClass("Humanoid").Health > 0 and shots < 40 do
@@ -427,7 +442,7 @@ fire(
 )
 check(shovel and nut.Humanoid.Health < nutHealth, "shovel melee hits in front")
 -- Turret deploy onto a car deck.
-local turretTool = Engine.equip(p1, "SnowballTurret")
+local turretTool = arm(p1, "SnowballTurret")
 local deck = run.train:GetCars()[2].PrimaryPart
 teleport(p1, deck.Position + Vector3.new(0, 4, 0))
 local turretsBefore = run.turrets:Count()
@@ -457,7 +472,7 @@ p1.__walking = false
 local CombatService = Engine.require(SSS.Gameplay.CombatService)
 p1.__walking = true
 check(CombatService.GiveTool(run, p1, "IcicleShotgun"), "shop/loadout can grant the Icicle Shotgun")
-local shotgun = Engine.equip(p1, "IcicleShotgun")
+local shotgun = arm(p1, "IcicleShotgun")
 check(shotgun:GetAttribute("Pellets") == 7, "shotgun tool exposes pellet count")
 local spot = Vector3.new(run.laneX, 0, run.train:FrontZ() + 60) -- on the rails: no scenery in the way
 teleport(p1, spot + Vector3.new(0, 3, -8))
@@ -474,7 +489,7 @@ check(
 )
 check(shotgun:GetAttribute("Ammo") == 5, "shotgun uses one shell per blast")
 check(CombatService.GiveTool(run, p1, "PresentBomb"), "grant Present Bombs")
-local bombTool = Engine.equip(p1, "PresentBomb")
+local bombTool = arm(p1, "PresentBomb")
 local frost = run.enemies:Spawn(
 	"FrostWalker",
 	CFrame.new(p1.Character.Head.Position + Vector3.new(0, -4, -6)),
@@ -1134,7 +1149,7 @@ do
 	local weak = state.weakPoint
 	teleport(p1, weak.Position + Vector3.new(0, -1.5, 14))
 	before = humanoid.Health
-	Engine.equip(p1, "CandyCaneRifle")
+	arm(p1, "CandyCaneRifle")
 	local rifleTool = p1.Character:FindFirstChildOfClass("Tool")
 	rifleTool:SetAttribute("Ammo", 14)
 	rifleTool:SetAttribute("Reloading", false)
@@ -1298,7 +1313,7 @@ do
 	controls.ControlPrompt.Triggered:Fire(pa)
 	check(runB.train.throttle == throttleB, "a player cannot drive another run's train")
 	local zombieB = runB.enemies:Spawn("ElfZombie", CFrame.new(runB.laneX, 0, 120), { forced = true })
-	Engine.equip(pa, "CandyCaneRifle")
+	arm(pa, "CandyCaneRifle")
 	local hpB = zombieB.Humanoid.Health
 	pa.Character:PivotTo(CFrame.new(runB.laneX, 3, 100))
 	fire("WeaponFire", pa, {
@@ -1373,7 +1388,7 @@ do
 	local core = RunUtil.GetRun(id)
 	frames(5)
 	check(
-		core.players[pd].className == "Brawler" and core.players[pe].className == "Scavenger",
+		core.players[pd].className == "KrampusHunter" and core.players[pe].className == "RichKid",
 		"ClassConfig ids by user id map like Core's bridge"
 	)
 	check(
@@ -1403,7 +1418,7 @@ do
 	-- Krampus Hunter perk.
 	local snow = core.enemies:Spawn("AbominableSnowman", CFrame.new(core.laneX + 30, 0, 200), { boss = true })
 	local before = snow.Humanoid.Health
-	Engine.equip(pd, "CandyCaneRifle")
+	arm(pd, "CandyCaneRifle")
 	CombatService.DamageEnemy(core, pd, snow, 100, "CandyCaneRifle", nil, nil)
 	check(math.abs((before - snow.Humanoid.Health) - 135) < 0.01, "Krampus Hunter deals +35% to bosses")
 	core.enemies:Damage(snow, 1e7, nil, "test")
@@ -1790,11 +1805,11 @@ do
 	local pq = Engine.newPlayer(game, 881, "Quin")
 	local id = RunManager.StartRun({ pq }, { difficulty = "Normal" })
 	frames(3)
-	local swapRifle = Engine.equip(pq, "CandyCaneRifle")
+	local swapRifle = arm(pq, "CandyCaneRifle")
 	swapRifle:SetAttribute("Ammo", 5)
 	local reserve = swapRifle:GetAttribute("Reserve")
 	Engine.equip(pq, "SnowShovel")
-	Engine.equip(pq, "CandyCaneRifle")
+	arm(pq, "CandyCaneRifle")
 	swapRifle.Equipped:Fire()
 	check(swapRifle:GetAttribute("Reloading") == true, "re-equipping a part-empty weapon starts a reload")
 	task.wait(1.8)
@@ -1922,6 +1937,101 @@ do
 	RunManager.EndRun(id, false, "plow test")
 	Players.PlayerRemoving:Fire(pt)
 	pt.Parent = nil
+	task.wait()
+end
+
+---------------------------------------------------------------- class roster + perks
+do
+	local count, rarities = 0, {}
+	for id, perks in ExpressConfig.Classes do
+		count += 1
+		local info = ExpressConfig.ClassCatalog[id]
+		check(
+			info ~= nil and table.find(ExpressConfig.Rarities, info.Rarity) ~= nil,
+			`{id} has a valid rarity`
+		)
+		rarities[info.Rarity] = true
+		check(
+			type(perks.WalkSpeed) == "number" and type(perks.LootFind) == "number",
+			`{id} perks are defaulted`
+		)
+	end
+	check(count >= 20, "at least 20 elf classes")
+	for _, rarity in ExpressConfig.Rarities do
+		check(rarities[rarity], `some class is {rarity}`)
+	end
+	check(ExpressConfig.Classes[ExpressConfig.DefaultClass] ~= nil, "the default class exists")
+	check(table.find(ExpressConfig.BaseLoadout, "CandyCaneRifle") == nil, "the base loadout has no rifle")
+	check(ExpressConfig.Shop.CandyCaneRifle ~= nil, "the rifle is sold at the Supply Shop")
+
+	local pu = Engine.newPlayer(game, 951, "Uma")
+	local pv = Engine.newPlayer(game, 952, "Vic")
+	local pw = Engine.newPlayer(game, 953, "Wes")
+	local px = Engine.newPlayer(game, 954, "Xia")
+	local id = RunManager.StartRun({ pu, pv, pw, px }, {
+		difficulty = "Normal",
+		classes = {
+			[951] = "CoalStoker",
+			[952] = "SnowballScout",
+			[953] = "ReindeerWrangler",
+			[954] = "CocoaBrewer",
+		},
+	})
+	local kr = RunUtil.GetRun(id)
+	kr.enemies.spawnClock = -1e9
+	frames(20)
+	check(
+		kr.train.fuel == math.min(ExpressConfig.Fuel.Max, ExpressConfig.Fuel.Start + 20) or kr.train.fuel > 85,
+		"a Coal Stoker tops up the furnace at departure"
+	)
+	check(kr.train.classFuelMultiplier == 0.9, "...and trims the crew's fuel burn")
+	local scoutHumanoid = pv.Character:FindFirstChildOfClass("Humanoid")
+	check(math.abs(scoutHumanoid.WalkSpeed - 16 * 1.15) < 0.01, "Snowball Scouts move faster")
+	local scoutTools = {}
+	for _, tool in pv:FindFirstChildOfClass("Backpack"):GetChildren() do
+		scoutTools[tool:GetAttribute("WeaponId")] = true
+	end
+	check(scoutTools.CandyCaneRifle, "rifle classes still start with one")
+
+	local wrangler = pw.Character:FindFirstChildOfClass("Humanoid")
+	local before = wrangler.WalkSpeed
+	kr.enemies:_slowPlayer(pw, 0.5)
+	check(wrangler.WalkSpeed == before, "Reindeer Wranglers shrug off frost")
+	kr.enemies:_slowPlayer(pv, 0.5)
+	check(math.abs(scoutHumanoid.WalkSpeed - 16 * 1.15 * 0.5) < 0.01, "frost slows from the class speed")
+
+	local brewer = px.Character:FindFirstChildOfClass("Humanoid")
+	brewer.Health = 50
+	CrewService.StepPerks(kr, 5)
+	check(brewer.Health == 60, "Cocoa Brewers regenerate")
+	check(kr.train.classSpeedMultiplier == 1, "no Navigator, no train speed bonus")
+
+	RunManager.EndRun(id, false, "class test")
+	for _, player in { pu, pv, pw, px } do
+		Players.PlayerRemoving:Fire(player)
+		player.Parent = nil
+	end
+	task.wait()
+
+	local pn = Engine.newPlayer(game, 955, "Nia")
+	local id2 = RunManager.StartRun(
+		{ pn },
+		{ difficulty = "Normal", classes = { [955] = "RudolphsNavigator" } }
+	)
+	local nr = RunUtil.GetRun(id2)
+	nr.enemies.spawnClock = -1e9
+	frames(20)
+	check(math.abs(nr.train.classSpeedMultiplier - 1.1) < 1e-6, "Rudolph's Navigator speeds the train")
+	local prey =
+		nr.enemies:Spawn("ElfZombie", CFrame.new(nr.laneX, 0, nr.train:FrontZ() + 60), { forced = true })
+	local bucks = nr.jingleBucks
+	local bounty = nr.enemies:GetEnemy(prey).def.Bounty
+	nr.enemies:Damage(prey, 1e7, pn, "SnowShovel")
+	task.wait()
+	check(nr.jingleBucks - bucks == RunUtil.Payout(nr, bounty), "a plain kill pays the normal bounty")
+	RunManager.EndRun(id2, false, "class test 2")
+	Players.PlayerRemoving:Fire(pn)
+	pn.Parent = nil
 	task.wait()
 end
 

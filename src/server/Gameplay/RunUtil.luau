@@ -180,6 +180,33 @@ function RunUtil.UpPlayers(run: Run): { Player }
 	return list
 end
 
+-- A player's normal walk speed with their class perk applied.
+function RunUtil.WalkSpeedFor(run: Run, player: Player): number
+	local state = run.players[player]
+	return 16 * (if state then state.perks.WalkSpeed else 1)
+end
+
+-- Crew-wide perks: the best value anyone in the run brings ("max" or "min"), or the total ("sum").
+function RunUtil.CrewPerk(run: Run, key: string, mode: string): number
+	local result: number? = nil
+	for _, state in run.players do
+		local value = (state.perks :: any)[key] :: number
+		if result == nil then
+			result = value
+		elseif mode == "max" then
+			result = math.max(result, value)
+		elseif mode == "min" then
+			result = math.min(result, value)
+		else
+			result += value
+		end
+	end
+	if result == nil then
+		return if mode == "sum" then 0 else 1
+	end
+	return result
+end
+
 -- Living characters (up or downed) - enemies may still target downed players' bodies, but deal no damage.
 function RunUtil.TargetablePlayers(run: Run): { Player }
 	return RunUtil.UpPlayers(run)

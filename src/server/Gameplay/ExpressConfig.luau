@@ -632,119 +632,333 @@ ExpressConfig.Difficulty = table.freeze({
 }) :: { [string]: DifficultyProfile }
 
 export type ClassPerks = {
-	FuelBurn: number,
-	ReviveHold: number?,
+	FuelBurn: number, -- crew-wide: the lowest value in the crew applies
+	ReviveHold: number?, -- seconds to revive a teammate (default Combat.ReviveHold)
 	RangedDamage: number,
 	MeleeDamage: number,
 	BossDamage: number, -- multiplier on damage dealt to bosses
+	ThrowableDamage: number, -- Present Bomb damage
+	TurretDamage: number, -- turrets this player deploys
 	MaxHealth: number,
-	ExtraLoadout: { string },
-	SellBonus: number,
+	WalkSpeed: number, -- multiplier on 16
+	RegenPerSecond: number, -- health regained per second while up
+	CarRepairPerSecond: number, -- repairs the car this player stands in
+	FrostImmune: boolean, -- Frost Walker hits do not slow
+	BountyBonus: number, -- Jingle Bucks from this player's kills
+	SellBonus: number, -- crew-wide: the best value in the crew applies
+	DeliveryBonus: number, -- crew-wide: present delivery payouts
+	StealthBonus: number, -- houses take this much longer to notice this player
+	LootFind: number, -- crew-wide: extra items at every loot stop
 	StartBucks: number, -- added to the crew wallet at departure
+	StartFuel: number, -- added to the furnace at departure
+	TrainSpeed: number, -- crew-wide: train speed multiplier while this player is aboard the run
+	ExtraLoadout: { string },
 }
 
--- Gameplay class keys. Agent 2's Core translates its `Contracts.ClassConfig` IDs to these names before StartRun
--- (RunBridge.gameplayClasses); `ClassConfigIds` below applies the same mapping when raw IDs arrive via
--- `options.classes`. Lookup is case-insensitive; unknown names get Conductor (the free baseline).
-ExpressConfig.Classes = (
-	table.freeze({
-		Conductor = table.freeze({ -- ClassConfig "Traveler": the free seat
-			FuelBurn = 1,
-			RangedDamage = 1,
-			MeleeDamage = 1,
-			BossDamage = 1,
-			MaxHealth = 100,
-			ExtraLoadout = table.freeze({}),
-			SellBonus = 1,
-			StartBucks = 0,
-		}),
-		Engineer = table.freeze({ -- ClassConfig "Conductor": takes the controls
-			FuelBurn = 0.8,
-			RangedDamage = 1,
-			MeleeDamage = 1,
-			BossDamage = 1,
-			MaxHealth = 100,
-			ExtraLoadout = table.freeze({ "SnowballTurret" }),
-			SellBonus = 1,
-			StartBucks = 0,
-		}),
-		Medic = table.freeze({ -- ClassConfig "ElfMedic"
-			FuelBurn = 1,
-			ReviveHold = 1.5,
-			RangedDamage = 1,
-			MeleeDamage = 1,
-			BossDamage = 1,
-			MaxHealth = 110,
-			ExtraLoadout = table.freeze({}),
-			SellBonus = 1,
-			StartBucks = 0,
-		}),
-		Gunner = table.freeze({ -- ClassConfig "SantasGuard": holds the line at range
-			FuelBurn = 1,
-			RangedDamage = 1.25,
-			MeleeDamage = 1,
-			BossDamage = 1,
-			MaxHealth = 115,
-			ExtraLoadout = table.freeze({ "IcicleShotgun" }),
-			SellBonus = 1,
-			StartBucks = 0,
-		}),
-		Brawler = table.freeze({ -- ClassConfig "KrampusHunter": tracks the monsters up close
-			FuelBurn = 1,
-			RangedDamage = 1,
-			MeleeDamage = 1.5,
-			BossDamage = 1.35,
-			MaxHealth = 135,
-			ExtraLoadout = table.freeze({ "PresentBomb" }),
-			SellBonus = 1,
-			StartBucks = 0,
-		}),
-		Scavenger = table.freeze({ -- ClassConfig "RichKid": a taste for train upgrades
-			FuelBurn = 1,
-			RangedDamage = 1,
-			MeleeDamage = 1,
-			BossDamage = 1,
-			MaxHealth = 100,
-			ExtraLoadout = table.freeze({}),
-			SellBonus = 1.3,
-			StartBucks = 150,
-		}),
-	}) :: any
-) :: { [string]: ClassPerks }
+export type ClassInfo = {
+	DisplayName: string,
+	Rarity: string, -- "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
+	Description: string,
+	Ornaments: number?, -- suggested price (nil = not sold for Ornaments)
+	Robux: number?, -- suggested price (nil = not sold for Robux)
+}
 
-ExpressConfig.DefaultClass = "Conductor"
+local DEFAULT_PERKS: ClassPerks = {
+	FuelBurn = 1,
+	ReviveHold = nil,
+	RangedDamage = 1,
+	MeleeDamage = 1,
+	BossDamage = 1,
+	ThrowableDamage = 1,
+	TurretDamage = 1,
+	MaxHealth = 100,
+	WalkSpeed = 1,
+	RegenPerSecond = 0,
+	CarRepairPerSecond = 0,
+	FrostImmune = false,
+	BountyBonus = 1,
+	SellBonus = 1,
+	DeliveryBonus = 1,
+	StealthBonus = 1,
+	LootFind = 0,
+	StartBucks = 0,
+	StartFuel = 0,
+	TrainSpeed = 1,
+	ExtraLoadout = {},
+}
 
--- Agent 2's ClassConfig IDs -> gameplay classes (identical to Core's RunBridge mapping).
-ExpressConfig.ClassConfigIds = table.freeze({
-	Traveler = "Conductor",
-	Conductor = "Engineer",
-	SantasGuard = "Gunner",
-	ElfMedic = "Medic",
-	KrampusHunter = "Brawler",
-	RichKid = "Scavenger",
-}) :: { [string]: string }
+ExpressConfig.Rarities = table.freeze({ "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" })
 
+-- Every class is an elf role. Rarity marks how distinct a kit is, not raw power: classes are sidegrades, so a
+-- Common elf is never useless next to a Legendary one. IDs match Agent 2's `Contracts.ClassConfig` (existing
+-- IDs kept so saved ownership survives; display names updated to the elf theme).
+local CLASS_DEFS: { [string]: { info: ClassInfo, perks: { [string]: any } } } = {
+	-- Common
+	Traveler = {
+		info = {
+			DisplayName = "Trainee Elf",
+			Rarity = "Common",
+			Description = "A free seat on the last delivery train. 100 health and a trusty Snow Shovel.",
+			Ornaments = 0,
+			Robux = nil,
+		},
+		perks = {},
+	},
+	CoalStoker = {
+		info = {
+			DisplayName = "Coal Stoker",
+			Rarity = "Common",
+			Description = "Adds 20% fuel to the furnace at departure. The crew burns 10% less fuel.",
+			Ornaments = 30,
+			Robux = nil,
+		},
+		perks = { StartFuel = 20, FuelBurn = 0.9 },
+	},
+	ToyPacker = {
+		info = {
+			DisplayName = "Toy Packer",
+			Rarity = "Common",
+			Description = "Presents delivered by the crew pay 15% more.",
+			Ornaments = 35,
+			Robux = nil,
+		},
+		perks = { DeliveryBonus = 1.15 },
+	},
+	SnowballScout = {
+		info = {
+			DisplayName = "Snowball Scout",
+			Rarity = "Common",
+			Description = "Moves 15% faster and starts with a Candy-Cane Rifle.",
+			Ornaments = 40,
+			Robux = nil,
+		},
+		perks = { WalkSpeed = 1.15, ExtraLoadout = { "CandyCaneRifle" } },
+	},
+	-- Uncommon
+	Conductor = {
+		info = {
+			DisplayName = "Conductor",
+			Rarity = "Uncommon",
+			Description = "The crew burns 20% less fuel. Starts with a Snowball Turret.",
+			Ornaments = 60,
+			Robux = 99,
+		},
+		perks = { FuelBurn = 0.8, ExtraLoadout = { "SnowballTurret" } },
+	},
+	StockingStuffer = {
+		info = {
+			DisplayName = "Stocking Stuffer",
+			Rarity = "Uncommon",
+			Description = "Every loot stop holds one extra item for the crew.",
+			Ornaments = 70,
+			Robux = nil,
+		},
+		perks = { LootFind = 1 },
+	},
+	SledMechanic = {
+		info = {
+			DisplayName = "Sled Mechanic",
+			Rarity = "Uncommon",
+			Description = "Repairs the train car they stand in (5 health a second). 110 health.",
+			Ornaments = 75,
+			Robux = nil,
+		},
+		perks = { CarRepairPerSecond = 5, MaxHealth = 110 },
+	},
+	CocoaBrewer = {
+		info = {
+			DisplayName = "Cocoa Brewer",
+			Rarity = "Uncommon",
+			Description = "Slowly regains health (2 a second) and revives teammates faster.",
+			Ornaments = 80,
+			Robux = nil,
+		},
+		perks = { RegenPerSecond = 2, ReviveHold = 2.2 },
+	},
+	-- Rare
+	ElfMedic = {
+		info = {
+			DisplayName = "Elf Medic",
+			Rarity = "Rare",
+			Description = "Revives teammates in one quick hold. 110 health.",
+			Ornaments = 110,
+			Robux = 149,
+		},
+		perks = { ReviveHold = 1.5, MaxHealth = 110 },
+	},
+	SantasGuard = {
+		info = {
+			DisplayName = "Santa's Guard",
+			Rarity = "Rare",
+			Description = "Deals 25% more ranged damage. 115 health. Starts with an Icicle Shotgun.",
+			Ornaments = 120,
+			Robux = 199,
+		},
+		perks = { RangedDamage = 1.25, MaxHealth = 115, ExtraLoadout = { "IcicleShotgun" } },
+	},
+	ReindeerWrangler = {
+		info = {
+			DisplayName = "Reindeer Wrangler",
+			Rarity = "Rare",
+			Description = "Immune to Frost Walker chills, moves 10% faster, 125 health.",
+			Ornaments = 125,
+			Robux = nil,
+		},
+		perks = { FrostImmune = true, WalkSpeed = 1.1, MaxHealth = 125 },
+	},
+	CandyCaneMarksman = {
+		info = {
+			DisplayName = "Candy-Cane Marksman",
+			Rarity = "Rare",
+			Description = "Starts with a Candy-Cane Rifle and deals 35% more ranged damage.",
+			Ornaments = 130,
+			Robux = nil,
+		},
+		perks = { RangedDamage = 1.35, ExtraLoadout = { "CandyCaneRifle" } },
+	},
+	LanternKeeper = {
+		info = {
+			DisplayName = "Lantern Keeper",
+			Rarity = "Rare",
+			Description = "Houses take twice as long to notice them sneaking in. Mimics near them twitch constantly.",
+			Ornaments = 140,
+			Robux = nil,
+		},
+		perks = { StealthBonus = 2 },
+	},
+	-- Epic
+	RichKid = {
+		info = {
+			DisplayName = "Rich Kid",
+			Rarity = "Epic",
+			Description = "Adds 150 Jingle Bucks to the crew wallet at departure. Loot sells for 30% more.",
+			Ornaments = 180,
+			Robux = 199,
+		},
+		perks = { StartBucks = 150, SellBonus = 1.3 },
+	},
+	KrampusHunter = {
+		info = {
+			DisplayName = "Krampus Hunter",
+			Rarity = "Epic",
+			Description = "50% more melee and 35% more boss damage. 135 health. Starts with Present Bombs.",
+			Ornaments = 200,
+			Robux = 249,
+		},
+		perks = { MeleeDamage = 1.5, BossDamage = 1.35, MaxHealth = 135, ExtraLoadout = { "PresentBomb" } },
+	},
+	NutcrackerCaptain = {
+		info = {
+			DisplayName = "Nutcracker Captain",
+			Rarity = "Epic",
+			Description = "30% more melee damage, 150 health, and double Jingle Bucks from kills.",
+			Ornaments = 210,
+			Robux = nil,
+		},
+		perks = { MeleeDamage = 1.3, MaxHealth = 150, BountyBonus = 2 },
+	},
+	PresentBomber = {
+		info = {
+			DisplayName = "Present Bomber",
+			Rarity = "Epic",
+			Description = "Starts with Present Bombs that hit 40% harder.",
+			Ornaments = 220,
+			Robux = nil,
+		},
+		perks = { ThrowableDamage = 1.4, ExtraLoadout = { "PresentBomb" } },
+	},
+	-- Legendary
+	HeadElf = {
+		info = {
+			DisplayName = "Head Elf",
+			Rarity = "Legendary",
+			Description = "Leads the crew: deliveries pay 20% more and the crew burns 10% less fuel. Starts with a rifle.",
+			Ornaments = 350,
+			Robux = 399,
+		},
+		perks = { DeliveryBonus = 1.2, FuelBurn = 0.9, ExtraLoadout = { "CandyCaneRifle" } },
+	},
+	SnowQueensElf = {
+		info = {
+			DisplayName = "Snow Queen's Elf",
+			Rarity = "Legendary",
+			Description = "Turrets they place hit 60% harder. Immune to chills. Starts with a Snowball Turret.",
+			Ornaments = 375,
+			Robux = 399,
+		},
+		perks = { TurretDamage = 1.6, FrostImmune = true, ExtraLoadout = { "SnowballTurret" } },
+	},
+	SantasApprentice = {
+		info = {
+			DisplayName = "Santa's Apprentice",
+			Rarity = "Legendary",
+			Description = "15% more damage of every kind, 125 health, 10% faster. Starts with a rifle.",
+			Ornaments = 400,
+			Robux = 449,
+		},
+		perks = {
+			RangedDamage = 1.15,
+			MeleeDamage = 1.15,
+			MaxHealth = 125,
+			WalkSpeed = 1.1,
+			ExtraLoadout = { "CandyCaneRifle" },
+		},
+	},
+	-- Mythic (spin / event exclusives)
+	RudolphsNavigator = {
+		info = {
+			DisplayName = "Rudolph's Navigator",
+			Rarity = "Mythic",
+			Description = "The train runs 10% faster while they ride. Houses take 50% longer to notice them.",
+			Ornaments = nil,
+			Robux = nil,
+		},
+		perks = { TrainSpeed = 1.1, StealthBonus = 1.5 },
+	},
+	ReformedGrinch = {
+		info = {
+			DisplayName = "Reformed Grinch",
+			Rarity = "Mythic",
+			Description = "Knows a thief: double Jingle Bucks from kills, 30% more melee damage, and every loot stop holds an extra item.",
+			Ornaments = nil,
+			Robux = nil,
+		},
+		perks = { BountyBonus = 2, MeleeDamage = 1.3, LootFind = 1 },
+	},
+}
+
+local classes: { [string]: ClassPerks } = {}
+local catalog: { [string]: ClassInfo } = {}
+for id, def in CLASS_DEFS do
+	local perks = table.clone(DEFAULT_PERKS) :: any
+	for key, value in def.perks do
+		perks[key] = value
+	end
+	perks.ExtraLoadout = table.freeze(table.clone(perks.ExtraLoadout))
+	classes[id] = table.freeze(perks)
+	catalog[id] = table.freeze(def.info)
+end
+
+ExpressConfig.Classes = table.freeze(classes) :: { [string]: ClassPerks }
+ExpressConfig.ClassCatalog = table.freeze(catalog) :: { [string]: ClassInfo }
+ExpressConfig.DefaultClass = "Traveler"
+
+-- Older gameplay names (before class ids matched Core's) still resolve.
 ExpressConfig.ClassAliases = table.freeze({
-	conductor = "Conductor",
-	default = "Conductor",
-	traveler = "Conductor",
-	engineer = "Engineer",
-	stoker = "Engineer",
-	medic = "Medic",
-	elfmedic = "Medic",
-	healer = "Medic",
-	gunner = "Gunner",
-	santasguard = "Gunner",
-	guard = "Gunner",
-	brawler = "Brawler",
-	krampushunter = "Brawler",
-	hunter = "Brawler",
-	scavenger = "Scavenger",
-	richkid = "Scavenger",
-	scout = "Scavenger",
+	default = "Traveler",
+	trainee = "Traveler",
+	engineer = "Conductor",
+	stoker = "CoalStoker",
+	medic = "ElfMedic",
+	gunner = "SantasGuard",
+	brawler = "KrampusHunter",
+	scavenger = "RichKid",
+	scout = "SnowballScout",
+	grinch = "ReformedGrinch",
 }) :: { [string]: string }
 
-ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel", "CandyCaneRifle" })
+-- No ranged weapon at departure: rifles come from classes, the Supply Shop and loot.
+ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel" })
 
 ExpressConfig.Shop = table.freeze({
 	PassengerCar = 300,
@@ -753,6 +967,7 @@ ExpressConfig.Shop = table.freeze({
 	AmmoBox = 30,
 	Medkit = 60,
 	SnowballTurret = 200,
+	CandyCaneRifle = 250,
 	IcicleShotgun = 350,
 	PresentBomb = 120,
 	SteelShutter = 150,

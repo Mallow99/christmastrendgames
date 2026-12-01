@@ -262,8 +262,10 @@ local function stepRun(run: Run, dt: number)
 			run.recovery:Step(elapsed)
 		end
 	end)
-	every("Crew", 0.5, function()
+	every("Crew", 0.5, function(elapsed)
 		run.train.classFuelMultiplier = CrewService.ClassFuelMultiplier(run)
+		run.train.classSpeedMultiplier = CrewService.ClassSpeedMultiplier(run)
+		CrewService.StepPerks(run, elapsed)
 		checkDefeat(run)
 	end)
 	every("Hud", ExpressConfig.Hud.Interval, function()
@@ -454,6 +456,9 @@ function RunManager.StartRun(players: { Player }, options: any): string
 		local state = run.players[player]
 		if state and state.perks.StartBucks > 0 then
 			RunUtil.AddBucks(run, state.perks.StartBucks)
+		end
+		if state and state.perks.StartFuel > 0 then
+			run.train:AddFuel(state.perks.StartFuel)
 		end
 	end
 	-- Quest hook: every dawn counts a survived night for each crew member still in the fight.
