@@ -1,0 +1,411 @@
+--!nocheck
+-- Client smoke test: boots src/client/Gameplay against the engine mock and drives every presentation path.
+--   lune run tests/ExpressClient
+
+local fs = require("@lune/fs")
+local task = require("@lune/task")
+local roblox = require("@lune/roblox")
+local Engine = require("./support/ExpressEngine")
+
+local CFrame, Vector3, Vector2 = roblox.CFrame, roblox.Vector3, roblox.Vector2
+local ROOT = string.gsub(require("@lune/process").cwd, "/$", "")
+
+local game = Engine.newGame()
+Engine.game = game
+local new = Engine.Mock.new
+local method = Engine.method
+
+local function service(name)
+	local s = new(name, name)
+	s.Parent = game
+	game.__services[name] = s
+	return s
+end
+local UIS = service("UserInputService")
+UIS.MouseEnabled = true
+UIS.TouchEnabled = false
+service("ContextActionService")
+method("GetMouseLocation", function()
+	return Vector2.new(640, 360)
+end, "UserInputService")
+method("BindAction", function(self, name, fn)
+	self.__actions = self.__actions or {}
+	self.__actions[name] = fn
+end, "ContextActionService")
+method("UnbindAction", function(self, name)
+	if self.__actions then
+		self.__actions[name] = nil
+	end
+end, "ContextActionService")
+method("SetTitle", function() end, "ContextActionService")
+method("SetPosition", function() end, "ContextActionService")
+method("BindToRenderStep", function(self, name, _priority, fn)
+	self.__bound = self.__bound or {}
+	self.__bound[name] = fn
+end, "RunService")
+method("IsServer", function()
+	return false
+end, "RunService")
+method("IsClient", function()
+	return true
+end, "RunService")
+method("Create", function(_, instance, _info, goals)
+	local tween = new("Tween", "Tween")
+	tween.__inst = instance
+	tween.__goals = goals
+	return tween
+end, "TweenService")
+method("ViewportPointToRay", function(self)
+	local cf = self.CFrame
+	return roblox.Ray.new(cf.Position, cf.LookVector)
+end, "Camera")
+local camera = game.Workspace.CurrentCamera
+camera.CFrame = CFrame.new(3000, 12, 30) * CFrame.Angles(-0.2, 0, 0)
+camera.ViewportSize = Vector2.new(1280, 720)
+camera.FieldOfView = 70
+
+local lighting = game:GetService("Lighting")
+lighting.ClockTime = 18
+lighting.Brightness = 1
+lighting.FogEnd = 1000
+lighting.FogColor = roblox.Color3.new(1, 1, 1)
+lighting.OutdoorAmbient = roblox.Color3.new(0.4, 0.4, 0.5)
+local atmosphere = new("Atmosphere", "Atmosphere")
+atmosphere.Density = 0.3
+atmosphere.Haze = 1.4
+atmosphere.Parent = lighting
+
+-- Remotes as the server would have created them.
+local RS = game:GetService("ReplicatedStorage")
+local remotes = new("Folder", "Remotes")
+remotes.Parent = RS
+for _, name in
+	{ "TrainControl", "DragAction", "WeaponFire", "RescueAction", "RunHudUpdate", "PlayerDowned", "RunEnded" }
+do
+	local remote = new("RemoteEvent", name)
+	remote.Parent = remotes
+end
+local fxFolder = new("Folder", "ExpressGameplay")
+fxFolder.Parent = RS
+local fx = new("RemoteEvent", "ExpressFx")
+fx.Parent = fxFolder
+local sentToServer = {}
+method("FireServer", function(self, payload)
+	table.insert(sentToServer, { remote = self.Name, payload = payload })
+end, "RemoteEvent")
+
+-- Local player, character, mouse.
+local player = Engine.newPlayer(game, 201, "Local")
+game:GetService("Players").LocalPlayer = player
+local playerGui = new("PlayerGui", "PlayerGui")
+playerGui.Parent = player
+local mouse = { Hit = CFrame.new(3000, 2, -40), TargetFilter = nil }
+method("GetMouse", function()
+	return mouse
+end, "Player")
+player:LoadCharacterAsync()
+player.Character:PivotTo(CFrame.new(3000, 7, 10))
+
+-- A run folder shaped like the server's.
+local runs = new("Folder", "ExpressRuns")
+runs.Parent = game.Workspace
+local run = new("Folder", "NPX-1-TEST")
+run.Parent = runs
+for key, value in
+	{
+		RunId = "NPX-1-TEST",
+		TrainZ = 40,
+		TrainSpeed = 30,
+		IsNight = false,
+		PhaseEndsAt = 100,
+		PhaseDuration = 180,
+		Headlight = true,
+		Visibility = 1,
+		BossName = "Krampus",
+		BossHealth = 3000,
+		BossMaxHealth = 6000,
+		BossPhase = 2,
+	}
+do
+	run:SetAttribute(key, value)
+end
+for _, name in { "Items", "Enemies", "Passengers" } do
+	new("Folder", name).Parent = run
+end
+local trainModel = new("Model", "Train")
+trainModel.Parent = run
+local loco = new("Model", "Locomotive")
+loco.Parent = trainModel
+local chassis = new("Part", "Chassis")
+chassis.Size = Vector3.new(10, 1, 26)
+chassis.CFrame = CFrame.new(3000, 3.4, 27)
+chassis.Parent = loco
+loco.PrimaryPart = chassis
+local headlight = new("Part", "Headlight")
+headlight.CFrame = CFrame.new(3000, 10, 40)
+headlight.Parent = loco
+player:SetAttribute("ExpressRunId", "NPX-1-TEST")
+
+-- NPCs from the real server builder.
+local serverRoot = game:GetService("ServerScriptService")
+Engine.buildTree(game, ROOT)
+local NpcBuilder = Engine.require(serverRoot.Gameplay.NpcBuilder)
+local kid = NpcBuilder.Build({
+	name = "Kid",
+	scale = 0.7,
+	skin = roblox.Color3.new(1, 0.8, 0.7),
+	shirt = roblox.Color3.new(1, 0, 0),
+	pants = roblox.Color3.new(0, 0, 0),
+	humanoid = false,
+}, CFrame.new(3015, 0, 20))
+kid:SetAttribute("Waving", true)
+kid.Parent = run.Passengers
+local zombie = NpcBuilder.Build({
+	name = "ElfZombie",
+	scale = 0.8,
+	skin = roblox.Color3.new(0.5, 0.7, 0.5),
+	shirt = roblox.Color3.new(0, 1, 0),
+	pants = roblox.Color3.new(1, 0, 0),
+	humanoid = true,
+}, CFrame.new(2990, 0, 0))
+zombie.Parent = run.Enemies
+zombie.PrimaryPart.AssemblyLinearVelocity = Vector3.new(0, 0, 10)
+
+-- Client scripts.
+local playerScripts = new("Folder", "PlayerScripts")
+playerScripts.Parent = player
+local gameplay = new("Folder", "Gameplay")
+gameplay.Parent = playerScripts
+for _, entry in fs.readDir(ROOT .. "/src/client/Gameplay") do
+	local name = string.gsub(string.gsub(entry, "%.client%.luau$", ""), "%.luau$", "")
+	local module = new(if string.match(entry, "%.client%.luau$") then "LocalScript" else "ModuleScript", name)
+	module.__path = ROOT .. "/src/client/Gameplay/" .. entry
+	module.Parent = gameplay
+end
+
+local passed = 0
+local function check(condition, message)
+	if not condition then
+		for _, w in Engine.warnings do
+			print("  warn: " .. w)
+		end
+		error("FAIL: " .. message, 2)
+	end
+	passed += 1
+	print("ok  " .. message)
+end
+
+local RunService = game:GetService("RunService")
+local function frames(count)
+	for _ = 1, count do
+		Engine.clock += 1 / 60
+		RunService.RenderStepped:Fire(1 / 60)
+		for _, fn in RunService.__bound or {} do
+			fn(1 / 60)
+		end
+	end
+	task.wait()
+end
+
+Engine.require(gameplay.ExpressClient)
+task.wait()
+check(#Engine.warnings == 0, "client modules start without errors")
+check(
+	playerGui:FindFirstChild("ExpressEffects") and playerGui:FindFirstChild("ExpressAmmo") == nil,
+	"effects GUI created"
+)
+check(
+	RunService.__bound and RunService.__bound.ExpressCameraKick,
+	"camera kick bound after the default camera"
+)
+
+frames(30)
+check(lighting.ClockTime < 18, "day lighting drifts toward twilight values")
+check(camera:FindFirstChild("ExpressSnowfall"), "snowfall emitter follows the camera")
+local effects = playerGui.ExpressEffects
+check(
+	effects.BossBar.Visible == true and string.find(effects.BossBar.TextLabel.Text, "PHASE 2"),
+	"boss bar shows phase"
+)
+check(kid.Torso["Right Shoulder"].Transform ~= CFrame.new(), "waving passenger animates")
+check(zombie.Torso["Left Hip"].Transform ~= CFrame.new(), "walking enemy animates")
+
+-- Riding: put the character on the chassis.
+player.Character:PivotTo(CFrame.new(3000, 6, 27))
+frames(20)
+check(
+	player.Character.Humanoid.CameraOffset.Magnitude > 0,
+	"train rattle/sway offsets the camera while riding"
+)
+check(camera.FieldOfView > 70, "speed FOV widens while riding")
+
+-- Night + whiteout: snow screen particles, frost, headlight beam.
+run:SetAttribute("IsNight", true)
+run:SetAttribute("Visibility", 0.3)
+frames(30)
+check(
+	headlight:FindFirstChild("ExpressHeadlightBeam") and headlight.ExpressHeadlightBeam.Enabled,
+	"headlight fog beam on at night"
+)
+local juice = playerGui:FindFirstChild("ExpressJuice")
+check(juice and juice.Flakes:GetChildren()[1].BackgroundTransparency < 1, "blizzard flakes visible on screen")
+check(lighting.FogEnd < 1000, "whiteout pulls the fog in")
+
+-- Every Fx kind the server can send.
+local kinds = {
+	{ kind = "Toast", text = "Hello", tone = "Good" },
+	{
+		kind = "Tracer",
+		from = Vector3.new(3000, 5, 0),
+		to = Vector3.new(3000, 5, -40),
+		weaponId = "SnowballTurret",
+	},
+	{ kind = "Tracer", from = Vector3.new(3000, 5, 0), to = Vector3.new(3000, 5, -40), weaponId = "Musket" },
+	{
+		kind = "Shots",
+		from = Vector3.new(3000, 5, 0),
+		points = { Vector3.new(3000, 5, -30), Vector3.new(3002, 5, -30) },
+		weaponId = "IcicleShotgun",
+	},
+	{ kind = "Swing", weaponId = "SnowShovel" },
+	{ kind = "Explosion", position = Vector3.new(3000, 1, -20), radius = 12 },
+	{ kind = "Telegraph", position = Vector3.new(3000, 0, -20), radius = 7, duration = 1, color = "Blue" },
+	{ kind = "Damage", from = Vector3.new(3010, 5, 27), amount = 30 },
+	{ kind = "Hitmarker", killed = true, position = Vector3.new(3000, 5, -20), amount = 26 },
+	{ kind = "Horn", position = Vector3.new(3000, 5, 27) },
+	{ kind = "Mutate", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Poof", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Burn", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Heal", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Weld", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Sold", position = Vector3.new(3000, 5, 0), amount = 60 },
+	{ kind = "Delivered", position = Vector3.new(3000, 5, 0), amount = 2 },
+	{ kind = "CarCoupled", position = Vector3.new(3000, 5, 0), carType = "PassengerCar" },
+	{ kind = "Leap", position = Vector3.new(3000, 5, 0) },
+	{ kind = "CarHit", position = Vector3.new(3000, 5, 0) },
+	{ kind = "BossIntro", name = "Krampus", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Swipe", position = Vector3.new(3000, 5, 0), enemy = "ElfZombie" },
+	{ kind = "Boulder", from = Vector3.new(3000, 20, 0), to = Vector3.new(3000, 0, -30), duration = 0.2 },
+	{ kind = "Bell", position = Vector3.new(3000, 5, 0) },
+	{ kind = "Stun", position = Vector3.new(3000, 5, 0), duration = 5 },
+	{ kind = "Unknown" },
+	"garbage",
+}
+for _, payload in kinds do
+	fx.OnClientEvent:Fire(payload)
+end
+frames(30)
+task.wait(0.3)
+frames(5)
+check(#Engine.warnings == 0, "all " .. #kinds .. " Fx payloads handled without errors")
+local edgesTouched = 0
+for _, name in { "Right", "Left", "Top", "Bottom" } do
+	if juice:FindFirstChild(name) then
+		edgesTouched += 1
+	end
+end
+check(edgesTouched == 4, "directional damage vignette edges exist")
+
+-- Weapons: equip a rifle and fire.
+local tool = new("Tool", "Candy-Cane Rifle")
+tool:SetAttribute("ExpressWeapon", true)
+tool:SetAttribute("WeaponId", "CandyCaneRifle")
+tool:SetAttribute("Kind", "Hitscan")
+tool:SetAttribute("Cooldown", 0.2)
+tool:SetAttribute("Range", 320)
+tool:SetAttribute("Magazine", 14)
+tool:SetAttribute("Ammo", 14)
+tool:SetAttribute("Reserve", 70)
+local handle = new("Part", "Handle")
+handle.CFrame = CFrame.new(3001, 6, 26)
+handle.Parent = tool
+local muzzle = new("Attachment", "Muzzle")
+muzzle.Position = Vector3.new(0, 0, -1.8)
+muzzle.Parent = handle
+tool.Parent = player:FindFirstChildOfClass("Backpack")
+task.wait()
+tool.Parent = player.Character
+tool.Equipped:Fire()
+tool.Activated:Fire()
+local fired
+for _, entry in sentToServer do
+	if entry.remote == "WeaponFire" then
+		fired = entry.payload
+	end
+end
+check(
+	fired
+		and typeof(fired.origin) == "Vector3"
+		and typeof(fired.direction) == "Vector3"
+		and fired.weaponId == "CandyCaneRifle",
+	"WeaponFire payload matches the contract"
+)
+check(math.abs(fired.direction.Magnitude - 1) < 1e-4, "direction is a unit vector")
+frames(30) -- automatic fire while held
+local shots = 0
+for _, entry in sentToServer do
+	if entry.remote == "WeaponFire" then
+		shots += 1
+	end
+end
+check(shots >= 2, "holding the trigger keeps an automatic weapon firing (" .. shots .. ")")
+tool.Deactivated:Fire()
+check(playerGui.ExpressAmmo.Ammo.Text ~= "", "ammo readout shows while a magazine weapon is equipped")
+tool.Unequipped:Fire()
+tool.Parent = player:FindFirstChildOfClass("Backpack")
+
+-- Dragging: the server hands us an item.
+local item = new("Part", "Coal")
+item.CFrame = CFrame.new(3000, 5, 20)
+item:SetAttribute("Draggable", true)
+item:SetAttribute("HeldBy", player.UserId)
+local align = new("AlignPosition", "DragAlign")
+align.Position = item.Position
+align.Parent = item
+local orient = new("AlignOrientation", "DragOrient")
+orient.Parent = item
+item.Parent = run.Items
+frames(5)
+check(
+	(align.Position - Vector3.new(3000, 5, 20)).Magnitude > 0.1,
+	"DragClient steers the held item's AlignPosition"
+)
+local cas = game:GetService("ContextActionService")
+cas.__actions.ExpressWeld("ExpressWeld", roblox.Enum.UserInputState.Begin)
+local welded
+for _, entry in sentToServer do
+	if entry.remote == "DragAction" and entry.payload.action == "Weld" then
+		welded = entry.payload
+	end
+end
+check(welded and welded.target == item, "F sends DragAction Weld for the carried item")
+local inputEnded = UIS.InputEnded
+inputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 }, false)
+local dropped = false
+for _, entry in sentToServer do
+	if entry.remote == "DragAction" and entry.payload.action == "Drop" then
+		dropped = true
+	end
+end
+check(dropped, "releasing the mouse drops the item")
+
+-- Leaving the run restores lighting.
+player:SetAttribute("ExpressRunId", nil)
+frames(5)
+check(lighting.ClockTime == 18 and lighting.FogEnd == 1000, "lighting restored after the run")
+check(camera:FindFirstChild("ExpressSnowfall") == nil, "snowfall removed after the run")
+
+-- Spectator camera when dead.
+player:SetAttribute("ExpressRunId", "NPX-1-TEST")
+player.Character.Humanoid.Health = 0
+frames(5)
+check(camera.CameraSubject ~= chassis, "spectator camera waits a moment before switching")
+Engine.clock += 3
+frames(5)
+check(camera.CameraSubject == chassis, "spectator camera follows the locomotive while dead")
+
+print(("\n%d client checks passed. %d warnings."):format(passed, #Engine.warnings))
+for _, w in Engine.warnings do
+	print("  warn: " .. w)
+end
+assert(#Engine.warnings == 0, "client warnings were logged")

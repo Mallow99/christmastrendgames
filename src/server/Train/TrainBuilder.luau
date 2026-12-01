@@ -524,9 +524,10 @@ local function buildLocomotive(cf: CFrame): Model
 	return model
 end
 
-local function buildCaboose(cf: CFrame): Model
-	local model, root = chassis("Caboose", cf, Palette.Iron)
-	local half = ExpressConfig.Cars.Caboose.Length / 2
+local function buildCabooseVariant(cf: CFrame, carType: string): Model
+	local armored = carType == "ArmoredCaboose"
+	local model, root = chassis(carType, cf, if armored then Palette.Steel else Palette.Iron)
+	local half = ExpressConfig.Cars[carType].Length / 2
 	wheels(root, model, { 5, -5 }, 1.2)
 	gangways(root, model, half * 2)
 	local bodyBack = -half + 2.5 -- open rear platform behind the body
@@ -571,7 +572,52 @@ local function buildCaboose(cf: CFrame): Model
 	interiorLamp(root, model, 1)
 	seat(root, 1, CFrame.new(-2.4, FLOOR, 1) * CFrame.Angles(0, -math.pi / 2, 0))
 	seat(root, 2, CFrame.new(2.4, FLOOR, 1) * CFrame.Angles(0, math.pi / 2, 0))
+	if armored then
+		-- Two more seats, steel shutters factory-fitted over every window, and a turret on the rear platform.
+		seat(root, 3, CFrame.new(-2.4, FLOOR, 4.5) * CFrame.Angles(0, -math.pi / 2, 0))
+		seat(root, 4, CFrame.new(2.4, FLOOR, 4.5) * CFrame.Angles(0, math.pi / 2, 0))
+		local shutters = 0
+		for _, child in model:GetChildren() do
+			if child:IsA("BasePart") and child:GetAttribute("Window") then
+				local localCF = root.CFrame:ToObjectSpace(child.CFrame)
+				local outward = if localCF.Position.X >= 0 then 1 else -1
+				Child(
+					root,
+					model,
+					"SteelShutter",
+					child.Size + Vector3.new(0.2, 0.3, 0.3),
+					localCF * CFrame.new(outward * 0.25, 0, 0),
+					Palette.Steel,
+					Enum.Material.DiamondPlate
+				)
+				child:SetAttribute("Shuttered", true)
+				shutters += 1
+			end
+		end
+		model:SetAttribute("Shutters", shutters)
+		for _, side in { -1, 1 } do
+			Child(
+				root,
+				model,
+				"ArmorPlate",
+				Vector3.new(0.4, 2.2, half * 2 - 2),
+				CFrame.new(side * 5.05, FLOOR + 1.3, 0.5),
+				Palette.Steel,
+				Enum.Material.DiamondPlate,
+				{ CanCollide = false }
+			)
+		end
+		attachmentAt(root, "TurretMount", CFrame.new(0, FLOOR, -half + 1.3))
+	end
 	return model
+end
+
+local function buildCaboose(cf: CFrame): Model
+	return buildCabooseVariant(cf, "Caboose")
+end
+
+local function buildArmoredCaboose(cf: CFrame): Model
+	return buildCabooseVariant(cf, "ArmoredCaboose")
 end
 
 local function buildPassengerCar(cf: CFrame): Model
@@ -673,6 +719,7 @@ end
 local builders: { [string]: (CFrame) -> Model } = {
 	Locomotive = buildLocomotive,
 	Caboose = buildCaboose,
+	ArmoredCaboose = buildArmoredCaboose,
 	PassengerCar = buildPassengerCar,
 	ArmoredFlatbed = buildArmoredFlatbed,
 }

@@ -1,0 +1,1477 @@
+--!nocheck
+-- Headless end-to-end run of the North Pole Express server modules against Engine.luau.
+--   lune run tests/ExpressRun
+
+local task = require("@lune/task")
+local roblox = require("@lune/roblox")
+local Engine = require("./support/ExpressEngine")
+
+local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
+local ROOT = string.gsub(require("@lune/process").cwd, "/$", "")
+
+local game = Engine.newGame()
+Engine.game = game
+Engine.buildTree(game, ROOT)
+
+local SSS = game:GetService("ServerScriptService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+
+local passed = 0
+local function check(condition, message)
+	if not condition then
+		print("WARNINGS SO FAR:")
+		for _, w in Engine.warnings do
+			print("  " .. w)
+		end
+		error("FAIL: " .. message, 2)
+	end
+	passed += 1
+	print("ok  " .. message)
+end
+
+local ridingHooks = {}
+local function frames(count, dt)
+	dt = dt or 1 / 30
+	for index = 1, count do
+		Engine.clock += dt
+		for _, hook in ridingHooks do
+			hook()
+		end
+		RunService.Heartbeat:Fire(dt)
+		Engine.stepPhysics(dt)
+		if index % 15 == 0 then
+			task.wait()
+		end
+	end
+	task.wait()
+end
+
+local function fire(remote, player, payload)
+	RS.Remotes[remote].OnServerEvent:Fire(player, payload)
+end
+
+local function firedTo(remote, player)
+	local list = {}
+	for _, entry in Engine.fired[remote] or {} do
+		if entry.player == player then
+			table.insert(list, entry.payload)
+		end
+	end
+	return list
+end
+
+local function root(player)
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+end
+
+local function teleport(player, position)
+	player.Character:PivotTo(CFrame.new(position))
+end
+
+local function fxCountSince(mark, kind)
+	local count = 0
+	local log = Engine.fired.ExpressFx or {}
+	for index = mark + 1, #log do
+		local entry = log[index]
+		if entry.payload.kind == kind and (entry.player == "all" or entry.player.UserId == 101) then
+			count += 1
+		end
+	end
+	return count
+end
+local function ensureUp(run, player)
+	local CrewService = Engine.require(SSS.Gameplay.CrewService)
+	local state = run.players[player]
+	if state.state == "Downed" then
+		CrewService.Revive(run, player, nil)
+	elseif state.state == "Eliminated" then
+		CrewService.RespawnEliminated(run, run.train:GetSpawnCFrames()[1])
+		task.wait()
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = humanoid.MaxHealth
+	end
+end
+local function calm(run, players, parkZ)
+	for _, player in players do
+		ensureUp(run, player)
+	end
+	run.enemies:ClearNonBosses()
+	if run.dayNight:IsNight() then
+		run.dayNight:Advance()
+	end
+	if parkZ then
+		run.train.z = parkZ
+		run.train.speed = 0
+		run.train:_layout(true)
+	end
+	task.wait()
+end
+local function fxMark()
+	return #(Engine.fired.ExpressFx or {})
+end
+-- Load modules exactly as the server would.
+local RunManager = Engine.require(SSS.Gameplay.RunManager)
+local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
+local CrewService = Engine.require(SSS.Gameplay.CrewService)
+local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
+local ExpressConfig = Engine.require(SSS.Gameplay.ExpressConfig)
+check(type(RunManager.StartRun) == "function", "RunManager exports StartRun")
+check(type(RunManager.RevivePlayer) == "function", "RunManager exports RevivePlayer")
+check(type(RunManager.AttachExtraCar) == "function", "RunManager exports AttachExtraCar")
+
+RunManager.Start()
+for _, name in
+	{ "TrainControl", "DragAction", "WeaponFire", "RescueAction", "RunHudUpdate", "PlayerDowned", "RunEnded" }
+do
+	check(
+		RS.Remotes:FindFirstChild(name) and RS.Remotes[name].ClassName == "RemoteEvent",
+		"contract remote " .. name
+	)
+end
+local baselineHeartbeat = #RunService.Heartbeat._connections
+
+local endedEvents = {}
+RunManager.OnRunEnded(function(runId, detail)
+	table.insert(endedEvents, { runId = runId, detail = detail })
+end)
+
+---------------------------------------------------------------- run 1
+local p1 = Engine.newPlayer(game, 101, "Alice")
+local p2 = Engine.newPlayer(game, 102, "Bob")
+local runId = RunManager.StartRun({ p1, p2, p1 }, {
+	difficulty = "hard",
+	extraCars = 1,
+	classMap = { [p1] = "Engineer", [p2] = "medic" },
+})
+check(type(runId) == "string" and runId ~= "", "StartRun returns a run id")
+local run = RunUtil.GetRun(runId)
+check(run ~= nil and run.difficulty == "Hard", "difficulty resolves case-insensitively")
+check(#run.train:GetCars() == 3, "locomotive + caboose + 1 extra car")
+frames(5)
+check(p1.Character and root(p1), "players get characters")
+check(run.players[p1].state == "Up" and run.players[p2].state == "Up", "both players are Up")
+check(
+	run.players[p1].className == "Conductor" and run.players[p2].className == "ElfMedic",
+	"class map resolves"
+)
+local backpack = p1:FindFirstChildOfClass("Backpack")
+local toolIds = {}
+for _, tool in backpack:GetChildren() do
+	toolIds[tool:GetAttribute("WeaponId")] = true
+end
+check(
+	toolIds.SnowShovel and toolIds.CandyCaneRifle and toolIds.SnowballTurret,
+	"conductor loadout: shovel, rifle, turret"
+)
+local spawnZ = root(p1).Position.Z
+check(
+	math.abs(root(p1).Position.X - run.laneX) < 6 and spawnZ < run.train:FrontZ(),
+	"players spawn in the cab"
+)
+check(#firedTo("RunHudUpdate", p1) > 0, "HUD updates sent")
+local hud = firedTo("RunHudUpdate", p1)[#firedTo("RunHudUpdate", p1)]
+for _, key in
+	{
+		"distanceKm",
+		"fuelPct",
+		"speed",
+		"isNight",
+		"timeRemaining",
+		"passengersOnboard",
+		"maxSeats",
+		"jingleBucks",
+		"safeZoneNearby",
+	}
+do
+	check(hud[key] ~= nil, "HUD field " .. key)
+end
+check(hud.maxSeats == 6, "2 caboose + 4 passenger car seats")
+check(game.Workspace.Terrain.__fills > 0, "terrain chunks streamed")
+
+-- Keep the crew riding in the cab (stands in for the conveyor carry).
+local function rideCab(player, offset)
+	table.insert(ridingHooks, function()
+		local character = player.Character
+		local loco = run.train:GetLocomotive()
+		if
+			character
+			and loco
+			and loco.PrimaryPart
+			and run.players[player]
+			and run.players[player].state ~= "Eliminated"
+		then
+			if not player.__walking then
+				character:PivotTo(loco.PrimaryPart.CFrame * CFrame.new(offset.X, 3.5, offset.Z))
+			end
+		end
+	end)
+end
+rideCab(p1, Vector3.new(-2, 0, -9))
+rideCab(p2, Vector3.new(2, 0, -9))
+
+---------------------------------------------------------------- driving
+local fuelBefore = run.train.fuel
+fire("TrainControl", p1, { action = "Throttle", value = "FULL" })
+frames(300)
+check(run.train:FrontZ() > ExpressConfig.Track.StartZ + 200, "train drives forward at FULL")
+check(run.train.fuel < fuelBefore, "fuel burns while driving")
+check(math.abs(run.train.speed - 55) < 1, "reaches FULL speed")
+local chassis = run.train:GetLocomotive().PrimaryPart
+check(chassis.AssemblyLinearVelocity.Z > 50, "chassis carries conveyor velocity")
+local mouth = run.train:GetFurnaceMouth()
+check(math.abs(mouth.Position.Z - (chassis.Position.Z - 6.3)) < 1, "welded cab parts follow the chassis")
+fire("TrainControl", p1, { action = "Throttle", value = "UP" })
+check(run.train.throttle == "FULL", "throttle step clamps at FULL")
+fire("TrainControl", p1, { action = "Horn" })
+fire("TrainControl", p1, { action = "Bogus" })
+fire("TrainControl", p1, "garbage")
+
+-- Throttle needs the player aboard.
+p2.__walking = true
+teleport(p2, Vector3.new(run.laneX + 200, 3, run.train:FrontZ()))
+fire("TrainControl", p2, { action = "Throttle", value = "STOP" })
+check(run.train.throttle == "FULL", "players off the train cannot drive")
+p2.__walking = false
+
+-- Buying cars.
+local cars = #run.train:GetCars()
+fire("TrainControl", p1, { action = "BuyExtraCar", value = "PassengerCar" })
+check(#run.train:GetCars() == cars, "cannot buy a car without enough Jingle Bucks")
+RunUtil.AddBucks(run, 2000)
+frames(40)
+fire("TrainControl", p1, { action = "BuyExtraCar", value = "PassengerCar" })
+check(#run.train:GetCars() == cars + 1, "BuyExtraCar couples a passenger car while moving")
+local lastCar = run.train:GetCars()[#run.train:GetCars()]
+check(
+	math.abs(lastCar.PrimaryPart.Position.Z - (run.train:RearZ() + 11)) < 1,
+	"new car is laid out at the rear"
+)
+
+---------------------------------------------------------------- passengers
+local stops = run.world:GetFeatures("PassengerStop")
+check(#stops >= 12, "passenger stops planned every ~1-1.5 km (" .. #stops .. ")")
+local stop
+for _, candidate in stops do
+	if candidate.z > run.train:FrontZ() + 100 then
+		stop = candidate
+		break
+	end
+end
+fire("TrainControl", p1, { action = "Throttle", value = "STOP" })
+run.train.z = stop.z + 15
+run.train.speed = 0
+frames(40)
+check(stop.state == "Live", "approaching stop spawns it")
+local npcs = run.npcFolder:GetChildren()
+check(#npcs >= 1, "stranded passengers spawned (" .. #npcs .. ")")
+local npc = npcs[1]
+p1.__walking = true
+teleport(p1, npc.PrimaryPart.Position + Vector3.new(3, 0, 0))
+-- Force a known real passenger for deterministic payouts.
+local record = run.passengers.byModel[npc]
+record.isMimic = false
+fire("RescueAction", p1, { action = "BoardPassenger", npc = npc })
+check(npc:GetAttribute("Aboard") == true, "RescueAction boards a passenger")
+local seats, onboard = run.passengers:GetCapacity()
+check(onboard == 1 and seats == 10, "capacity counts the boarded passenger")
+local seatZ = npc.PrimaryPart.Position.Z
+run.train.z += 10
+run.train:_layout(true)
+check(math.abs(npc.PrimaryPart.Position.Z - (seatZ + 10)) < 0.01, "seated passenger rides with the car")
+run.train.z -= 10
+run.train:_layout(true)
+if #npcs >= 2 then
+	local second = npcs[2]
+	teleport(p1, second.PrimaryPart.Position + Vector3.new(3, 0, 0))
+	run.passengers.byModel[second].isMimic = false
+	second.PrimaryPart.RescuePrompt.Triggered:Fire(p1)
+	check(second:GetAttribute("Aboard") == true, "prompt boards a passenger")
+end
+-- Kick a real passenger and re-board them.
+teleport(p1, npc.PrimaryPart.Position + Vector3.new(1, 0, 0))
+fire("RescueAction", p1, { action = "KickPassenger", npc = npc })
+check(
+	npc:GetAttribute("Aboard") == nil and run.passengers.byModel[npc].state == "Stranded",
+	"kicked passenger is stranded again"
+)
+teleport(p1, npc.PrimaryPart.Position + Vector3.new(3, 0, 0))
+fire("RescueAction", p1, { action = "BoardPassenger", npc = npc })
+check(npc:GetAttribute("Aboard") == true, "kicked passenger can re-board")
+-- Moving train refuses boarding.
+local mimicCF = CFrame.new(run.laneX + 15, 0, run.train:FrontZ() - 5)
+local mimic =
+	run.passengers:_spawnPassenger(run.passengers.Archetypes[1], true, mimicCF, nil, Engine.Random.new(1))
+run.train.speed = 20
+teleport(p1, mimic.root.Position + Vector3.new(2, 0, 0))
+fire("RescueAction", p1, { action = "BoardPassenger", npc = mimic.npc })
+check(mimic.state == "Stranded", "cannot board while the train is moving")
+run.train.speed = 0
+Engine.clock += 2 -- the RescueAction rate limit (4/s) refills
+fire("RescueAction", p1, { action = "BoardPassenger", npc = mimic.npc })
+check(mimic.state == "Aboard", "mimic boards (looks like a normal passenger)")
+check(mimic.npc:GetAttribute("IsMimic") == nil, "mimic identity is never replicated as an attribute")
+local mimicParts = 0
+for _, d in mimic.npc:GetDescendants() do
+	if
+		d.ClassName == "Part"
+		and d.Name ~= "BlobShadow"
+		and d.Name ~= "HumanoidRootPart"
+		and d.CastShadow == false
+		and d.Name ~= "LeftEye"
+		and d.Name ~= "RightEye"
+	then
+		mimicParts += 1
+	end
+end
+local tellCount = 0
+for _ in mimic.tells do
+	tellCount += 1
+end
+check(tellCount == 2, "each mimic draws two tells")
+if mimic.tells.WrongShadow then
+	check(mimicParts > 0, "WrongShadow tell: body casts no real shadow")
+else
+	check(mimicParts == 0, "without WrongShadow a mimic casts a normal shadow")
+end
+p1.__walking = false
+
+---------------------------------------------------------------- furnace, drag, weld
+frames(5)
+local furnace = run.train:GetFurnaceMouth()
+local coal = ItemFactory.Spawn(run, "Coal", CFrame.new(furnace.Position + Vector3.new(0, 0, -3)))
+check(coal and coal:FindFirstChild("Label"), "loot item spawned with a label")
+run.train.fuel = 40
+p1.__walking = true
+teleport(p1, furnace.Position + Vector3.new(0, 0, -4))
+fire("DragAction", p1, { action = "Grab", target = coal })
+check(
+	coal:GetAttribute("HeldBy") == p1.UserId and coal:FindFirstChild("DragAlign"),
+	"Grab gives the player the item"
+)
+check(coal.__networkOwner == p1, "holder gets network ownership")
+fire("DragAction", p2, { action = "Grab", target = coal })
+check(coal:GetAttribute("HeldBy") == p1.UserId, "another player cannot steal a held item")
+coal.DragAlign.Position = furnace.Position
+frames(2)
+fire("DragAction", p1, { action = "Drop" })
+check(coal.Parent == nil and run.train.fuel >= 64.9, "dropping coal at the furnace burns it (+25%)")
+
+local crate =
+	ItemFactory.Spawn(run, "GiftCrate", run.train:GetCars()[2].PrimaryPart.CFrame * CFrame.new(0, 2, 0))
+teleport(p1, crate.Position + Vector3.new(2, 0, 0))
+fire("DragAction", p1, { action = "Grab", target = crate })
+fire("DragAction", p1, { action = "Weld" })
+check(
+	crate:FindFirstChild("ItemWeld") and crate:GetAttribute("HeldBy") == 0,
+	"Weld fixes the item to the car"
+)
+local crateZ = crate.Position.Z
+run.train.z += 5
+run.train:_layout(true)
+check(math.abs(crate.Position.Z - (crateZ + 5)) < 0.01, "welded loot rides with the train")
+fire("DragAction", p1, { action = "Fuel", target = crate })
+check(crate.Parent ~= nil, "cannot burn an item that is not at the furnace")
+local far = ItemFactory.Spawn(run, "Firewood", CFrame.new(run.laneX + 100, 2, run.train:FrontZ()))
+fire("DragAction", p1, { action = "Grab", target = far })
+check(far:GetAttribute("HeldBy") == 0, "grab range enforced")
+p1.__walking = false
+
+---------------------------------------------------------------- combat
+frames(3)
+p1.__walking = true
+local front = Vector3.new(run.laneX, 0, run.train:FrontZ() + 40) -- on the rails: no scenery in the way
+teleport(p1, front + Vector3.new(0, 3, -25))
+local zombie = run.enemies:Spawn("ElfZombie", CFrame.new(front), { forced = true })
+check(zombie and zombie:FindFirstChildOfClass("Humanoid"), "enemy spawns with a humanoid")
+local killsBefore = run.enemiesKilled
+local rifle = Engine.equip(p1, "CandyCaneRifle")
+check(rifle ~= nil, "rifle equips")
+local shots = 0
+while zombie:FindFirstChildOfClass("Humanoid").Health > 0 and shots < 40 do
+	local head = p1.Character.Head.Position
+	local target = zombie.Torso.Position
+	fire("WeaponFire", p1, { origin = head, direction = (target - head).Unit, weaponId = "CandyCaneRifle" })
+	shots += 1
+	frames(8)
+end
+check(
+	zombie:FindFirstChildOfClass("Humanoid").Health <= 0,
+	"rifle kills an Elf Zombie (" .. shots .. " shots)"
+)
+check(rifle:GetAttribute("Ammo") < 14, "rifle consumes ammo")
+frames(5)
+check(run.enemiesKilled == killsBefore + 1, "kill counted")
+-- Spoofed origin is clamped to the character.
+fire(
+	"WeaponFire",
+	p1,
+	{ origin = Vector3.new(0, 1e6, 0), direction = Vector3.new(0, -1, 0), weaponId = "CandyCaneRifle" }
+)
+fire(
+	"WeaponFire",
+	p1,
+	{ origin = Vector3.new(0 / 0, 0, 0), direction = Vector3.new(0, 0, 1), weaponId = "CandyCaneRifle" }
+)
+fire("WeaponFire", p1, { origin = Vector3.new(), direction = Vector3.new(0, 0, 1), weaponId = "SnowShovel" })
+check(true, "malformed / unequipped WeaponFire payloads are ignored without errors")
+-- Shovel melee.
+local shovel = Engine.equip(p1, "SnowShovel")
+local nut =
+	run.enemies:Spawn("Nutcracker", CFrame.new(root(p1).Position + Vector3.new(0, -3, -4)), { forced = true })
+local nutHealth = nut.Humanoid.Health
+fire(
+	"WeaponFire",
+	p1,
+	{ origin = p1.Character.Head.Position, direction = Vector3.new(0, 0, -1), weaponId = "SnowShovel" }
+)
+check(shovel and nut.Humanoid.Health < nutHealth, "shovel melee hits in front")
+-- Turret deploy onto a car deck.
+local turretTool = Engine.equip(p1, "SnowballTurret")
+local deck = run.train:GetCars()[2].PrimaryPart
+teleport(p1, deck.Position + Vector3.new(0, 4, 0))
+local turretsBefore = run.turrets:Count()
+fire("WeaponFire", p1, {
+	origin = p1.Character.Head.Position,
+	direction = Vector3.new(0, -1, 0.2).Unit,
+	weaponId = "SnowballTurret",
+})
+check(
+	run.turrets:Count() == turretsBefore + 1 and turretTool.Parent == nil,
+	"turret deploys and consumes the tool"
+)
+local afterShovel = nut.Humanoid.Health
+local nutDead = false
+for _ = 1, 40 do
+	frames(10)
+	if nut.Humanoid.Health <= 0 then
+		nutDead = true
+		break
+	end
+	nut:PivotTo(CFrame.new(deck.Position + Vector3.new(15, 0, 0)))
+end
+check(nutDead or nut.Humanoid.Health < afterShovel, "turret shoots enemies in range")
+p1.__walking = false
+
+---------------------------------------------------------------- stretch 1: shotgun, bomb, shutters, planks
+local CombatService = Engine.require(SSS.Gameplay.CombatService)
+p1.__walking = true
+check(CombatService.GiveTool(run, p1, "IcicleShotgun"), "shop/loadout can grant the Icicle Shotgun")
+local shotgun = Engine.equip(p1, "IcicleShotgun")
+check(shotgun:GetAttribute("Pellets") == 7, "shotgun tool exposes pellet count")
+local spot = Vector3.new(run.laneX, 0, run.train:FrontZ() + 60) -- on the rails: no scenery in the way
+teleport(p1, spot + Vector3.new(0, 3, -8))
+local elf = run.enemies:Spawn("ElfZombie", CFrame.new(spot), { forced = true })
+local elfHealth = elf.Humanoid.Health
+fire("WeaponFire", p1, {
+	origin = p1.Character.Head.Position,
+	direction = (elf.Torso.Position - p1.Character.Head.Position).Unit,
+	weaponId = "IcicleShotgun",
+})
+check(
+	elfHealth - elf.Humanoid.Health > 11,
+	"close-range shotgun lands several pellets (" .. (elfHealth - elf.Humanoid.Health) .. ")"
+)
+check(shotgun:GetAttribute("Ammo") == 5, "shotgun uses one shell per blast")
+check(CombatService.GiveTool(run, p1, "PresentBomb"), "grant Present Bombs")
+local bombTool = Engine.equip(p1, "PresentBomb")
+local frost = run.enemies:Spawn(
+	"FrostWalker",
+	CFrame.new(p1.Character.Head.Position + Vector3.new(0, -4, -6)),
+	{ forced = true }
+)
+local frostHealth = frost.Humanoid.Health
+frames(40)
+fire(
+	"WeaponFire",
+	p1,
+	{ origin = p1.Character.Head.Position, direction = Vector3.new(0, 0, -1), weaponId = "PresentBomb" }
+)
+check(bombTool:GetAttribute("Uses") == 2, "throwing uses one bomb")
+task.wait(1.7)
+frames(2)
+check(frost.Humanoid.Health < frostHealth, "Present Bomb splash damages enemies in the blast")
+run.enemies:ClearNonBosses()
+-- Steel shutter on the extra passenger car.
+local carriage = run.train:GetCars()[3]
+local windowPart
+for _, d in carriage:GetDescendants() do
+	if d:GetAttribute("Window") then
+		windowPart = d
+		break
+	end
+end
+local shutterItem = ItemFactory.Spawn(run, "SteelShutter", windowPart.CFrame * CFrame.new(-1, 0, 0))
+teleport(p1, shutterItem.Position + Vector3.new(0, 0, 2))
+local maxBefore = carriage:GetAttribute("MaxHealth")
+fire("DragAction", p1, { action = "Grab", target = shutterItem })
+frames(10)
+fire("DragAction", p1, { action = "Weld" })
+check(
+	shutterItem.Parent == nil and carriage:GetAttribute("Shutters") == 1,
+	"steel shutter snaps over a window"
+)
+check(
+	carriage:GetAttribute("MaxHealth") == maxBefore + 120 and windowPart:GetAttribute("Shuttered"),
+	"shutter adds max health and marks the window"
+)
+local hpBefore = carriage:GetAttribute("Health")
+run.train:DamageCar(carriage, 100)
+check(
+	math.abs((hpBefore - carriage:GetAttribute("Health")) - 90) < 0.01,
+	"one shutter cuts car damage by 10%"
+)
+-- Barricade repair.
+local caboose = run.train:GetCars()[2]
+run.train:DamageCar(caboose, 250)
+local damaged = caboose:GetAttribute("Health")
+local planks = ItemFactory.Spawn(run, "RepairPlanks", caboose.PrimaryPart.CFrame * CFrame.new(0, 2, 0))
+teleport(p1, planks.Position + Vector3.new(1, 0, 0))
+frames(10)
+fire("DragAction", p1, { action = "Grab", target = planks })
+frames(10)
+fire("DragAction", p1, { action = "Weld" })
+check(
+	planks.Parent == nil
+		and caboose:GetAttribute("Health") == math.min(caboose:GetAttribute("MaxHealth"), damaged + 200),
+	"Repair Planks restore car health"
+)
+p1.__walking = false
+
+---------------------------------------------------------------- downed / revive
+frames(5)
+CrewService.DamagePlayer(run, p1, 9999, Vector3.new())
+check(
+	run.players[p1].state == "Downed" and p1:GetAttribute("Downed"),
+	"lethal damage downs instead of killing"
+)
+local downedPayloads = firedTo("PlayerDowned", p1)
+check(
+	#downedPayloads == 1 and downedPayloads[1].reviveWindowSec == 15 and downedPayloads[1].canRevive == true,
+	"PlayerDowned contract payload"
+)
+fire(
+	"WeaponFire",
+	p1,
+	{ origin = p1.Character.Head.Position, direction = Vector3.new(0, 0, 1), weaponId = "CandyCaneRifle" }
+)
+p2.__walking = true
+teleport(p2, root(p1).Position + Vector3.new(2, 0, 0))
+root(p1).ExpressRevivePrompt.Triggered:Fire(p1)
+check(run.players[p1].state == "Downed", "cannot revive yourself")
+root(p1).ExpressRevivePrompt.Triggered:Fire(p2)
+check(run.players[p1].state == "Up", "medic revives in one hold")
+p2.__walking = false
+CrewService.DamagePlayer(run, p1, 9999, Vector3.new())
+check(
+	RunManager.RevivePlayer(p1) == true and run.players[p1].state == "Up",
+	"RunManager.RevivePlayer API revives"
+)
+check(RunManager.RevivePlayer(p1) == false, "RevivePlayer on an Up player returns false")
+-- Non-medic needs two pumps.
+CrewService.DamagePlayer(run, p2, 9999, Vector3.new())
+p1.__walking = true
+teleport(p1, root(p2).Position + Vector3.new(2, 0, 0))
+root(p2).ExpressRevivePrompt.Triggered:Fire(p1)
+check(run.players[p2].state == "Downed", "non-medic first pump only makes progress")
+root(p2).ExpressRevivePrompt.Triggered:Fire(p1)
+check(run.players[p2].state == "Up", "non-medic revives after the full hold")
+p1.__walking = false
+
+---------------------------------------------------------------- POI ambush
+local poi
+for _, feature in run.world:GetFeatures("Poi") do
+	if feature.z > run.train:FrontZ() + 300 then
+		poi = feature
+		break
+	end
+end
+check(poi ~= nil, "POIs planned ahead")
+run.train.z = poi.z - 100
+run.train:_layout(true)
+frames(30)
+check(poi.state == "Live" and poi.instance, "POI spawned as the train approaches")
+local lootCount = #run.itemsFolder:GetChildren()
+check(lootCount >= 3, "POI loot spawned (" .. lootCount .. " items)")
+local enemiesBefore = run.enemies:GetCount(true)
+p1.__walking = true
+teleport(p1, Vector3.new(run.laneX + poi.data.offsetX, 3, poi.z))
+frames(15)
+check(run.enemies:GetCount(true) > enemiesBefore, "POI ambush triggers near the crew")
+p1.__walking = false
+run.enemies:ClearNonBosses()
+
+---------------------------------------------------------------- stretch 2: weather & hazards
+run.hazards:StartWhiteout(5)
+check(
+	run.folder:GetAttribute("Visibility") == 0.3 and run.fuelBurnMultiplier == 1.5,
+	"whiteout drops visibility and raises fuel burn"
+)
+Engine.clock += 6
+frames(10)
+check(
+	run.folder:GetAttribute("Visibility") == 1 and run.fuelBurnMultiplier == 1,
+	"whiteout ends and restores"
+)
+local blockadeFeature = run.world:GetFeatures("Blockade")[1]
+check(
+	blockadeFeature ~= nil and #run.world:GetFeatures("Blockade") >= 2,
+	"2-3 frozen track blockades planned"
+)
+local crash
+for _, feature in run.world:GetFeatures("Poi") do
+	if feature.data.kind == "SleighCrashSite" then
+		crash = feature
+		break
+	end
+end
+check(crash ~= nil and #crash.data.guaranteed >= 2, "sleigh crash site planned with guaranteed Golden Gifts")
+-- Blockade: approach, stop, ambush, shovel clear.
+calm(run, { p1, p2 })
+-- Only this blockade may stand in the way for the test drive.
+local savedBlockers = table.clone(run.train.blockers)
+for id in savedBlockers do
+	run.train:SetBlocker(id, nil)
+end
+if run.dayNight:IsNight() then
+	run.dayNight:Advance()
+end
+local startZ = blockadeFeature.z - 500
+for _, other in run.world:GetFeatures("Blockade") do
+	if other ~= blockadeFeature and other.z < blockadeFeature.z then
+		startZ = math.max(startZ, other.z + 30)
+		run.hazards.blockades[other.id] = nil -- keep only the blockade under test in the way
+		run.train:SetBlocker("Blockade_" .. other.id, nil)
+		other.state = "Done"
+	end
+end
+run.train.z = startZ
+run.train.speed = 0
+run.train.fuel = 90
+run.train:_layout(true)
+frames(2)
+fire("TrainControl", p1, { action = "Throttle", value = "FULL" })
+local enemiesBeforeBlockade = run.enemies:GetCount(true)
+frames(30 * 16)
+if not (run.train:FrontZ() <= blockadeFeature.z - 5 and run.train:FrontZ() > blockadeFeature.z - 40) then
+	local bl = {}
+	for id, z in run.train.blockers do
+		table.insert(bl, id .. "=" .. math.floor(z))
+	end
+	print(
+		"DIAG blockade",
+		math.floor(blockadeFeature.z),
+		"start",
+		math.floor(startZ),
+		"front",
+		math.floor(run.train:FrontZ()),
+		"speed",
+		run.train.speed,
+		"throttle",
+		run.train.throttle,
+		"fuel",
+		math.floor(run.train.fuel),
+		"state",
+		blockadeFeature.state,
+		"blockers",
+		table.concat(bl, ","),
+		"p1",
+		run.players[p1].state,
+		"dock",
+		run.safeZones:GetDockedStation() and run.safeZones:GetDockedStation().name
+	)
+end
+check(
+	run.train:FrontZ() <= blockadeFeature.z - 5 and run.train:FrontZ() > blockadeFeature.z - 40,
+	"blockade stops the train just short of the ice"
+)
+check(run.enemies:GetCount(true) > enemiesBeforeBlockade, "blockade ambush spawns Elf Zombies")
+run.enemies:ClearNonBosses()
+p1.__walking = true
+Engine.equip(p1, "SnowShovel")
+local swings = 0
+while #run.hazards.blockades[blockadeFeature.id].pieces > 0 and swings < 40 do
+	run.enemies:ClearNonBosses()
+	if run.players[p1].state == "Downed" then
+		RunManager.RevivePlayer(p1)
+	end
+	local piece = run.hazards.blockades[blockadeFeature.id].pieces[1]
+	teleport(p1, piece.Position + Vector3.new(0, 1, -3))
+	fire(
+		"WeaponFire",
+		p1,
+		{ origin = p1.Character.Head.Position, direction = Vector3.new(0, 0, 1), weaponId = "SnowShovel" }
+	)
+	swings += 1
+	frames(25)
+end
+check(
+	run.hazards.blockades[blockadeFeature.id].cleared,
+	"shovel clears the blockade (" .. swings .. " swings)"
+)
+check(run.train.blockers["Blockade_" .. blockadeFeature.id] == nil, "cleared blockade releases the train")
+p1.__walking = false
+frames(30 * 3)
+check(run.train:FrontZ() > blockadeFeature.z, "train rolls through the cleared blockade")
+for id, z in savedBlockers do
+	if not string.find(id, blockadeFeature.id, 1, true) then
+		run.train:SetBlocker(id, z)
+	end
+end
+fire("TrainControl", p1, { action = "Throttle", value = "STOP" })
+-- Sleigh crash loot (a fresh site ahead of the train; passed features never respawn by design).
+local crashZ = run.train:FrontZ() + 1200
+crash = run.world:AddFeature(
+	"Poi",
+	crashZ,
+	1,
+	{ kind = "SleighCrashSite", offsetX = 90, guaranteed = { "GoldenGift", "GoldenGift" } },
+	{
+		xMin = 70,
+		xMax = 110,
+		zMin = crashZ - 18,
+		zMax = crashZ + 18,
+	}
+)
+run.train.z = crash.z - 300
+run.train.speed = 0
+run.train:_layout(true)
+frames(20)
+check(crash.state == "Live", "sleigh crash site spawns")
+local golden = 0
+for _, item in run.itemsFolder:GetChildren() do
+	if
+		item:GetAttribute("ItemId") == "GoldenGift"
+		and (item.Position - Vector3.new(run.laneX + crash.data.offsetX, 0, crash.z)).Magnitude < 30
+	then
+		golden += 1
+	end
+end
+check(golden >= 2, "sleigh crash site holds Golden Gifts (" .. golden .. ")")
+run.enemies:ClearNonBosses()
+
+---------------------------------------------------------------- stretch 3: archetypes & tells
+do
+	local PassengerRescueService = Engine.require(SSS.Gameplay.PassengerRescueService)
+	local archetypes = {}
+	for _, archetype in PassengerRescueService.Archetypes do
+		archetypes[archetype.id] = archetype
+	end
+	check(
+		archetypes.LostKid
+			and archetypes.InjuredElfEngineer
+			and archetypes.RichCaroler
+			and archetypes.HotCocoaVendor
+			and archetypes.LanternGrandma,
+		"five passenger archetypes"
+	)
+	local rng = Engine.Random.new(7)
+	local function spawnNear(archetype, isMimic)
+		local cf = CFrame.new(run.laneX + 14, 0, run.train:FrontZ() - 12)
+		return run.passengers:_spawnPassenger(archetype, isMimic, cf, nil, rng)
+	end
+	local function board(passenger)
+		p1.__walking = true
+		teleport(p1, passenger.root.Position + Vector3.new(2, 0, 0))
+		Engine.clock += 1
+		fire("RescueAction", p1, { action = "BoardPassenger", npc = passenger.npc })
+		p1.__walking = false
+	end
+	calm(run, { p1, p2 }, 7500) -- well away from any Safe Zone so nobody gets delivered mid-test
+	frames(2)
+	-- Free seats first.
+	for _, passenger in table.clone(run.passengers.passengers) do
+		if passenger.state == "Aboard" then
+			run.passengers:_unseat(passenger)
+			passenger.state = "Gone"
+		end
+	end
+	local engineer = spawnNear(archetypes.InjuredElfEngineer, false)
+	local breath = engineer.npc.Head.Breath
+	check(breath.Enabled == true, "humans breathe fog outdoors")
+	board(engineer)
+	check(
+		engineer.state == "Aboard" and math.abs(run.speedMultiplier - 1.1) < 1e-6,
+		"Injured Elf Engineer aboard: +10% train speed"
+	)
+	check(breath.Enabled == false, "...and no breath fog inside the warm car")
+	local fakeEngineer = spawnNear(archetypes.InjuredElfEngineer, true)
+	fakeEngineer.tells = { FrostBreath = true, NoFootprints = true }
+	board(fakeEngineer)
+	check(
+		fakeEngineer.state == "Aboard" and math.abs(run.speedMultiplier - 1.1) < 1e-6,
+		"a Mimic posing as an engineer grants nothing"
+	)
+	run.passengers:_updateBreath(fakeEngineer)
+	check(fakeEngineer.npc.Head.Breath.Enabled == true, "FrostBreath tell: Mimic fogs indoors")
+	local cocoa = spawnNear(archetypes.HotCocoaVendor, false)
+	board(cocoa)
+	check(cocoa.state == "Aboard", "Hot Cocoa Vendor boards")
+	if run.dayNight:IsNight() then
+		run.dayNight:Advance()
+	end
+	run.enemies:ClearNonBosses()
+	if run.players[p1].state == "Downed" then
+		RunManager.RevivePlayer(p1)
+	end
+	local humanoid = p1.Character.Humanoid
+	humanoid.Health = 50
+	p1.__walking = true
+	teleport(p1, cocoa.root.Position + Vector3.new(0, 0, 3))
+	frames(30 * 3)
+	p1.__walking = false
+	check(humanoid.Health > 50, "Hot Cocoa Vendor heals nearby crew")
+	local grandma = spawnNear(archetypes.LanternGrandma, false)
+	board(grandma)
+	check(grandma.npc:FindFirstChild("Lantern") ~= nil, "Lantern Grandma carries a lantern")
+	local sneaky = spawnNear(archetypes.LostKid, true)
+	sneaky.tells = { NoFootprints = true, FrostBreath = true } -- would normally never blink or glance
+	board(sneaky)
+	local sameCar = sneaky.car == grandma.car
+	if sameCar then
+		local neck = sneaky.npc.Torso.Neck
+		local before = neck.C0
+		sneaky.nextGlance = 0
+		run.passengers:_showTells(sneaky, Engine.clock + 1)
+		check(neck.C0 ~= before, "Lantern Grandma makes a hidden Mimic glance backwards")
+	else
+		check(true, "Lantern Grandma reveal (skipped: seated in different cars)")
+	end
+	-- Rich Caroler pays double at the next delivery.
+	local caroler = spawnNear(archetypes.RichCaroler, false)
+	for _, passenger in table.clone(run.passengers.passengers) do
+		if passenger.state == "Aboard" and passenger ~= caroler then
+			run.passengers:_unseat(passenger)
+			passenger.state = "Gone"
+		end
+	end
+	board(caroler)
+	local before = run.jingleBucks
+	run.passengers:DeliverAll(CFrame.new(run.laneX + 17, 4, run.train:FrontZ()), "Test Stop")
+	check(run.jingleBucks - before == RunUtil.Payout(run, 200), "Rich Caroler pays 2x Jingle Bucks")
+	check(run.speedMultiplier == 1, "speed bonus clears when the engineer leaves")
+end
+
+---------------------------------------------------------------- safe zone
+local stationMimic = run.passengers:_spawnPassenger(
+	run.passengers.Archetypes[1],
+	true,
+	CFrame.new(run.laneX + 14, 0, run.train:FrontZ() - 12),
+	nil,
+	Engine.Random.new(3)
+)
+p1.__walking = true
+teleport(p1, stationMimic.root.Position + Vector3.new(2, 0, 0))
+Engine.clock += 1
+run.train.speed = 0
+fire("RescueAction", p1, { action = "BoardPassenger", npc = stationMimic.npc })
+p1.__walking = false
+check(stationMimic.state == "Aboard", "a fresh mimic rides to the station")
+local exposedBefore = run.mimicsExposed
+local bucksBefore = run.jingleBucks
+local kidsBeforeDock, ornamentsBeforeDock, realAboard, expectedOrnaments =
+	run.kidsRescued, run.ornaments, 0, 0
+for _, passenger in run.passengers.passengers do
+	if passenger.state == "Aboard" and not passenger.isMimic then
+		realAboard += 1
+		expectedOrnaments += RunUtil.Payout(run, 5 * passenger.archetype.ornaments)
+	end
+end
+run.train.z = 5010
+run.train.speed = 0
+run.train:_layout(true)
+frames(60)
+local station = run.safeZones:GetDockedStation()
+check(station ~= nil and station.name == "Candy Cane Junction", "docks at the 5 km Safe Zone")
+check(
+	station.model ~= nil and station.model.Parent ~= nil and station.model:FindFirstChild("Stand_Coal") ~= nil,
+	"docked station is physically present (rebuilt if it had despawned)"
+)
+check(
+	run.kidsRescued == kidsBeforeDock + realAboard,
+	"every real passenger aboard is delivered (" .. realAboard .. ")"
+)
+check(
+	run.ornaments == ornamentsBeforeDock + expectedOrnaments,
+	"ornaments paid per delivered passenger (Hard payout x1.5)"
+)
+local expectedReal = run.kidsRescued
+check(
+	stationMimic.state == "Gone" and run.mimicsExposed == exposedBefore + 1,
+	"a mimic delivered to a station is caught, not paid"
+)
+local sold = ItemFactory.Spawn(run, "GoldenGift", station.sellRegion * CFrame.new(0, -2, 0))
+local bucksMid = run.jingleBucks
+frames(20)
+check(sold.Parent == nil and run.jingleBucks > bucksMid, "sell pad sells loot")
+check(run.jingleBucks > bucksBefore, "station payouts landed")
+-- Shop.
+local shopStand = station.model:FindFirstChild("Stand_Coal")
+p1.__walking = true
+teleport(p1, shopStand.Position)
+local itemsBefore = #run.itemsFolder:GetChildren()
+shopStand.ShopPrompt.Triggered:Fire(p1)
+check(#run.itemsFolder:GetChildren() == itemsBefore + 1, "shop sells a coal sack")
+p1.__walking = false
+-- Eliminated players respawn at the next dock.
+CrewService.Eliminate(run, p2, "test")
+check(run.players[p2].state == "Eliminated", "elimination")
+run.train.z = 5300
+run.train:_layout(true)
+frames(10)
+run.train.z = 10050
+run.train:_layout(true)
+run.train:SetBlocker("Boss_Snowman", nil)
+
+---------------------------------------------------------------- night & mimics
+local mimic2 = run.passengers:_spawnPassenger(
+	run.passengers.Archetypes[1],
+	true,
+	CFrame.new(run.laneX + 12, 0, run.train:FrontZ() - 8),
+	nil,
+	Engine.Random.new(2)
+)
+p1.__walking = true
+teleport(p1, mimic2.root.Position + Vector3.new(2, 0, 0))
+fire("RescueAction", p1, { action = "BoardPassenger", npc = mimic2.npc })
+p1.__walking = false
+check(mimic2.state == "Aboard", "second mimic aboard before nightfall")
+local horrorsBefore = 0
+for _, model in run.enemiesFolder:GetChildren() do
+	if model:GetAttribute("ExpressEnemy") == "MimicHorror" then
+		horrorsBefore += 1
+	end
+end
+run.train.z = 7000
+run.train:_layout(true)
+if run.dayNight:IsNight() then
+	run.dayNight:Advance() -- to day first, so the next Advance is a real nightfall
+end
+run.dayNight:Advance()
+frames(5)
+check(run.dayNight:IsNight() and run.folder:GetAttribute("IsNight") == true, "nightfall")
+local horrors = 0
+for _, model in run.enemiesFolder:GetChildren() do
+	if model:GetAttribute("ExpressEnemy") == "MimicHorror" then
+		horrors += 1
+	end
+end
+check(mimic2.state == "Mutated" and horrors == horrorsBefore + 1, "mimic aboard mutates at nightfall")
+frames(30 * 10) -- night spawns
+check(run.enemies:GetCount(false) >= 1, "night spawns enemies")
+
+---------------------------------------------------------------- boss: Snowman
+run.enemies:ClearNonBosses()
+run.train:SetBlocker("Boss_Snowman", ExpressConfig.Bosses.Snowman.GateZ)
+for _, player in { p1, p2 } do
+	if run.players[player].state == "Downed" then
+		RunManager.RevivePlayer(player)
+	end
+end
+CrewService.HealAll(run)
+run.dayNight:Advance() -- back to day so night spawns do not swarm the test crew
+run.train.z = 9640
+run.train.speed = 0
+run.train.fuel = 80
+fire("TrainControl", p1, { action = "Throttle", value = "FULL" })
+frames(30)
+local boss = run.bosses:GetActive()
+if not boss then
+	for _, e in run.bosses.encounters do
+		print(
+			"DIAG enc",
+			e.key,
+			"spawned",
+			e.spawned,
+			"defeated",
+			e.defeated,
+			"model",
+			e.model and e.model.Parent
+		)
+	end
+	print("DIAG front", run.train:FrontZ(), "blockade z", blockadeFeature.z)
+end
+check(boss and boss.key == "Snowman" and boss.model, "Abominable Snowman spawns before 10 km")
+check(run.folder:GetAttribute("BossName") == "Abominable Snowman", "boss bar attributes published")
+local fuelAtGate = run.train.fuel
+frames(30 * 20)
+check(run.train:FrontZ() <= ExpressConfig.Bosses.Snowman.GateZ - 5, "boss gate blocks the train")
+check(
+	fuelAtGate - run.train.fuel < 4,
+	"a train pinned at a gate idles instead of burning full fuel (" .. (fuelAtGate - run.train.fuel) .. ")"
+)
+do
+	local state = run.bossMechanics:GetState(boss.model)
+	local enemy = run.enemies:GetEnemy(boss.model)
+	check(state ~= nil and state.key == "Snowman", "boss mechanics attach to the Snowman")
+	run.enemies:ClearNonBosses()
+	ensureUp(run, p2)
+	ensureUp(run, p1)
+	p2.__walking = true
+	-- Ground slam.
+	teleport(p2, boss.model.PrimaryPart.Position + Vector3.new(6, 0, 0))
+	state.nextSlam = 0
+	state.nextBoulder = math.huge
+	local mark = fxMark()
+	frames(4)
+	check(
+		fxCountSince(mark, "Telegraph") >= 1 and enemy.busyUntil > Engine.clock,
+		"slam telegraph rings the ground and roots the Snowman"
+	)
+	local hp = p2.Character.Humanoid.Health
+	teleport(p2, boss.model.PrimaryPart.Position + Vector3.new(6, 0, 0))
+	frames(45)
+	check(
+		p2.Character.Humanoid.Health < hp or run.players[p2].state ~= "Up",
+		"slam shockwave hits crew inside the ring"
+	)
+	ensureUp(run, p2)
+	-- Snowball boulder at range; dodging out of the ring avoids it. Park p1 out of range so p2 is the target.
+	p1.__walking = true
+	teleport(p1, boss.model.PrimaryPart.Position + Vector3.new(-200, 0, 0))
+	teleport(p2, boss.model.PrimaryPart.Position + Vector3.new(45, 0, 0))
+	state.nextSlam = math.huge
+	state.nextBoulder = 0
+	mark = fxMark()
+	frames(4)
+	check(fxCountSince(mark, "Boulder") == 1, "boulder throw is telegraphed with a landing ring")
+	hp = p2.Character.Humanoid.Health
+	teleport(p2, boss.model.PrimaryPart.Position + Vector3.new(45, 0, 30)) -- dodge
+	frames(50)
+	check(p2.Character.Humanoid.Health == hp, "dodging out of the ring avoids the boulder")
+	state.nextBoulder = 0
+	frames(4)
+	hp = p2.Character.Humanoid.Health
+	frames(50)
+	check(
+		p2.Character.Humanoid.Health < hp or run.players[p2].state ~= "Up",
+		"standing in the ring gets crushed"
+	)
+	p2.__walking = false
+	p1.__walking = false
+	-- Enrage.
+	local humanoid = boss.model.Humanoid
+	run.enemies:Damage(boss.model, humanoid.MaxHealth * 0.55, p1, "CandyCaneRifle")
+	frames(4)
+	check(state.enraged and enemy.speedBoost == 1.25, "Snowman enrages below 50% health")
+	ensureUp(run, p2)
+end
+run.enemies:Damage(boss.model, 1e7, p1, "CandyCaneRifle")
+frames(10)
+local stillActive = run.bosses:GetActive()
+check(
+	run.bossesDefeated.Snowman == true and (stillActive == nil or stillActive.key ~= "Snowman"),
+	"Snowman defeated (boss bar moves on)"
+)
+frames(30 * 3)
+if run.train:FrontZ() <= ExpressConfig.Bosses.Snowman.GateZ then
+	local blockers = {}
+	for id, z in run.train.blockers do
+		table.insert(blockers, id .. "=" .. z)
+	end
+	print(
+		"DIAG z",
+		run.train.z,
+		"speed",
+		run.train.speed,
+		"fuel",
+		run.train.fuel,
+		"throttle",
+		run.train.throttle,
+		"blockers",
+		table.concat(blockers, ","),
+		"p1",
+		run.players[p1].state
+	)
+end
+check(run.train:FrontZ() > ExpressConfig.Bosses.Snowman.GateZ, "track clears after the boss falls")
+
+---------------------------------------------------------------- API car + Krampus + victory
+local turretsNow = run.turrets:Count()
+check(RunManager.AttachExtraCar(runId, "ArmoredFlatbed") == true, "AttachExtraCar API")
+check(run.turrets:Count() == turretsNow + 1, "armored flatbed comes with a turret")
+check(RunManager.AttachExtraCar("nope", "ArmoredFlatbed") == false, "AttachExtraCar rejects unknown runs")
+check(RunManager.AttachExtraCar(runId, "Spaceship") == false, "AttachExtraCar rejects unknown car types")
+run.train.z = 19050
+run.train.speed = 0
+frames(10)
+local krampus = run.bosses:GetActive()
+check(krampus and krampus.key == "Krampus", "Krampus spawns at the Sanctuary approach")
+do
+	ensureUp(run, p1)
+	ensureUp(run, p2)
+	local state = run.bossMechanics:GetState(krampus.model)
+	local humanoid = krampus.model.Humanoid
+	local enemy = run.enemies:GetEnemy(krampus.model)
+	check(
+		state and state.phase == 1 and state.weakPoint and state.weakPoint.Transparency == 1,
+		"Krampus phase 1: weak point hidden"
+	)
+	run.enemies:ClearNonBosses()
+	state.nextSummon = 0
+	local mark = fxMark()
+	frames(4)
+	check(fxCountSince(mark, "Bell") == 0, "Krampus waits for the crew before summoning")
+	run.train.z = ExpressConfig.Bosses.Krampus.GateZ - 7 -- pull up to the gate: crew within reach
+	run.train.speed = 0
+	run.train:_layout(true)
+	mark = fxMark()
+	frames(4)
+	check(fxCountSince(mark, "Bell") == 1 and run.enemies:GetCount(false) >= 4, "bell ring summons minions")
+	run.enemies:ClearNonBosses()
+	run.enemies:Damage(krampus.model, humanoid.MaxHealth * 0.52, p1, "CandyCaneRifle")
+	frames(4)
+	check(state.phase == 2 and run.folder:GetAttribute("BossPhase") == 2, "Krampus enters phase 2 below 50%")
+	check(
+		state.weakPoint.Transparency == 0 and state.weakPoint.CanQuery == true,
+		"phase 2 opens a glowing weak point"
+	)
+	local before = humanoid.Health
+	run.enemies:Damage(krampus.model, 100, p1, "CandyCaneRifle", krampus.model.Torso)
+	check(math.abs((before - humanoid.Health) - 25) < 0.01, "phase 2 armour: body hits deal 25%")
+	-- Real shot at the weak point from behind.
+	p1.__walking = true
+	local weak = state.weakPoint
+	teleport(p1, weak.Position + Vector3.new(0, -1.5, 14))
+	before = humanoid.Health
+	Engine.equip(p1, "CandyCaneRifle")
+	local rifleTool = p1.Character:FindFirstChildOfClass("Tool")
+	rifleTool:SetAttribute("Ammo", 14)
+	rifleTool:SetAttribute("Reloading", false)
+	fire("WeaponFire", p1, {
+		origin = p1.Character.Head.Position,
+		direction = (weak.Position - p1.Character.Head.Position).Unit,
+		weaponId = "CandyCaneRifle",
+	})
+	check(
+		before - humanoid.Health > 26 * 1.5,
+		"a rifle shot on the weak point deals 3x (" .. math.floor(before - humanoid.Health) .. ")"
+	)
+	p1.__walking = false
+	run.enemies:Damage(krampus.model, 10, p1, "CandyCaneRifle", weak)
+	run.enemies:Damage(krampus.model, 10, p1, "CandyCaneRifle", weak)
+	check(
+		state.stunnedUntil > Engine.clock and enemy.stunnedUntil > Engine.clock,
+		"three weak-point hits stun Krampus"
+	)
+	before = humanoid.Health
+	run.enemies:Damage(krampus.model, 100, p1, "CandyCaneRifle", krampus.model.Torso)
+	check(math.abs((before - humanoid.Health) - 200) < 0.01, "stunned Krampus takes double damage")
+	frames(4)
+	check(run.folder:GetAttribute("BossStunned") == true, "stun is published for the HUD")
+end
+run.enemies:Damage(krampus.model, 1e7, p2, "SnowballTurret")
+frames(10)
+check(run.bossesDefeated.Krampus, "Krampus defeated")
+run.enemies:ClearNonBosses()
+run.train.z = 20010
+run.train.speed = 0
+fire("TrainControl", p1, { action = "Throttle", value = "STOP" })
+frames(30 * 4)
+task.wait(2.2)
+frames(5)
+check(run.ended and run.victory, "docking at the Sanctuary wins the run")
+local endedPayload = firedTo("RunEnded", p1)[1]
+check(
+	endedPayload and endedPayload.victory == true and endedPayload.kidsRescued == expectedReal,
+	"RunEnded contract payload"
+)
+check(
+	type(endedPayload.distanceKm) == "number" and endedPayload.distanceKm == 20,
+	"RunEnded distance is 20 km"
+)
+check(endedPayload.ornamentsEarned >= 60, "victory ornaments included")
+check(#endedEvents == 1 and endedEvents[1].runId == runId, "OnRunEnded callback fired")
+print("  waiting for post-run cleanup...")
+task.wait(8.5)
+frames(2)
+check(run.folder.Parent == nil, "run folder destroyed after cleanup")
+check(RunUtil.GetRun(runId) == nil and RunUtil.GetRunForPlayer(p1) == nil, "run unregistered")
+check(p1:GetAttribute("ExpressRunId") == nil, "player run attribute cleared")
+check(#RunService.Heartbeat._connections == baselineHeartbeat, "no leaked Heartbeat connections")
+local leftoverTools = 0
+for _ in p1:FindFirstChildOfClass("Backpack"):GetChildren() do
+	leftoverTools += 1
+end
+check(leftoverTools == 0, "loadout removed after the run")
+table.clear(ridingHooks)
+
+---------------------------------------------------------------- run 2: solo bleed-out defeat
+local p3 = Engine.newPlayer(game, 103, "Cara")
+local soloId = RunManager.StartRun({ p3 }, nil)
+local solo = RunUtil.GetRun(soloId)
+check(solo and solo.laneIndex == 0, "lane is reused after cleanup")
+frames(5)
+CrewService.DamagePlayer(solo, p3, 9999, Vector3.new())
+check(firedTo("PlayerDowned", p3)[1].canRevive == false, "solo downed player cannot be revived by a teammate")
+print("  waiting out the 15 s revive window...")
+local waited = 0
+while waited < 16 and not solo.ended do
+	task.wait(0.5)
+	waited += 0.5
+	frames(15)
+end
+frames(30 * 3)
+check(solo.ended and not solo.victory, "bleeding out solo ends the run in defeat")
+
+---------------------------------------------------------------- run 3: disconnect mid-run
+local p4 = Engine.newPlayer(game, 104, "Dan")
+local p5 = Engine.newPlayer(game, 105, "Eve")
+local duoId = RunManager.StartRun({ p4, p5 }, { difficulty = "Nightmare" })
+local duo = RunUtil.GetRun(duoId)
+check(duo.laneIndex == 1 or duo.laneIndex == 0, "parallel runs get their own lane")
+frames(10)
+local item = ItemFactory.Spawn(duo, "Coal", root(p4).CFrame)
+fire("DragAction", p4, { action = "Grab", target = item })
+Players.PlayerRemoving:Fire(p4)
+p4.Parent = nil
+frames(5)
+check(item:GetAttribute("HeldBy") == 0, "leaving player drops their item")
+check(not duo.ended and duo.players[p4] == nil, "run continues for the remaining player")
+Players.PlayerRemoving:Fire(p5)
+p5.Parent = nil
+frames(5)
+check(duo.ended and duo.folder.Parent == nil, "last player leaving ends and cleans the run")
+
+---------------------------------------------------------------- stretch 6: difficulty & isolation
+do
+	local order = { "Easy", "Normal", "Hard", "Nightmare" }
+	for index = 2, #order do
+		local a, b = ExpressConfig.Difficulty[order[index - 1]], ExpressConfig.Difficulty[order[index]]
+		check(
+			b.EnemyHealth > a.EnemyHealth
+				and b.EnemyDamage > a.EnemyDamage
+				and b.SpawnRate > a.SpawnRate
+				and b.MimicRate > a.MimicRate
+				and b.FuelBurn > a.FuelBurn
+				and b.Payout > a.Payout
+				and b.StartBucks < a.StartBucks,
+			order[index] .. " is strictly harder (and pays more) than " .. order[index - 1]
+		)
+	end
+	local pa = Engine.newPlayer(game, 301, "Ann")
+	local pb = Engine.newPlayer(game, 302, "Ben")
+	local pc = Engine.newPlayer(game, 303, "Cal")
+	local idA = RunManager.StartRun({ pa, pc }, { difficulty = "Nightmare" })
+	local idB = RunManager.StartRun({ pb }, { difficulty = "Easy" })
+	local runA, runB = RunUtil.GetRun(idA), RunUtil.GetRun(idB)
+	check(runA and runB and runA.laneX ~= runB.laneX, "concurrent runs get separate lanes")
+	check(runA.jingleBucks == 100 and runB.jingleBucks == 300, "start wallets follow difficulty")
+	frames(10)
+	-- Enemy health follows difficulty.
+	local nz = runA.enemies:Spawn("ElfZombie", CFrame.new(runA.laneX + 40, 0, 200), { forced = true })
+	local ez = runB.enemies:Spawn("ElfZombie", CFrame.new(runB.laneX + 40, 0, 200), { forced = true })
+	check(
+		nz.Humanoid.MaxHealth > ez.Humanoid.MaxHealth * 2,
+		"Nightmare enemies are much tougher than Easy ones"
+	)
+	-- Ambush size scales with SpawnRate.
+	runA.enemies:ClearNonBosses()
+	local points = {
+		CFrame.new(runA.laneX + 60, 0, 300),
+		CFrame.new(runA.laneX + 64, 0, 300),
+		CFrame.new(runA.laneX + 68, 0, 300),
+	}
+	runA.enemies:RegisterAmbush("test", Vector3.new(runA.laneX + 60, 0, 300), points, { "ElfZombie" }, 50)
+	pa.Character:PivotTo(CFrame.new(runA.laneX + 60, 3, 290))
+	frames(10)
+	check(
+		runA.enemies:GetCount(false) >= RunUtil.ScaleCount(runA, 3),
+		"Nightmare ambushes bring extra enemies (" .. runA.enemies:GetCount(false) .. ")"
+	)
+	-- Hard cap holds even for forced spawns.
+	for _ = 1, 80 do
+		runA.enemies:Spawn("ElfZombie", CFrame.new(runA.laneX + 80, 0, 400), { forced = true })
+	end
+	check(
+		runA.enemies:GetCount(true) <= ExpressConfig.Spawning.HardCap,
+		"hard enemy cap holds (" .. runA.enemies:GetCount(true) .. ")"
+	)
+	runA.enemies:ClearNonBosses()
+	-- Cross-run interference is rejected.
+	local itemB = ItemFactory.Spawn(runB, "Coal", CFrame.new(runB.laneX + 5, 2, 30))
+	pa.Character:PivotTo(CFrame.new(itemB.Position + Vector3.new(2, 0, 0)))
+	fire("DragAction", pa, { action = "Grab", target = itemB })
+	check(itemB:GetAttribute("HeldBy") == 0, "a player cannot grab another run's loot")
+	local throttleB = runB.train.throttle
+	local controls = runB.train:GetLocomotive():FindFirstChild("ThrottleUp")
+	controls.ControlPrompt.Triggered:Fire(pa)
+	check(runB.train.throttle == throttleB, "a player cannot drive another run's train")
+	local zombieB = runB.enemies:Spawn("ElfZombie", CFrame.new(runB.laneX, 0, 120), { forced = true })
+	Engine.equip(pa, "CandyCaneRifle")
+	local hpB = zombieB.Humanoid.Health
+	pa.Character:PivotTo(CFrame.new(runB.laneX, 3, 100))
+	fire("WeaponFire", pa, {
+		origin = pa.Character.Head.Position,
+		direction = (zombieB.Torso.Position - pa.Character.Head.Position).Unit,
+		weaponId = "CandyCaneRifle",
+	})
+	check(zombieB.Humanoid.Health == hpB, "a player cannot damage another run's enemies")
+	fire("TrainControl", pb, { action = "BuyExtraCar", value = "ArmoredFlatbed" })
+	check(#runA.train:GetCars() == 2, "buying a car only affects your own train")
+	-- Last player goes down while reviving.
+	pa.Character:PivotTo(runA.train:GetSpawnCFrames()[1])
+	pc.Character:PivotTo(runA.train:GetSpawnCFrames()[2])
+	CrewService.DamagePlayer(runA, pa, 9999, Vector3.new())
+	root(pa).ExpressRevivePrompt.Triggered:Fire(pc) -- first pump
+	CrewService.DamagePlayer(runA, pc, 9999, Vector3.new())
+	check(
+		runA.players[pa].state == "Downed" and runA.players[pc].state == "Downed",
+		"reviver goes down mid-revive"
+	)
+	check(
+		firedTo("PlayerDowned", pc)[1].canRevive == false,
+		"last player down is told nobody can revive them"
+	)
+	root(pa).ExpressRevivePrompt.Triggered:Fire(pc)
+	check(runA.players[pa].state == "Downed", "a downed player cannot finish a revive")
+	check(not runA.ended, "run holds while the paid-revive window is open")
+	print("  waiting out the 15 s window for both...")
+	local bothWaited = 0
+	while bothWaited < 17 and not runA.ended do
+		task.wait(0.5)
+		bothWaited += 0.5
+		frames(15)
+	end
+	frames(30 * 3)
+	check(runA.ended and not runA.victory, "both bleeding out ends the run in defeat")
+	check(not runB.ended, "the other run is unaffected")
+	Players.PlayerRemoving:Fire(pb)
+	pb.Parent = nil
+	frames(3)
+	check(runB.ended and runB.folder.Parent == nil, "remaining run cleans up when its last player leaves")
+end
+
+---------------------------------------------------------------- Core (Agent 2) integration contract
+do
+	local pd = Engine.newPlayer(game, 401, "Dee")
+	local pe = Engine.newPlayer(game, 402, "Eli")
+	local guid = "8D0F3A2E-CORE-RUN-0001"
+	pd:SetAttribute("ExpressRunId", guid)
+	pe:SetAttribute("ExpressRunId", guid)
+	local finished, nightsRecorded = {}, {}
+	local endedBefore = #(Engine.fired.RunEnded or {})
+	local id = RunManager.StartRun({ pd, pe }, {
+		difficulty = "Hard",
+		classes = { [401] = "KrampusHunter", [402] = "RichKid" },
+		startingPassengerCars = 1,
+		armoredCaboose = true,
+		finish = function(player, result)
+			table.insert(
+				finished,
+				{ player = player, result = result, attr = player:GetAttribute("ExpressRunId") }
+			)
+			player:SetAttribute("ExpressRunId", nil) -- Core returns them to the lodge
+			return true
+		end,
+		recordNight = function(player, night)
+			table.insert(nightsRecorded, { player = player, night = night })
+			return true
+		end,
+	})
+	check(id == guid, "StartRun adopts Core's run GUID so settlement ids match")
+	local core = RunUtil.GetRun(id)
+	frames(5)
+	check(
+		core.players[pd].className == "KrampusHunter" and core.players[pe].className == "RichKid",
+		"classes keyed by user id resolve"
+	)
+	check(
+		core.jingleBucks == ExpressConfig.Difficulty.Hard.StartBucks + 150,
+		"Rich Kid adds 150 Jingle Bucks to the crew wallet"
+	)
+	local coreCars = core.train:GetCars()
+	check(
+		#cars == 3
+			and cars[2]:GetAttribute("CarType") == "ArmoredCaboose"
+			and cars[3]:GetAttribute("CarType") == "PassengerCar",
+		"armored caboose + starting passenger car"
+	)
+	check(
+		coreCars[2]:GetAttribute("Seats") == 4 and coreCars[2]:GetAttribute("Shutters") >= 4,
+		"armored caboose: 4 seats and factory shutters"
+	)
+	check(core.turrets:Count() == 1, "armored caboose mounts a turret")
+	check(
+		RunManager.AttachExtraCar(pd) == true and #core.train:GetCars() == 4,
+		"AttachExtraCar(player) couples a passenger car"
+	)
+	check(
+		RunManager.AttachExtraCar(Engine.newPlayer(game, 499, "Nobody")) == false,
+		"AttachExtraCar refuses players outside a run"
+	)
+	-- Krampus Hunter perk.
+	local snow = core.enemies:Spawn("AbominableSnowman", CFrame.new(core.laneX + 30, 0, 200), { boss = true })
+	local before = snow.Humanoid.Health
+	Engine.equip(pd, "CandyCaneRifle")
+	CombatService.DamageEnemy(core, pd, snow, 100, "CandyCaneRifle", nil, nil)
+	check(math.abs((before - snow.Humanoid.Health) - 135) < 0.01, "Krampus Hunter deals +35% to bosses")
+	core.enemies:Damage(snow, 1e7, nil, "test")
+	-- Mobile-style grab: the client sends the decoration part its raycast hit.
+	local coreCrate =
+		ItemFactory.Spawn(core, "GiftCrate", CFrame.new(root(pd).Position + Vector3.new(3, 0, 0)))
+	fire("DragAction", pd, { action = "Grab", target = coreCrate:FindFirstChild("Bow") })
+	check(coreCrate:GetAttribute("HeldBy") == pd.UserId, "grabbing a decoration part grabs the item")
+	fire("DragAction", pd, { action = "Drop" })
+	-- Mobile throttle sends normalized values.
+	frames(2)
+	pd.Character:PivotTo(core.train:GetSpawnCFrames()[1])
+	fire("TrainControl", pd, { action = "Throttle", value = 0.75 })
+	check(core.train.throttle == "FULL", "normalized throttle 0.75 maps to FULL")
+	Engine.clock += 1
+	fire("TrainControl", pd, { action = "Throttle", value = 0 })
+	check(core.train.throttle == "STOP", "normalized throttle 0 maps to STOP")
+	-- Nights.
+	if core.dayNight:IsNight() then
+		core.dayNight:Advance()
+	end
+	core.dayNight:Advance() -- nightfall
+	core.dayNight:Advance() -- dawn: night 1 survived
+	task.wait()
+	check(
+		#nightsRecorded == 2 and nightsRecorded[1].night == 1,
+		"recordNight fires for each surviving player at dawn"
+	)
+	-- Settlement.
+	RunManager.EndRun(id, true, "test victory")
+	check(
+		#(Engine.fired.RunEnded or {}) == endedBefore,
+		"with Core's finish hook, gameplay does not send RunEnded itself"
+	)
+	task.wait(3.5)
+	frames(2)
+	check(
+		#finished == 2 and finished[1].attr == guid,
+		"finish(player, result) called once per player while still tagged"
+	)
+	local result = finished[1].result
+	check(
+		result.victory == true and type(result.ornamentsEarned) == "number" and result.ornamentsEarned > 0,
+		"finish receives the base Ornaments reward"
+	)
+	check(
+		pd:GetAttribute("ExpressRunId") == nil and RunUtil.GetRun(id) == nil,
+		"run cleans up after settlement"
+	)
+	-- A new departure tag must survive the old run's cleanup.
+	pe:SetAttribute("ExpressRunId", "NEXT-RUN")
+	RunUtil.SetPlayerRun(pe, nil)
+	check(pe:GetAttribute("ExpressRunId") == "NEXT-RUN", "cleanup never clears a newer run tag")
+	pe:SetAttribute("ExpressRunId", nil)
+end
+
+---------------------------------------------------------------- summary
+local problems = {}
+for _, w in Engine.warnings do
+	if string.find(w, "failed") or string.find(w, "ERROR") or string.find(w, "error") then
+		table.insert(problems, w)
+	end
+end
+print(("\n%d checks passed. %d warnings captured, %d problems."):format(passed, #Engine.warnings, #problems))
+for _, w in Engine.warnings do
+	print("  warn: " .. w)
+end
+assert(#problems == 0, "runtime problems were logged")

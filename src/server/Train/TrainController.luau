@@ -47,7 +47,7 @@ local function sign(value: number): number
 	return if value > 0 then 1 elseif value < 0 then -1 else 0
 end
 
-function TrainController.new(run: RunUtil.Run): TrainController
+function TrainController.new(run: RunUtil.Run, startCar: string?): TrainController
 	local model = Instance.new("Model")
 	model.Name = "Train"
 	model:SetAttribute("Placeholder", true)
@@ -81,7 +81,7 @@ function TrainController.new(run: RunUtil.Run): TrainController
 	self.cleaner:Add(model)
 
 	self:AddCar("Locomotive")
-	self:AddCar(TrainConfig.StartCar)
+	self:AddCar(if startCar and ExpressConfig.Cars[startCar] then startCar else TrainConfig.StartCar)
 	self:_publish()
 	return self
 end
@@ -159,7 +159,7 @@ function TrainController.GetCars(self: TrainController): { Model }
 end
 
 function TrainController.GetExtraCarCount(self: TrainController): number
-	return math.max(0, #self.cars - 2)
+	return math.max(0, #self.cars - 2) -- the locomotive and the starting caboose are not extras
 end
 
 function TrainController.GetFurnaceMouth(self: TrainController): BasePart?

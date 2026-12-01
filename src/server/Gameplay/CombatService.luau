@@ -110,6 +110,11 @@ function CombatService.DamageEnemy(
 	if not run.enemies then
 		return
 	end
+	local enemy = run.enemies:GetEnemy(model)
+	local state = run.players[player]
+	if enemy and enemy.isBoss and state then
+		amount *= state.perks.BossDamage -- Krampus Hunters hit bosses harder
+	end
 	local killed = run.enemies:Damage(model, amount, player, weaponId, hitPart)
 	RunUtil.FxTo(
 		player,

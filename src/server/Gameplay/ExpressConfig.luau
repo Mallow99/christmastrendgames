@@ -63,6 +63,13 @@ ExpressConfig.Cars = table.freeze({
 		DisplayName = "Locomotive",
 	}),
 	Caboose = table.freeze({ Length = 16, Seats = 2, MaxHealth = 350, Cost = 0, DisplayName = "Caboose" }),
+	ArmoredCaboose = table.freeze({
+		Length = 16,
+		Seats = 4,
+		MaxHealth = 700,
+		Cost = 0,
+		DisplayName = "Armored Caboose",
+	}),
 	PassengerCar = table.freeze({
 		Length = 22,
 		Seats = 4,
@@ -594,85 +601,102 @@ export type ClassPerks = {
 	ReviveHold: number?,
 	RangedDamage: number,
 	MeleeDamage: number,
+	BossDamage: number, -- multiplier on damage dealt to bosses
 	MaxHealth: number,
 	ExtraLoadout: { string },
 	SellBonus: number,
+	StartBucks: number, -- added to the crew wallet at departure
 }
 
--- Class names come from Agent 2's lobby. Lookup is case-insensitive with aliases; unknown names get Conductor.
+-- Class IDs match Agent 2's `Contracts.ClassConfig` (Traveler is the free default). Lookup is case-insensitive;
+-- the older gameplay names stay as aliases so tests and dev tools keep working.
 ExpressConfig.Classes = (
 	table.freeze({
-		Conductor = table.freeze({
+		Traveler = table.freeze({
 			FuelBurn = 1,
 			RangedDamage = 1,
 			MeleeDamage = 1,
+			BossDamage = 1,
 			MaxHealth = 100,
 			ExtraLoadout = table.freeze({}),
 			SellBonus = 1,
+			StartBucks = 0,
 		}),
-		Engineer = table.freeze({
+		Conductor = table.freeze({ -- "for crew who take the controls"
 			FuelBurn = 0.8,
 			RangedDamage = 1,
 			MeleeDamage = 1,
+			BossDamage = 1,
 			MaxHealth = 100,
 			ExtraLoadout = table.freeze({ "SnowballTurret" }),
 			SellBonus = 1,
+			StartBucks = 0,
 		}),
-		Medic = table.freeze({
+		SantasGuard = table.freeze({ -- "for crew who hold the line"
+			FuelBurn = 1,
+			RangedDamage = 1,
+			MeleeDamage = 1.5,
+			BossDamage = 1,
+			MaxHealth = 135,
+			ExtraLoadout = table.freeze({ "PresentBomb" }),
+			SellBonus = 1,
+			StartBucks = 0,
+		}),
+		ElfMedic = table.freeze({ -- "for crew who watch each other's backs"
 			FuelBurn = 1,
 			ReviveHold = 1.5,
 			RangedDamage = 1,
 			MeleeDamage = 1,
+			BossDamage = 1,
 			MaxHealth = 110,
 			ExtraLoadout = table.freeze({}),
 			SellBonus = 1,
+			StartBucks = 0,
 		}),
-		Gunner = table.freeze({
+		KrampusHunter = table.freeze({ -- "for crew who track the monsters"
 			FuelBurn = 1,
-			RangedDamage = 1.25,
+			RangedDamage = 1.2,
 			MeleeDamage = 1,
+			BossDamage = 1.35,
 			MaxHealth = 100,
 			ExtraLoadout = table.freeze({ "IcicleShotgun" }),
 			SellBonus = 1,
+			StartBucks = 0,
 		}),
-		Brawler = table.freeze({
-			FuelBurn = 1,
-			RangedDamage = 1,
-			MeleeDamage = 1.5,
-			MaxHealth = 135,
-			ExtraLoadout = table.freeze({ "PresentBomb" }),
-			SellBonus = 1,
-		}),
-		Scavenger = table.freeze({
+		RichKid = table.freeze({ -- "for crew with a taste for train upgrades"
 			FuelBurn = 1,
 			RangedDamage = 1,
 			MeleeDamage = 1,
+			BossDamage = 1,
 			MaxHealth = 100,
 			ExtraLoadout = table.freeze({}),
 			SellBonus = 1.3,
+			StartBucks = 150,
 		}),
 	}) :: any
 ) :: { [string]: ClassPerks }
 
+ExpressConfig.DefaultClass = "Traveler"
+
 ExpressConfig.ClassAliases = table.freeze({
+	traveler = "Traveler",
+	default = "Traveler",
 	conductor = "Conductor",
-	default = "Conductor",
-	engineer = "Engineer",
-	stoker = "Engineer",
-	mechanic = "Engineer",
-	medic = "Medic",
-	nurse = "Medic",
-	doctor = "Medic",
-	healer = "Medic",
-	gunner = "Gunner",
-	soldier = "Gunner",
-	sharpshooter = "Gunner",
-	brawler = "Brawler",
-	tank = "Brawler",
-	lumberjack = "Brawler",
-	scavenger = "Scavenger",
-	scout = "Scavenger",
-	looter = "Scavenger",
+	engineer = "Conductor",
+	stoker = "Conductor",
+	santasguard = "SantasGuard",
+	guard = "SantasGuard",
+	brawler = "SantasGuard",
+	tank = "SantasGuard",
+	elfmedic = "ElfMedic",
+	medic = "ElfMedic",
+	healer = "ElfMedic",
+	krampushunter = "KrampusHunter",
+	hunter = "KrampusHunter",
+	gunner = "KrampusHunter",
+	richkid = "RichKid",
+	scavenger = "RichKid",
+	scout = "RichKid",
 }) :: { [string]: string }
 
 ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel", "CandyCaneRifle" })
@@ -726,7 +750,7 @@ function ExpressConfig.ResolveClass(name: string?): (string, ClassPerks)
 			end
 		end
 	end
-	resolved = resolved or "Conductor"
+	resolved = resolved or ExpressConfig.DefaultClass
 	return resolved, ExpressConfig.Classes[resolved]
 end
 

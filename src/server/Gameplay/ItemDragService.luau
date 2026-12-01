@@ -62,6 +62,18 @@ local function isRunItem(run: RunUtil.Run, item: any): boolean
 		and item:GetAttribute("Draggable") == true
 end
 
+-- Clients (e.g. Core's mobile buttons) may send whatever decoration part their raycast hit; walk up to the item.
+local function resolveItem(run: RunUtil.Run, target: any): any
+	if typeof(target) ~= "Instance" then
+		return target
+	end
+	local current: Instance? = target
+	while current and current.Parent ~= run.itemsFolder and current ~= workspace do
+		current = current.Parent
+	end
+	return if current and current.Parent == run.itemsFolder then current else target
+end
+
 local function itemName(item: BasePart): string
 	local def = ExpressConfig.Items[(item:GetAttribute("ItemId") :: string?) or ""]
 	return if def then def.DisplayName else item.Name
@@ -350,14 +362,16 @@ local function onDragAction(player: Player, payload: any)
 		return
 	end
 	local action = payload.action
+	local run = RunUtil.GetRunForPlayer(player)
+	local target = if run then resolveItem(run, payload.target) else payload.target
 	if action == "Grab" then
-		ItemDragService.Grab(player, payload.target)
+		ItemDragService.Grab(player, target)
 	elseif action == "Drop" then
 		ItemDragService.Drop(player)
 	elseif action == "Weld" then
-		ItemDragService.Weld(player, payload.target)
+		ItemDragService.Weld(player, target)
 	elseif action == "Fuel" then
-		ItemDragService.Fuel(player, payload.target)
+		ItemDragService.Fuel(player, target)
 	end
 end
 

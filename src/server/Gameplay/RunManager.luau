@@ -45,6 +45,7 @@ local callbackCounter = 0
 local rateBuckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
 
 local END_CLEANUP_DELAY = 8
+local SETTLE_DELAY = 3 -- let the victory/defeat moment land before the lobby takes players back
 
 -- Token bucket: `perSecond` actions per second with a small burst.
 local function allow(player: Player, channel: string, perSecond: number): boolean
@@ -247,12 +248,12 @@ local function stepRun(run: Run, dt: number)
 	end)
 end
 
-local function buildSubsystems(run: Run, extraCars: number)
-	run.train = TrainController.new(run)
+local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOptions)
+	run.train = TrainController.new(run, if opts.armoredCaboose then "ArmoredCaboose" else nil)
 	run.cleaner:Add(run.train)
 	run.extraCars = ExtraCarManager.new(run)
 	run.cleaner:Add(run.extraCars)
-	for _ = 1, extraCars do
+	for _ = 1, opts.extraCars do
 		run.extraCars:Attach("PassengerCar", { charge = false, silent = true })
 	end
 
@@ -274,6 +275,14 @@ local function buildSubsystems(run: Run, extraCars: number)
 	run.cleaner:Add(run.bosses)
 	run.bossMechanics = BossMechanics.new(run)
 	run.cleaner:Add(run.bossMechanics)
+	-- Cars bought before the turret service existed (the Armored Caboose) get their turret now.
+	for _, car in run.train:GetCars() do
+		local root = car.PrimaryPart
+		local mount = root and root:FindFirstChild("TurretMount")
+		if root and mount and mount:IsA("Attachment") and car:GetAttribute("CarType") ~= "ArmoredFlatbed" then
+			run.turrets:Deploy(mount.WorldCFrame, root, nil)
+		end
+	end
 	run.pois = PoiFactory.new(run)
 	run.cleaner:Add(run.pois)
 	run.passengers = PassengerRescueService.new(run)
@@ -290,10 +299,10 @@ local function buildSubsystems(run: Run, extraCars: number)
 	run.world:Prewarm()
 end
 
-local function newRun(difficultyName: string, laneIndex: number): Run
+local function newRun(difficultyName: string, laneIndex: number, requestedId: string?): Run
 	runCounter += 1
 	local seed = Random.new():NextInteger(1, 2 ^ 30)
-	local id = string.format("NPX-%d-%04X", runCounter, seed % 0xFFFF)
+	local id = requestedId or string.format("NPX-%d-%04X", runCounter, seed % 0xFFFF)
 	local difficulty, profile = ExpressConfig.ResolveDifficulty(difficultyName)
 	local folder = makeFolder(id, runsFolder())
 	local laneX = ExpressConfig.Track.FirstLaneX + laneIndex * ExpressConfig.Track.LaneSpacing
@@ -342,6 +351,7 @@ local function newRun(difficultyName: string, laneIndex: number): Run
 		turrets = nil,
 		bosses = nil,
 		bossMechanics = nil,
+		hooks = {},
 		hazards = nil,
 	}
 	(run :: any)._clocks = {}
@@ -376,8 +386,23 @@ function RunManager.StartRun(players: { Player }, options: any): string
 		return ""
 	end
 
+	-- Core tags the crew with its own run GUID before departure and settles against it, so adopt it.
+	local sharedId: string? = nil
+	for index, player in eligible do
+		local tagged = player:GetAttribute("ExpressRunId")
+		if type(tagged) ~= "string" or tagged == "" or (index > 1 and tagged ~= sharedId) then
+			sharedId = nil
+			break
+		end
+		sharedId = tagged
+	end
+	if sharedId and RunUtil.GetRun(sharedId) then
+		sharedId = nil
+	end
+
 	local laneIndex = allocateLane()
-	local run = newRun(opts.difficulty, laneIndex)
+	local run = newRun(opts.difficulty, laneIndex, sharedId)
+	run.hooks = { finish = opts.finish, recordNight = opts.recordNight }
 	run.cleaner:Add(run.folder)
 	run.cleaner:Add(function()
 		lanesInUse[laneIndex] = nil
@@ -385,7 +410,7 @@ function RunManager.StartRun(players: { Player }, options: any): string
 	RunUtil.Register(run)
 
 	local ok, message = pcall(function()
-		buildSubsystems(run, opts.extraCars)
+		buildSubsystems(run, opts)
 	end)
 	if not ok then
 		warn(`[RunManager] failed to build run {run.id}: {message}`)
@@ -396,8 +421,32 @@ function RunManager.StartRun(players: { Player }, options: any): string
 	end
 
 	for _, player in eligible do
-		CrewService.AddPlayer(run, player, opts.classMap[player])
+		CrewService.AddPlayer(run, player, ContractFallback.ClassFor(opts, player))
+		local state = run.players[player]
+		if state and state.perks.StartBucks > 0 then
+			RunUtil.AddBucks(run, state.perks.StartBucks)
+		end
 	end
+	-- Quest hook: every dawn counts a survived night for each crew member still in the fight.
+	local nights = 0
+	run.cleaner:Add(run.dayNight:OnPhaseChanged(function(isNight: boolean)
+		if isNight or run.ended then
+			return
+		end
+		nights += 1
+		local recordNight = run.hooks.recordNight
+		if not recordNight then
+			return
+		end
+		for player, state in run.players do
+			if player.Parent == Players and state.state ~= "Eliminated" then
+				local recorded, recordError = pcall(recordNight, player, nights)
+				if not recorded then
+					warn(`[RunManager] recordNight failed: {recordError}`)
+				end
+			end
+		end
+	end))
 	run.cleaner:Connect(RunService.Heartbeat, function(dt: number)
 		stepRun(run, dt)
 	end)
@@ -452,12 +501,20 @@ function RunManager.RevivePlayer(player: Player): boolean
 	return CrewService.Revive(run, player, nil)
 end
 
-function RunManager.AttachExtraCar(runId: string, carType: string): boolean
-	local run = RunUtil.GetRun(runId)
+-- Free car grant (Robux credit, promo). Accepts the contract form (runId, carType) and Core's form (player),
+-- which attaches a Passenger Car to that player's train. Returns true only once the car is coupled.
+function RunManager.AttachExtraCar(runIdOrPlayer: any, carType: string?): boolean
+	local run: Run? = nil
+	if type(runIdOrPlayer) == "string" then
+		run = RunUtil.GetRun(runIdOrPlayer)
+	elseif typeof(runIdOrPlayer) == "Instance" and runIdOrPlayer:IsA("Player") then
+		run = RunUtil.GetRunForPlayer(runIdOrPlayer)
+	end
 	if not run or run.ended or not run.extraCars then
 		return false
 	end
-	return run.extraCars:Attach(carType, { charge = false })
+	local player = if typeof(runIdOrPlayer) == "Instance" then runIdOrPlayer :: Player else nil
+	return run.extraCars:Attach(carType or "PassengerCar", { charge = false, player = player })
 end
 
 function RunManager.GetRun(runId: string): Run?
@@ -519,10 +576,12 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 		ornamentsEarned = run.ornaments,
 	}
 	local remote = ContractFallback.GetRemote("RunEnded")
+	local finish = run.hooks.finish
 	local playerList = {}
 	for player in run.players do
 		table.insert(playerList, player)
-		if player.Parent == Players then
+		-- With Core's settlement hook, Core sends RunEnded (with modifiers applied) and returns the crew to the lodge.
+		if player.Parent == Players and not finish then
 			remote:FireClient(player, summary)
 		end
 	end
@@ -549,6 +608,23 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 
 	if next(run.players) == nil then
 		cleanupRun(run)
+	elseif finish then
+		task.delay(SETTLE_DELAY, function()
+			for _, player in playerList do
+				if player.Parent == Players and run.players[player] then
+					local ok, accepted = pcall(finish, player, table.clone(summary))
+					if not ok or accepted ~= true then
+						warn(
+							`[RunManager] settlement rejected for {player.Name}: {if ok
+								then accepted
+								else "error"}`
+						)
+						remote:FireClient(player, summary) -- the client still learns how the run ended
+					end
+				end
+			end
+			cleanupRun(run)
+		end)
 	else
 		task.delay(END_CLEANUP_DELAY, cleanupRun, run)
 	end

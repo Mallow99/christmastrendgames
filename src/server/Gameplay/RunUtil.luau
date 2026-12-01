@@ -58,6 +58,7 @@ export type Run = {
 	turrets: any,
 	bosses: any,
 	bossMechanics: any,
+	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
 	hazards: any,
 }
 
@@ -76,10 +77,7 @@ function RunUtil.Unregister(run: Run)
 	end
 	for player, runId in playerRuns do
 		if runId == run.id then
-			playerRuns[player] = nil
-			if player.Parent then
-				player:SetAttribute("ExpressRunId", nil)
-			end
+			RunUtil.SetPlayerRun(player, nil)
 		end
 	end
 end
@@ -100,13 +98,18 @@ function RunUtil.AllRuns(): { Run }
 end
 
 function RunUtil.SetPlayerRun(player: Player, runId: string?)
+	local previous = playerRuns[player]
 	if runId then
 		playerRuns[player] = runId
-	else
-		playerRuns[player] = nil
+		if player.Parent then
+			player:SetAttribute("ExpressRunId", runId)
+		end
+		return
 	end
-	if player.Parent then
-		player:SetAttribute("ExpressRunId", runId)
+	playerRuns[player] = nil
+	-- Only clear the attribute if it still names this run; Core may already have tagged a new departure.
+	if player.Parent and previous and player:GetAttribute("ExpressRunId") == previous then
+		player:SetAttribute("ExpressRunId", nil)
 	end
 end
 

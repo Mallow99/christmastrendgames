@@ -38,7 +38,7 @@ ContractFallback.Defaults = table.freeze({
 	difficulty = "Normal",
 	extraCars = 0,
 	reviveWindowSec = 15,
-	className = "Conductor",
+	className = "Traveler",
 })
 
 local remoteNameSet: { [string]: boolean } = {}
@@ -119,18 +119,30 @@ function ContractFallback.GetFxRemote(): RemoteEvent
 end
 
 -- Normalises StartRun options so every field is present and in range.
-function ContractFallback.NormalizeOptions(options: any): {
+export type NormalizedOptions = {
 	difficulty: string,
 	extraCars: number,
 	classMap: { [Player]: string },
+	classesByUserId: { [number]: string },
+	armoredCaboose: boolean,
+	finish: ((Player, { [string]: any }) -> boolean)?,
+	recordNight: ((Player, number) -> boolean)?,
 }
+
+-- Normalises StartRun options so every field is present and in range. Accepts both the overnight contract shape
+-- ({difficulty, extraCars, classMap = {[Player]: id}}) and Agent 2's `Contracts.Types.RunOptions`
+-- ({difficulty, classes = {[userId]: id}, startingPassengerCars, armoredCaboose, finish, recordNight}).
+function ContractFallback.NormalizeOptions(options: any): NormalizedOptions
 	local source = if type(options) == "table" then options else {}
 	local difficulty = if type(source.difficulty) == "string"
 		then source.difficulty
 		else ContractFallback.Defaults.difficulty
-	local extraCars = if type(source.extraCars) == "number"
-		then source.extraCars
-		else ContractFallback.Defaults.extraCars
+	local extraCars = 0
+	if type(source.extraCars) == "number" then
+		extraCars = source.extraCars
+	elseif type(source.startingPassengerCars) == "number" then
+		extraCars = source.startingPassengerCars
+	end
 	if extraCars ~= extraCars then
 		extraCars = 0
 	end
@@ -142,11 +154,32 @@ function ContractFallback.NormalizeOptions(options: any): {
 			end
 		end
 	end
+	local classesByUserId: { [number]: string } = {}
+	if type(source.classes) == "table" then
+		for key, value in source.classes do
+			local userId = if type(key) == "number"
+				then key
+				elseif type(key) == "string" then tonumber(key)
+				else nil
+			if userId and type(value) == "string" then
+				classesByUserId[userId] = value
+			end
+		end
+	end
 	return {
 		difficulty = difficulty,
 		extraCars = math.clamp(math.floor(extraCars), 0, 12),
 		classMap = classMap,
+		classesByUserId = classesByUserId,
+		armoredCaboose = source.armoredCaboose == true,
+		finish = if type(source.finish) == "function" then source.finish else nil,
+		recordNight = if type(source.recordNight) == "function" then source.recordNight else nil,
 	}
+end
+
+-- The class a player picked, from either map.
+function ContractFallback.ClassFor(options: NormalizedOptions, player: Player): string?
+	return options.classMap[player] or options.classesByUserId[player.UserId]
 end
 
 return ContractFallback
