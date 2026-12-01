@@ -9,6 +9,7 @@ local Types = require(ReplicatedStorage.Contracts.Types)
 local LobbyBuilder = require("./LobbyBuilder")
 local RateLimiter = require("./RateLimiter")
 local RunBridge = require("./RunBridge")
+local RunSettlement = require("./RunSettlement")
 
 type Party = {
 	id: number,
@@ -94,12 +95,15 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		sendList(nil)
 	end
 
-	local function optionsFor(party: Party): Types.RunOptions?
+	local function optionsFor(party: Party, runId: string): Types.RunOptions?
 		local options: Types.RunOptions = {
 			difficulty = party.difficulty,
 			classes = {},
 			startingPassengerCars = 0,
 			armoredCaboose = false,
+			finish = function(player, result)
+				return RunSettlement.Finish(player, runId, result)
+			end,
 		}
 		for _, member in party.members do
 			local selection = getOptions(member)
@@ -125,7 +129,8 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			message(player, "Fill every crew seat before departing.")
 			return
 		end
-		if not optionsFor(party) then
+		local runId = HttpService:GenerateGUID(false)
+		if not optionsFor(party, runId) then
 			message(player, "Every crew member needs a loaded save before departure.")
 			return
 		end
@@ -144,7 +149,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			if not animated then
 				warn("[North Pole Express] Arrival animation failed: " .. tostring(animationError))
 			end
-			local options = optionsFor(party)
+			local options = optionsFor(party, runId)
 			local members = table.clone(party.members)
 			if #members ~= party.size or not options then
 				party.phase = "Lobby"
@@ -157,7 +162,6 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				sendList(nil)
 				return
 			end
-			local runId = HttpService:GenerateGUID(false)
 			for _, member in members do
 				member:SetAttribute("ExpressRunId", runId)
 			end

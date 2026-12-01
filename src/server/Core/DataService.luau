@@ -138,6 +138,14 @@ function DataService.Edit(player: Player, update: (Types.Profile) -> (boolean, s
 	return edit(player, update, false)
 end
 
+-- An active profile can retain already-earned run progress while commercial writes are paused.
+function DataService.EditEarned(
+	player: Player,
+	update: (Types.Profile) -> (boolean, string?)
+): (boolean, string?)
+	return edit(player, update, true)
+end
+
 function DataService.RestoreCredit(player: Player, field: "ReviveTokens" | "ExtraCarCredits")
 	edit(player, function(data)
 		data[field] += 1

@@ -3,33 +3,69 @@
   "servePort": 34873,
   "globIgnorePaths": [
     "src/server/Bootstrap.server.luau",
-    "src/client/Bootstrap.client.luau"
+    "src/client/Bootstrap.client.luau",
+    "src/server/Data",
+    "src/server/Loops",
+    "src/server/Progression",
+    "src/server/Registry.luau",
+    "src/server/Services",
+    "src/server/Utils",
+    "src/client/Controllers",
+    "src/client/Registry.luau"
   ],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$path": "src/shared",
-      "Packages": { "$path": { "optional": "Packages" } },
-      "Assets": { "$path": "assets" }
+      "Packages": {
+        "$path": {
+          "optional": "Packages"
+        }
+      },
+      "Assets": {
+        "$path": "assets"
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" },
-      "ServerPackages": { "$path": { "optional": "ServerPackages" } }
+      "Server": {
+        "$path": "src/server"
+      },
+      "ServerPackages": {
+        "$path": {
+          "optional": "ServerPackages"
+        }
+      }
     },
     "Players": {
-      "$properties": { "CharacterAutoLoads": false }
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
     },
     "Lighting": {
       "$properties": {
         "ClockTime": 0,
         "Brightness": 1.4,
-        "Ambient": { "Color3": [0.33, 0.36, 0.46] },
-        "OutdoorAmbient": { "Color3": [0.34, 0.43, 0.60] },
+        "Ambient": {
+          "Color3": [
+            0.33,
+            0.36,
+            0.46
+          ]
+        },
+        "OutdoorAmbient": {
+          "Color3": [
+            0.34,
+            0.43,
+            0.6
+          ]
+        },
         "GlobalShadows": true
       }
     },
     "StarterPlayer": {
-      "StarterPlayerScripts": { "$path": "src/client" }
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
     }
   }
 }

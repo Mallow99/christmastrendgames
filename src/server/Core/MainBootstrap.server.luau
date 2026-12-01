@@ -7,10 +7,11 @@ local DataService = require("./DataService")
 local LobbyBuilder = require("./LobbyBuilder")
 local MonetizationService = require("./MonetizationService")
 local PartyService = require("./PartyService")
+local RunSettlement = require("./RunSettlement")
 
 Remotes.Get()
 local lobby = LobbyBuilder.Build()
-PartyService.Start(lobby, function(player)
+local returnToLobby = PartyService.Start(lobby, function(player)
 	local data = DataService.Get(player)
 	if data and DataService.IsWritable(player) then
 		return {
@@ -21,6 +22,7 @@ PartyService.Start(lobby, function(player)
 	end
 	return nil
 end)
+RunSettlement.SetLobbyReturn(returnToLobby)
 DailyRewardService.Start()
 MonetizationService.Start()
 DataService.Start()
