@@ -12,6 +12,7 @@ local Hud = require("./HudClient")
 local Lobby = require("./LobbyUiClient")
 local MobileControls = require("./MobileControlsClient")
 local Revive = require("./ReviveUiClient")
+local Quest = require("./QuestUiClient")
 local TrainShop = require("./TrainShopUiClient")
 local StoryBanner = require("./StoryBannerClient")
 local Ui = require("./Ui")
@@ -23,6 +24,7 @@ local cue = Hud.Start(screen, openTrain)
 local openLobby = Lobby.Start(screen, cue)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
+local openQuests = Quest.Start(screen)
 Revive.Start(screen)
 MobileControls.Start(screen)
 StoryBanner.Start(screen, cue)
@@ -48,9 +50,10 @@ for _, item in
 		{ name = "Classes", open = openClasses },
 		{ name = "Train shop", open = openTrain },
 		{ name = "Daily rewards", open = openDaily },
+		{ name = "Quests", open = openQuests },
 	}
 do
-	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 4)
+	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 5)
 end
 
 local function refresh()

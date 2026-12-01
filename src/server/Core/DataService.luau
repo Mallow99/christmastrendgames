@@ -131,7 +131,7 @@ local function edit(
 	end
 	profile.Data = draft
 	DataService.Publish(player)
-	return true
+	return true, reason
 end
 
 function DataService.Edit(player: Player, update: (Types.Profile) -> (boolean, string?)): (boolean, string?)

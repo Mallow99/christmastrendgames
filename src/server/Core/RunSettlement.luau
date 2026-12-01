@@ -6,16 +6,46 @@ local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
+local QuestService = require("./QuestService")
 
 local RunSettlement = {}
 local returnToLobby: ((Player) -> ())? = nil
+local lastNights: { [Player]: { runId: string, number: number } } = {}
 
 function RunSettlement.SetLobbyReturn(callback: (Player) -> ())
 	returnToLobby = callback
+	Players.PlayerRemoving:Connect(function(player)
+		lastNights[player] = nil
+	end)
 end
 
 local function finite(value: number): boolean
 	return type(value) == "number" and value >= 0 and value < math.huge
+end
+
+function RunSettlement.RecordNight(player: Player, runId: string, nightNumber: number): boolean
+	if
+		player.Parent ~= Players
+		or player:GetAttribute("ExpressRunId") ~= runId
+		or not finite(nightNumber)
+		or nightNumber < 1
+		or nightNumber % 1 ~= 0
+	then
+		return false
+	end
+	local previous = lastNights[player]
+	if previous and previous.runId == runId and nightNumber <= previous.number then
+		return false
+	end
+	local recorded = DataService.EditEarned(player, function(data)
+		data.Stats.nightsSurvived += 1
+		QuestService.Record(data, "nightsSurvived", 1)
+		return true
+	end)
+	if recorded then
+		lastNights[player] = { runId = runId, number = nightNumber }
+	end
+	return recorded
 end
 
 function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEnded): boolean
@@ -46,11 +76,14 @@ function RunSettlement.Finish(player: Player, runId: string, result: Types.RunEn
 		if result.victory then
 			data.Stats.sanctuaryWins += 1
 		end
+		QuestService.Record(data, "kidsRescued", kids)
+		QuestService.Record(data, "farthestKm", distance)
 		return true
 	end)
 	if not accepted then
 		return false
 	end
+	lastNights[player] = nil
 	Remotes.Get().RunEnded:FireClient(player, {
 		victory = result.victory,
 		distanceKm = distance,

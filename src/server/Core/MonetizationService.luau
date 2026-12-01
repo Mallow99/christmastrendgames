@@ -11,6 +11,7 @@ local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
 local RateLimiter = require("./RateLimiter")
+local QuestService = require("./QuestService")
 local RunBridge = require("./RunBridge")
 
 type Credit = "ReviveTokens" | "ExtraCarCredits"
@@ -252,7 +253,10 @@ function MonetizationService.Start()
 		if type(key) ~= "string" or #key > 48 then
 			return
 		end
-		if action == "BuyProduct" then
+		if action == "ClaimQuest" then
+			local _, message = QuestService.Claim(player, key)
+			reply(player, message or "This quest reward is unavailable.")
+		elseif action == "BuyProduct" then
 			prompt(player, key, Config.DevProducts[key], nil)
 		elseif action == "BuyPass" then
 			prompt(player, key, nil, Config.Gamepasses[key])

@@ -34,3 +34,7 @@ Studio testing remains pending. In a fresh session, spawn at the lodge, create a
 ## Stretch 1 · Story and onboarding
 
 The Conductor calls out the 0, 5, 10, 15 and 20 km milestones using the shared HUD stream. Safe-zone callouts share the same subtitle space. A skippable three-step lodge walkthrough covers boarding, rescuing kids and upgrading the train. Completing or skipping it records a saved preference.
+
+## Stretch 2 · Quests and milestones
+
+Three quests rotate daily at midnight UTC. Rescue totals and best distance advance from the authoritative run result. Agent 1 should call `options.recordNight(player, nightNumber)` once for each surviving player at each successful night-to-day transition, using increasing positive night numbers per run. Duplicate and stale callbacks do not award progress. Lifetime milestones award Ornaments and unlock titles automatically. The lodge quest screen shows progress and lets players claim daily rewards.

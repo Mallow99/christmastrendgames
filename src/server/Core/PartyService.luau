@@ -104,6 +104,9 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			finish = function(player, result)
 				return RunSettlement.Finish(player, runId, result)
 			end,
+			recordNight = function(player, nightNumber)
+				return RunSettlement.RecordNight(player, runId, nightNumber)
+			end,
 		}
 		for _, member in party.members do
 			local selection = getOptions(member)
