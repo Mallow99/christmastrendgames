@@ -75,6 +75,9 @@ export type Run = {
 	presents: any,
 	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
 	hazards: any,
+	hands: any, -- HiredHandService
+	sideQuests: any, -- SideQuestService
+	rareFinds: any, -- RareFindService
 }
 
 local RunUtil = {}

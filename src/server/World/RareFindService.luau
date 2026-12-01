@@ -1,0 +1,365 @@
+--!strict
+-- Really rare finds along the route (RouteGenerator "Rare" and "Vault" slots).
+--   * Santa's Lost Vault (about one run in nine): a sealed steel vault. Hold the prompt to crack it, which sets
+--     off an alarm: hold the area for DefendSeconds while waves of the leg's night roster (Elites in the last
+--     wave) come for you. The timer pauses whenever nobody Up is within DefendRadius. Then the door swings open
+--     on Golden Gifts, Star Shards and bonus Ornaments.
+--   * Derailed Treasure Train: a rich loot place (PoiFactory, Wreck template).
+--   * Reindeer Stable: a loot place where Blitzen the Reindeer waits to join the crew (HiredHandService).
+-- Every rare find announces itself once, when it first comes into view.
+--
+-- Run folder attributes while a vault alarm runs: VaultTimer (seconds left), VaultPaused.
+
+local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
+local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
+local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
+local PoiFactory = require(script.Parent.PoiFactory)
+local RouteGenerator = require(script.Parent.RouteGenerator)
+local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+
+local Palette = BuildUtil.Palette
+local VaultConfig = ExpressConfig.Vault
+
+local RareFindService = {}
+RareFindService.__index = RareFindService
+
+type Vault = {
+	feature: any,
+	position: Vector3,
+	state: string, -- "Sealed" | "Alarm" | "Open"
+	remaining: number,
+	wavesSent: number,
+	door: BasePart?,
+	prompt: ProximityPrompt?,
+}
+
+type Fields = {
+	run: RunUtil.Run,
+	vaults: { [string]: Vault },
+	announced: { [string]: boolean },
+	opened: number,
+}
+
+export type RareFindService = typeof(setmetatable({} :: Fields, RareFindService))
+
+-- PoiFactory calls this for every place it spawns; rare places get their extras here.
+local function onPlaceSpawned(run: RunUtil.Run, feature: any, model: Model, origin: CFrame)
+	local service = (run :: any).rareFinds
+	if service then
+		service:_onPlace(feature, model, origin)
+	end
+end
+
+function RareFindService.new(run: RunUtil.Run): RareFindService
+	local self =
+		setmetatable({ run = run, vaults = {}, announced = {}, opened = 0 } :: Fields, RareFindService)
+	PoiFactory.OnPlaceSpawned = onPlaceSpawned
+	local world = run.world
+	local def = ExpressConfig.Places.SantasVault
+	for _, placement in RouteGenerator.Filter(run.route, "Vault") do
+		local x = placement.side * 70
+		local size = def.Footprint
+		for attempt = 0, 5 do
+			local z = placement.z + attempt * ExpressConfig.Route.SlotShift
+			local fp =
+				{ xMin = x - size.X / 2, xMax = x + size.X / 2, zMin = z - size.Y / 2, zMax = z + size.Y / 2 }
+			if world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 30) then
+				world:AddFeature("Vault", z, placement.side, { x = x, leg = placement.leg }, fp)
+				break
+			end
+		end
+	end
+	world:RegisterHandler("Vault", {
+		Spawn = function(feature)
+			return self:_spawnVault(feature)
+		end,
+		Despawn = function(feature)
+			self.vaults[feature.id] = nil
+		end,
+	})
+	return self
+end
+
+function RareFindService._announce(self: RareFindService, id: string, text: string)
+	if self.announced[id] then
+		return
+	end
+	self.announced[id] = true
+	RunUtil.Toast(self.run, text, "Good")
+end
+
+function RareFindService._onPlace(self: RareFindService, feature: any, model: Model, origin: CFrame)
+	local kind = feature.data.kind
+	local def = ExpressConfig.Places[kind]
+	if not def or def.Category ~= "Rare" then
+		return
+	end
+	self:_announce(
+		feature.id,
+		`★ RARE FIND: a {def.DisplayName} beside the line at {string.format("%.1f", feature.z / 1000)} km!`
+	)
+	local hand = feature.data.hand
+	if hand and (self.run :: any).hands then
+		(self.run :: any).hands:SpawnStableHand(hand, origin * CFrame.new(0, 0, -6), model)
+	end
+end
+
+---------------------------------------------------------------- the vault
+
+function RareFindService._spawnVault(self: RareFindService, feature: any): Instance?
+	local run = self.run
+	local def = ExpressConfig.Places.SantasVault
+	local model = BuildUtil.Model("SantasVault", run.world:GetFeatureFolder())
+	local position = Vector3.new(run.laneX + feature.data.x, ExpressConfig.Track.GroundY, feature.z)
+	local origin = CFrame.lookAt(position, Vector3.new(run.laneX, position.Y, position.Z))
+	local steel = def.Main or Palette.Steel
+	local gold = def.Accent or Palette.Gold
+	local material = def.Material or Enum.Material.DiamondPlate
+	BuildUtil.Static(
+		model,
+		"VaultPlinth",
+		Vector3.new(22, 1, 20),
+		origin * CFrame.new(0, 0.5, 2),
+		Palette.Stone,
+		Enum.Material.Concrete
+	)
+	BuildUtil.Static(
+		model,
+		"VaultBack",
+		Vector3.new(16, 12, 1.5),
+		origin * CFrame.new(0, 7, 8),
+		steel,
+		material
+	)
+	for _, side in { -1, 1 } do
+		BuildUtil.Static(
+			model,
+			"VaultSide",
+			Vector3.new(1.5, 12, 16),
+			origin * CFrame.new(side * 8, 7, 0.5),
+			steel,
+			material
+		)
+		BuildUtil.Static(
+			model,
+			"VaultFront",
+			Vector3.new(4, 12, 1.5),
+			origin * CFrame.new(side * 6, 7, -7),
+			steel,
+			material
+		)
+		local beacon = BuildUtil.Static(
+			model,
+			"AlarmLight",
+			Vector3.new(1.4, 1.4, 1.4),
+			origin * CFrame.new(side * 8, 14, -7),
+			Palette.Flare,
+			Enum.Material.Neon,
+			{
+				CanCollide = false,
+			}
+		)
+		BuildUtil.PointLight(beacon, Palette.Flare, 1, 18)
+	end
+	BuildUtil.Static(
+		model,
+		"VaultRoof",
+		Vector3.new(18, 1.5, 17),
+		origin * CFrame.new(0, 13.75, 0.5),
+		def.Roof or Palette.Red,
+		Enum.Material.Metal
+	)
+	local door = BuildUtil.Static(
+		model,
+		"VaultDoor",
+		Vector3.new(8, 11, 1),
+		origin * CFrame.new(0, 6.5, -7.2),
+		gold,
+		Enum.Material.Metal
+	)
+	local wheel = BuildUtil.Static(
+		model,
+		"VaultWheel",
+		Vector3.new(0.6, 4, 4),
+		origin * CFrame.new(0, 6.5, -7.9) * CFrame.Angles(0, math.rad(90), 0),
+		steel,
+		Enum.Material.Metal,
+		{
+			Shape = Enum.PartType.Cylinder,
+			CanCollide = false,
+		}
+	)
+	local label = BuildUtil.Static(
+		model,
+		"VaultLabel",
+		Vector3.new(1, 1, 1),
+		origin * CFrame.new(0, 18, 0),
+		Palette.White,
+		Enum.Material.SmoothPlastic,
+		{
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+		}
+	)
+	BuildUtil.Billboard(label, def.DisplayName, 0, gold, 420)
+
+	local vault: Vault = {
+		feature = feature,
+		position = position,
+		state = "Sealed",
+		remaining = VaultConfig.DefendSeconds,
+		wavesSent = 0,
+		door = door,
+		prompt = nil,
+	}
+	local prompt = BuildUtil.Prompt(
+		wheel,
+		"Crack the Vault",
+		`{def.DisplayName}: cracking it sets off the alarm. Hold the area for {VaultConfig.DefendSeconds}s.`,
+		VaultConfig.CrackSeconds,
+		Enum.KeyCode.E,
+		12
+	)
+	prompt.Name = "VaultPrompt"
+	prompt.Triggered:Connect(function(player: Player)
+		self:Crack(feature.id, player)
+	end)
+	vault.prompt = prompt
+	self.vaults[feature.id] = vault
+	self:_announce(
+		feature.id,
+		`★★ SANTA'S LOST VAULT at {string.format("%.1f", feature.z / 1000)} km! This is the big one.`
+	)
+	return model
+end
+
+function RareFindService.Crack(self: RareFindService, id: string, player: Player?): boolean
+	local run = self.run
+	local vault = self.vaults[id]
+	if not vault or vault.state ~= "Sealed" or run.ended then
+		return false
+	end
+	if player and (RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player)) then
+		return false
+	end
+	vault.state = "Alarm"
+	if vault.prompt then
+		vault.prompt.Enabled = false
+	end
+	RunUtil.Toast(
+		run,
+		`The vault alarm is ringing! Hold the area for {VaultConfig.DefendSeconds} seconds!`,
+		"Danger"
+	)
+	RunUtil.Fx(run, { kind = "Bell", position = vault.position })
+	self:_wave(vault)
+	return true
+end
+
+function RareFindService._wave(self: RareFindService, vault: Vault)
+	local run = self.run
+	if not run.enemies then
+		return
+	end
+	vault.wavesSent += 1
+	local last = vault.wavesSent >= VaultConfig.Waves
+	local roster = RouteGenerator.VariantAt(run.route, vault.position.Z).Enemies.Night
+	local count =
+		RunUtil.ScaleCount(run, run.rng:NextInteger(VaultConfig.WaveSize[1], VaultConfig.WaveSize[2]))
+	for index = 1, count do
+		local angle = index / count * math.pi * 2 + run.rng:NextNumber(0, 0.5)
+		local at = vault.position + Vector3.new(math.cos(angle) * 34, 0, math.sin(angle) * 34)
+		local kind = RunUtil.WeightedPick(run.rng, roster) or "ElfZombie"
+		run.enemies:Spawn(
+			kind,
+			CFrame.new(at),
+			{ forced = true, elite = if last and index <= 2 then true else nil }
+		)
+	end
+end
+
+function RareFindService._open(self: RareFindService, vault: Vault)
+	local run = self.run
+	vault.state = "Open"
+	self.opened += 1
+	run.folder:SetAttribute("VaultTimer", nil)
+	run.folder:SetAttribute("VaultPaused", nil)
+	if vault.door then
+		vault.door.CanCollide = false
+		BuildUtil.FadeAndDestroy(vault.door, 1)
+		vault.door = nil
+	end
+	local inside = CFrame.lookAt(vault.position, Vector3.new(run.laneX, vault.position.Y, vault.position.Z))
+	local rng = run.rng
+	local slot = 0
+	local function drop(itemId: string, count: number)
+		for _ = 1, count do
+			slot += 1
+			ItemFactory.Spawn(
+				run,
+				itemId,
+				inside * CFrame.new((slot % 4 - 1.5) * 2.6, 2, 1 + math.floor(slot / 4) * 2.6)
+			)
+		end
+	end
+	drop("GoldenGift", rng:NextInteger(VaultConfig.GoldenGifts[1], VaultConfig.GoldenGifts[2]))
+	drop("StarShard", rng:NextInteger(VaultConfig.StarShards[1], VaultConfig.StarShards[2]))
+	local ornaments = RunUtil.Payout(run, VaultConfig.Ornaments)
+	RunUtil.AddOrnaments(run, ornaments)
+	RunUtil.Fx(run, { kind = "Explosion", position = vault.position, radius = 10 })
+	RunUtil.Toast(
+		run,
+		`THE VAULT IS OPEN! Golden Gifts and Star Shards inside! +{ornaments} Ornaments.`,
+		"Good"
+	)
+end
+
+function RareFindService.Step(self: RareFindService, dt: number)
+	local run = self.run
+	if run.ended then
+		return
+	end
+	for _, vault in self.vaults do
+		if vault.state == "Alarm" then
+			local defended = false
+			for player in run.players do
+				local root = RunUtil.GetRoot(player)
+				if
+					root
+					and RunUtil.IsUp(run, player)
+					and (root.Position - vault.position).Magnitude <= VaultConfig.DefendRadius
+				then
+					defended = true
+					break
+				end
+			end
+			if defended then
+				vault.remaining -= dt
+			end
+			run.folder:SetAttribute("VaultTimer", math.max(0, math.ceil(vault.remaining)))
+			run.folder:SetAttribute("VaultPaused", if defended then nil else true)
+			local elapsed = VaultConfig.DefendSeconds - vault.remaining
+			local due = math.floor(elapsed / (VaultConfig.DefendSeconds / VaultConfig.Waves)) + 1
+			if vault.wavesSent < math.min(due, VaultConfig.Waves) then
+				self:_wave(vault)
+			end
+			if vault.remaining <= 0 then
+				self:_open(vault)
+			end
+		end
+	end
+end
+
+function RareFindService.GetVaults(self: RareFindService): { [string]: Vault }
+	return self.vaults
+end
+
+function RareFindService.Destroy(self: RareFindService)
+	table.clear(self.vaults)
+	table.clear(self.announced)
+	self.run.folder:SetAttribute("VaultTimer", nil)
+	self.run.folder:SetAttribute("VaultPaused", nil)
+end
+
+return RareFindService

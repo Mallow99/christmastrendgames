@@ -314,7 +314,7 @@ do
 		Fuel = "Poi",
 		Crash = "Poi",
 		Rare = "Poi",
-		Vault = "Poi",
+		Vault = "Vault",
 		Blockade = "Blockade",
 		Hand = "Wanderer",
 		Quest = "JobPost",
