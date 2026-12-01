@@ -193,6 +193,11 @@ local function stepRun(run: Run, dt: number)
 		if ExpressConfig.Train.CarryMode == "ClientDelta" and deltaZ ~= 0 and run.enemies then
 			run.enemies:CarryRiders(deltaZ)
 		end
+		if deltaZ ~= 0 and run.enemies then
+			-- Going forward the locomotive leads; in reverse the rear car does.
+			local leadFrom = if deltaZ > 0 then beforeZ else beforeZ - run.train:GetLength()
+			run.enemies:Plow(leadFrom, leadFrom + deltaZ, run.train.speed)
+		end
 	end)
 	if run.dayNight then
 		safeStep(run, "DayNight", function()

@@ -1893,6 +1893,39 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- cowcatcher
+do
+	local pt = Engine.newPlayer(game, 901, "Tam")
+	local id = RunManager.StartRun({ pt }, { difficulty = "Normal" })
+	local cc = RunUtil.GetRun(id)
+	cc.enemies.spawnClock = -1e9
+	frames(3)
+	cc.train.fuel = 100
+	cc.train.speed = 55
+	cc.train:SetThrottle("FULL", nil)
+	local ahead = cc.train:FrontZ() + 30
+	local onRails = cc.enemies:Spawn("ElfZombie", CFrame.new(cc.laneX + 1, 0, ahead), { forced = true })
+	local beside = cc.enemies:Spawn("ElfZombie", CFrame.new(cc.laneX + 25, 0, ahead), { forced = true })
+	onRails:FindFirstChildOfClass("Humanoid").__frozen = true
+	beside:FindFirstChildOfClass("Humanoid").__frozen = true
+	local hp = onRails.Humanoid.Health
+	frames(30)
+	check(onRails.Humanoid.Health < hp, "the cowcatcher hits enemies on the rails")
+	check(math.abs(onRails.PrimaryPart.Position.X - cc.laneX) > 6, "...and throws them clear of the track")
+	check(beside.Humanoid.Health == beside.Humanoid.MaxHealth, "enemies beside the track are untouched")
+	cc.train.speed = 5
+	cc.train:SetThrottle("STOP", nil)
+	local slowTarget =
+		cc.enemies:Spawn("ElfZombie", CFrame.new(cc.laneX, 0, cc.train:FrontZ() + 1), { forced = true })
+	slowTarget:FindFirstChildOfClass("Humanoid").__frozen = true
+	frames(10)
+	check(slowTarget.Humanoid.Health == slowTarget.Humanoid.MaxHealth, "a crawling train does not plow")
+	RunManager.EndRun(id, false, "plow test")
+	Players.PlayerRemoving:Fire(pt)
+	pt.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do
