@@ -16,13 +16,11 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 	local deadline = 0
 	local revision = 0
 	local teammateCanRevive = false
-	local waitingPurchase = false
 	local lastPrompt = -math.huge
 	local clock: TextLabel? = nil
 	local function stop()
 		revision += 1
 		deadline = 0
-		waitingPurchase = false
 		if screen.Active() == "Revive" then
 			screen.Close()
 		end
@@ -55,7 +53,7 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 			else
 				Ui.Label(
 					body,
-					"A purchase that arrives after the countdown stays in your balance.",
+					"After buying, choose Use revive token. Unused tokens stay in your balance.",
 					48,
 					14,
 					Ui.Color.Muted
@@ -66,7 +64,6 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 					function()
 						if os.clock() < deadline and os.clock() - lastPrompt >= 2 then
 							lastPrompt = os.clock()
-							waitingPurchase = true
 							events.ShopAction:FireServer({ action = "BuyProduct", key = "Revive" })
 						end
 					end,
@@ -79,7 +76,6 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 		revision += 1
 		local current = revision
 		teammateCanRevive = payload.canRevive == true
-		waitingPurchase = false
 		local seconds = math.clamp(payload.reviveWindowSec, 0, GameConfig.ReviveWindowSec)
 		deadline = os.clock() + seconds
 		open()
@@ -96,10 +92,7 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 		end)
 	end)
 	events.ShopAction.OnClientEvent:Connect(function(payload)
-		if payload.kind == "ProductGranted" and payload.key == "Revive" and waitingPurchase then
-			waitingPurchase = false
-			useToken()
-		elseif payload.kind == "Revived" then
+		if payload.kind == "Revived" then
 			stop()
 		end
 	end)
