@@ -14,7 +14,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**North Pole Express — Parallel Beta Finish-Line Sprint (Dec 1, 2026).** `integrate/express` combines the 20 km 4-leg route, 22 elf classes, present delivery/houses, core lobby/monetization/settlement, and full headless verification. **Parallel split:** **Claude** resumes its in-progress 60 km / 6-leg / variant-leg / themed-safe-zone / enemy / hired-hand / side-quest / rare-find / 2h pacing branch once usage resets (`docs/HANDOFF-CHATGPT-ROUTE.md`); meanwhile **ChatGPT** executes `docs/HANDOFF-CHATGPT-BETA.md` in non-overlapping files (merging lobby updates, syncing all 22 classes, unified story & collectible lore notes, 5 weapons + 5 survival tools, 3 new train cars, community/Discord hooks, and `scripts/export-wiki.luau`).
+**North Pole Express — Beta integration (Dec 1, 2026).** `feat/beta-content-and-lobby` completes Tasks 1–5 in `docs/HANDOFF-CHATGPT-BETA.md` on the 20 km integration base. It merges the Midnight Dream Town lobby updates and adds all 22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, and the Wiki exporter. Claude's 60 km route, world, enemies, and in-run quests are the parallel merge lane in `docs/HANDOFF-CHATGPT-ROUTE.md`.
 
 ## Coordination board
 
@@ -122,16 +122,43 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: North Pole Express — Parallel lane split: Claude resumes 60 km route overhaul when usage resets (docs/HANDOFF-CHATGPT-ROUTE.md); ChatGPT executes beta content/lobby/story/gear/wiki lane right now (docs/HANDOFF-CHATGPT-BETA.md).
-Branch / commit and active Studio test version: integrate/express. Lobby updates at origin/feat/lobby-monetization-ui (87cf5cb). No Studio session has run yet.
-Changes made and files touched: Added docs/HANDOFF-CHATGPT-BETA.md, updated docs/HANDOFF-CHATGPT-ROUTE.md and AGENTS.md on integrate/express.
-How to see the change in a fresh play session: Docs-only handoff & lane split; gameplay build unchanged on integrate/express.
-Checks run with expected and observed results: Docs-only edit; git status and push to origin/integrate/express clean.
-Known bugs and decisions that still matter:
-  - Claude's in-progress 60 km / biome-variant / themed-safe-zone work stays untouched until Claude's usage resets so zero work is remade.
-  - ChatGPT MUST stay in its non-overlapping file lane (docs/HANDOFF-CHATGPT-BETA.md) and put new weapons/tools/lore in additive Contracts modules so merging with Claude's 60 km branch stays conflict-free.
-  - Mandatory product rule: build enough data-driven depth for a community Trello/Wiki + Discord carry-over loop (docs/BETA-ROADMAP.md).
-Next task, file ownership, and done condition: ChatGPT runs docs/HANDOFF-CHATGPT-BETA.md (Tasks 1–5) on a feature branch off integrate/express and passes bash scripts/check.sh. Claude resumes docs/HANDOFF-CHATGPT-ROUTE.md when usage resets.
-Owner steps needed: Resume Claude's 60 km session when usage resets; later: Studio phone/co-op playtest, audio IDs, Creator Hub IDs, studio-branded Roblox Group + minimal Discord + Trello setup.
-```
+Milestone and task
+Completed beta content and lobby Tasks 1–5 on feat/beta-content-and-lobby.
 
+Branch, base, and Studio version
+Based on origin/integrate/express at 23c5125. Merged origin/feat/lobby-monetization-ui at 87cf5cb.
+Verified feature commit 4b522d4.
+build/game.rbxl is the verified headless build. Studio phone and co-op testing is pending.
+
+Changes and files
+The lodge offers all 22 elf classes with rarity tabs, fixed prices, and milestone Mythics.
+The Last Midnight Express uses live run events for dispatches. Twelve collectible field notes
+persist through ProfileStore v2 migration and appear in the Field Journal.
+ArsenalConfig, LoreConfig, and CarUpgradeConfig drive five weapons, five survival tools, and
+the Coal Tender, Workshop, and Medbay & Quarantine cars.
+The Codes & Updates board, Group Perk Stand, run report, milestone titles, and Wiki export are in place.
+
+Fresh session
+Browse Classes and Codes & Updates in the lodge, then board. Read the depot note and open Journal.
+Buy gear at a supply station and attach specialty cars from the train shop. Load held fuel at
+the tender, craft at the workshop, and isolate a rider before nightfall to test the cage.
+Finish the run to see the screenshot-ready report. Run lune run scripts/export-wiki.luau to refresh the wiki.
+
+Verification
+bash scripts/check.sh passed Selene, StyLua, Wally, strict Luau analysis, Rojo, and all 55 Lune suites
+with zero errors. Core DreamTown smoke and exporter lint and formatting also passed.
+
+Integration and launch decisions
+Rudolph's Navigator unlocks with a 60 km Nightmare victory. Reformed Grinch unlocks at ten Sanctuary wins.
+The current build uses the existing 20 km route. The vault dispatch and milestone read VaultsOpened
+or VaultOpened when the route branch publishes it. The Nutcracker milestone resolves the live boss ID.
+The Vault Cipher note falls back to a frozen depot until a matching vault is rolled.
+
+Next work and ownership
+Claude resumes the reserved route, world, enemy, and quest files. After merging, regenerate
+docs/WIKI-DATA.md and verify the 60 km variants, vault, Nutcracker, and Nightmare completion.
+
+Owner steps
+Run Studio phone and co-op playtests, configure approved audio and commerce IDs, and link the launch
+Roblox Group. Use docs/WIKI-DATA.md to seed the community reference.
+```
