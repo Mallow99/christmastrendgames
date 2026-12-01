@@ -1055,10 +1055,15 @@ do
 	mark = fxMark()
 	frames(4)
 	check(fxCountSince(mark, "Boulder") == 1, "boulder throw is telegraphed with a landing ring")
+	-- Only the boulder may hurt p2 here: clear the leg's ambient enemies (some variants roll Ice Witches and
+	-- Icicle Imp swarms) and hold ambient spawns for the window.
+	run.enemies:ClearNonBosses()
+	run.enemies.spawnClock = -1e9
 	hp = p2.Character.Humanoid.Health
 	teleport(p2, boss.model.PrimaryPart.Position + Vector3.new(45, 0, 30)) -- dodge
 	frames(50)
 	check(p2.Character.Humanoid.Health == hp, "dodging out of the ring avoids the boulder")
+	run.enemies.spawnClock = 0
 	state.nextBoulder = 0
 	frames(4)
 	hp = p2.Character.Humanoid.Health
