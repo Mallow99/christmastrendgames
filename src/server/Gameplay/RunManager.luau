@@ -22,6 +22,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
+local RecoveryService = require(script.Parent.RecoveryService)
 local RunUtil = require(script.Parent.RunUtil)
 local TurretService = require(script.Parent.TurretService)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
@@ -245,6 +246,11 @@ local function stepRun(run: Run, dt: number)
 			run.hazards:Step(elapsed)
 		end
 	end)
+	every("Recovery", 0.5, function(elapsed)
+		if run.recovery then
+			run.recovery:Step(elapsed)
+		end
+	end)
 	every("Crew", 0.5, function()
 		run.train.classFuelMultiplier = CrewService.ClassFuelMultiplier(run)
 		checkDefeat(run)
@@ -298,6 +304,8 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	end
 	run.hazards = TrackHazardService.new(run)
 	run.cleaner:Add(run.hazards)
+	run.recovery = RecoveryService.new(run)
+	run.cleaner:Add(run.recovery)
 	run.train.OnStoke = function(player: Player)
 		ItemDragService.Fuel(player, nil)
 	end
@@ -357,6 +365,7 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		turrets = nil,
 		bosses = nil,
 		bossMechanics = nil,
+		recovery = nil,
 		hooks = {},
 		hazards = nil,
 	}

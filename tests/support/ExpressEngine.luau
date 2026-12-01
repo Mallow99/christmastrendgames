@@ -832,7 +832,13 @@ function Engine.stepPhysics(dt)
 	for humanoid in humanoids do
 		local character = humanoid.__parent
 		local target = humanoid.__moveTarget
-		if character and target and not humanoid.__dead and (humanoid.__props.Health or 100) > 0 then
+		if
+			character
+			and target
+			and not humanoid.__frozen -- tests pin a humanoid in place to simulate it walking into a wall
+			and not humanoid.__dead
+			and (humanoid.__props.Health or 100) > 0
+		then
 			local root = character:FindFirstChild("HumanoidRootPart")
 			if root then
 				local pos = root.Position
