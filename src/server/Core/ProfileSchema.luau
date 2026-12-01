@@ -1,0 +1,136 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
+local MonetizationConfig = require(ReplicatedStorage.Contracts.MonetizationConfig)
+local Types = require(ReplicatedStorage.Contracts.Types)
+local ProfileSchema = {}
+
+function ProfileSchema.New(): Types.Profile
+	return {
+		Version = 1,
+		Ornaments = 0,
+		ReviveTokens = 0,
+		ExtraCarCredits = 0,
+		SelectedClass = ClassConfig.Default,
+		OwnedClasses = { Traveler = true },
+		Entitlements = {},
+		ProcessedReceipts = {},
+		Daily = { lastDay = -1, streak = 0 },
+		Stats = { kidsRescued = 0, farthestKm = 0, sanctuaryWins = 0, nightsSurvived = 0 },
+		ProcessedRuns = {},
+		OnboardingSeen = false,
+		QuestDay = -1,
+		Quests = {},
+		Milestones = {},
+		Title = "",
+		RedeemedCodes = {},
+		GiftCredits = {},
+		GiftOutbox = {},
+		ReceivedGifts = {},
+	}
+end
+
+local function count(value: any, minimum: number?): boolean
+	return type(value) == "number" and value >= (minimum or 0) and value <= 2 ^ 53 - 1 and value % 1 == 0
+end
+
+local function map(value: any, validate: (any) -> boolean): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+	for key, entry in value do
+		if type(key) ~= "string" or not validate(entry) then
+			return false
+		end
+	end
+	return true
+end
+
+local function boolean(value: any): boolean
+	return type(value) == "boolean"
+end
+
+function ProfileSchema.Validate(data: Types.Profile): boolean
+	if
+		data.Version ~= 1
+		or not count(data.Ornaments)
+		or not count(data.ReviveTokens)
+		or not count(data.ExtraCarCredits)
+	then
+		return false
+	end
+	if
+		type(data.SelectedClass) ~= "string"
+		or not ClassConfig.ById[data.SelectedClass]
+		or not map(data.OwnedClasses, boolean)
+		or data.OwnedClasses.Traveler ~= true
+		or data.OwnedClasses[data.SelectedClass] ~= true
+	then
+		return false
+	end
+	local daily = data.Daily
+	local stats = data.Stats
+	if
+		type(daily) ~= "table"
+		or not count(daily.lastDay, -1)
+		or not count(daily.streak)
+		or daily.streak > 7
+		or type(stats) ~= "table"
+		or not count(stats.kidsRescued)
+		or not count(stats.sanctuaryWins)
+		or not count(stats.nightsSurvived)
+		or type(stats.farthestKm) ~= "number"
+		or not (stats.farthestKm >= 0 and stats.farthestKm < math.huge)
+	then
+		return false
+	end
+	return boolean(data.OnboardingSeen)
+		and type(data.Title) == "string"
+		and count(data.QuestDay, -1)
+		and map(data.Quests, function(entry)
+			return type(entry) == "table"
+				and type(entry.value) == "number"
+				and entry.value >= 0
+				and entry.value < math.huge
+				and boolean(entry.claimed)
+		end)
+		and map(data.GiftCredits, count)
+		and map(data.GiftOutbox, function(entry)
+			return type(entry) == "table"
+				and count(entry.userId, 1)
+				and type(entry.pass) == "string"
+				and MonetizationConfig.Gamepasses[entry.pass] ~= nil
+		end)
+		and map(data.Entitlements, boolean)
+		and map(data.ProcessedReceipts, boolean)
+		and map(data.ProcessedRuns, boolean)
+		and map(data.Milestones, boolean)
+		and map(data.RedeemedCodes, boolean)
+		and map(data.ReceivedGifts, boolean)
+end
+
+function ProfileSchema.Copy(data: Types.Profile): Types.Profile
+	local copy = table.clone(data)
+	copy.OwnedClasses = table.clone(data.OwnedClasses)
+	copy.Entitlements = table.clone(data.Entitlements)
+	copy.ProcessedReceipts = table.clone(data.ProcessedReceipts)
+	copy.Daily = table.clone(data.Daily)
+	copy.Stats = table.clone(data.Stats)
+	copy.ProcessedRuns = table.clone(data.ProcessedRuns)
+	copy.Quests = {}
+	for id, progress in data.Quests do
+		copy.Quests[id] = table.clone(progress)
+	end
+	copy.Milestones = table.clone(data.Milestones)
+	copy.RedeemedCodes = table.clone(data.RedeemedCodes)
+	copy.GiftCredits = table.clone(data.GiftCredits)
+	copy.GiftOutbox = {}
+	for id, gift in data.GiftOutbox do
+		copy.GiftOutbox[id] = table.clone(gift)
+	end
+	copy.ReceivedGifts = table.clone(data.ReceivedGifts)
+	return copy
+end
+
+return table.freeze(ProfileSchema)
