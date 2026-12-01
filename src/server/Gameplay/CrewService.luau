@@ -336,6 +336,9 @@ function CrewService._onReviveTriggered(run: RunUtil.Run, downed: Player, revive
 	end
 	local reviverState = run.players[reviver]
 	local hold = (reviverState and reviverState.perks.ReviveHold) or CombatConfig.ReviveHold
+	if run.hands then
+		hold *= run.hands:ReviveMultiplier() -- a Tundra Medic aboard speeds every revive
+	end
 	local pumpsNeeded = math.max(1, math.ceil(hold / CombatConfig.MedicReviveHold - 0.01))
 	local byReviver = reviveProgress[downed] or {}
 	reviveProgress[downed] = byReviver

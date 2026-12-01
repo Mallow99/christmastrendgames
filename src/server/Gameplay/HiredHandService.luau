@@ -7,9 +7,13 @@
 --   * a Wanderer slot by the line has one hand waiting at a campfire, at half price;
 --   * Blitzen the Reindeer is only ever found at a Reindeer Stable (free).
 -- Up to Route.MaxHands at once, each hand once per run. Passive Effects become run modifiers (FuelBurn, Speed,
--- Sell, ShopPrice); Abilities run every step: Snipe, Heal, Repair, Scout, Stoke. Hands cannot be hurt.
+-- Sell, ShopPrice); Abilities run every step: Snipe, Heal, Repair, Scout, Stoke, Rumour. Monsters next to a
+-- hand hurt it; knocked out, it stops working (no ability, no effects) until the train next docks at a Safe Zone.
+-- Nurse Noelle also speeds up revives (CrewService asks ReviveMultiplier). A Night Watch side quest pays a free
+-- hire (GrantFreeHire): the next paid hire costs nothing.
 --
--- Run folder attribute `HiredHands`: comma-separated display names, for the HUD.
+-- Run folder attributes for the HUD: `HiredHands` (comma-separated, "(KO)" after a knocked-out hand),
+-- `HiredHandCount`, `FreeHires`.
 
 local BuildUtil = require(script.Parent.BuildUtil)
 local CrewService = require(script.Parent.CrewService)
@@ -30,6 +34,8 @@ type Hired = {
 	def: ExpressConfig.HandDef,
 	npc: Model?,
 	clock: number,
+	health: number,
+	knockedOut: boolean,
 }
 
 type Fields = {
@@ -38,7 +44,9 @@ type Fields = {
 	order: { string }, -- hired keys, in order
 	recruits: { [string]: ProximityPrompt }, -- open offers by hand key (removed once hired)
 	scouted: { [number]: boolean }, -- placement indices Scout Wren has already called out
+	rumoured: { [number]: boolean }, -- rare finds Quartermaster Bertie has already heard about
 	lastHire: { [Player]: number },
+	freeHires: number,
 }
 
 export type HiredHandService = typeof(setmetatable({} :: Fields, HiredHandService))
@@ -65,7 +73,9 @@ function HiredHandService.new(run: RunUtil.Run): HiredHandService
 			order = {},
 			recruits = {},
 			scouted = {},
+			rumoured = {},
 			lastHire = {},
+			freeHires = 0,
 		} :: Fields,
 		HiredHandService
 	)
@@ -92,10 +102,13 @@ function HiredHandService.new(run: RunUtil.Run): HiredHandService
 		end,
 	})
 
-	-- Station Hiring Boards.
+	-- Station Hiring Boards; knocked-out hands recover whenever the train docks.
 	if run.safeZones then
 		run.safeZones:OnStationBuilt(function(station, model, anchor)
 			self:_buildBoard(station, model, anchor)
+		end)
+		run.safeZones:OnDocked(function(_station, _firstVisit)
+			self:OnDock()
 		end)
 	end
 	return self
@@ -128,7 +141,7 @@ function HiredHandService.Offer(
 	local prompt = BuildUtil.Prompt(
 		parent,
 		action,
-		`{def.Role}: {def.Blurb}`,
+		`{def.Role}: {def.Description}`,
 		0.5,
 		Enum.KeyCode.E,
 		Hiring.PromptDistance
@@ -171,11 +184,23 @@ function HiredHandService.Hire(self: HiredHandService, player: Player?, key: str
 		tell(`The crew is full: {ExpressConfig.Route.MaxHands} hired hands at most.`, "Warning")
 		return false
 	end
+	if price > 0 and self.freeHires > 0 then
+		self.freeHires -= 1
+		price = 0
+		tell(`Your free hire covers {def.DisplayName}.`, "Good")
+	end
 	if price > 0 and not RunUtil.SpendBucks(run, price) then
 		tell(`Not enough Jingle Bucks ({run.jingleBucks}/{price}).`, "Warning")
 		return false
 	end
-	local hired: Hired = { key = key, def = def, npc = nil, clock = 0 }
+	local hired: Hired = {
+		key = key,
+		def = def,
+		npc = nil,
+		clock = 0,
+		health = Hiring.HandMaxHealth,
+		knockedOut = false,
+	}
 	table.insert(self.hired, hired)
 	table.insert(self.order, key)
 	if def.Effects then
@@ -192,22 +217,25 @@ function HiredHandService.Hire(self: HiredHandService, player: Player?, key: str
 			npc:Destroy()
 		end
 	end
-	self:_board(hired)
+	self:_board(hired, #self.hired)
 	self:_publish()
 	local who = if player then player.DisplayName else "The crew"
-	RunUtil.Toast(run, `{who} hired {def.DisplayName} ({def.Role}). {def.Blurb}`, "Good")
+	RunUtil.Toast(run, `{who} hired {def.DisplayName} ({def.Role}). {def.Description}`, "Good")
 	return true
 end
 
 -- Rides on the rear car (welded like a seated passenger).
-function HiredHandService._board(self: HiredHandService, hired: Hired)
+function HiredHandService._board(self: HiredHandService, hired: Hired, index: number)
+	if hired.npc then
+		hired.npc:Destroy()
+		hired.npc = nil
+	end
 	local cars = self.run.train:GetCars()
 	local car = cars[#cars]
 	local chassis = car and car.PrimaryPart
 	if not chassis then
 		return
 	end
-	local index = #self.hired
 	local spec = npcSpec(hired.def)
 	local seat = chassis.CFrame
 		* CFrame.new(
@@ -217,6 +245,7 @@ function HiredHandService._board(self: HiredHandService, hired: Hired)
 		)
 	local npc = NpcBuilder.Build(spec, seat)
 	npc:SetAttribute("HiredHand", hired.key)
+	npc:SetAttribute("KnockedOut", if hired.knockedOut then true else nil)
 	npc.Parent = self.run.npcFolder
 	local root = npc.PrimaryPart
 	if root then
@@ -229,9 +258,108 @@ end
 function HiredHandService._publish(self: HiredHandService)
 	local names = {}
 	for _, hired in self.hired do
-		table.insert(names, hired.def.DisplayName)
+		table.insert(
+			names,
+			if hired.knockedOut then `{hired.def.DisplayName} (KO)` else hired.def.DisplayName
+		)
 	end
 	self.run.folder:SetAttribute("HiredHands", table.concat(names, ", "))
+	self.run.folder:SetAttribute("HiredHandCount", #self.hired)
+	self.run.folder:SetAttribute("FreeHires", if self.freeHires > 0 then self.freeHires else nil)
+end
+
+-- The next paid hire is free (Night Watch reward).
+function HiredHandService.GrantFreeHire(self: HiredHandService)
+	self.freeHires += 1
+	self:_publish()
+	RunUtil.Toast(self.run, "Free hire earned: the next hand you hire works for passage.", "Good")
+end
+
+-- Revive hold multiplier from hands still on their feet (Nurse Noelle: 0.65).
+function HiredHandService.ReviveMultiplier(self: HiredHandService): number
+	local multiplier = 1
+	for _, hired in self.hired do
+		local params = hired.def.Params
+		if not hired.knockedOut and params and params.ReviveMultiplier then
+			multiplier *= params.ReviveMultiplier
+		end
+	end
+	return multiplier
+end
+
+function HiredHandService.GetHand(self: HiredHandService, key: string): Hired?
+	for _, hired in self.hired do
+		if hired.key == key then
+			return hired
+		end
+	end
+	return nil
+end
+
+function HiredHandService._knockOut(self: HiredHandService, hired: Hired)
+	hired.knockedOut = true
+	hired.health = 0
+	RunUtil.SetModifiers(self.run, `Hand:{hired.key}`, nil)
+	if hired.npc then
+		hired.npc:SetAttribute("KnockedOut", true)
+	end
+	self:_publish()
+	RunUtil.Toast(
+		self.run,
+		`{hired.def.DisplayName} has been knocked out! They'll recover at the next Safe Zone.`,
+		"Danger"
+	)
+end
+
+-- Docking at any Safe Zone brings knocked-out hands back.
+function HiredHandService.OnDock(self: HiredHandService)
+	local recovered = 0
+	for _, hired in self.hired do
+		if hired.knockedOut then
+			hired.knockedOut = false
+			hired.health = Hiring.HandMaxHealth
+			if hired.def.Effects then
+				RunUtil.SetModifiers(self.run, `Hand:{hired.key}`, table.clone(hired.def.Effects))
+			end
+			if hired.npc then
+				hired.npc:SetAttribute("KnockedOut", nil)
+			end
+			recovered += 1
+		else
+			hired.health = Hiring.HandMaxHealth
+		end
+	end
+	if recovered > 0 then
+		self:_publish()
+		RunUtil.Toast(self.run, `Your knocked-out hands are back on their feet.`, "Good")
+	end
+end
+
+-- New cars couple at the rear: move the riders to the new last car.
+function HiredHandService.OnCarsChanged(self: HiredHandService)
+	for index, hired in self.hired do
+		self:_board(hired, index)
+	end
+end
+
+-- Monsters in contact with a riding hand hurt it.
+function HiredHandService._stepDamage(self: HiredHandService, dt: number)
+	local run = self.run
+	if not run.enemies then
+		return
+	end
+	for _, hired in self.hired do
+		local root = hired.npc and hired.npc.PrimaryPart
+		if root and not hired.knockedOut then
+			local attackers = #run.enemies:GetInRadius(root.Position, Hiring.HandHitRange)
+			if attackers > 0 then
+				hired.health -= Hiring.HandHitDamage * attackers * dt
+				if hired.health <= 0 then
+					self:_knockOut(hired)
+				end
+			end
+		end
+	end
 end
 
 ---------------------------------------------------------------- recruit spots
@@ -410,6 +538,31 @@ function HiredHandService._scout(self: HiredHandService, hired: Hired, params: {
 	end
 end
 
+-- Quartermaster Bertie hears about rare finds well before anyone can see them.
+function HiredHandService._rumour(self: HiredHandService, hired: Hired, params: { [string]: number })
+	local run = self.run
+	local front = run.train:FrontZ()
+	for index, placement in run.route.placements do
+		if
+			not self.rumoured[index]
+			and (placement.category == "Rare" or placement.category == "Vault")
+			and placement.z > front
+			and placement.z <= front + params.Ahead
+		then
+			self.rumoured[index] = true
+			RunUtil.Toast(
+				run,
+				`{hired.def.DisplayName}: "Word is there's a {RouteGenerator.DisplayName(placement.kind)} near {string.format(
+					"%.1f",
+					placement.z / 1000
+				)} km."`,
+				"Warning"
+			)
+			return
+		end
+	end
+end
+
 function HiredHandService._stoke(self: HiredHandService, params: { [string]: number })
 	local run = self.run
 	local mouth = run.train:GetFurnaceMouth()
@@ -442,7 +595,11 @@ function HiredHandService.Step(self: HiredHandService, dt: number)
 	if run.ended then
 		return
 	end
+	self:_stepDamage(dt)
 	for _, hired in self.hired do
+		if hired.knockedOut then
+			continue
+		end
 		local ability = hired.def.Ability
 		local params: { [string]: number } = hired.def.Params or {}
 		if ability == "Heal" then
@@ -460,6 +617,8 @@ function HiredHandService.Step(self: HiredHandService, dt: number)
 					self:_scout(hired, params)
 				elseif ability == "Stoke" then
 					self:_stoke(params)
+				elseif ability == "Rumour" then
+					self:_rumour(hired, params)
 				end
 			end
 		end
@@ -477,6 +636,7 @@ function HiredHandService.Destroy(self: HiredHandService)
 	table.clear(self.order)
 	table.clear(self.recruits)
 	table.clear(self.lastHire)
+	table.clear(self.rumoured)
 end
 
 return HiredHandService

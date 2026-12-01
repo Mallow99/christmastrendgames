@@ -339,6 +339,9 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.cleaner:Add(run.passengers)
 	run.train.OnCarsChanged = function()
 		run.passengers:OnCarsChanged()
+		if run.hands then
+			run.hands:OnCarsChanged()
+		end
 	end
 	run.hazards = TrackHazardService.new(run)
 	run.cleaner:Add(run.hazards)

@@ -2345,6 +2345,8 @@ do
 	task.wait()
 end
 
+-- Hired hands, side quests and rare finds are covered on a live 60 km run by tests/ExpressRouteSystems.luau.
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

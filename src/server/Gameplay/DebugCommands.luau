@@ -12,6 +12,8 @@
 --   /win  /lose            end the run
 --   /route                 what this run rolled (next stops; full plan in Output)
 --   /leg <1-6>             jump to the start of a route leg
+--   /hire <hand>           hire a hand for free     /quest <kind>      take a side quest of that kind
+--   /rare                  jump to the next rare find or Santa's Lost Vault
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -143,6 +145,67 @@ register("bucks", function(run, _player, args)
 	local amount = tonumber(args[1] or "") or 1000
 	RunUtil.AddBucks(run, amount)
 	return `+{amount} Jingle Bucks.`
+end)
+
+local function sortedKeys(map: { [string]: any }): { string }
+	local keys = {}
+	for key in map do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	return keys
+end
+
+register("hire", function(run, _player, args)
+	if not run.hands then
+		return "No hired hands in this run."
+	end
+	local wanted = string.lower(args[1] or "")
+	for _, key in sortedKeys(ExpressConfig.Hands) do
+		local def = ExpressConfig.Hands[key]
+		if
+			wanted ~= ""
+			and (string.lower(key) == wanted or string.find(string.lower(def.DisplayName), wanted, 1, true))
+		then
+			return if run.hands:Hire(nil, key, 0)
+				then `Hired {def.DisplayName}.`
+				else `Could not hire {def.DisplayName}.`
+		end
+	end
+	return `Usage: /hire {table.concat(sortedKeys(ExpressConfig.Hands), "|")}`
+end)
+
+register("quest", function(run, player, args)
+	if not run.sideQuests then
+		return "No side quests in this run."
+	end
+	local wanted = string.lower(args[1] or "")
+	for _, kind in sortedKeys(ExpressConfig.SideQuests.Types) do
+		if string.lower(kind) == wanted then
+			local quest = run.sideQuests:_make(kind, run.train:FrontZ(), Random.new())
+			if not quest then
+				return `No {kind} quest fits here (past the last station?).`
+			end
+			return if run.sideQuests:Accept(player, quest)
+				then `Accepted {quest.title}.`
+				else "Could not accept it."
+		end
+	end
+	return `Usage: /quest {table.concat(sortedKeys(ExpressConfig.SideQuests.Types), "|")}`
+end)
+
+register("rare", function(run)
+	local front = run.train:FrontZ()
+	for _, placement in run.route.placements do
+		if (placement.category == "Rare" or placement.category == "Vault") and placement.z > front + 50 then
+			jumpTrain(run, placement.z - 60)
+			return `Jumped to {RouteGenerator.DisplayName(placement.kind)} ({string.format(
+				"%.1f",
+				placement.z / 1000
+			)} km).`
+		end
+	end
+	return "No rare find ahead on this run."
 end)
 
 register("night", function(run)

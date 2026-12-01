@@ -1,7 +1,8 @@
 --!nocheck
 -- Headless checks for the route's systems on a live run: themed stations with Hiring and Quest Boards, hired
 -- hands (cap, passive modifiers, all five abilities), side quests (Courier, Bounty, NightWatch, a failure),
--- Santa's Lost Vault (crack, waves, pause, open), the leg danger ramp, Elites, Lob / Aura / Stealth enemies,
+-- Santa's Lost Vault (crack, waves, pause, open), the Aurora Shrine, hand knock-outs, Fragile Express,
+-- House Calls, Silent Night, the leg danger ramp, Elites, Lob / Aura / Stealth enemies,
 -- and the Nutcracker King.
 --   lune run tests/ExpressRouteSystems
 
@@ -235,6 +236,32 @@ withHands({ "ScoutWren", "StokerSam", "NurseNoelle", "EngineerIda" }, function(r
 	p.Character:PivotTo(r.train:GetCars()[1].PrimaryPart.CFrame * CFrame.new(0, 4, 0))
 	r.hands:Step(2)
 	check(humanoid.Health > 50, "Nurse Noelle heals the crew near the train")
+	check(math.abs(r.hands:ReviveMultiplier() - 0.65) < 1e-6, "Nurse Noelle speeds up revives")
+	-- Knock-outs: monsters in contact hurt a hand; it stops working until the next Safe Zone.
+	local noelle = r.hands:GetHand("NurseNoelle")
+	local sam = r.hands:GetHand("StokerSam")
+	local rider = noelle.npc.PrimaryPart
+	r.enemies:Spawn(
+		"ElfZombie",
+		CFrame.new(rider.Position + Vector3.new(1, 0, 0)),
+		{ forced = true, elite = false }
+	)
+	for _ = 1, 50 do
+		r.hands:_stepDamage(0.25)
+	end
+	check(noelle.knockedOut, "a hand swarmed by monsters is knocked out")
+	check(r.hands:ReviveMultiplier() == 1, "a knocked-out Medic does nothing")
+	check(
+		string.find(r.folder:GetAttribute("HiredHands") or "", "(KO)", 1, true) ~= nil,
+		"the HUD shows the knock-out"
+	)
+	sam.health = 0
+	r.hands:_knockOut(sam)
+	check(math.abs(RunUtil.Modifier(r, "FuelBurn") - 1) < 1e-6, "a knocked-out Stoker stops saving fuel")
+	r.enemies:ClearNonBosses()
+	r.hands:OnDock()
+	check(not noelle.knockedOut and not sam.knockedOut, "hands recover at the next Safe Zone")
+	check(math.abs(RunUtil.Modifier(r, "FuelBurn") - 0.85) < 1e-6, "...and their effects come back")
 end)
 
 ---------------------------------------------------------------- side quests
@@ -281,6 +308,7 @@ frames(5)
 run.dayNight:Advance()
 frames(5)
 check(watch.state == "Done", "Night Watch completes at dawn with nobody downed")
+check(run.folder:GetAttribute("FreeHires") == 1, "Night Watch also pays a free hire")
 
 -- The Mail Sack rides the train to the next station.
 local bucks = run.jingleBucks
@@ -297,6 +325,44 @@ check(quests:Accept(p1, lost), "accept another Courier job")
 lost.item:Destroy()
 quests:Step(0.5)
 check(lost.state == "Failed", "a lost Mail Sack fails the job")
+
+park(run.train:FrontZ() + 400) -- off the platform: cargo can't be "left behind" while docked
+run.safeZones:Step(0.25)
+Engine.clock += 1
+local fragile = quests:_make("FragileExpress", run.train:FrontZ() + 200, rng)
+check(quests:Accept(p1, fragile), "accept Fragile Express")
+check(fragile.item and fragile.item:GetAttribute("ItemId") == "FragileParcel", "the Fragile Parcel appears")
+fragile.item.Anchored = true
+fragile.item.CFrame = CFrame.new(
+	run.laneX + 40,
+	2,
+	run.train:FrontZ() + ExpressConfig.SideQuests.ParcelLeftBehindDistance + 200
+)
+for _ = 1, 2 * ExpressConfig.SideQuests.ParcelLeftBehindSeconds do
+	quests:Step(0.5)
+end
+check(fragile.state == "Failed", "leaving the parcel behind breaks the job")
+
+Engine.clock += 1
+local calls = quests:_make("HouseCalls", run.train:FrontZ(), rng)
+check(calls and quests:Accept(p1, calls), "accept House Calls")
+local delivered = 0
+for _, house in run.houses:GetHouses() do
+	if delivered < calls.count then
+		house.delivered += 1
+		delivered += 1
+	end
+end
+quests:Step(0.5)
+check(calls.state == "Done", "House Calls completes once enough houses get presents")
+
+Engine.clock += 1
+local silent = quests:_make("SilentNight", run.train:FrontZ(), rng)
+check(silent and quests:Accept(p1, silent), "accept Silent Night")
+run.presentsDelivered += 1
+run.housesSpoiled += 1
+quests:Step(0.5)
+check(silent.state == "Failed", "a night owl catching the crew fails Silent Night")
 
 ---------------------------------------------------------------- Santa's Lost Vault
 local vaultZ = run.train:FrontZ() + 400
@@ -345,6 +411,37 @@ check(
 	`vault hoard spills out ({golden} gifts, {shards} shards)`
 )
 check(#run.itemsFolder:GetChildren() > itemsBefore, "loot is physical")
+local starlight = 0
+for _, item in run.itemsFolder:GetChildren() do
+	if item:GetAttribute("ItemId") == "StarlightCoal" then
+		starlight += 1
+	end
+end
+check(starlight >= ExpressConfig.Vault.StarlightCoal[1], "the hoard includes Starlight Coal")
+
+---------------------------------------------------------------- the Aurora Shrine
+local shrineZ = run.train:FrontZ() + 300
+local shrineFeature = run.world:AddFeature(
+	"Poi",
+	shrineZ,
+	-1,
+	{ kind = "AuroraShrine", offsetX = -60, leg = 3 },
+	{
+		xMin = -75,
+		xMax = -45,
+		zMin = shrineZ - 15,
+		zMax = shrineZ + 15,
+	}
+)
+run.world:_spawnFeature(shrineFeature)
+check(run.rareFinds:GetShrines()[shrineFeature.id] ~= nil, "the Aurora Shrine is ready to pray at")
+local tail = run.train:GetCars()[#run.train:GetCars()]
+tail:SetAttribute("Health", 10)
+run.hazards:StartWhiteout(30)
+check(run.rareFinds:Pray(shrineFeature.id, p1), "pray at the Aurora Shrine")
+check(tail:GetAttribute("Health") == tail:GetAttribute("MaxHealth"), "the shrine repairs the train")
+check(not run.hazards:IsWhiteout(), "...and lifts the whiteout")
+check(not run.rareFinds:Pray(shrineFeature.id, p1), "a shrine answers once")
 run.enemies:ClearNonBosses()
 
 ---------------------------------------------------------------- danger ramp, Elites, abilities

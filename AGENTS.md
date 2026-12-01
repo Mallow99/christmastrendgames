@@ -122,16 +122,25 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: North Pole Express — Parallel lane split: Claude resumes 60 km route overhaul when usage resets (docs/HANDOFF-CHATGPT-ROUTE.md); ChatGPT executes beta content/lobby/story/gear/wiki lane right now (docs/HANDOFF-CHATGPT-BETA.md).
-Branch / commit and active Studio test version: integrate/express. Lobby updates at origin/feat/lobby-monetization-ui (87cf5cb). No Studio session has run yet.
-Changes made and files touched: Added docs/HANDOFF-CHATGPT-BETA.md, updated docs/HANDOFF-CHATGPT-ROUTE.md and AGENTS.md on integrate/express.
-How to see the change in a fresh play session: Docs-only handoff & lane split; gameplay build unchanged on integrate/express.
-Checks run with expected and observed results: Docs-only edit; git status and push to origin/integrate/express clean.
+Milestone and task: North Pole Express — Claude (Dec 1, late): docs/HANDOFF-CHATGPT-ROUTE.md Tasks 1–6 done
+  and merged. 60 km / 6 legs (legs 2–5 roll one of 3 variants), 14 biomes, 28 unique places, themed stations,
+  6 new enemies + Elites + Nutcracker King, hired hands, side quests, rare finds incl. Santa's Lost Vault,
+  route tracker panel, pacing ~114 min (Normal median). The parallel Hired Hands / Side Quests / Rare Finds
+  build was merged into the route versions (owner's call); ExpeditionConfig removed.
+Branch / commit and active Studio test version: integrate/express (from claude/dreamy-faraday-w991gx).
+  No Studio session has run yet.
+Changes made and files touched: see docs/ROUTE.md (file table) and CLAUDE_HANDOFF_REPORT.md.
+How to see the change in a fresh play session: start a run; /route lists what this run rolled, /leg 1-6,
+  /km 0-60, /boss snowman|king|krampus, /hire <hand>, /quest <kind>, /rare.
+Checks run with expected and observed results: bash scripts/check.sh exit 0 (ExpressRoute 1,500 seeds,
+  ExpressRouteSystems 80, ExpressRun, ExpressPacing targets met, bridge/client and all older suites green).
 Known bugs and decisions that still matter:
-  - Claude's in-progress 60 km / biome-variant / themed-safe-zone work stays untouched until Claude's usage resets so zero work is remade.
-  - ChatGPT MUST stay in its non-overlapping file lane (docs/HANDOFF-CHATGPT-BETA.md) and put new weapons/tools/lore in additive Contracts modules so merging with Claude's 60 km branch stays conflict-free.
-  - Mandatory product rule: build enough data-driven depth for a community Trello/Wiki + Discord carry-over loop (docs/BETA-ROADMAP.md).
-Next task, file ownership, and done condition: ChatGPT runs docs/HANDOFF-CHATGPT-BETA.md (Tasks 1–5) on a feature branch off integrate/express and passes bash scripts/check.sh. Claude resumes docs/HANDOFF-CHATGPT-ROUTE.md when usage resets.
-Owner steps needed: Resume Claude's 60 km session when usage resets; later: Studio phone/co-op playtest, audio IDs, Creator Hub IDs, studio-branded Roblox Group + minimal Discord + Trello setup.
+  - Passenger stops: about 39 per 60 km run (0.65/km, slightly under the old rate). If the owner wants them
+    rarer, lower the Stop limits / PassengerStop weights in RouteConfig.Route.
+  - Ornament economy: Ornaments per win grow with the longer route; owner call.
+  - ChatGPT lane, files I left alone: GameConfig.RouteDistanceKm = 60, StoryBannerClient milestones, HudClient
+    fields (board/messages/2026-12-01-1522-claude-to-chatgpt-60km-route-landed.md).
+Next task, file ownership, and done condition: Studio playtest of all four leg variants of one leg, the
+  Nutcracker King, a vault, and phone readability of the tracker panel.
+Owner steps needed: Studio phone/co-op playtest; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
 ```
-

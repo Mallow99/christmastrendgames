@@ -17,7 +17,7 @@ The line from the Last Stop Depot to the North Pole Sanctuary. All numbers live 
 | `Gameplay/SideQuestService.luau` | In-run side quests from Quest Boards and Job Posts. |
 | `World/RareFindService.luau` | Santa's Lost Vault; rare-find call-outs; Blitzen's stable. |
 | `client/Gameplay/RouteTrackerClient.luau` | Left-edge panel: leg, side quests, hands, vault timer. |
-| `tests/ExpressRoute.luau`, `tests/ExpressRouteSystems.luau`, `tests/ExpressPacing.luau` | Generator invariants (1,500 seeds), live systems (59 checks), 2-hour pacing model. |
+| `tests/ExpressRoute.luau`, `tests/ExpressRouteSystems.luau`, `tests/ExpressPacing.luau` | Generator invariants (1,500 seeds), live systems (80 checks), 2-hour pacing model. |
 
 ## Decision: fixed spine, rolled legs, rolled slots
 
@@ -89,7 +89,7 @@ Haunted, Rare, Wayside); `@Local` expands to the variant's own places and `@Rare
 | Santa's Lost Vault | — | 0–1 |
 
 Averages over 1,500 seeds: 39 stops, 41 loot places, 8 Coal Tipples, 7.5 Job Posts, 2.5 Wanderers, 6 blockades,
-2.5 crash sites, 1.7 rare finds. Santa's Lost Vault shows up in about **1 run in 9**.
+2.5 crash sites, 1.7 rare finds. Santa's Lost Vault shows up in about **1 run in 10**.
 
 ## Enemies
 
@@ -117,41 +117,54 @@ drops ammo, speeds up and fires a wide cannon at the crew's centre, which punish
 ## Hired hands
 
 Up to 3 per run, each once. Station Hiring Boards offer two; a Wanderer by the line offers one at half price;
-Blitzen is only at a Reindeer Stable. They ride the rear car and can't be hurt.
+Blitzen is only at a Reindeer Stable. They ride the rear car (re-seated when cars are added). Monsters next to a
+hand hurt it (120 HP, 12/s per monster); knocked out, it stops working until the train next docks. A Night Watch
+quest pays a free hire.
 
-| Hand | Role | Cost | Effect |
-|---|---|---|---|
-| Stoker Sam | Fireman | 300 | −15% fuel burn; shovels loose coal and wood in the cab into the furnace |
-| Sharpshooter Holly | Marksman | 450 | Shoots the nearest enemy within 95 studs every 1.6 s (26 dmg) |
-| Nurse Noelle | Medic | 350 | Heals crew near the train 3 HP/s |
-| Tinker Tobias | Mechanic | 350 | Repairs the most damaged car 6 HP/s |
-| Scout Wren | Lookout | 250 | Calls out every place, blockade and rare find 1.5 km ahead |
-| Quartermaster Bertie | Trader | 300 | Loot sells for +20%; station shop items −15% |
-| Engineer Ida | Engineer | 400 | Train +8% speed |
-| Blitzen the Reindeer | Reindeer | free | Train +15% speed (Reindeer Stable only) |
+| Hand | Tier | Role | Cost | Effect |
+|---|---|---|---|---|
+| Stoker Sam | Common | Fireman | 300 | −15% fuel burn; shovels loose coal and wood in the cab into the furnace |
+| Sharpshooter Holly | Rare | Marksman | 450 | Shoots the nearest enemy within 95 studs every 1.6 s (26 dmg) |
+| Nurse Noelle | Rare | Medic | 350 | Heals crew near the train 3 HP/s; revives 35% quicker |
+| Tinker Tobias | Common | Mechanic | 350 | Repairs the most damaged car 6 HP/s |
+| Scout Wren | Common | Lookout | 250 | Calls out every place, blockade and rare find 1.5 km ahead |
+| Quartermaster Bertie | Epic | Trader | 300 | Loot sells for +20%; shop items −15%; rumours of rare finds 2.5 km ahead |
+| Engineer Ida | Epic | Engineer | 400 | Train +8% speed |
+| Blitzen the Reindeer | Legendary | Reindeer | free | Train +15% speed (Reindeer Stable only) |
 
 ## Side quests
 
 Up to 3 at once. Station Quest Boards offer two on the first visit; Job Posts offer one. Rewards scale with the
 leg's danger.
 
-| Quest | Goal | Base reward |
-|---|---|---|
-| Special Delivery | Carry the Mail Sack to the next station (fails if burned or lost) | 180 JB, 6 Ornaments |
-| Bounty | Defeat 5–9 of one enemy before the next station | 220 JB, 8 Ornaments, Ammo Box |
-| Rescue Run | Deliver 3–6 passengers at the next station | 200 JB, 8 Ornaments |
-| Salvage | Have 2–3 Gift Crates aboard when docking at the next station (taken) | 260 JB, 7 Ornaments |
-| Scouting | Reach a named place ahead | 140 JB, 5 Ornaments, Medkit, Coal |
-| Night Watch | Get through the next night with nobody downed | 260 JB, 10 Ornaments |
+| Quest | Tier | Goal | Base reward |
+|---|---|---|---|
+| Special Delivery | Common | Carry the Mail Sack to the next station | 180 JB, 6 Ornaments |
+| Fragile Express | Epic | Carry the Fragile Parcel to the next station | 300 JB, 12 Ornaments |
+| Bounty | Common | Defeat 5–9 of one enemy before the next station | 220 JB, 8 Ornaments, Ammo Box |
+| Rescue Run | Common | Deliver 3–6 passengers at the next station | 200 JB, 8 Ornaments |
+| Salvage | Rare | Have 2–3 Gift Crates aboard when docking at the next station (taken) | 260 JB, 7 Ornaments |
+| Scouting | Common | Reach a named place ahead | 140 JB, 5 Ornaments, Medkit, Coal |
+| House Calls | Common | Deliver presents to 3–4 houses before the next station | 160 JB, 6 Ornaments |
+| Silent Night | Rare | Deliver 3–4 presents before the next station without a night owl catching you | 220 JB, 9 Ornaments |
+| Night Watch | Rare | Get through the next night with nobody downed | 260 JB, 10 Ornaments, a free hire |
+
+Cargo (Mail Sack, Fragile Parcel) fails the job if burned, lost, or left more than 300 studs from the train for
+20 s while the train isn't docked.
 
 ## Rare finds
 
-- **Santa's Lost Vault** (about 1 run in 9): hold 5 s to crack; the alarm starts a 45 s defence with three
-  waves (Elites in the last). The timer pauses if nobody is within 40 studs. Opens on 4–6 Golden Gifts,
-  1–2 Star Shards (500 JB each) and 30 Ornaments.
-- **Derailed Treasure Train**: rich loot (Golden Gifts, Coal Crates, Steel Shutters, chance of a Star Shard).
-- **Reindeer Stable**: Blitzen the Reindeer joins free, plus supplies.
-- Every rare find is announced when it first comes into view.
+- **Santa's Lost Vault** (Mythic, about 1 run in 10): hold 5 s to crack; the alarm starts a 45 s defence with
+  three waves (Elites in the last). The timer pauses if nobody is within 40 studs. Opens on 4–6 Golden Gifts,
+  1–2 Star Shards (500 JB each), 1–2 Starlight Coal and 30 Ornaments.
+- **Derailed Treasure Train** (Legendary): rich loot (Golden Gifts, Coal Crates, Starlight Coal, a chance of a
+  Star Shard).
+- **Gilded Steam Wreck** (Legendary): a derailed luxury engine full of Starlight Coal, shutters and planks.
+- **Aurora Shrine** (Legendary): pray once to fully repair the train, heal the crew and lift any whiteout; leaves
+  a Golden Gift and 5 Ornaments.
+- **Reindeer Stable** (Legendary): Blitzen the Reindeer joins free, plus supplies.
+- Every rare find is announced when it first comes into view. **Starlight Coal** (60 fuel) is the high-grade
+  fuel; it also turns up rarely in fuel stops.
 
 ## Fuel and day/night
 
@@ -186,4 +199,4 @@ test (stop times, houses delivered by sneaking, one side quest per station). Tar
 ## Studio chat (playtest)
 
 `/route` (next four structures; full plan in Output), `/leg <1-6>`, `/km <0-60>`, `/boss snowman|king|krampus`,
-`/station`.
+`/station`, `/hire <hand>`, `/quest <kind>`, `/rare`.

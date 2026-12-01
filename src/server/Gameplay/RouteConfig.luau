@@ -207,8 +207,10 @@ RouteConfig.Route = {
 		-- Rare finds. Santa's Lost Vault is the jackpot: roughly one run in nine shows one.
 		RareFinds = {
 			{ Kind = "SantasVault", Weight = 4 },
-			{ Kind = "DerailedTreasureTrain", Weight = 44 },
-			{ Kind = "ReindeerStable", Weight = 42 },
+			{ Kind = "DerailedTreasureTrain", Weight = 22 },
+			{ Kind = "GildedSteamWreck", Weight = 22 },
+			{ Kind = "AuroraShrine", Weight = 22 },
+			{ Kind = "ReindeerStable", Weight = 20 },
 		},
 	} :: { [string]: RouteRoll },
 
@@ -588,6 +590,7 @@ RouteConfig.Biomes = {
 -- the ambush; when empty the leg's own enemy roster fills the guard points.
 export type PlaceDef = {
 	DisplayName: string,
+	Tier: string?, -- rare finds: "Legendary" | "Mythic" (wiki)
 	Category: string,
 	Template: string,
 	Footprint: Vector2, -- X across the line, Y along it
@@ -601,7 +604,7 @@ export type PlaceDef = {
 	Guaranteed: { string }?, -- always spawned on top of the rolled loot
 }
 
-local LOOT_FUEL = { Coal = 6, CoalCrate = 2, Firewood = 3, AmmoBox = 1 }
+local LOOT_FUEL = { Coal = 6, CoalCrate = 2, Firewood = 3, AmmoBox = 1, StarlightCoal = 0.3 }
 local LOOT_GIFTS = { GiftCrate = 5, GoldenGift = 1, AmmoBox = 1, Medkit = 1 }
 local LOOT_MEDIC = { Medkit = 4, AmmoBox = 2, Firewood = 2, GiftCrate = 1 }
 local LOOT_ARMORY = { AmmoBox = 5, SteelShutter = 2, RepairPlanks = 2, Medkit = 1, Coal = 1 }
@@ -1010,6 +1013,30 @@ RouteConfig.Places = {
 		Enum.Material.Slate
 	),
 	-- Rare finds.
+	GildedSteamWreck = place(
+		"Gilded Steam Wreck",
+		"Rare",
+		"Wreck",
+		Vector2.new(46, 30),
+		rgb(30, 30, 36),
+		GOLD,
+		rgb(118, 18, 26),
+		{ StarlightCoal = 3, SteelShutter = 2, RepairPlanks = 2, GoldenGift = 1, AmmoBox = 1 },
+		{ 6, 8 }
+	),
+	AuroraShrine = {
+		DisplayName = "Aurora Shrine",
+		Tier = "Legendary",
+		Category = "Rare",
+		Template = "Shrine",
+		Footprint = Vector2.new(24, 24),
+		Main = rgb(120, 126, 140),
+		Accent = rgb(90, 255, 170),
+		Roof = rgb(170, 110, 255),
+		Material = Enum.Material.Slate,
+		Loot = {},
+		LootCount = { 0, 0 },
+	},
 	DerailedTreasureTrain = place(
 		"Derailed Treasure Train",
 		"Rare",
@@ -1018,7 +1045,7 @@ RouteConfig.Places = {
 		rgb(40, 60, 50),
 		GOLD,
 		rgb(30, 30, 34),
-		{ GoldenGift = 3, CoalCrate = 3, SteelShutter = 2, AmmoBox = 2, StarShard = 0.4 },
+		{ GoldenGift = 3, CoalCrate = 3, StarlightCoal = 1, SteelShutter = 2, AmmoBox = 2, StarShard = 0.4 },
 		{ 7, 9 }
 	),
 	ReindeerStable = place(
@@ -1043,6 +1070,12 @@ RouteConfig.Places = {
 		Material = Enum.Material.DiamondPlate,
 	},
 } :: { [string]: PlaceDef }
+
+-- Wiki tiers for the rare finds.
+for _, kind in { "DerailedTreasureTrain", "GildedSteamWreck", "AuroraShrine", "ReindeerStable" } do
+	RouteConfig.Places[kind].Tier = "Legendary"
+end
+RouteConfig.Places.SantasVault.Tier = "Mythic"
 
 ---------------------------------------------------------------- station themes
 export type StationTheme = {
@@ -1219,12 +1252,14 @@ RouteConfig.StationThemes = {
 
 ---------------------------------------------------------------- hired hands
 -- Unique NPCs who ride the train and work for the crew. At most Route.MaxHands at once; each can be hired once
--- per run. Station Hiring Boards offer two; a Wanderer by the line offers one at half price; Blitzen is only
+-- per run; knocked out by monsters, they recover at the next Safe Zone. Station Hiring Boards offer two; a Wanderer by the line offers one at half price; Blitzen is only
 -- ever found at a Reindeer Stable.
 export type HandDef = {
 	DisplayName: string,
 	Role: string,
-	Blurb: string,
+	Tier: string, -- "Common" | "Rare" | "Epic" | "Legendary" (wiki)
+	Description: string,
+	WhereFound: string, -- (wiki)
 	Cost: number,
 	StableOnly: boolean?,
 	Effects: { [string]: number }?, -- run modifiers: FuelBurn, Speed, Sell, ShopPrice (multipliers)
@@ -1238,9 +1273,11 @@ export type HandDef = {
 
 RouteConfig.Hands = {
 	StokerSam = {
+		Tier = "Common",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Stoker Sam",
 		Role = "Fireman",
-		Blurb = "Burns 15% less fuel and shovels loose coal and wood in the cab into the furnace.",
+		Description = "Burns 15% less fuel and shovels loose coal and wood in the cab into the furnace.",
 		Cost = 300,
 		Effects = { FuelBurn = 0.85 },
 		Ability = "Stoke",
@@ -1251,9 +1288,11 @@ RouteConfig.Hands = {
 		HatColor = rgb(40, 40, 44),
 	},
 	SharpshooterHolly = {
+		Tier = "Rare",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Sharpshooter Holly",
 		Role = "Marksman",
-		Blurb = "Picks off the nearest enemy every 1.6 s from the train.",
+		Description = "Picks off the nearest enemy every 1.6 s from the train.",
 		Cost = 450,
 		Ability = "Snipe",
 		Params = { Range = 95, Interval = 1.6, Damage = 26 },
@@ -1263,21 +1302,25 @@ RouteConfig.Hands = {
 		HatColor = RED,
 	},
 	NurseNoelle = {
+		Tier = "Rare",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Nurse Noelle",
 		Role = "Medic",
-		Blurb = "Heals every crew member near the train 3 HP a second.",
+		Description = "Heals every crew member near the train 3 HP a second; every revive is 35% quicker.",
 		Cost = 350,
 		Ability = "Heal",
-		Params = { Radius = 40, PerSecond = 3 },
+		Params = { Radius = 40, PerSecond = 3, ReviveMultiplier = 0.65 },
 		Shirt = SNOW,
 		Pants = SNOW,
 		Hat = "ElfHat",
 		HatColor = RED,
 	},
 	TinkerTobias = {
+		Tier = "Common",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Tinker Tobias",
 		Role = "Mechanic",
-		Blurb = "Patches the most damaged car 6 HP a second.",
+		Description = "Patches the most damaged car 6 HP a second.",
 		Cost = 350,
 		Ability = "Repair",
 		Params = { PerSecond = 6 },
@@ -1287,9 +1330,11 @@ RouteConfig.Hands = {
 		HatColor = rgb(200, 150, 40),
 	},
 	ScoutWren = {
+		Tier = "Common",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Scout Wren",
 		Role = "Lookout",
-		Blurb = "Calls out every place, blockade and rare find 1.5 km ahead.",
+		Description = "Calls out every place, blockade and rare find 1.5 km ahead.",
 		Cost = 250,
 		Ability = "Scout",
 		Params = { Ahead = 1500 },
@@ -1299,20 +1344,26 @@ RouteConfig.Hands = {
 		HatColor = rgb(80, 60, 40),
 	},
 	QuartermasterBertie = {
+		Tier = "Epic",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Quartermaster Bertie",
 		Role = "Trader",
-		Blurb = "Haggles: loot sells for 20% more and the station shops charge 15% less.",
+		Description = "Haggles: loot sells for 20% more and the station shops charge 15% less. Hears rumours of rare finds 2.5 km ahead.",
 		Cost = 300,
 		Effects = { Sell = 1.2, ShopPrice = 0.85 },
+		Ability = "Rumour",
+		Params = { Ahead = 2500 },
 		Shirt = rgb(118, 18, 26),
 		Pants = rgb(40, 30, 30),
 		Hat = "None",
 		HatColor = GOLD,
 	},
 	EngineerIda = {
+		Tier = "Epic",
+		WhereFound = "Station Hiring Boards; roadside Wanderers",
 		DisplayName = "Engineer Ida",
 		Role = "Engineer",
-		Blurb = "Tunes the boiler: the train runs 8% faster.",
+		Description = "Tunes the boiler: the train runs 8% faster.",
 		Cost = 400,
 		Effects = { Speed = 1.08 },
 		Shirt = rgb(60, 80, 110),
@@ -1321,9 +1372,11 @@ RouteConfig.Hands = {
 		HatColor = rgb(60, 80, 110),
 	},
 	Blitzen = {
+		Tier = "Legendary",
+		WhereFound = "Reindeer Stable (rare find) only",
 		DisplayName = "Blitzen the Reindeer",
 		Role = "Reindeer",
-		Blurb = "A runaway reindeer who pulls with the engine: +15% speed. Only found in a Reindeer Stable.",
+		Description = "A runaway reindeer who pulls with the engine: +15% speed. Only found in a Reindeer Stable.",
 		Cost = 0,
 		StableOnly = true,
 		Effects = { Speed = 1.15 },
@@ -1338,6 +1391,11 @@ RouteConfig.Hiring = {
 	OffersPerStation = 2,
 	WandererDiscount = 0.5,
 	PromptDistance = 12,
+	-- Hands can be knocked out: monsters this close to a hand hurt it; at 0 it stops working (no ability, no
+	-- passive effect) until the train next docks at a Safe Zone.
+	HandMaxHealth = 120,
+	HandHitRange = 5,
+	HandHitDamage = 12, -- per second of contact
 }
 
 ---------------------------------------------------------------- side quests
@@ -1346,7 +1404,11 @@ RouteConfig.Hiring = {
 -- Danger.Reward.
 export type SideQuestDef = {
 	Title: string,
-	Text: string, -- {count} {enemy} {station} {place} {km}
+	Tier: string, -- (wiki)
+	WhereFound: string, -- (wiki)
+	Item: string?, -- cargo spawned on accept (Courier-style quests)
+	FreeHire: boolean?, -- also grants one free Hired Hand
+	Text: string, -- {count} {enemy} {station} {place} {km}; doubles as the wiki description
 	Count: { number }?,
 	Bucks: number,
 	Ornaments: number,
@@ -1356,14 +1418,21 @@ export type SideQuestDef = {
 RouteConfig.SideQuests = {
 	MaxActive = 3,
 	OffersPerBoard = 2,
+	ParcelLeftBehindSeconds = 20, -- quest cargo this far from the train for this long is lost
+	ParcelLeftBehindDistance = 300,
 	Types = {
 		Courier = {
+			Tier = "Common",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
+			Item = "MailSack",
 			Title = "Special Delivery",
 			Text = "Carry the Mail Sack to {station}. Keep it out of the furnace!",
 			Bucks = 180,
 			Ornaments = 6,
 		},
 		Bounty = {
+			Tier = "Common",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
 			Title = "Bounty",
 			Text = "Defeat {count} {enemy} before {station}.",
 			Count = { 5, 9 },
@@ -1372,6 +1441,8 @@ RouteConfig.SideQuests = {
 			Items = { "AmmoBox" },
 		},
 		Rescue = {
+			Tier = "Common",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
 			Title = "Rescue Run",
 			Text = "Deliver {count} passengers at {station}.",
 			Count = { 3, 6 },
@@ -1379,6 +1450,8 @@ RouteConfig.SideQuests = {
 			Ornaments = 8,
 		},
 		Salvage = {
+			Tier = "Rare",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
 			Title = "Salvage",
 			Text = "Bring {count} Gift Crates to {station}.",
 			Count = { 2, 3 },
@@ -1386,6 +1459,8 @@ RouteConfig.SideQuests = {
 			Ornaments = 7,
 		},
 		Scout = {
+			Tier = "Common",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
 			Title = "Scouting",
 			Text = "Search the {place} at {km} km.",
 			Bucks = 140,
@@ -1393,10 +1468,40 @@ RouteConfig.SideQuests = {
 			Items = { "Medkit", "Coal" },
 		},
 		NightWatch = {
+			Tier = "Rare",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
 			Title = "Night Watch",
-			Text = "Get through the next night without anyone going down.",
+			Text = "Get through the next night without anyone going down. Pays a free Hired Hand too.",
 			Bucks = 260,
 			Ornaments = 10,
+			FreeHire = true,
+		},
+		FragileExpress = {
+			Tier = "Epic",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
+			Item = "FragileParcel",
+			Title = "Fragile Express",
+			Text = "Carry the Fragile Parcel to {station} in one piece: don't burn it, sell it or leave it behind.",
+			Bucks = 300,
+			Ornaments = 12,
+		},
+		HouseCalls = {
+			Tier = "Common",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
+			Title = "House Calls",
+			Text = "Deliver presents to {count} houses before {station}.",
+			Count = { 3, 4 },
+			Bucks = 160,
+			Ornaments = 6,
+		},
+		SilentNight = {
+			Tier = "Rare",
+			WhereFound = "Station Quest Boards; roadside Job Posts",
+			Title = "Silent Night",
+			Text = "Deliver {count} presents before {station} without a single night owl catching you.",
+			Count = { 3, 4 },
+			Bucks = 220,
+			Ornaments = 9,
 		},
 	} :: { [string]: SideQuestDef },
 }
@@ -1410,6 +1515,8 @@ RouteConfig.Vault = {
 	WaveSize = { 4, 6 },
 	GoldenGifts = { 4, 6 },
 	StarShards = { 1, 2 },
+	StarlightCoal = { 1, 2 },
+	ShrineOrnaments = 5,
 	Ornaments = 30,
 }
 

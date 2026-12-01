@@ -6,7 +6,7 @@
 --
 -- Templates: Camp (tents + fire), Tower (watch tower + shed), Huts (three small huts), Yard (fenced yard + shed
 -- + stacks), Hall (big hall with a doorway), Cave (rock dome with a mouth), Wreck (derailed cars), Tipple (coal
--- bin on stilts).
+-- bin on stilts), Shrine (standing stones and a glowing altar).
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
@@ -415,6 +415,55 @@ TEMPLATES.Tipple = function(ctx)
 	lootAt(ctx, 0, 6)
 	guardAt(ctx, -9, -12)
 	guardAt(ctx, 9, -12)
+end
+
+-- Aurora Shrine: a ring of standing stones around a glowing altar (RareFindService adds the Pray prompt).
+TEMPLATES.Shrine = function(ctx)
+	for index = 1, 6 do
+		local angle = index / 6 * math.pi * 2
+		piece(
+			ctx,
+			"StandingStone",
+			Vector3.new(2.4, ctx.rng:NextNumber(7, 10), 1.6),
+			CFrame.new(math.cos(angle) * 9, 4, math.sin(angle) * 9) * CFrame.Angles(0, -angle, 0),
+			main(ctx),
+			material(ctx, Enum.Material.Slate)
+		)
+	end
+	piece(
+		ctx,
+		"Altar",
+		Vector3.new(4, 2.4, 4),
+		CFrame.new(0, 1.2, 0),
+		main(ctx),
+		material(ctx, Enum.Material.Slate)
+	)
+	local glow = piece(
+		ctx,
+		"ShrineGlow",
+		Vector3.new(2, 2, 2),
+		CFrame.new(0, 3.6, 0),
+		accent(ctx),
+		Enum.Material.Neon,
+		{
+			CanCollide = false,
+			Shape = Enum.PartType.Ball,
+		}
+	)
+	BuildUtil.PointLight(glow, accent(ctx), 3, 30)
+	for index = 1, 3 do
+		piece(
+			ctx,
+			"AuroraVeil",
+			Vector3.new(0.3, 14, 8),
+			CFrame.new((index - 2) * 4, 12, 6) * CFrame.Angles(0, 0, math.rad((index - 2) * 10)),
+			if index == 2 then roof(ctx) else accent(ctx),
+			Enum.Material.Neon,
+			{ CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.6 }
+		)
+	end
+	guardAt(ctx, -12, -12)
+	guardAt(ctx, 12, -12)
 end
 
 function PlaceBuilder.Build(kind: string, origin: CFrame, rng: Random): Layout

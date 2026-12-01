@@ -4,12 +4,15 @@
 --
 -- Where they come from: each station's Quest Board offers two the first time it is built, and a Job Post by
 -- the line (a RouteGenerator slot) offers one. Up to MaxActive at once. Most target the NEXT station:
---   * Courier     carry a Mail Sack to the next station (fails if it is burned or lost)
+--   * Courier     carry a Mail Sack to the next station (fails if it is burned, lost or left behind)
+--   * Fragile Express  the same with a Fragile Parcel, for a bigger reward
+--   * House Calls deliver presents to N houses before the next station
+--   * Silent Night deliver N presents before the next station without a night owl catching anyone
 --   * Bounty      defeat N of one enemy before the next station
 --   * Rescue      deliver N passengers at the next station
 --   * Salvage     have N Gift Crates aboard (or on the platform) when docking at the next station; they're taken
 --   * Scout       get a crew member to a named place ahead
---   * NightWatch  get through the next night with nobody downed
+--   * NightWatch  get through the next night with nobody downed (also pays a free Hired Hand)
 -- Rewards scale with the leg's Danger.Reward and the difficulty payout.
 --
 -- Run folder attribute `SideQuests`: one line per active quest ("Title: text [progress/target]"), for the HUD.
@@ -41,6 +44,9 @@ export type Quest = {
 	placeKind: string?,
 	item: BasePart?, -- Courier
 	baseline: number,
+	spoiledBaseline: number,
+	houseSnapshot: { [string]: number },
+	leftBehindFor: number,
 	nightStarted: boolean,
 	bucks: number,
 	ornaments: number,
@@ -64,7 +70,23 @@ type Fields = {
 
 export type SideQuestService = typeof(setmetatable({} :: Fields, SideQuestService))
 
-local KINDS = { "Courier", "Bounty", "Rescue", "Salvage", "Scout", "NightWatch" }
+local KINDS = {
+	"Courier",
+	"FragileExpress",
+	"Bounty",
+	"Rescue",
+	"Salvage",
+	"Scout",
+	"NightWatch",
+	"HouseCalls",
+	"SilentNight",
+}
+
+-- Quests whose cargo item is spawned on accept and must reach the target station (Courier, Fragile Express).
+local function cargoOf(kind: string): string?
+	local def = Config.Types[kind]
+	return def and def.Item
+end
 
 function SideQuestService.new(run: RunUtil.Run): SideQuestService
 	local self = setmetatable(
@@ -167,6 +189,9 @@ function SideQuestService._make(self: SideQuestService, kind: string, z: number,
 	if needsStation and not stationIndex then
 		return nil
 	end
+	if (kind == "HouseCalls" or kind == "SilentNight") and not run.houses then
+		return nil
+	end
 	local count = if def.Count then rng:NextInteger(def.Count[1], def.Count[2]) else 1
 	local values: { [string]: string } = { station = stationName or "the Sanctuary", count = tostring(count) }
 	local quest: Quest = {
@@ -183,6 +208,9 @@ function SideQuestService._make(self: SideQuestService, kind: string, z: number,
 		placeKind = nil,
 		item = nil,
 		baseline = 0,
+		spoiledBaseline = 0,
+		houseSnapshot = {},
+		leftBehindFor = 0,
 		nightStarted = false,
 		bucks = 0,
 		ornaments = 0,
@@ -357,12 +385,19 @@ function SideQuestService.Accept(self: SideQuestService, player: Player, quest: 
 	quest.id = `SQ{self.counter}`
 	if quest.kind == "Rescue" then
 		quest.baseline = run.kidsRescued
-	elseif quest.kind == "Courier" then
+	elseif quest.kind == "HouseCalls" then
+		for _, house in run.houses:GetHouses() do
+			quest.houseSnapshot[house.id] = house.delivered
+		end
+	elseif quest.kind == "SilentNight" then
+		quest.baseline = run.presentsDelivered
+		quest.spoiledBaseline = run.housesSpoiled
+	elseif cargoOf(quest.kind) then
 		local root = RunUtil.GetRoot(player)
 		local at = if root
 			then root.CFrame * CFrame.new(0, 1, -3)
 			else CFrame.new(run.laneX, 4, run.train:FrontZ())
-		local item = ItemFactory.Spawn(run, "MailSack", CFrame.new(at.Position))
+		local item = ItemFactory.Spawn(run, cargoOf(quest.kind) :: string, CFrame.new(at.Position))
 		if item then
 			item:SetAttribute("QuestItem", quest.id)
 			quest.item = item
@@ -413,6 +448,10 @@ function SideQuestService._finish(self: SideQuestService, quest: Quest, success:
 			ItemFactory.Spawn(run, itemId, origin * CFrame.new(0, 0, -offset * 3))
 		end
 		RunUtil.Toast(run, `Side quest complete — {quest.title}! +{bucks} Jingle Bucks.`, "Good")
+		local def = Config.Types[quest.kind]
+		if def and def.FreeHire and run.hands then
+			run.hands:GrantFreeHire()
+		end
 	else
 		self.failed += 1
 		RunUtil.Toast(
@@ -461,13 +500,16 @@ function SideQuestService._onDocked(self: SideQuestService, station: any)
 	local run = self.run
 	for _, quest in table.clone(self.active) do
 		if quest.station == station.index then
-			if quest.kind == "Courier" then
+			if cargoOf(quest.kind) then
 				local item = quest.item
 				if item and item.Parent and nearTrainOrPlatform(run, item, station) then
 					self:_finish(quest, true)
 				else
-					self:_finish(quest, false, "the Mail Sack never arrived")
+					local name = ExpressConfig.Items[cargoOf(quest.kind) :: string].DisplayName
+					self:_finish(quest, false, `the {name} never arrived`)
 				end
+			elseif quest.kind == "HouseCalls" or quest.kind == "SilentNight" then
+				self:_finish(quest, false, `only {quest.progress} of {quest.count} delivered in time`)
 			elseif quest.kind == "Rescue" then
 				quest.progress = run.kidsRescued - quest.baseline
 				if quest.progress >= quest.count then
@@ -502,16 +544,62 @@ function SideQuestService._onDocked(self: SideQuestService, station: any)
 	end
 end
 
-function SideQuestService.Step(self: SideQuestService, _dt: number)
+-- Distance from a point to the train (0 when beside it).
+local function distanceToTrain(run: RunUtil.Run, position: Vector3): number
+	local front, rear = run.train:FrontZ(), run.train:RearZ()
+	local z = position.Z
+	local dz = if z > front then z - front elseif z < rear then rear - z else 0
+	local dx = position.X - run.laneX
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+function SideQuestService.Step(self: SideQuestService, dt: number)
 	local run = self.run
 	if run.ended then
 		return
 	end
 	local docked = run.safeZones and run.safeZones:GetDockedStation()
 	for _, quest in table.clone(self.active) do
-		if quest.kind == "Courier" then
-			if not quest.item or not quest.item.Parent then
-				self:_finish(quest, false, "the Mail Sack was lost")
+		local cargo = cargoOf(quest.kind)
+		if cargo then
+			local item = quest.item
+			local name = ExpressConfig.Items[cargo].DisplayName
+			if not item or not item.Parent then
+				self:_finish(quest, false, `the {name} was lost`)
+			elseif not docked and distanceToTrain(run, item.Position) > Config.ParcelLeftBehindDistance then
+				quest.leftBehindFor += dt
+				if quest.leftBehindFor >= Config.ParcelLeftBehindSeconds then
+					self:_finish(quest, false, `the {name} was left behind`)
+				end
+			else
+				quest.leftBehindFor = 0
+			end
+		elseif quest.kind == "HouseCalls" then
+			local count = 0
+			for _, house in run.houses:GetHouses() do
+				if house.delivered > (quest.houseSnapshot[house.id] or 0) then
+					count += 1
+				end
+			end
+			if count ~= quest.progress then
+				quest.progress = count
+				self:_publish()
+			end
+			if count >= quest.count then
+				self:_finish(quest, true)
+			end
+		elseif quest.kind == "SilentNight" then
+			if run.housesSpoiled > quest.spoiledBaseline then
+				self:_finish(quest, false, "a night owl caught the crew")
+			else
+				local count = run.presentsDelivered - quest.baseline
+				if count ~= quest.progress then
+					quest.progress = count
+					self:_publish()
+				end
+				if count >= quest.count then
+					self:_finish(quest, true)
+				end
 			end
 		elseif quest.kind == "Rescue" then
 			quest.progress = run.kidsRescued - quest.baseline

@@ -6,11 +6,15 @@
 --     on Golden Gifts, Star Shards and bonus Ornaments.
 --   * Derailed Treasure Train: a rich loot place (PoiFactory, Wreck template).
 --   * Reindeer Stable: a loot place where Blitzen the Reindeer waits to join the crew (HiredHandService).
+--   * Gilded Steam Wreck: a derailed luxury engine full of Starlight Coal (PoiFactory, Wreck template).
+--   * Aurora Shrine: pray once to fully repair the train, heal the crew, lift any whiteout, and receive a Golden
+--     Gift and Ornaments.
 -- Every rare find announces itself once, when it first comes into view.
 --
 -- Run folder attributes while a vault alarm runs: VaultTimer (seconds left), VaultPaused.
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
+local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local PoiFactory = require(script.Parent.PoiFactory)
@@ -33,9 +37,12 @@ type Vault = {
 	prompt: ProximityPrompt?,
 }
 
+type Shrine = { id: string, origin: CFrame, used: boolean, prompt: ProximityPrompt? }
+
 type Fields = {
 	run: RunUtil.Run,
 	vaults: { [string]: Vault },
+	shrines: { [string]: Shrine },
 	announced: { [string]: boolean },
 	opened: number,
 }
@@ -51,8 +58,10 @@ local function onPlaceSpawned(run: RunUtil.Run, feature: any, model: Model, orig
 end
 
 function RareFindService.new(run: RunUtil.Run): RareFindService
-	local self =
-		setmetatable({ run = run, vaults = {}, announced = {}, opened = 0 } :: Fields, RareFindService)
+	local self = setmetatable(
+		{ run = run, vaults = {}, shrines = {}, announced = {}, opened = 0 } :: Fields,
+		RareFindService
+	)
 	PoiFactory.OnPlaceSpawned = onPlaceSpawned
 	local world = run.world
 	local def = ExpressConfig.Places.SantasVault
@@ -98,10 +107,77 @@ function RareFindService._onPlace(self: RareFindService, feature: any, model: Mo
 		feature.id,
 		`★ RARE FIND: a {def.DisplayName} beside the line at {string.format("%.1f", feature.z / 1000)} km!`
 	)
+	if kind == "AuroraShrine" then
+		self:_setupShrine(feature, model, origin)
+	end
 	local hand = feature.data.hand
 	if hand and (self.run :: any).hands then
 		(self.run :: any).hands:SpawnStableHand(hand, origin * CFrame.new(0, 0, -6), model)
 	end
+end
+
+---------------------------------------------------------------- the Aurora Shrine
+
+function RareFindService._setupShrine(self: RareFindService, feature: any, model: Model, origin: CFrame)
+	local existing = self.shrines[feature.id]
+	if existing and existing.used then
+		return -- rebuilt after a despawn: it already answered
+	end
+	local glow = model:FindFirstChild("ShrineGlow")
+	if not glow or not glow:IsA("BasePart") then
+		return
+	end
+	local shrine: Shrine = { id = feature.id, origin = origin, used = false, prompt = nil }
+	local prompt = BuildUtil.Prompt(
+		glow,
+		"Pray",
+		"Aurora Shrine: repairs the train, heals the crew and lifts any whiteout. Answers once.",
+		2,
+		Enum.KeyCode.E,
+		12
+	)
+	prompt.Name = "ShrinePrompt"
+	prompt.Triggered:Connect(function(player: Player)
+		self:Pray(feature.id, player)
+	end)
+	shrine.prompt = prompt
+	self.shrines[feature.id] = shrine
+end
+
+function RareFindService.Pray(self: RareFindService, id: string, player: Player?): boolean
+	local run = self.run
+	local shrine = self.shrines[id]
+	if not shrine or shrine.used or run.ended then
+		return false
+	end
+	if player and (RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player)) then
+		return false
+	end
+	shrine.used = true
+	if shrine.prompt then
+		shrine.prompt:Destroy()
+		shrine.prompt = nil
+	end
+	run.train:RepairAll(1)
+	CrewService.HealAll(run)
+	if run.hazards and run.hazards:IsWhiteout() then
+		run.hazards:_endWhiteout()
+	end
+	ItemFactory.Spawn(run, "GoldenGift", shrine.origin * CFrame.new(0, 3, -4))
+	local ornaments = RunUtil.Payout(run, VaultConfig.ShrineOrnaments)
+	RunUtil.AddOrnaments(run, ornaments)
+	RunUtil.Fx(run, { kind = "Heal", position = shrine.origin.Position })
+	local who = if player then player.DisplayName else "The crew"
+	RunUtil.Toast(
+		run,
+		`{who} prayed at the Aurora Shrine: the train is mended and the skies clear. +{ornaments} Ornaments.`,
+		"Good"
+	)
+	return true
+end
+
+function RareFindService.GetShrines(self: RareFindService): { [string]: Shrine }
+	return self.shrines
 end
 
 ---------------------------------------------------------------- the vault
@@ -305,6 +381,7 @@ function RareFindService._open(self: RareFindService, vault: Vault)
 	end
 	drop("GoldenGift", rng:NextInteger(VaultConfig.GoldenGifts[1], VaultConfig.GoldenGifts[2]))
 	drop("StarShard", rng:NextInteger(VaultConfig.StarShards[1], VaultConfig.StarShards[2]))
+	drop("StarlightCoal", rng:NextInteger(VaultConfig.StarlightCoal[1], VaultConfig.StarlightCoal[2]))
 	local ornaments = RunUtil.Payout(run, VaultConfig.Ornaments)
 	RunUtil.AddOrnaments(run, ornaments)
 	RunUtil.Fx(run, { kind = "Explosion", position = vault.position, radius = 10 })
@@ -357,6 +434,7 @@ end
 
 function RareFindService.Destroy(self: RareFindService)
 	table.clear(self.vaults)
+	table.clear(self.shrines)
 	table.clear(self.announced)
 	self.run.folder:SetAttribute("VaultTimer", nil)
 	self.run.folder:SetAttribute("VaultPaused", nil)

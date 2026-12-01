@@ -4,6 +4,21 @@ Branches: `feat/train-world-core` (gameplay; mirrored to `claude/kind-newton-8um
 (gameplay merged with Agent 2's `feat/lobby-monetization-ui` — **build and playtest this one**), `archive/old-game`
 (Gift Wrap Rush snapshot). Everything is pure code; **nothing has run in Roblox Studio yet** (headless VM).
 
+## Hired Hands, Side Quests, Rare Finds (Dec 1, merged with the 60 km route)
+
+Two sessions built these in parallel on Dec 1. On the owner's call, the route session's services are the base
+(they are planned by `World/RouteGenerator` along the 60 km line) and this session's best parts were ported in:
+hand knock-outs that recover at the next Safe Zone, the Medic's faster revives, the Quartermaster's rare-find
+rumours, the Night Watch free hire, Fragile Express (with the left-behind rule), House Calls, Silent Night, the
+Aurora Shrine, the Gilded Steam Wreck, Starlight Coal, the Fragile Parcel, `/hire` `/quest` `/rare`, and the wiki
+fields (`Tier`, `Description`/`Text`, `WhereFound`). `ExpeditionConfig.luau` is gone; all data is in
+`Gameplay/RouteConfig.luau` (re-exported via `ExpressConfig`: `Hands`, `Hiring`, `SideQuests`, `Places`, `Vault`).
+Full reference: `docs/ROUTE.md`. Tests: `tests/ExpressRouteSystems.luau` (80 checks on a live run).
+
+**HUD attributes (run folder):** `HiredHands` (names, "(KO)" when knocked out), `HiredHandCount`, `FreeHires`,
+`SideQuests` (one quest per line), `SideQuestsCompleted`, `VaultTimer`, `VaultPaused`, `RouteLeg`,
+`RouteLegName`, `RouteBiome`. Hand NPCs carry `HiredHand = <key>` and `KnockedOut`.
+
 ## Elf delivery pivot (Dec 1, round 3)
 
 Owner direction: the crew are **elves delivering presents** along the line (the train look stays). There are about 20
