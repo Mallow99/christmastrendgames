@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
-local DailyRewardConfig = require(ReplicatedStorage.Contracts.DailyRewardConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local ProfileSchema = require("./ProfileSchema")
@@ -89,7 +88,6 @@ function DataService.Publish(player: Player)
 		player:SetAttribute("ExpressSelectedClass", data.SelectedClass)
 		player:SetAttribute("ExpressTitle", data.Title)
 	end
-	local today = DailyRewardConfig.Day(os.time())
 	local pendingGifts = 0
 	if data then
 		for _ in data.GiftOutbox do
@@ -105,8 +103,13 @@ function DataService.Publish(player: Player)
 		ownedClasses = if data then data.OwnedClasses else { Traveler = true },
 		selectedClass = if data then data.SelectedClass else "Traveler",
 		entitlements = if data then data.Entitlements else {},
-		dailyDay = if data then DailyRewardConfig.Next(data.Daily.lastDay, data.Daily.streak, today) else 1,
-		dailyClaimed = if data then data.Daily.lastDay >= today else false,
+		adventClaimed = if data then data.Advent.claimed else 0,
+		adventAvailableAt = if data then data.Advent.availableAt else 0,
+		adventEarlyUnlocks = if data then data.Advent.earlyUnlocks else 0,
+		ownedTrainLiveries = if data then data.OwnedTrainLiveries else { Classic = true },
+		selectedTrainLivery = if data then data.SelectedTrainLivery else "Classic",
+		starterPackBought = if data then data.StarterPackBought else false,
+		runsCompleted = if data then data.RunsCompleted else 0,
 		onboardingSeen = if data then data.OnboardingSeen else false,
 		questDay = if data then data.QuestDay else -1,
 		quests = if data then data.Quests else {},
@@ -337,6 +340,7 @@ function DataService.Start()
 			if
 				profile.Data.Version == ProfileSchema.Version
 				or profile.Data.Version == 1
+				or profile.Data.Version == 2
 				or (profile.Data.Version == nil and next(profile.Data) == nil)
 			then
 				profile:Reconcile()

@@ -1,6 +1,9 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
+local ClientState = require("./ClientState")
+local ShopButton = require("./ShopButton")
 local Classes = require(ReplicatedStorage.Contracts.ClassConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local Ui = require("./Ui")
@@ -11,7 +14,7 @@ local function wide(parent: Instance, text: string, size: number, color: Color3?
 	return label
 end
 
-local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boolean)
+local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boolean, starterOffer: boolean)
 	local duration = result.durationSec or 0
 	local class = Classes.ById[result.classId or ""]
 	local places: { string } = {}
@@ -91,6 +94,25 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 			"Bosses  ·  " .. (if #bosses > 0 then table.concat(bosses, " · ") else "None defeated"),
 			14
 		)
+		if
+			starterOffer
+			and not ClientState.Get().starterPackBought
+			and ShopButton.IsAvailable("BuyProduct", "WelcomePack")
+		then
+			local offer = Ui.Frame(body, "StarterOffer", UDim2.fromScale(1, 0))
+			offer.AutomaticSize = Enum.AutomaticSize.Y
+			Ui.Stack(offer, nil, 6)
+			wide(offer, Config.WelcomeDescription(), 14, Ui.Color.Ice)
+			ShopButton.Create(offer, "BuyProduct", "WelcomePack", "North Pole Starter Pack")
+			local changed = ClientState.Changed:Connect(function()
+				if ClientState.Get().starterPackBought then
+					offer:Destroy()
+				end
+			end)
+			offer.Destroying:Once(function()
+				changed:Disconnect()
+			end)
+		end
 		Ui.Button(body, "Close report", screen.Close, true)
 	end)
 end

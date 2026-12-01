@@ -10,6 +10,7 @@ local Cars = require("../src/shared/Contracts/CarUpgradeConfig")
 local Lore = require("../src/shared/Contracts/LoreConfig")
 local Quests = require("../src/shared/Contracts/QuestConfig")
 local Holiday = require("../src/shared/Contracts/HolidayConfig")
+local Commerce = require("../src/shared/Contracts/MonetizationConfig")
 local Codes = require("../src/shared/Contracts/PromoCodesConfig")
 
 local configPath = "src/server/Gameplay/ExpressConfig.luau"
@@ -292,6 +293,18 @@ for _, milestone in Quests.Milestones do
 		milestone.id,
 		string.format("%s. Reward · %d Ornaments.", milestone.text, milestone.ornaments)
 	)
+end
+
+column("Advent calendar")
+line(
+	string.format(
+		"Claim in order. The next free reward opens %g hours after your last claim, and missed days preserve progress.",
+		Commerce.Advent.WaitSeconds / 3600
+	)
+)
+line("")
+for day, reward in Commerce.Advent.Rewards do
+	card("Day " .. day, "AdventDay" .. day, Commerce.Advent.Describe(reward))
 end
 
 column("Holiday shop and promo codes")

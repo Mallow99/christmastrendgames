@@ -25,6 +25,19 @@ Engine.mount(ROOT .. "/src/server", server)
 Engine.mount(ROOT .. "/src/shared", RS)
 server.Core.RunSettlement.__path = ROOT .. "/tests/support/RunSettlementStub.luau"
 
+local profiles = {}
+local loadModule = Engine.require
+function Engine.require(module)
+	if module == server.Core.DataService then
+		return {
+			Get = function(player)
+				return profiles[player]
+			end,
+		}
+	end
+	return loadModule(module)
+end
+
 local passed = 0
 local function check(condition, message)
 	if not condition then
@@ -62,6 +75,7 @@ local RunUtil = Engine.require(server.Gameplay.RunUtil)
 local CrewService = Engine.require(server.Gameplay.CrewService)
 local ExpressConfig = Engine.require(server.Gameplay.ExpressConfig)
 local Cars = Engine.require(RS.Contracts.CarUpgradeConfig)
+local Commerce = Engine.require(RS.Contracts.MonetizationConfig)
 check(
 	ExpressConfig.Cars.PassengerCar.Cost == Cars.PassengerCar.JingleBucks,
 	"Core's Passenger Car price reaches gameplay"
@@ -69,6 +83,12 @@ check(
 
 local p1 = Engine.newPlayer(game, 701, "Ada")
 local p2 = Engine.newPlayer(game, 702, "Bo")
+profiles[p1] = {
+	StarterPackBought = true,
+	SelectedTrainLivery = "GoldenPolar",
+	OwnedTrainLiveries = { GoldenPolar = true },
+}
+profiles[p2] = { StarterPackBought = true, SelectedTrainLivery = "Classic" }
 local ok, reason = RunBridge.StartRun({ p1, p2 }, {
 	difficulty = "Hard",
 	classes = { [701] = "KrampusHunter", [702] = "ElfMedic" },
@@ -84,6 +104,17 @@ local ok, reason = RunBridge.StartRun({ p1, p2 }, {
 check(ok == true, "RunBridge.StartRun departs (" .. tostring(reason) .. ")")
 local run = RunUtil.GetRunForPlayer(p1)
 check(run ~= nil and p1:GetAttribute("ExpressRunId") == run.id, "crew is tagged with the gameplay run id")
+check(
+	run.train.fuel == ExpressConfig.Fuel.Start + Commerce.WelcomeStartingFuel,
+	"crew starting fuel perk applies once"
+)
+local engine = run.train:GetLocomotive()
+check(
+	engine:GetAttribute("TrainLivery") == "GoldenPolar"
+		and engine.Boiler.Color == roblox.Color3.fromHex(Commerce.TrainLiveries.GoldenPolar.Body),
+	"leader's owned livery changes the live locomotive paint"
+)
+
 frames(5)
 check(
 	run.players[p1].className == "KrampusHunter" and run.players[p2].className == "ElfMedic",

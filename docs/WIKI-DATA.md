@@ -427,6 +427,59 @@ The live configuration covers 20 km.
 `NightmareSurvivor` · Win a 60 km Nightmare run. Reward · 150 Ornaments.
 
 
+## Advent calendar
+
+Claim in order. The next free reward opens 20 hours after your last claim, and missed days preserve progress.
+
+### Day 1
+
+`AdventDay1` · 15 Ornaments
+
+### Day 2
+
+`AdventDay2` · 1 revive token
+
+### Day 3
+
+`AdventDay3` · 20 Ornaments
+
+### Day 4
+
+`AdventDay4` · 25 Ornaments + 1 car credit
+
+### Day 5
+
+`AdventDay5` · 1 revive token
+
+### Day 6
+
+`AdventDay6` · Snowplow Blue livery
+
+### Day 7
+
+`AdventDay7` · 35 Ornaments + Toy Packer class
+
+### Day 8
+
+`AdventDay8` · 35 Ornaments
+
+### Day 9
+
+`AdventDay9` · 45 Ornaments + 1 revive token
+
+### Day 10
+
+`AdventDay10` · 55 Ornaments
+
+### Day 11
+
+`AdventDay11` · 65 Ornaments + 1 car credit
+
+### Day 12
+
+`AdventDay12` · Golden Polar Express livery
+
+
 ## Holiday shop and promo codes
 
 ### Midnight Rescue Kit · 1 revive token

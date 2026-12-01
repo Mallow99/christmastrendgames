@@ -79,6 +79,19 @@ function QuestUiClient.Start(screen: Ui.Screen)
 			open()
 		end
 	end)
+	task.spawn(function()
+		local lastDay = DailyRewardConfig.Day(os.time())
+		while screen.Gui.Parent do
+			task.wait(30)
+			local today = DailyRewardConfig.Day(os.time())
+			if today ~= lastDay then
+				lastDay = today
+				if screen.Active() == "Quests" then
+					open()
+				end
+			end
+		end
+	end)
 	return open
 end
 

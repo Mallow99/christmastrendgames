@@ -4,6 +4,8 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
+local DataService = require("./DataService")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local LoreJournal = require("./LoreJournal")
@@ -12,6 +14,10 @@ local RunSettlement = require("./RunSettlement")
 type Run = {
 	id: string,
 	players: { [Player]: { state: string, reviveDeadline: number } },
+	train: {
+		AddFuel: (self: any, amount: number) -> number,
+		GetLocomotive: (self: any) -> Model,
+	},
 }
 type GameplayOptions = {
 	difficulty: Types.Difficulty,
@@ -166,12 +172,40 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 		end
 		return false, "The train could not depart. Please retry."
 	end
-	if not current.GetRun(id) then
+	local run = current.GetRun(id)
+	if not run then
 		warn("[North Pole Express] RunManager returned an unregistered run: " .. id)
 		return false, "The train could not depart. Please retry."
 	end
 	activeRunId = id
 	registered[id] = HttpService:GenerateGUID(false)
+	for _, player in players do
+		local profile = DataService.Get(player)
+		if run.players[player] and profile and profile.StarterPackBought then
+			run.train:AddFuel(Config.WelcomeStartingFuel)
+			break
+		end
+	end
+	-- The leader's saved livery supplies the crew locomotive. Pass ownership never changes with paint.
+	local leader = players[1]
+	local profile = leader and run.players[leader] and DataService.Get(leader)
+	if profile and profile.SelectedTrainLivery ~= "Classic" then
+		local livery = Config.TrainLiveries[profile.SelectedTrainLivery]
+		if livery and profile.OwnedTrainLiveries[profile.SelectedTrainLivery] then
+			local engine = run.train:GetLocomotive()
+			local body, trim = Color3.fromHex(livery.Body), Color3.fromHex(livery.Trim)
+			for _, part in engine:GetChildren() do
+				if part:IsA("BasePart") then
+					if part.Name == "Boiler" or part.Name == "SmokeBox" then
+						part.Color = body
+					elseif part.Name == "BoilerBand" or part.Name == "SteamDome" then
+						part.Color = trim
+					end
+				end
+			end
+			engine:SetAttribute("TrainLivery", profile.SelectedTrainLivery)
+		end
+	end
 	return true
 end
 

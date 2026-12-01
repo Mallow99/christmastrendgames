@@ -107,7 +107,7 @@ local function openTownMenu()
 	screen.Open("TownMenu", "Town menu", function(body)
 		for _, item in
 			{
-				{ name = "Daily rewards", open = openDaily },
+				{ name = "Advent calendar", open = openDaily },
 				{ name = "Quests", open = openQuests },
 				{ name = "Field Journal", open = openJournal },
 				{ name = "Donations", open = openDonations },

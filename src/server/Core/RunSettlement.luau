@@ -88,6 +88,7 @@ function RunSettlement.Finish(
 	local distance = result.distanceKm
 	local kids = math.floor(result.kidsRescued)
 	local payout = 0
+	local starterOffer = false
 	local accepted = DataService.EditEarned(player, function(data)
 		payout = math.floor(
 			result.ornamentsEarned
@@ -96,6 +97,8 @@ function RunSettlement.Finish(
 				+ 1e-9
 		)
 		data.ProcessedRuns[receiptId] = true
+		data.RunsCompleted += 1
+		starterOffer = data.RunsCompleted == 1 and not data.StarterPackBought
 		data.Ornaments += payout
 		data.Stats.kidsRescued += kids
 		data.Stats.farthestKm = math.max(distance, data.Stats.farthestKm)
@@ -127,6 +130,7 @@ function RunSettlement.Finish(
 	Remotes.Get().ShopAction:FireClient(player, {
 		kind = "RunResult",
 		rewardRecorded = accepted,
+		starterOffer = accepted and starterOffer,
 		result = {
 			durationSec = result.durationSec,
 			routeSeed = result.routeSeed,

@@ -57,7 +57,7 @@ export type PartyView = {
 	departureBlocker: DepartureBlocker?,
 	padId: number?,
 }
-export type DailyProgress = { lastDay: number, streak: number }
+export type AdventProgress = { claimed: number, availableAt: number, earlyUnlocks: number }
 export type QuestProgress = { value: number, claimed: boolean }
 export type LifetimeStats = {
 	kidsRescued: number,
@@ -82,7 +82,11 @@ export type Profile = {
 	OwnedClasses: { [string]: boolean },
 	Entitlements: { [string]: boolean },
 	ProcessedReceipts: { [string]: boolean },
-	Daily: DailyProgress,
+	Advent: AdventProgress,
+	OwnedTrainLiveries: { [string]: boolean },
+	SelectedTrainLivery: string,
+	StarterPackBought: boolean,
+	RunsCompleted: number,
 	Stats: LifetimeStats,
 	ProcessedRuns: { [string]: boolean },
 	OnboardingSeen: boolean,

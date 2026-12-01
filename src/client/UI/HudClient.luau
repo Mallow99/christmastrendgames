@@ -195,7 +195,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 			return
 		end
 		clearRunHud()
-		Summary.Render(screen, payload.result, payload.rewardRecorded == true)
+		Summary.Render(screen, payload.result, payload.rewardRecorded == true, payload.starterOffer == true)
 	end)
 
 	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()

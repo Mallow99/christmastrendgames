@@ -28,7 +28,17 @@ end
 for _, milestone in Quests.Milestones do
 	hasCard(milestone.id)
 end
-for _, id in { "Pinewood", "FrozenDepot", "FrostWalker", "AbominableSnowman", "MidnightKit" } do
+for _, id in
+	{
+		"Pinewood",
+		"FrozenDepot",
+		"FrostWalker",
+		"AbominableSnowman",
+		"AdventDay7",
+		"AdventDay12",
+		"MidnightKit",
+	}
+do
 	hasCard(id)
 end
 print(

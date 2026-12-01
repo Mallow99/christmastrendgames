@@ -1631,16 +1631,16 @@ local function buildBaseLobbyExtras(town: Model)
 	)
 	prompt(groupStand, "ExpressGroupPerk", "View perk", "Roblox Group")
 
-	-- Daily Rewards Kiosk near the Christmas Tree
+	-- Advent board near the Christmas Tree
 	local dailySign = sign(
 		extras,
-		"Daily Rewards Sign",
-		"DAILY REWARDS\nClaim your streak",
+		"Advent Board",
+		"12-DAY ADVENT\nDAY 7 · TOY PACKER\nDAY 12 · GOLDEN POLAR",
 		Vector3.new(-15.2, 3.6, 5.2),
 		6.8,
 		2.8
 	)
-	prompt(dailySign, "ExpressDaily", "Claim rewards", "Daily Rewards")
+	prompt(dailySign, "ExpressDaily", "Open calendar", "12-Day Advent")
 
 	-- Quests & Milestones Board on the west plaza
 	local questSign =

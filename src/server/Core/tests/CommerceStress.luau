@@ -229,6 +229,10 @@ local marketplace: any = {
 	end,
 }
 local remotes = {
+	DailyRewardAction = {
+		OnServerEvent = signal(),
+		FireClient = function() end,
+	},
 	PlayerDataSync = {
 		FireClient = function(_: any, player: any, payload: any)
 			player.snapshot = copy(payload)
@@ -251,7 +255,6 @@ local modules: { [string]: any } = {
 	GameConfig = require("../../../shared/Contracts/GameConfig"),
 	DailyRewardConfig = require("../../../shared/Contracts/DailyRewardConfig"),
 	HolidayConfig = require("../../../shared/Contracts/HolidayConfig"),
-	PromoCodesConfig = require("../../../shared/Contracts/PromoCodesConfig"),
 	QuestConfig = require("../../../shared/Contracts/QuestConfig"),
 	LoreConfig = require("../../../shared/Contracts/LoreConfig"),
 	MonetizationConfig = copy(require("../../../shared/Contracts/MonetizationConfig")),
@@ -263,9 +266,20 @@ local modules: { [string]: any } = {
 	Types = {},
 	ProfileStore = profileStore,
 }
+modules.MonetizationConfig.CreatorCodes.TEST_CREATOR = { ornaments = 20 }
+modules.PromoCodesConfig = luau.load(fs.readFile("src/shared/Contracts/PromoCodesConfig.luau"), {
+	injectGlobals = true,
+	environment = {
+		require = function(path: string)
+			return modules[string.sub(path, 3)]
+		end,
+	},
+})()
 modules.MonetizationConfig.DevProducts.Revive.Id = 101
 modules.MonetizationConfig.DevProducts.OrnamentsSmall.Id = 102
 modules.MonetizationConfig.DevProducts.GiftConductor.Id = 103
+modules.MonetizationConfig.DevProducts.AdventEarly.Id = 104
+modules.MonetizationConfig.DevProducts.WelcomePack.Id = 105
 modules.MonetizationConfig.Gamepasses.Conductor.Id = 501
 modules.MonetizationConfig.Gamepasses.ArmoredCaboose.Id = 502
 
@@ -352,6 +366,8 @@ loadModule("ProfileSchema")
 local data = loadModule("DataService")
 loadModule("PassEntitlement")
 loadModule("RateLimiter")
+local advent = loadModule("AdventProgress")
+local calendar = loadModule("DailyRewardService")
 loadModule("CodeService")
 loadModule("QuestService")
 local journal = loadModule("LoreJournal")
@@ -368,6 +384,7 @@ modules["./RunBridge"] = {}
 local settlement = loadModule("RunSettlement")
 local shop = loadModule("MonetizationService")
 shop.Start()
+calendar.Start()
 gifts.Start()
 data.Start()
 local buyer = enter(7, "Buyer")
@@ -410,7 +427,7 @@ local function attempt(payload: any, result: string)
 		assert(marketplace.ProcessReceipt(payload) == result, payload.PurchaseId)
 	end)
 end
-local count = 48
+local count = 55
 savesAvailable = false
 for index = 1, count do
 	local payload = receipt(102, "pack-" .. tostring(index))
@@ -522,7 +539,7 @@ saved.User_10 = legacy
 local reader = enter(10, "Reader")
 advance(4)
 assert(
-	data.Get(reader).Version == 2 and data.Get(reader).Stats.kidsRescued == 2,
+	data.Get(reader).Version == 3 and data.Get(reader).Stats.kidsRescued == 2,
 	"v1 profiles migrate with progress intact"
 )
 reader:SetAttribute("ExpressRunId", "lore-run")
@@ -588,9 +605,163 @@ assert(
 	"verified run milestones and their Mythic class should unlock"
 )
 
+local migrated = copy(store.template)
+migrated.Version = 2
+migrated.Ornaments = 40
+migrated.ProcessedRuns = { oldRun = true }
+migrated.Advent = nil
+migrated.RunsCompleted = nil
+migrated.Daily = { lastDay = 1, streak = 7 }
+saved.User_11 = migrated
+local scout = enter(11, "Scout")
+advance(1)
+assert(
+	scout.snapshot.runsCompleted == 1 and scout.snapshot.adventClaimed == 0 and scout.snapshot.ornaments == 40,
+	"v2 saves retain run history and prior rewards while receiving a fresh Advent track"
+)
+
+local rookie = enter(12, "Rookie")
+advance(1)
+local function shopAction(key: string, action: string?)
+	remotes.ShopAction.OnServerEvent:Fire(rookie, { action = action or "BuyProduct", key = key })
+	advance(3)
+end
+local function claim(day: number, early: boolean?)
+	remotes.DailyRewardAction.OnServerEvent:Fire(
+		rookie,
+		{ action = if early then "UseEarlyUnlock" else "Claim", day = day }
+	)
+	advance(1)
+end
+local codeBalance = rookie.snapshot.ornaments
+shopAction(" test_creator ", "RedeemCode")
+shopAction("TEST_CREATOR", "RedeemCode")
+assert(
+	rookie.snapshot.ornaments == codeBalance + 20 and rookie.snapshot.adventClaimed == 0,
+	"creator codes use the shared one-redemption path and leave Advent progress intact"
+)
+assert(
+	modules.PromoCodesConfig.ById.TEST_CREATOR == nil
+		and not table.find(modules.PromoCodesConfig.Order, "TEST_CREATOR"),
+	"creator codes should be omitted from the public codes list"
+)
+local promptCount = #prompts
+shopAction("WelcomePack")
+shopAction("AdventEarly")
+assert(#prompts == promptCount, "starter offer needs a completed run and early unlock needs a cooldown")
+claim(1)
+claim(1)
+claim(2)
+assert(
+	rookie.snapshot.adventClaimed == 1 and rookie.snapshot.ornaments == codeBalance + 20 + 15,
+	"only Day 1 can be claimed"
+)
+assert(saved.User_12.Advent.claimed == 1, "the free claim requests a durable checkpoint")
+shopAction("AdventEarly")
+assert(
+	#prompts == promptCount + 1 and prompts[#prompts].id == 104,
+	"the locked reward can offer an Early Unlock"
+)
+marketplace.PromptProductPurchaseFinished:Fire(12, 104, true)
+shopAction("AdventEarly")
+assert(#prompts == promptCount + 1, "the paid prompt remains gated until its receipt is processed")
+local earlyReceipt = { PlayerId = 12, ProductId = 104, PurchaseId = "paid-advent" }
+savesAvailable = false
+attempt(earlyReceipt, decisions.NotProcessedYet)
+advance(9)
+assert(
+	data.Get(rookie).Advent.earlyUnlocks == 1 and saved.User_12.Advent.earlyUnlocks == 0,
+	"an unsaved purchase grants one in-session credit and defers receipt acknowledgment"
+)
+savesAvailable = true
+attempt(earlyReceipt, decisions.PurchaseGranted)
+advance(4)
+attempt(earlyReceipt, decisions.PurchaseGranted)
+advance(1)
+claim(2, true)
+claim(2, true)
+assert(
+	rookie.snapshot.adventClaimed == 2
+		and rookie.snapshot.adventEarlyUnlocks == 0
+		and rookie.snapshot.reviveTokens == 1,
+	"early purchase grants one skip and repeated claims are harmless"
+)
+
+for day = 3, #modules.MonetizationConfig.Advent.Rewards do
+	local when = data.Get(rookie).Advent.availableAt
+	assert(not data.Edit(rookie, function(profile: any)
+		return advent.Claim(profile, when - 1, day, false)
+	end), "free claim must be rejected before 20 hours have elapsed")
+	assert(
+		data.Edit(rookie, function(profile: any)
+			return advent.Claim(profile, when, day, false)
+		end),
+		"free claim opens exactly after 20 hours"
+	)
+end
+assert(
+	rookie.snapshot.ownedClasses.ToyPacker
+		and rookie.snapshot.ownedTrainLiveries.GoldenPolar
+		and rookie.snapshot.adventAvailableAt == 0,
+	"Advent grants usable class and paint rewards and stops at Day 12"
+)
+local ornaments = rookie.snapshot.ornaments
+attempt({ PlayerId = 12, ProductId = 104, PurchaseId = "late-advent" }, decisions.PurchaseGranted)
+advance(4)
+assert(
+	rookie.snapshot.ornaments == ornaments + modules.MonetizationConfig.Advent.CompletionOrnamentsPerCredit,
+	"a paid receipt delivered after Day 12 gets its configured fallback"
+)
+shopAction("GoldenPolar", "EquipTrainLivery")
+assert(rookie.snapshot.selectedTrainLivery == "GoldenPolar", "owned Advent livery is selectable")
+
+rookie:SetAttribute("ExpressRunId", "first-wipe")
+assert(
+	settlement.Finish(rookie, "first-wipe", "first-wipe-receipt", result),
+	"a wipe counts as a completed run"
+)
+assert(
+	runReports[#runReports].starterOffer == true,
+	"starter offer appears on the first saved results payload"
+)
+local reportCount = #runReports
+assert(
+	settlement.Finish(rookie, "first-wipe", "first-wipe-receipt", result),
+	"duplicate settlement is idempotent"
+)
+assert(#runReports == reportCount and rookie.snapshot.runsCompleted == 1, "a replay produces no second offer")
+shopAction("WelcomePack")
+assert(prompts[#prompts].id == 104, "welcome pack prompts only at the lodge")
+rookie:SetAttribute("ExpressRunId", nil)
+shopAction("WelcomePack")
+assert(prompts[#prompts].id == 105, "welcome pack is available after the first run")
+local welcomeReceipt = { PlayerId = 12, ProductId = 105, PurchaseId = "welcome-pack" }
+attempt(welcomeReceipt, decisions.PurchaseGranted)
+advance(4)
+local balanceAfterWelcome = rookie.snapshot.ornaments
+attempt(welcomeReceipt, decisions.PurchaseGranted)
+advance(4)
+promptCount = #prompts
+shopAction("WelcomePack")
+assert(
+	rookie.snapshot.starterPackBought
+		and #prompts == promptCount
+		and rookie.snapshot.ornaments == balanceAfterWelcome,
+	"welcome pack is durable and cannot be prompted again"
+)
+leave(rookie)
+rookie = enter(12, "Rookie")
+advance(1)
+assert(
+	rookie.snapshot.adventClaimed == 12
+		and rookie.snapshot.starterPackBought
+		and rookie.snapshot.selectedTrainLivery == "GoldenPolar",
+	"Advent, paint, and the starter entitlement survive rejoin"
+)
+
 print(
 	string.format(
-		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, run checkpoints, profile migration, lore persistence, and titles",
-		count * 5 + 3
+		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, run checkpoints, profile migration, lore, Advent, and starter offer persistence",
+		count * 5 + 8
 	)
 )

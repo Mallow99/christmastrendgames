@@ -13,7 +13,7 @@ function CodeService.Redeem(player: Player, entered: string): (boolean, string?)
 		return false, "That code is unavailable."
 	end
 	local code = string.upper(string.match(entered, "^%s*(.-)%s*$") or "")
-	local reward = PromoCodes.ById[code]
+	local reward = PromoCodes.RewardFor(code)
 	if not reward or not PromoCodes.IsActive(code, os.time()) then
 		return false, "That code is unavailable."
 	end

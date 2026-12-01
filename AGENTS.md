@@ -16,6 +16,8 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 **North Pole Express — Beta integration (Dec 1, 2026).** `feat/beta-content-and-lobby` completes Tasks 1–5 in `docs/HANDOFF-CHATGPT-BETA.md` on the 20 km integration base. It merges the Midnight Dream Town lobby updates and adds all 22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, and the Wiki exporter. Claude's 60 km route, world, enemies, and in-run quests are the parallel merge lane in `docs/HANDOFF-CHATGPT-ROUTE.md`.
 
+`feat/express-advent-and-offers` builds on the beta content branch with a rolling Advent calendar, a first-run starter offer, and gift selection. Its changes are in Core, UI, and shared contracts.
+
 ## Coordination board
 
 Agents working at the same time talk through `board/` using the **Relay Protocol** (`board/README.md`, live dashboard in `board/STATE.md`): one status file per agent (`board/status/<agent>.md`), one file per message, 2-hour file leases while `ACTIVE`, and zero stranded local work. **Run `git fetch --all && git status` before starting any task.**
@@ -123,42 +125,46 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ```text
 Milestone and task
-Completed beta content and lobby Tasks 1–5 on feat/beta-content-and-lobby.
+Selected and implemented the Advent, starter offer, and creator-code configuration gaps in the
+monetization handoff. Added in-server gift selection to the existing durable gifts.
 
-Branch, base, and Studio version
-Based on origin/integrate/express at 23c5125. Merged origin/feat/lobby-monetization-ui at 87cf5cb.
-Verified feature commit 4b522d4.
-build/game.rbxl is the verified headless build. Studio phone and co-op testing is pending.
+Branch and Studio version
+feat/express-advent-and-offers is based on feat/beta-content-and-lobby at 51e4749.
+build/game.rbxl is the verified headless build. Studio playtests are pending.
 
 Changes and files
-The lodge offers all 22 elf classes with rarity tabs, fixed prices, and milestone Mythics.
-The Last Midnight Express uses live run events for dispatches. Twelve collectible field notes
-persist through ProfileStore v2 migration and appear in the Field Journal.
-ArsenalConfig, LoreConfig, and CarUpgradeConfig drive five weapons, five survival tools, and
-the Coal Tender, Workshop, and Medbay & Quarantine cars.
-The Codes & Updates board, Group Perk Stand, run report, milestone titles, and Wiki export are in place.
+MonetizationConfig holds the 12-day Advent rewards, livery options, new fixed-price products,
+creator codes, and separate ID slots for class passes and gift products. Core retains the sole
+live ProcessReceipt handler with the full durable receipt ledger. Profile v3 keeps earned rewards
+and backfills completed runs before starting the Advent track at Day 1.
+Advent preserves progress during missed days and opens each free claim 20 hours after the last.
+The paid Early Unlock grants a durable credit. Each credit still unused after Day 12 becomes
+30 Ornaments. Day 7 unlocks Toy Packer and Day 12 awards the Golden Polar Express livery.
+The starter offer appears in the first completed run's report and stays available in the lodge
+until purchased. It grants 75 Ornaments, two revive tokens, a car credit, and ten percentage
+points of starting fuel for the train while an owner is aboard. The crew fuel perk applies once.
+Gift selection uses the established username and ProfileStore delivery path.
+The Wiki export includes the live Advent rewards.
 
 Fresh session
-Browse Classes and Codes & Updates in the lodge, then board. Read the depot note and open Journal.
-Buy gear at a supply station and attach specialty cars from the train shop. Load held fuel at
-the tender, craft at the workshop, and isolate a rider before nightfall to test the cage.
-Finish the run to see the screenshot-ready report. Run lune run scripts/export-wiki.luau to refresh the wiki.
+Finish the travel guide and open Advent from the lobby popup or the Advent Board. Claim Day 1.
+In Studio, use the placeholder Early Unlock purchase to collect the next day during cooldown.
+Equip an earned livery at the Train Shop and lead a crew to see it on the locomotive.
+Finish or wipe on a fresh save to see the starter offer. Pick a player from the gift shop roster.
 
 Verification
-bash scripts/check.sh passed Selene, StyLua, Wally, strict Luau analysis, Rojo, and all 55 Lune suites
-with zero errors. Core DreamTown smoke and exporter lint and formatting also passed.
+bash scripts/check.sh passed with zero errors, including 55 Lune suites. Commerce tests exercised
+repeat receipts, a simulated save outage, late Advent receipts, v1/v2 migration, and rejoining.
+The live run bridge test verified the paint change and that multiple pack owners share one fuel bonus.
+The Dream Town headless smoke passed.
 
-Integration and launch decisions
-Rudolph's Navigator unlocks with a 60 km Nightmare victory. Reformed Grinch unlocks at ten Sanctuary wins.
-The current build uses the existing 20 km route. The vault dispatch and milestone read VaultsOpened
-or VaultOpened when the route branch publishes it. The Nutcracker milestone resolves the live boss ID.
-The Vault Cipher note falls back to a frozen depot until a matching vault is rolled.
-
-Next work and ownership
-Claude resumes the reserved route, world, enemy, and quest files. After merging, regenerate
-docs/WIKI-DATA.md and verify the 60 km variants, vault, Nutcracker, and Nightmare completion.
+Decisions and next work
+Reused Ornaments, revive tokens, and car credits to match the live Express economy. Existing promo
+redemptions, gifts, and the Double Ornaments pass use their established systems. Paid boss removal,
+server boosts, new emergency products, and creator admin controls were deferred.
+The parallel Claude route, world, and enemy lane can merge independently.
 
 Owner steps
-Run Studio phone and co-op playtests, configure approved audio and commerce IDs, and link the launch
-Roblox Group. Use docs/WIKI-DATA.md to seed the community reference.
+Preview the calendar and starter offer in Studio. Enter approved WelcomePack and AdventEarly
+product IDs in MonetizationConfig, and add campaign codes when ready.
 ```
