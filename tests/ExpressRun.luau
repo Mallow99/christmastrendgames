@@ -1494,6 +1494,73 @@ do
 	unsubscribe()
 end
 
+---------------------------------------------------------------- playtest debug commands
+do
+	local DebugCommands = Engine.require(SSS.Gameplay.DebugCommands)
+	local pg = Engine.newPlayer(game, 601, "Gus")
+	check(DebugCommands.Execute(pg, "/help") == nil, "debug commands are refused outside Studio")
+	Engine.method("IsStudio", function()
+		return true
+	end, "RunService")
+	check(string.find(DebugCommands.Execute(pg, "/help") or "", "/km") ~= nil, "/help lists the commands")
+	check(DebugCommands.Execute(pg, "/km 3") == "Board a run first.", "commands need a run")
+	check(
+		DebugCommands.Execute(pg, "hello") == nil and DebugCommands.Execute(pg, "/nope") == nil,
+		"ordinary chat passes through"
+	)
+	local id = RunManager.StartRun({ pg }, { difficulty = "Normal" })
+	local dbg = RunUtil.GetRun(id)
+	frames(5)
+	DebugCommands.Execute(pg, "/km 9.25")
+	check(math.abs(dbg.train:FrontZ() - 9250) < 0.01 and dbg.train.speed == 0, "/km jumps the train")
+	check(math.abs(root(pg).Position.Z - dbg.train:FrontZ()) < 40, "/km brings the crew along")
+	DebugCommands.Execute(pg, "/fuel 50")
+	check(math.abs(dbg.train:GetFuelPercent() - 50) < 0.01, "/fuel sets fuel")
+	local bucks = dbg.jingleBucks
+	DebugCommands.Execute(pg, "/bucks 500")
+	check(dbg.jingleBucks == bucks + 500, "/bucks adds Jingle Bucks")
+	DebugCommands.Execute(pg, "/night")
+	check(dbg.dayNight:IsNight(), "/night")
+	DebugCommands.Execute(pg, "/day")
+	check(not dbg.dayNight:IsNight(), "/day")
+	DebugCommands.Execute(pg, "/whiteout 5")
+	check(dbg.folder:GetAttribute("Weather") == "Whiteout", "/whiteout")
+	dbg.enemies:ClearNonBosses()
+	DebugCommands.Execute(pg, "/spawn frostwalker 3")
+	check(dbg.enemies:GetCount(false) == 3, "/spawn")
+	dbg.enemies:ClearNonBosses()
+	local npcCount = #dbg.npcFolder:GetChildren()
+	DebugCommands.Execute(pg, "/kids 3")
+	check(#dbg.npcFolder:GetChildren() == npcCount + 3, "/kids")
+	local items = #dbg.itemsFolder:GetChildren()
+	DebugCommands.Execute(pg, "/loot goldengift 2")
+	check(#dbg.itemsFolder:GetChildren() == items + 2, "/loot")
+	local carCount = #dbg.train:GetCars()
+	DebugCommands.Execute(pg, "/car armored")
+	check(#dbg.train:GetCars() == carCount + 1, "/car")
+	DebugCommands.Execute(pg, "/god")
+	CrewService.DamagePlayer(dbg, pg, 1e6, nil)
+	check(dbg.players[pg].state == "Up", "/god blocks damage")
+	DebugCommands.Execute(pg, "/god")
+	DebugCommands.Execute(pg, "/down")
+	check(dbg.players[pg].state == "Downed", "/down")
+	DebugCommands.Execute(pg, "/revive")
+	check(dbg.players[pg].state == "Up", "/revive")
+	DebugCommands.Execute(pg, "/boss krampus")
+	check(
+		math.abs(dbg.train:FrontZ() - (ExpressConfig.Bosses.Krampus.GateZ - 80)) < 0.01,
+		"/boss jumps to the gate"
+	)
+	DebugCommands.Execute(pg, "/lose")
+	check(dbg.ended and not dbg.victory, "/lose ends the run")
+	Engine.method("IsStudio", function()
+		return false
+	end, "RunService")
+	Players.PlayerRemoving:Fire(pg)
+	pg.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do
