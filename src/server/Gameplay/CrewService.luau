@@ -212,6 +212,7 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 		if humanoid and humanoid.Health > 0 then
 			humanoid.WalkSpeed = 16
 			humanoid.JumpHeight = 7.2
+			humanoid.JumpPower = 50
 		end
 		local removeHook = CrewService.Hooks.RemoveLoadout
 		if removeHook then
@@ -280,6 +281,7 @@ function CrewService.Down(run: RunUtil.Run, player: Player)
 	humanoid:UnequipTools()
 	humanoid.WalkSpeed = CombatConfig.CrawlSpeed
 	humanoid.JumpHeight = 0
+	humanoid.JumpPower = 0 -- covers places that use CharacterUseJumpPower
 	setCharacterState(player, true)
 	local release = CrewService.Hooks.ReleaseHeld
 	if release then
@@ -365,6 +367,7 @@ function CrewService.Revive(run: RunUtil.Run, player: Player, reviver: Player?):
 	humanoid.Health = math.max(1, humanoid.MaxHealth * CombatConfig.ReviveHealthFraction)
 	humanoid.WalkSpeed = 16
 	humanoid.JumpHeight = 7.2
+	humanoid.JumpPower = 50
 	local by = if reviver then ` by {reviver.DisplayName}` else ""
 	RunUtil.Toast(run, `{player.DisplayName} was revived{by}!`, "Good")
 	return true

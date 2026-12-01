@@ -878,6 +878,26 @@ function EnemyService._unstick(
 	return false
 end
 
+-- The locomotive horn: ordinary enemies in range bolt away from `origin` for a moment. Returns how many fled.
+function EnemyService.Scare(self: EnemyService, origin: Vector3, radius: number, seconds: number): number
+	local now = os.clock()
+	local count = 0
+	for _, enemy in self.enemies do
+		if not enemy.dead and not enemy.isBoss then
+			local offset = enemy.root.Position - origin
+			local flat = Vector3.new(offset.X, 0, offset.Z)
+			if flat.Magnitude <= radius then
+				local away = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(1, 0, 0)
+				enemy.detourTarget = enemy.root.Position + away * 30
+				enemy.detourUntil = now + seconds
+				enemy.humanoid:MoveTo(enemy.detourTarget :: Vector3)
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
 -- ClientDelta carry mode: enemies standing on a car move with the train (there is no conveyor velocity).
 function EnemyService.CarryRiders(self: EnemyService, deltaZ: number)
 	local train = self.run.train
