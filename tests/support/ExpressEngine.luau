@@ -729,6 +729,10 @@ method("GetService", function(self, name)
 	return s
 end, "DataModel")
 method("BindToClose", function() end, "DataModel")
+method("GenerateGUID", function()
+	idCounter += 1
+	return string.format("GUID-%08d", idCounter)
+end, "HttpService")
 method("IsServer", function()
 	return true
 end, "RunService")
@@ -855,6 +859,49 @@ end
 local cache = {}
 local loading = {}
 
+-- Resolves Luau string requires ("./Sibling", "../Folder/Module") relative to a script, as Roblox does.
+function Engine.resolveString(script, path)
+	local current = script.Parent
+	local segments = string.split(path, "/")
+	for index, segment in segments do
+		if segment == "." then
+			continue
+		elseif segment == ".." then
+			current = current.Parent
+		else
+			local name = if index == #segments then string.gsub(segment, "%.luau?$", "") else segment
+			current = current:FindFirstChild(name)
+		end
+		assert(current, "string require not found: " .. path .. " from " .. script:GetFullName())
+	end
+	return current
+end
+
+-- Mounts a source directory (as Rojo would) under `parent`.
+function Engine.mount(dir, parent)
+	for _, entry in fs.readDir(dir) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			local folder = newInstance("Folder", entry)
+			folder.Parent = parent
+			Engine.mount(path, folder)
+		elseif string.match(entry, "%.luau$") then
+			local name = string.gsub(
+				string.gsub(string.gsub(entry, "%.server%.luau$", ""), "%.client%.luau$", ""),
+				"%.luau$",
+				""
+			)
+			local className = if string.match(entry, "%.server%.luau$")
+				then "Script"
+				elseif string.match(entry, "%.client%.luau$") then "LocalScript"
+				else "ModuleScript"
+			local module = newInstance(className, name)
+			module.__path = path
+			module.Parent = parent
+		end
+	end
+end
+
 function Engine.buildTree(game, root)
 	local function scan(dir, parent)
 		for _, entry in fs.readDir(dir) do
@@ -969,6 +1016,9 @@ function Engine.makeEnv(script)
 	env.rawget, env.rawset, env.rawequal, env.rawlen = rawget, rawset, rawequal, rawlen
 	env.setmetatable, env.getmetatable = setmetatable, getmetatable
 	env.require = function(target)
+		if type(target) == "string" then
+			return Engine.require(Engine.resolveString(script, target))
+		end
 		return Engine.require(target)
 	end
 	return env
