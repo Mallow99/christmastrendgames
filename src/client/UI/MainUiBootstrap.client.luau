@@ -9,6 +9,7 @@ local ClassShop = require("./ClassShopUiClient")
 local ClientState = require("./ClientState")
 local DailyReward = require("./DailyRewardUiClient")
 local Hud = require("./HudClient")
+local Holiday = require("./HolidayUiClient")
 local Lobby = require("./LobbyUiClient")
 local MobileControls = require("./MobileControlsClient")
 local Revive = require("./ReviveUiClient")
@@ -29,7 +30,7 @@ Revive.Start(screen)
 MobileControls.Start(screen)
 StoryBanner.Start(screen, cue)
 
-local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.new(0.93, 0, 0, 95))
+local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.new(0.93, 0, 0, 170))
 dock.AnchorPoint = Vector2.new(0.5, 0)
 dock.Position = UDim2.new(0.5, 0, 0, 8)
 dock.BackgroundColor3 = Ui.Color.Night
@@ -38,12 +39,16 @@ Ui.Trim(dock, 12)
 Ui.Pad(dock, 8)
 Ui.Stack(dock, nil, 5)
 local bounds = Instance.new("UISizeConstraint")
-bounds.MaxSize = Vector2.new(610, 95)
+bounds.MaxSize = Vector2.new(610, 170)
 bounds.Parent = dock
 local title = Ui.Label(dock, GameConfig.Title, 28, 20, Ui.Color.Gold)
 title.Font = Enum.Font.GothamBlack
 title.TextXAlignment = Enum.TextXAlignment.Center
 local nav = Ui.Row(dock, "Navigation", 44)
+nav.LayoutOrder = 1
+local extras = Ui.Row(dock, "More", 44)
+extras.LayoutOrder = 2
+local openHoliday = Holiday.Start(screen, dock)
 for _, item in
 	{
 		{ name = "Boarding", open = openLobby },
@@ -53,8 +58,11 @@ for _, item in
 		{ name = "Quests", open = openQuests },
 	}
 do
-	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 5)
+	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 4)
 end
+
+Ui.Split(Ui.Button(extras, "Quests", openQuests), 2)
+Ui.Split(Ui.Button(extras, "Holiday shop", openHoliday), 2)
 
 local function refresh()
 	dock.Visible = player:GetAttribute("ExpressRunId") == nil and screen.Active() == nil

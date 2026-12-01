@@ -9,6 +9,7 @@ local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
+local CodeService = require("./CodeService")
 local DataService = require("./DataService")
 local GroupBonusService = require("./GroupBonusService")
 local RateLimiter = require("./RateLimiter")
@@ -263,7 +264,13 @@ function MonetizationService.Start()
 		if type(key) ~= "string" or #key > 48 then
 			return
 		end
-		if action == "ClaimQuest" then
+		if action == "RedeemCode" then
+			local _, message = CodeService.Redeem(player, key)
+			reply(player, message or "This code is unavailable.")
+		elseif action == "BuyHolidayOffer" then
+			local _, message = CodeService.Purchase(player, key)
+			reply(player, message or "This holiday offer is unavailable.")
+		elseif action == "ClaimQuest" then
 			local _, message = QuestService.Claim(player, key)
 			reply(player, message or "This quest reward is unavailable.")
 		elseif action == "BuyProduct" then

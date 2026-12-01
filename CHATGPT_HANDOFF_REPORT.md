@@ -42,3 +42,7 @@ Three quests rotate daily at midnight UTC. Rescue totals and best distance advan
 ## Stretch 3 · Lodge leaderboards and group bonus
 
 The three physical boards use OrderedDataStore for rescued kids, best distance and Sanctuary wins. Updates come from saved profile stats and only increase each recorded value. Studio uses local board data. Set `SocialConfig.GroupId` to enable the join prompt. Server-verified members get a Frost Aura and 10% extra run Ornaments. Roblox membership caching can delay the bonus until a fresh join.
+
+## Stretch 4 · Promo codes and holiday shop
+
+The holiday shop opens Dec 1, 2026 at 00:00 UTC and closes Dec 26 at 00:00 UTC. Its lodge countdown follows server time. It offers a revive token for 20 Ornaments and a car credit for 35 Ornaments. The same screen redeems per-account `NORTHPOLE` for 20 Ornaments, `RESCUE` for 15 Ornaments and the in-window `SANTA2026` for a revive token. The server validates dates, prices and one-time claims.
