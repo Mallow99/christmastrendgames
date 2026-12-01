@@ -31,6 +31,7 @@ type Fields = {
 	classFuelMultiplier: number,
 	blockers: { [string]: number },
 	lastHorn: number,
+	lastScare: number,
 	lastVelocity: number,
 	visualClock: number,
 	attributeClock: number,
@@ -67,6 +68,7 @@ function TrainController.new(run: RunUtil.Run, startCar: string?): TrainControll
 			classFuelMultiplier = 1,
 			blockers = {},
 			lastHorn = -math.huge,
+			lastScare = -math.huge,
 			lastVelocity = 0,
 			visualClock = 0,
 			attributeClock = 0,
@@ -314,6 +316,13 @@ function TrainController.Horn(self: TrainController, _player: Player?): boolean
 	end
 	local root = self.roots[1]
 	RunUtil.Fx(self.run, { kind = "Horn", position = if root then root.Position else nil })
+	if root and self.run.enemies and now - self.lastScare >= TrainConfig.HornScareCooldown then
+		local scared =
+			self.run.enemies:Scare(root.Position, TrainConfig.HornScareRadius, TrainConfig.HornScareSeconds)
+		if scared > 0 then
+			self.lastScare = now
+		end
+	end
 	return true
 end
 

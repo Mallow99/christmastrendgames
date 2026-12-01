@@ -1708,6 +1708,32 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- horn scare
+do
+	local pn = Engine.newPlayer(game, 861, "Ned")
+	local id = RunManager.StartRun({ pn }, { difficulty = "Normal" })
+	local hr = RunUtil.GetRun(id)
+	frames(3)
+	local loco = hr.train:GetLocomotive().PrimaryPart.Position
+	local nearElf = hr.enemies:Spawn("ElfZombie", CFrame.new(loco.X + 12, 0, loco.Z), { forced = true })
+	local farElf = hr.enemies:Spawn("ElfZombie", CFrame.new(loco.X + 120, 0, loco.Z), { forced = true })
+	check(hr.train:Horn(pn), "horn sounds")
+	local scared = hr.enemies:GetEnemy(nearElf)
+	check(
+		scared.detourUntil > Engine.clock and scared.detourTarget.X > nearElf.PrimaryPart.Position.X,
+		"the horn scatters enemies near the locomotive"
+	)
+	check(hr.enemies:GetEnemy(farElf).detourUntil <= Engine.clock, "enemies out of range ignore the horn")
+	Engine.clock += 3
+	scared.detourUntil = 0
+	check(hr.train:Horn(pn), "horn sounds again after its cooldown")
+	check(scared.detourUntil <= Engine.clock, "the scare has a longer cooldown than the horn")
+	RunManager.EndRun(id, false, "horn test")
+	Players.PlayerRemoving:Fire(pn)
+	pn.Parent = nil
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do
