@@ -1645,7 +1645,9 @@ do
 	check((yeti.PrimaryPart.Position - yetiStart).Magnitude >= 7, "a stuck boss hops toward its target")
 	rec.enemies:Damage(yeti, 1e7, nil, "test")
 	rec.enemies:ClearNonBosses()
-	-- Left behind: hauled back aboard with frostbite.
+	-- Left behind: hauled back aboard with frostbite. Ambient spawns are paused so only frostbite touches health.
+	rec.enemies:ClearNonBosses()
+	rec.enemies.spawnClock = -1e9
 	local health = pk.Character.Humanoid.Health
 	pk.Character:PivotTo(CFrame.new(rec.laneX + 100, 3, rec.train:FrontZ() - 450))
 	frames(30 * 4)
