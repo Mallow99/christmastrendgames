@@ -14,7 +14,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**North Pole Express — 60 km Route Overhaul & Beta Finish-Line Prep (Dec 1, 2026).** `integrate/express` (`7cd4506`) combines the 20 km 4-leg route, 22 elf classes, present delivery/houses, core lobby/monetization/settlement, and full headless verification. Next up: ChatGPT picks up Claude's 60 km / 6-leg / variant-leg / enemy / hired-hand / side-quest / rare-find / 2h pacing work (`docs/HANDOFF-CHATGPT-ROUTE.md`, checking for Claude's unpushed WIP branch first so nothing is remade), followed by the beta finish-line items (story, weapons/tools/gimmicks, 22-class lobby sync, Wiki/Trello export, Discord hooks) in `docs/BETA-ROADMAP.md`.
+**North Pole Express — Parallel Beta Finish-Line Sprint (Dec 1, 2026).** `integrate/express` combines the 20 km 4-leg route, 22 elf classes, present delivery/houses, core lobby/monetization/settlement, and full headless verification. **Parallel split:** **Claude** resumes its in-progress 60 km / 6-leg / variant-leg / themed-safe-zone / enemy / hired-hand / side-quest / rare-find / 2h pacing branch once usage resets (`docs/HANDOFF-CHATGPT-ROUTE.md`); meanwhile **ChatGPT** executes `docs/HANDOFF-CHATGPT-BETA.md` in non-overlapping files (merging lobby updates, syncing all 22 classes, unified story & collectible lore notes, 5 weapons + 5 survival tools, 3 new train cars, community/Discord hooks, and `scripts/export-wiki.luau`).
 
 ## Coordination board
 
@@ -23,11 +23,12 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 ## Start here: read order (North Pole Express)
 
 1. `AGENTS.md` (this file)
-2. `docs/HANDOFF-CHATGPT-ROUTE.md` — **active pickup handoff** for the 60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, and rare finds
-3. `docs/BETA-ROADMAP.md` — **finished-beta roadmap**, unified story premise, weapons/tools/gimmicks, **Wiki/Trello content standard**, and Discord community hooks
-4. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
-5. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
-6. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
+2. `docs/HANDOFF-CHATGPT-BETA.md` — **active ChatGPT handoff** (parallel beta content lane: lobby merge, 22-class sync, story/lore, weapons/tools, new train cars, community hooks, Wiki/Trello auto-export)
+3. `docs/HANDOFF-CHATGPT-ROUTE.md` — **Claude's resume lane** (60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, rare finds)
+4. `docs/BETA-ROADMAP.md` — **finished-beta roadmap**, **Wiki/Trello content standard**, and Discord community strategy
+5. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
+6. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
+7. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
 
 ## Hard rules
 
@@ -121,16 +122,16 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: North Pole Express — ChatGPT pickup handoff for Claude's 60 km route overhaul + finished-beta roadmap (story, weapons/tools/gimmicks, 22-class sync, Wiki/Trello content depth, Discord community loop).
-Branch / commit and active Studio test version: integrate/express (base 7cd4506). Lobby updates at origin/feat/lobby-monetization-ui (87cf5cb). No Studio session has run yet.
-Changes made and files touched: Added docs/HANDOFF-CHATGPT-ROUTE.md, docs/BETA-ROADMAP.md, and updated AGENTS.md on integrate/express.
-How to see the change in a fresh play session: Docs-only planning & handoff commit; gameplay build unchanged on integrate/express.
-Checks run with expected and observed results: Docs-only edit; git status and branch verification clean.
+Milestone and task: North Pole Express — Parallel lane split: Claude resumes 60 km route overhaul when usage resets (docs/HANDOFF-CHATGPT-ROUTE.md); ChatGPT executes beta content/lobby/story/gear/wiki lane right now (docs/HANDOFF-CHATGPT-BETA.md).
+Branch / commit and active Studio test version: integrate/express. Lobby updates at origin/feat/lobby-monetization-ui (87cf5cb). No Studio session has run yet.
+Changes made and files touched: Added docs/HANDOFF-CHATGPT-BETA.md, updated docs/HANDOFF-CHATGPT-ROUTE.md and AGENTS.md on integrate/express.
+How to see the change in a fresh play session: Docs-only handoff & lane split; gameplay build unchanged on integrate/express.
+Checks run with expected and observed results: Docs-only edit; git status and push to origin/integrate/express clean.
 Known bugs and decisions that still matter:
-  - Claude's in-progress 60 km / biome-variant / themed-safe-zone work from session cshk_017CZHfaunzKShbdxP2MJ2AKDnVQ5NQVQ4HcSD3bjR8YFZ has NOT been pushed to GitHub as of 2026-12-01 19:27 UTC. Check for a newly pushed branch before starting so completed work is not remade.
-  - ExpressConfig.Classes has 22 elf classes while Core's ClassConfig.luau currently exposes only 6.
-  - Mandatory product rule: build enough data-driven depth for a community Trello/Wiki + Discord retention loop (docs/BETA-ROADMAP.md).
-Next task, file ownership, and done condition: ChatGPT executes docs/HANDOFF-CHATGPT-ROUTE.md (Tasks 1–6) and verifies with bash scripts/check.sh, then proceeds through docs/BETA-ROADMAP.md Sessions B–C.
-Owner steps needed: Push Claude's WIP branch from the Claude session (if still available) so ChatGPT doesn't redo Tasks 2–3; later: Studio phone/co-op playtest, audio IDs, Creator Hub IDs, Roblox Group + Discord + Trello setup.
+  - Claude's in-progress 60 km / biome-variant / themed-safe-zone work stays untouched until Claude's usage resets so zero work is remade.
+  - ChatGPT MUST stay in its non-overlapping file lane (docs/HANDOFF-CHATGPT-BETA.md) and put new weapons/tools/lore in additive Contracts modules so merging with Claude's 60 km branch stays conflict-free.
+  - Mandatory product rule: build enough data-driven depth for a community Trello/Wiki + Discord carry-over loop (docs/BETA-ROADMAP.md).
+Next task, file ownership, and done condition: ChatGPT runs docs/HANDOFF-CHATGPT-BETA.md (Tasks 1–5) on a feature branch off integrate/express and passes bash scripts/check.sh. Claude resumes docs/HANDOFF-CHATGPT-ROUTE.md when usage resets.
+Owner steps needed: Resume Claude's 60 km session when usage resets; later: Studio phone/co-op playtest, audio IDs, Creator Hub IDs, studio-branded Roblox Group + minimal Discord + Trello setup.
 ```
 
