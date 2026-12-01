@@ -265,7 +265,10 @@ check(
 
 ---------------------------------------------------------------- passengers
 local stops = run.world:GetFeatures("PassengerStop")
-check(#stops >= 6 and #stops <= 18, "ride requests are planned along the route (" .. #stops .. ")")
+check(
+	#stops >= ExpressConfig.Route.Limits.Stop[1] * 0.8 and #stops <= ExpressConfig.Route.Limits.Stop[2],
+	"ride requests are planned along the route (" .. #stops .. ")"
+)
 local stop
 for _, candidate in stops do
 	if candidate.z > run.train:FrontZ() + 100 then
