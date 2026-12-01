@@ -7,6 +7,7 @@ local Types = require(ReplicatedStorage.Contracts.Types)
 export type Snapshot = {
 	status: "Loading" | "Ready" | "ReadOnly",
 	ornaments: number,
+	donatedRobux: number,
 	reviveTokens: number,
 	extraCarCredits: number,
 	ownedClasses: { [string]: boolean },
@@ -30,6 +31,7 @@ ClientState.Changed = changed.Event
 local current: Snapshot = {
 	status = "Loading",
 	ornaments = 0,
+	donatedRobux = 0,
 	reviveTokens = 0,
 	extraCarCredits = 0,
 	ownedClasses = { Traveler = true },

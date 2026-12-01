@@ -22,7 +22,7 @@ export type RunEnded = {
 	kidsRescued: number,
 	ornamentsEarned: number,
 }
-export type Difficulty = "Normal" | "Hard"
+export type Difficulty = "Easy" | "Normal" | "Hard" | "Nightmare"
 export type RunOptions = {
 	difficulty: Difficulty,
 	classes: { [number]: string },
@@ -40,6 +40,7 @@ export type PartyView = {
 	difficulty: Difficulty,
 	phase: "Lobby" | "Arrival",
 	departureBlocker: DepartureBlocker?,
+	padId: number?,
 }
 export type DailyProgress = { lastDay: number, streak: number }
 export type QuestProgress = { value: number, claimed: boolean }
@@ -53,6 +54,7 @@ export type Credit = "ReviveTokens" | "ExtraCarCredits"
 export type Profile = {
 	Version: number,
 	Ornaments: number,
+	DonatedRobux: number,
 	ReviveTokens: number,
 	ExtraCarCredits: number,
 	PendingCreditUses: { [string]: Credit },

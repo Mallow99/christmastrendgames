@@ -10,6 +10,8 @@ export type Product = {
 	Revives: number?,
 	Cars: number?,
 	GiftPass: string?,
+	DonationRobux: number?,
+	Label: string?,
 }
 export type Pass = { Id: number, Robux: number, ClassId: string? }
 
@@ -20,7 +22,20 @@ local products: { [string]: Product } = {
 	OrnamentsSmall = { Id = 0, Robux = 49, Ornaments = 30 },
 	OrnamentsMed = { Id = 0, Robux = 149, Ornaments = 110 },
 	OrnamentsLarge = { Id = 0, Robux = 399, Ornaments = 350 },
+	Donate10 = { Id = 0, Robux = 10, DonationRobux = 10, Label = "Hot Cocoa Tip" },
+	Donate50 = { Id = 0, Robux = 50, DonationRobux = 50, Label = "Warm Hearth Tip" },
+	Donate250 = { Id = 0, Robux = 250, DonationRobux = 250, Label = "Golden Bell Gift" },
+	Donate1000 = { Id = 0, Robux = 1000, DonationRobux = 1000, Label = "Express Patron" },
+	Donate5000 = { Id = 0, Robux = 5000, DonationRobux = 5000, Label = "Santa's Benefactor" },
 }
+
+local donationOrder = table.freeze({
+	"Donate10",
+	"Donate50",
+	"Donate250",
+	"Donate1000",
+	"Donate5000",
+})
 
 local passes: { [string]: Pass } = {
 	DoubleOrnaments = { Id = 0, Robux = 149 },
@@ -68,5 +83,6 @@ end
 return table.freeze({
 	DevProducts = table.freeze(products),
 	Gamepasses = table.freeze(passes),
+	DonationOrder = donationOrder,
 	IndexIds = indexIds,
 })
