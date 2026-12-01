@@ -1,6 +1,12 @@
 --!strict
--- Enemies for one run: Christmas Elf Zombies, Frost Walkers, Nutcrackers, Mimic Horrors and the two bosses
--- (Abominable Snowman, Krampus; their gates and specials live in BossService).
+-- Enemies for one run: Christmas Elf Zombies, Frost Walkers, Nutcrackers, Mimic Horrors, the route's biome
+-- enemies (Gingerbread Brutes, Icicle Imps, Yetis, Toy Soldier Drummers, Ice Witches, Shadow Elves) and the
+-- bosses (Abominable Snowman, Nutcracker King, Krampus; their gates and specials live in BossService).
+--
+-- Which enemies appear, how strong they are and how often they come is set by the leg the run is in: each leg
+-- variant has a day and a night roster, and each spine leg a Danger profile (health, damage, spawn rate, Elite
+-- chance) that climbs towards Krampus. Abilities: Lob (a telegraphed ring you can step out of), Aura (buffs
+-- nearby enemies), Stealth (nearly invisible until close), Swarm (arrives in a pack), CarDamage (wrecks cars).
 --
 -- Enemies hunt players AND the train: they claw at cars (breached cars expose the passengers inside), climb
 -- aboard a slow train, Frost Walkers leap onto a moving one, and Nutcrackers fire muskets from range.
@@ -12,6 +18,7 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local NpcBuilder = require(script.Parent.NpcBuilder)
 local RunUtil = require(script.Parent.RunUtil)
+local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 
 local Palette = BuildUtil.Palette
 local Spawning = ExpressConfig.Spawning
@@ -45,6 +52,12 @@ export type Enemy = {
 	detourUntil: number,
 	detourTarget: Vector3?,
 	leash: Vector3?,
+	bounty: number,
+	elite: boolean,
+	lastLob: number,
+	auraSpeed: number, -- from a nearby Drummer this step
+	auraDamage: number,
+	hidden: boolean, -- Stealth enemies stay faded until a crew member comes close
 }
 
 type Ambush = {
@@ -59,6 +72,7 @@ export type SpawnOptions = {
 	forced: boolean?, -- ignore the alive cap and safe-zone check
 	boss: boolean?,
 	leash: Vector3?, -- bosses stay near this point
+	elite: boolean?, -- force (true) or forbid (false) an Elite; nil rolls the leg's Elite chance
 }
 
 type Fields = {
@@ -67,6 +81,7 @@ type Fields = {
 	count: number,
 	ambushes: { [string]: Ambush },
 	spawnClock: number,
+	pending: { { at: number, run: () -> () } }, -- timed lob impacts (stop when the run ends)
 	OnEnemyKilled: ((Enemy, Player?) -> ())?,
 	DamageFilter: ((Enemy, number, Instance?) -> number)?, -- boss armour / weak points
 }
@@ -133,6 +148,7 @@ function EnemyService.new(run: RunUtil.Run): EnemyService
 			count = 0,
 			ambushes = {},
 			spawnClock = 0,
+			pending = {},
 			OnEnemyKilled = nil,
 			DamageFilter = nil,
 		} :: Fields,
@@ -191,14 +207,23 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 			return nil
 		end
 	end
-	local progress = math.clamp(run.train:FrontZ() / ExpressConfig.Track.FinishZ, 0, 1)
-	local health = def.Health * run.diff.EnemyHealth * (1 + Spawning.DistanceRamp * progress)
+	local danger = RouteGenerator.LegAt(run.route, cf.Position.Z).Danger
+	local health = def.Health * run.diff.EnemyHealth * danger.Health
+	local damage = def.Damage * run.diff.EnemyDamage * danger.Damage
+	local bounty = def.Bounty
+	local elite = false
 	if def.IsBoss then
 		health = def.Health
 			* run.diff.EnemyHealth
 			* (1 + Spawning.BossHealthPerExtraPlayer * math.max(0, playerCount(run) - 1))
+		damage = def.Damage * run.diff.EnemyDamage
+	elseif opts.elite ~= false and (opts.elite == true or run.rng:NextNumber() < danger.Elite) then
+		elite = true
+		health *= Spawning.EliteHealth
+		damage *= Spawning.EliteDamage
+		bounty *= Spawning.EliteBounty
 	end
-	local look = APPEARANCE[kind] or APPEARANCE.ElfZombie
+	local look = APPEARANCE[kind] or def.Look or APPEARANCE.ElfZombie
 	local feet = CFrame.new(cf.Position.X, ExpressConfig.Track.GroundY, cf.Position.Z)
 	if cf.Position.Y > ExpressConfig.Track.GroundY + 1 then
 		feet = CFrame.new(cf.Position) -- spawning on a platform or car floor
@@ -217,11 +242,26 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		humanoid = true,
 		health = math.floor(health),
 		walkSpeed = def.WalkSpeed * run.diff.EnemySpeed,
-		displayName = def.DisplayName,
+		displayName = if elite then `Elite {def.DisplayName}` else def.DisplayName,
 	}, feet)
 	NpcBuilder.SetEyes(model, look.eyeColor, true)
 	model:SetAttribute("ExpressEnemy", kind)
 	model:SetAttribute("IsBoss", def.IsBoss)
+	if elite then
+		model:SetAttribute("Elite", true)
+		local torso = model:FindFirstChild("Torso")
+		if torso then
+			BuildUtil.PointLight(torso, Palette.Gold, 1.6, 14)
+		end
+	end
+	if def.Stealth then
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < 1 then
+				part:SetAttribute("StealthTransparency", part.Transparency)
+				part.Transparency = 0.88
+			end
+		end
+	end
 	if kind == "Nutcracker" then
 		local arm = model:FindFirstChild("Right Arm")
 		if arm and arm:IsA("BasePart") then
@@ -270,7 +310,7 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		model = model,
 		humanoid = humanoid,
 		root = root,
-		damage = def.Damage * run.diff.EnemyDamage,
+		damage = damage,
 		baseSpeed = def.WalkSpeed * run.diff.EnemySpeed,
 		lastAttack = 0,
 		lastLeap = os.clock(),
@@ -289,6 +329,12 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		busyUntil = 0,
 		speedBoost = 1,
 		leash = opts.leash,
+		bounty = bounty,
+		elite = elite,
+		lastLob = os.clock(),
+		auraSpeed = 1,
+		auraDamage = 1,
+		hidden = def.Stealth ~= nil,
 	}
 	self.enemies[model] = enemy
 	self.count += 1
@@ -429,12 +475,12 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 	local run = self.run
 	if not run.ended then
 		run.enemiesKilled += 1
-		RunUtil.AddBucks(run, RunUtil.Payout(run, enemy.def.Bounty))
+		RunUtil.AddBucks(run, RunUtil.Payout(run, enemy.bounty))
 		local killer = enemy.lastAttacker
 		if killer and run.players[killer] then
 			run.players[killer].kills += 1
 		end
-		if not enemy.isBoss and run.rng:NextNumber() < 0.22 then
+		if not enemy.isBoss and run.rng:NextNumber() < (if enemy.elite then 0.6 else 0.22) then
 			local drop = RunUtil.WeightedPick(run.rng, ExpressConfig.LootTables.EnemyDrop)
 			if drop then
 				ItemFactory.Spawn(run, drop, CFrame.new(enemy.root.Position + Vector3.new(0, 1, 0)))
@@ -487,25 +533,36 @@ end
 function EnemyService._ambientSpawns(self: EnemyService, dt: number)
 	local run = self.run
 	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
-	local interval = (if isNight then Spawning.NightInterval else Spawning.DayInterval) / run.diff.SpawnRate
+	local front = run.train:FrontZ()
+	local danger = RouteGenerator.LegAt(run.route, front).Danger
+	-- Every night after the first comes on a little harder.
+	local nightRamp = 1
+	if isNight and run.dayNight then
+		nightRamp += Spawning.NightDangerStep * math.max(0, (run.dayNight.cycle or 1) - 1)
+	end
+	local interval = (if isNight then Spawning.NightInterval else Spawning.DayInterval)
+		/ (run.diff.SpawnRate * danger.Spawn * nightRamp)
 	self.spawnClock += dt
 	if self.spawnClock < interval then
 		return
 	end
 	self.spawnClock = 0
 	local rng = run.rng
+	local variant = RouteGenerator.VariantAt(run.route, front)
+	local roster = if isNight then variant.Enemies.Night else variant.Enemies.Day
 	local group = if isNight then rng:NextInteger(Spawning.NightGroup[1], Spawning.NightGroup[2]) else 1
 	for _ = 1, group do
 		local cf = self:_spawnPoint()
 		if cf then
-			local roll = rng:NextNumber()
-			local kind = "ElfZombie"
-			if isNight and roll > 0.85 then
-				kind = "Nutcracker"
-			elseif roll > (if isNight then 0.6 else 0.75) then
-				kind = "FrostWalker"
+			local kind = RunUtil.WeightedPick(rng, roster) or "ElfZombie"
+			local def = ExpressConfig.Enemies[kind]
+			local swarm = if def and def.Swarm then rng:NextInteger(def.Swarm[1], def.Swarm[2]) else 1
+			for index = 1, swarm do
+				local offset = if index == 1
+					then CFrame.new()
+					else CFrame.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
+				self:Spawn(kind, cf * offset)
 			end
-			self:Spawn(kind, cf)
 		end
 	end
 end
@@ -655,6 +712,20 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 		return
 	end
 	local reach = enemy.def.Reach
+	local lob = enemy.def.Lob
+	if
+		lob
+		and target.kind == "Player"
+		and target.player
+		and target.distance >= lob.MinRange
+		and target.distance <= lob.Range
+		and now - enemy.lastLob >= lob.Cooldown
+	then
+		enemy.lastLob = now
+		enemy.lastAttack = now
+		self:_lob(enemy, target.position, lob)
+		return
+	end
 	if target.kind == "Player" and target.player then
 		local player = target.player :: Player
 		if enemy.def.Ranged and target.distance > reach then
@@ -670,7 +741,13 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 		if target.distance <= reach + 1 then
 			enemy.lastAttack = now
 			RunUtil.Fx(run, { kind = "Swipe", position = enemy.root.Position, enemy = enemy.kind })
-			CrewService.DamagePlayer(run, player, enemy.damage, enemy.root.Position, enemy.def.DisplayName)
+			CrewService.DamagePlayer(
+				run,
+				player,
+				enemy.damage * enemy.auraDamage,
+				enemy.root.Position,
+				enemy.def.DisplayName
+			)
 			if enemy.def.SlowOnHit then
 				self:_slowPlayer(player, enemy.def.SlowOnHit :: number)
 			end
@@ -679,10 +756,11 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 		if target.distance <= reach + 1 then
 			enemy.lastAttack = now
 			local car = target.car :: Model
-			local breached = run.train:DamageCar(car, enemy.damage)
+			local hit = enemy.damage * enemy.auraDamage * (enemy.def.CarDamage or 1)
+			local breached = run.train:DamageCar(car, hit)
 			RunUtil.Fx(run, { kind = "CarHit", position = target.position })
 			if breached and run.passengers then
-				run.passengers:DamageCar(car, enemy.damage * CombatConfig.BreachPassengerDamageFraction)
+				run.passengers:DamageCar(car, hit * CombatConfig.BreachPassengerDamageFraction)
 			end
 		end
 	end
@@ -709,6 +787,106 @@ function EnemyService._board(self: EnemyService, enemy: Enemy, car: Model, leap:
 	end
 end
 
+-- A lobbed attack (Yeti snowball, Ice Witch frost ring): a ring marks the landing spot, then it lands on
+-- whoever is still inside. Moving out of the ring in time dodges it completely.
+function EnemyService._lob(self: EnemyService, enemy: Enemy, targetPosition: Vector3, lob: any)
+	local run = self.run
+	local landing = Vector3.new(targetPosition.X, ExpressConfig.Track.GroundY, targetPosition.Z)
+	enemy.busyUntil = os.clock() + 0.8
+	RunUtil.Fx(run, {
+		kind = "Telegraph",
+		position = landing,
+		radius = lob.Radius,
+		duration = lob.Telegraph,
+		color = if lob.Slow then "Blue" else "Red",
+	})
+	RunUtil.Fx(run, {
+		kind = "Boulder",
+		from = enemy.root.Position + Vector3.new(0, 3 * enemy.def.Scale, 0),
+		to = landing,
+		duration = lob.Telegraph,
+	})
+	local damage = lob.Damage * (enemy.damage / math.max(enemy.def.Damage, 1)) * enemy.auraDamage
+	table.insert(self.pending, {
+		at = os.clock() + lob.Telegraph,
+		run = function()
+			RunUtil.Fx(run, { kind = "Explosion", position = landing, radius = lob.Radius })
+			for player in run.players do
+				local root = RunUtil.GetRoot(player)
+				if
+					root
+					and RunUtil.IsUp(run, player)
+					and (Vector3.new(root.Position.X, landing.Y, root.Position.Z) - landing).Magnitude
+						<= lob.Radius
+				then
+					CrewService.DamagePlayer(run, player, damage, landing, enemy.def.DisplayName)
+					if lob.Slow then
+						self:_slowPlayer(player, lob.Slow)
+					end
+				end
+			end
+		end,
+	})
+end
+
+-- Drummer auras, Stealth reveals and due lob impacts, once per AI step.
+function EnemyService._stepSpecials(self: EnemyService)
+	local run = self.run
+	local now = os.clock()
+	for index = #self.pending, 1, -1 do
+		local item = self.pending[index]
+		if now >= item.at then
+			table.remove(self.pending, index)
+			item.run()
+		end
+	end
+	local drummers = {}
+	for _, enemy in self.enemies do
+		enemy.auraSpeed = 1
+		enemy.auraDamage = 1
+		if not enemy.dead and enemy.def.Aura then
+			table.insert(drummers, enemy)
+		end
+	end
+	for _, drummer in drummers do
+		local aura = drummer.def.Aura :: any
+		for _, enemy in self.enemies do
+			if
+				enemy ~= drummer
+				and not enemy.dead
+				and not enemy.isBoss
+				and (enemy.root.Position - drummer.root.Position).Magnitude <= aura.Radius
+			then
+				enemy.auraSpeed = math.max(enemy.auraSpeed, aura.Speed)
+				enemy.auraDamage = math.max(enemy.auraDamage, aura.Damage)
+			end
+		end
+	end
+	for _, enemy in self.enemies do
+		if enemy.hidden and not enemy.dead then
+			local reveal = enemy.def.Stealth or 0
+			for player in run.players do
+				local root = RunUtil.GetRoot(player)
+				if root and (root.Position - enemy.root.Position).Magnitude <= reveal then
+					enemy.hidden = false
+					break
+				end
+			end
+			if not enemy.hidden then
+				for _, part in enemy.model:GetDescendants() do
+					if part:IsA("BasePart") then
+						local original = part:GetAttribute("StealthTransparency")
+						if type(original) == "number" then
+							part.Transparency = original
+						end
+					end
+				end
+				RunUtil.Fx(run, { kind = "Poof", position = enemy.root.Position })
+			end
+		end
+	end
+end
+
 function EnemyService.Step(self: EnemyService, dt: number)
 	local run = self.run
 	if run.ended then
@@ -716,6 +894,7 @@ function EnemyService.Step(self: EnemyService, dt: number)
 	end
 	self:_ambientSpawns(dt)
 	self:_checkAmbushes()
+	self:_stepSpecials()
 
 	local now = os.clock()
 	local train = run.train
@@ -763,7 +942,11 @@ function EnemyService.Step(self: EnemyService, dt: number)
 		if now >= enemy.slowUntil then
 			enemy.slowFactor = 1
 		end
-		humanoid.WalkSpeed = enemy.baseSpeed * slow * enemy.speedBoost * (if isNight then 1.15 else 1)
+		humanoid.WalkSpeed = enemy.baseSpeed
+			* slow
+			* enemy.speedBoost
+			* enemy.auraSpeed
+			* (if isNight then 1.15 else 1)
 		if now < enemy.stunnedUntil or now < enemy.busyUntil then
 			humanoid.WalkSpeed = 0
 			humanoid:MoveTo(position)
@@ -963,6 +1146,7 @@ function EnemyService.Destroy(self: EnemyService)
 	end
 	table.clear(self.enemies)
 	table.clear(self.ambushes)
+	table.clear(self.pending)
 	self.count = 0
 end
 

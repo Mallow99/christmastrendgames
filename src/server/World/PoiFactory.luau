@@ -23,19 +23,25 @@ export type PoiLayout = {
 	guards: { string },
 }
 
-PoiFactory.DisplayNames = table.freeze({
-	SnowedInCabin = "Snowed-In Cabin",
-	AbandonedToyShop = "Abandoned Toy Shop",
-	FrozenDepot = "Frozen Depot",
-	SleighCrashSite = "Sleigh Crash Site",
-}) :: { [string]: string }
+-- Names and footprints for every place come from ExpressConfig.Places.
+PoiFactory.DisplayNames = (function(): { [string]: string }
+	local names = {}
+	for kind, def in ExpressConfig.Places do
+		names[kind] = def.DisplayName
+	end
+	return table.freeze(names)
+end)()
 
-PoiFactory.Footprints = table.freeze({
-	SnowedInCabin = Vector2.new(30, 26),
-	AbandonedToyShop = Vector2.new(36, 30),
-	FrozenDepot = Vector2.new(40, 34),
-	SleighCrashSite = Vector2.new(40, 36),
-}) :: { [string]: Vector2 }
+PoiFactory.Footprints = (function(): { [string]: Vector2 }
+	local footprints = {}
+	for kind, def in ExpressConfig.Places do
+		footprints[kind] = def.Footprint
+	end
+	return table.freeze(footprints)
+end)()
+
+-- Route categories PoiFactory places (Vaults have their own service; Crash sites come from TrackHazardService).
+local PLACED_CATEGORIES = { Loot = true, Fuel = true, Rare = true }
 
 -- Static helper: a part relative to the POI origin (origin = ground centre, -Z faces the track).
 local function piece(
@@ -508,6 +514,9 @@ function PoiFactory.Build(kind: string, origin: CFrame, rng: Random): PoiLayout
 	return layout
 end
 
+-- Optional hook (RareFindService) for places with extra behaviour, e.g. the Reindeer Stable's hand.
+PoiFactory.OnPlaceSpawned = nil :: ((RunUtil.Run, any, Model, CFrame) -> ())?
+
 -- Per-run planner and feature handler.
 type Fields = {
 	run: RunUtil.Run,
@@ -521,7 +530,10 @@ function PoiFactory.new(run: RunUtil.Run): PoiService
 	local self = setmetatable({ run = run, ambushes = {} } :: Fields, PoiFactory)
 	local world = run.world
 	local rng = Random.new(run.seed + 17)
-	for _, placement in RouteGenerator.Filter(run.route, "Loot") do
+	for _, placement in run.route.placements do
+		if not PLACED_CATEGORIES[placement.category] then
+			continue
+		end
 		local kind = placement.kind
 		local side = placement.side
 		local x = side * rng:NextNumber(PoiConfig.MinOffset, PoiConfig.MaxOffset)
@@ -535,7 +547,13 @@ function PoiFactory.new(run: RunUtil.Run): PoiService
 				zMax = poiZ + size.Y / 2,
 			}
 			if world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 40) then
-				world:AddFeature("Poi", poiZ, side, { kind = kind, offsetX = x, leg = placement.leg }, fp)
+				world:AddFeature(
+					"Poi",
+					poiZ,
+					side,
+					{ kind = kind, offsetX = x, leg = placement.leg, hand = placement.hand },
+					fp
+				)
 				break
 			end
 		end
@@ -575,14 +593,27 @@ function PoiFactory._spawn(self: PoiService, feature: any): Instance?
 		ItemFactory.Spawn(run, itemId, origin * CFrame.new(rng:NextNumber(-4, 4), 2, rng:NextNumber(-4, 4)))
 	end
 
-	if run.enemies then
+	if run.enemies and #layout.guardPoints > 0 then
+		-- Templated places leave their guards to the leg's own enemy roster.
+		local guards = layout.guards
+		if #guards == 0 then
+			guards = {}
+			local roster = RouteGenerator.VariantAt(run.route, feature.z).Enemies.Day
+			for _ = 1, #layout.guardPoints do
+				table.insert(guards, RunUtil.WeightedPick(rng, roster) or "ElfZombie")
+			end
+		end
 		run.enemies:RegisterAmbush(
 			feature.id,
 			origin.Position,
 			layout.guardPoints,
-			layout.guards,
+			guards,
 			PoiConfig.AmbushRadius
 		)
+	end
+	local onSpawned = PoiFactory.OnPlaceSpawned
+	if onSpawned then
+		onSpawned(run, feature, layout.model, origin)
 	end
 	return layout.model
 end

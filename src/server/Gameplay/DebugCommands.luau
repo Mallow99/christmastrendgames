@@ -3,7 +3,7 @@
 -- `ExpressConfig.Debug.AllowedUserIds` (empty by default, so live servers never expose them).
 --
 --   /help                  list commands            /km <n>            jump the train to n km
---   /station               jump to the next Safe Zone                  /boss snowman|krampus
+--   /station               jump to the next Safe Zone                  /boss snowman|king|krampus
 --   /fuel [pct]            set fuel (default 100)   /bucks <n>         add Jingle Bucks
 --   /night  /day           change the phase         /whiteout [sec]    start a blizzard whiteout
 --   /spawn <enemy> [n]     spawn enemies ahead      /kids [n]          stranded passengers + a Mimic
@@ -11,7 +11,7 @@
 --   /god                   toggle invulnerability   /heal  /down  /revive
 --   /win  /lose            end the run
 --   /route                 what this run rolled (next stops; full plan in Output)
---   /leg <1-4>             jump to the start of a route leg
+--   /leg <1-6>             jump to the start of a route leg
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -77,7 +77,7 @@ end)
 register("km", function(run, _player, args)
 	local km = tonumber(args[1] or "")
 	if not km then
-		return "Usage: /km <0-20>"
+		return `Usage: /km <0-{ExpressConfig.Track.FinishZ // 1000}>`
 	end
 	jumpTrain(run, km * 1000)
 	return `Jumped to {string.format("%.2f", km)} km.`
@@ -96,13 +96,12 @@ register("station", function(run)
 end)
 
 register("boss", function(run, _player, args)
-	local key = string.lower(args[1] or "")
-	local boss = if key == "krampus"
-		then ExpressConfig.Bosses.Krampus
-		elseif key == "snowman" then ExpressConfig.Bosses.Snowman
-		else nil
+	local aliases =
+		{ snowman = "Snowman", king = "NutcrackerKing", nutcracker = "NutcrackerKing", krampus = "Krampus" }
+	local key = aliases[string.lower(args[1] or "")]
+	local boss = key and ExpressConfig.Bosses[key]
 	if not boss then
-		return "Usage: /boss snowman|krampus"
+		return "Usage: /boss snowman|king|krampus"
 	end
 	jumpTrain(run, boss.GateZ - 80)
 	return "Pulled up to the boss gate."
@@ -120,7 +119,7 @@ register("route", function(run)
 			table.insert(ahead, `{string.format("%.1f", placement.z / 1000)} km {placement.kind}`)
 		end
 	end
-	local leg = RouteGenerator.LegAt(front)
+	local leg = RouteGenerator.LegAt(run.route, front)
 	return `{leg.Name}. Next: {if #ahead > 0 then table.concat(ahead, ", ") else "the Sanctuary"}. Full plan in Output.`
 end)
 

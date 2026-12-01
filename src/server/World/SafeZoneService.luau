@@ -1,5 +1,6 @@
 --!strict
--- Safe Zone Stations at 5 / 10 / 15 km and the North Pole Sanctuary finale at 20 km.
+-- Safe Zone Stations at the end of legs 1-5 (8 / 18 / 28 / 40 / 50 km) and the North Pole Sanctuary at 60 km.
+-- Each station is named and dressed after the leg variant the run rolled (ExpressConfig.StationThemes).
 --
 -- Each station has a platform beside the track with:
 --   * Sell Pad: loot left on it is sold for Jingle Bucks.
@@ -13,6 +14,7 @@ local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+local StationDecor = require(script.Parent.StationDecor)
 
 local Palette = BuildUtil.Palette
 local ZoneConfig = ExpressConfig.SafeZones
@@ -75,9 +77,11 @@ SafeZoneService.ShopEntries = {
 	{ key = "RepairPlanks", label = "Repair Planks", kind = "Item", cost = ExpressConfig.Shop.RepairPlanks },
 } :: { ShopEntry }
 
-type Station = {
+export type Station = {
 	index: number,
 	name: string,
+	theme: string,
+	hires: { string }, -- hired hands on this station's Hiring Board (RouteGenerator)
 	z: number,
 	isSanctuary: boolean,
 	model: Model?,
@@ -88,9 +92,14 @@ type Station = {
 	visited: boolean,
 }
 
+type StationListener = (Station, Model, CFrame) -> () -- station, model, platform-back anchor
+type DockListener = (Station, boolean) -> () -- station, first visit
+
 type Fields = {
 	run: RunUtil.Run,
 	stations: { Station },
+	builtListeners: { StationListener },
+	dockListeners: { DockListener },
 	dockedStation: Station?,
 	lastPurchase: { [Player]: number },
 	OnVictory: (() -> ())?,
@@ -110,6 +119,8 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			stations = {},
 			dockedStation = nil,
 			lastPurchase = {},
+			builtListeners = {},
+			dockListeners = {},
 			OnVictory = nil,
 			victoryClaimed = false,
 		} :: Fields,
@@ -117,9 +128,12 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 	)
 	local world = run.world
 	for index, config in ZoneConfig.Stations do
+		local planned = run.route.stations[index]
 		local station: Station = {
 			index = index,
-			name = config.Name,
+			name = if planned then planned.name else config.Name,
+			theme = if planned then planned.theme else "Junction",
+			hires = if planned then planned.hires else {},
 			z = config.Z,
 			isSanctuary = false,
 			model = nil,
@@ -132,7 +146,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		table.insert(self.stations, station)
 		world:AddFeature("SafeZone", config.Z, 1, { stationIndex = index }, {
 			xMin = 5,
-			xMax = 60,
+			xMax = 90, -- room for the theme's decor behind the station house
 			zMin = config.Z - 130,
 			zMax = config.Z + 130,
 		}, true)
@@ -141,6 +155,8 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 	local sanctuary: Station = {
 		index = #self.stations + 1,
 		name = ZoneConfig.SanctuaryName,
+		theme = "Junction",
+		hires = {},
 		z = finish,
 		isSanctuary = true,
 		model = nil,
@@ -176,6 +192,16 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		Despawn = forget,
 	})
 	return self
+end
+
+-- Called whenever a station model is (re)built: other services hang their boards on it.
+function SafeZoneService.OnStationBuilt(self: SafeZoneService, listener: StationListener)
+	table.insert(self.builtListeners, listener)
+end
+
+-- Called whenever the train docks at a station (with `firstVisit`).
+function SafeZoneService.OnDocked(self: SafeZoneService, listener: DockListener)
+	table.insert(self.dockListeners, listener)
 end
 
 function SafeZoneService.GetStations(self: SafeZoneService): { Station }
@@ -283,6 +309,8 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	local model = BuildUtil.Model(`Station_{station.index}`, run.world:GetFeatureFolder())
 	model:SetAttribute("SafeZone", true)
 	model:SetAttribute("StationName", station.name)
+	model:SetAttribute("StationTheme", station.theme)
+	local theme = ExpressConfig.StationThemes[station.theme] or ExpressConfig.StationThemes.Junction
 
 	local platformLength = ZoneConfig.StationHalfLength * 2 - 40
 	station_piece(
@@ -290,8 +318,8 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 		"Platform",
 		Vector3.new(PLATFORM_WIDTH, PLATFORM_HEIGHT, platformLength),
 		CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, z),
-		Palette.Stone,
-		Enum.Material.Concrete
+		theme.Platform,
+		theme.PlatformMaterial
 	)
 	station_piece(
 		model,
@@ -310,8 +338,8 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 			Vector3.new(PLATFORM_WIDTH, 0.8, 14),
 			CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, z + dir * (platformLength / 2 + 6))
 				* CFrame.Angles(math.rad(dir * 16), 0, 0),
-			Palette.Stone,
-			Enum.Material.Concrete
+			theme.Platform,
+			theme.PlatformMaterial
 		)
 	end
 	-- Canopy.
@@ -321,7 +349,7 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 			"CanopyPost",
 			Vector3.new(0.8, 10, 0.8),
 			CFrame.new(laneX + PLATFORM_X + 6, PLATFORM_HEIGHT + 5, z + offset),
-			Palette.DeepGreen,
+			theme.Canopy,
 			Enum.Material.Metal
 		)
 		local lamp = station_piece(
@@ -329,20 +357,20 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 			"Lamp",
 			Vector3.new(1.2, 1, 1.2),
 			CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT + 9, z + offset),
-			Palette.Warm,
+			theme.Lamp,
 			Enum.Material.Neon,
 			{
 				CanCollide = false,
 			}
 		)
-		BuildUtil.PointLight(lamp, Palette.Warm, 2, 30)
+		BuildUtil.PointLight(lamp, theme.Lamp, 2, 30)
 	end
 	station_piece(
 		model,
 		"Canopy",
 		Vector3.new(16, 0.6, 140),
 		CFrame.new(laneX + PLATFORM_X + 3, PLATFORM_HEIGHT + 10.3, z),
-		Palette.DeepRed,
+		theme.Canopy,
 		Enum.Material.Metal
 	)
 	station_piece(
@@ -363,15 +391,15 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 		"StationHouse",
 		Vector3.new(14, 12, 36),
 		CFrame.new(laneX + 40, 6, z + 10),
-		Color3.fromRGB(170, 120, 80),
-		Enum.Material.Brick
+		theme.House,
+		theme.HouseMaterial
 	)
 	station_piece(
 		model,
 		"StationRoof",
 		Vector3.new(16, 1, 38),
 		CFrame.new(laneX + 40, 12.5, z + 10),
-		Palette.DeepGreen,
+		theme.Roof,
 		Enum.Material.Slate
 	)
 	local board = station_piece(
@@ -379,11 +407,12 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 		"NameBoard",
 		Vector3.new(0.6, 4, 24),
 		CFrame.new(laneX + 32.7, 14.5, z + 10),
-		Palette.DeepGreen,
+		theme.Canopy,
 		Enum.Material.Wood
 	)
 	BuildUtil.Sign(board, `{station.name} — SAFE ZONE`, Enum.NormalId.Left, Palette.Gold)
 	christmasTree(model, Vector3.new(laneX + 40, 0, z - 40), 1.4)
+	StationDecor.Build(model, CFrame.new(laneX, 0, z), theme, Random.new(self.run.seed + station.index * 31))
 
 	-- Sell pad.
 	local sellCF = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT + 0.15, z - 45)
@@ -445,6 +474,14 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 
 	station.model = model
 	station.spawnCFrame = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT, z)
+	-- Boards (Hiring, Quests) stand along the back edge of the platform, facing the track.
+	local anchor = CFrame.new(laneX + PLATFORM_X + PLATFORM_WIDTH / 2 - 2, PLATFORM_HEIGHT, z)
+	for _, listener in self.builtListeners do
+		local ok, message = pcall(listener, station, model, anchor)
+		if not ok then
+			warn(`[SafeZoneService] station listener failed: {message}`)
+		end
+	end
 	return model
 end
 
@@ -521,8 +558,9 @@ function SafeZoneService.PriceOf(entry: ShopEntry): number
 end
 
 function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: ShopEntry): boolean
-	local cost = SafeZoneService.PriceOf(entry)
 	local run = self.run
+	-- Hired hands (Quartermaster Bertie) discount shop items; cars are charged by ExtraCarManager at list price.
+	local cost = math.floor(SafeZoneService.PriceOf(entry) * RunUtil.Modifier(run, "ShopPrice") + 0.5)
 	if RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
 		return false
 	end
@@ -713,6 +751,12 @@ function SafeZoneService._onDock(self: SafeZoneService, station: Station)
 		CrewService.HealAll(run)
 	end
 	CrewService.RespawnEliminated(run, station.spawnCFrame)
+	for _, listener in self.dockListeners do
+		local ok, message = pcall(listener, station, firstVisit)
+		if not ok then
+			warn(`[SafeZoneService] dock listener failed: {message}`)
+		end
+	end
 end
 
 function SafeZoneService._onUndock(self: SafeZoneService, station: Station)
@@ -748,7 +792,7 @@ function SafeZoneService._sellItems(self: SafeZoneService, station: Station)
 		end
 	end
 	if count > 0 then
-		local payout = RunUtil.Payout(self.run, total * bonus)
+		local payout = RunUtil.Payout(self.run, total * bonus * RunUtil.Modifier(self.run, "Sell"))
 		RunUtil.AddBucks(self.run, payout)
 		RunUtil.Toast(self.run, `Sold {count} item(s) for {payout} Jingle Bucks!`, "Good")
 		RunUtil.Fx(self.run, { kind = "Sold", position = region.Position, amount = payout })
@@ -796,6 +840,8 @@ end
 
 function SafeZoneService.Destroy(self: SafeZoneService)
 	table.clear(self.lastPurchase)
+	table.clear(self.builtListeners)
+	table.clear(self.dockListeners)
 	self.OnVictory = nil
 end
 

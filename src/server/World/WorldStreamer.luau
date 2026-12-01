@@ -1,9 +1,9 @@
 --!strict
--- Streams one run's frozen 20 km route: snowy terrain, ballast/sleepers/rails, pines, rocks, telegraph poles and
+-- Streams one run's frozen 60 km route: snowy terrain, ballast/sleepers/rails, pines, rocks, telegraph poles and
 -- invisible side walls, built in 200-stud chunks ahead of the train (and around any crew on foot) and torn down
 -- behind. Chunks are generated from (run seed, chunk index), so a chunk rebuilt later looks identical.
--- Each chunk is dressed in its leg's biome (ExpressConfig.Biomes): Pinewood forest, Frozen Lakes ice sheets,
--- Icefang Ridge canyon walls, Blackwood dead trees and red lanterns. A roadside sign marks each new leg, and the
+-- Each chunk is dressed in the biome of the leg variant the run rolled (ExpressConfig.Biomes, built by
+-- World/BiomeProps). A roadside sign marks each new leg, and the
 -- crew is told when the locomotive enters one (run attributes RouteLeg / RouteLegName / RouteBiome).
 --
 -- Gameplay features (POIs, passenger stops, Safe Zones, the Sanctuary, boss arenas, hazards) register here with
@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+local BiomeProps = require(script.Parent.BiomeProps)
 local RouteGenerator = require(script.Parent.RouteGenerator)
 
 local Track = ExpressConfig.Track
@@ -252,6 +253,7 @@ function WorldStreamer._stepLeg(self: WorldStreamer)
 	run.folder:SetAttribute("RouteLeg", index)
 	run.folder:SetAttribute("RouteLegName", leg.Name)
 	run.folder:SetAttribute("RouteBiome", leg.Biome)
+	RunUtil.SetModifiers(run, "Leg", { FuelBurn = leg.FuelBurn })
 	if index > self.legsAnnounced then
 		self.legsAnnounced = index
 		RunUtil.Toast(run, `Leg {index} of {#run.route.legs}: {leg.Name}. {leg.Blurb}`, "Info")
@@ -343,144 +345,6 @@ local function chunkRegion(run: RunUtil.Run, index: number): (CFrame, Vector3)
 		Vector3.new(Track.WorldHalfWidth * 2, 12, Track.ChunkLength)
 end
 
-local function buildPine(folder: Folder, position: Vector3, scale: number, rng: Random, color: Color3)
-	local trunkHeight = 3.5 * scale
-	BuildUtil.Static(
-		folder,
-		"PineTrunk",
-		Vector3.new(1.2 * scale, trunkHeight, 1.2 * scale),
-		CFrame.new(position + Vector3.new(0, trunkHeight / 2, 0)),
-		Palette.DarkWood,
-		Enum.Material.Wood
-	)
-	local y = trunkHeight * 0.7
-	local yaw = rng:NextNumber(0, math.pi)
-	for tier = 1, 3 do
-		local width = (8.5 - tier * 2) * scale
-		local height = 3.2 * scale
-		BuildUtil.Static(
-			folder,
-			"PineTier",
-			Vector3.new(width, height, width),
-			CFrame.new(position + Vector3.new(0, y + height / 2, 0))
-				* CFrame.Angles(0, yaw + tier * math.pi / 4, 0),
-			color,
-			Enum.Material.Grass
-		)
-		y += height * 0.75
-	end
-	BuildUtil.Static(
-		folder,
-		"PineSnow",
-		Vector3.new(2.2 * scale, 0.8 * scale, 2.2 * scale),
-		CFrame.new(position + Vector3.new(0, y + 0.3 * scale, 0)) * CFrame.Angles(0, yaw, 0),
-		Palette.Snow,
-		Enum.Material.Snow,
-		{ CanCollide = false }
-	)
-end
-
--- A bare, crooked dead tree (Blackwood).
-local function buildDeadTree(folder: Folder, position: Vector3, rng: Random)
-	local height = rng:NextNumber(9, 16)
-	local lean = CFrame.Angles(math.rad(rng:NextNumber(-6, 6)), rng:NextNumber(0, math.pi * 2), 0)
-	local base = CFrame.new(position) * lean
-	BuildUtil.Static(
-		folder,
-		"DeadTrunk",
-		Vector3.new(1, height, 1),
-		base * CFrame.new(0, height / 2, 0),
-		Color3.fromRGB(48, 42, 40),
-		Enum.Material.Wood
-	)
-	for branch = 1, 2 do
-		local length = rng:NextNumber(3, 6)
-		local y = height * (0.45 + branch * 0.2)
-		BuildUtil.Static(
-			folder,
-			"DeadBranch",
-			Vector3.new(0.45, length, 0.45),
-			base
-				* CFrame.new(0, y, 0)
-				* CFrame.Angles(0, branch * math.pi * 0.8, math.rad(if branch == 1 then 50 else -40))
-				* CFrame.new(0, length / 2, 0),
-			Color3.fromRGB(48, 42, 40),
-			Enum.Material.Wood,
-			{ CanCollide = false }
-		)
-	end
-end
-
--- A red lantern post by the line (Blackwood).
-local function buildLantern(folder: Folder, position: Vector3)
-	BuildUtil.Static(
-		folder,
-		"LanternPost",
-		Vector3.new(0.5, 7, 0.5),
-		CFrame.new(position + Vector3.new(0, 3.5, 0)),
-		Palette.DarkWood,
-		Enum.Material.Wood
-	)
-	local lamp = BuildUtil.Static(
-		folder,
-		"Lantern",
-		Vector3.new(1.1, 1.4, 1.1),
-		CFrame.new(position + Vector3.new(0, 7.5, 0)),
-		Color3.fromRGB(220, 40, 30),
-		Enum.Material.Neon,
-		{ CanCollide = false }
-	)
-	BuildUtil.PointLight(lamp, Color3.fromRGB(255, 70, 50), 1.2, 16)
-end
-
--- Canyon walls along both sides of the chunk (Icefang Ridge), kept clear of feature footprints.
-function WorldStreamer._buildCliffs(
-	self: WorldStreamer,
-	folder: Folder,
-	zMin: number,
-	rng: Random,
-	color: Color3
-)
-	local laneX = self.run.laneX
-	local L = Track.ChunkLength
-	for _, side in { -1, 1 } do
-		local z = zMin
-		while z < zMin + L do
-			-- Segments overlap a little and never cross the chunk's end, so neighbouring chunks never double up.
-			local length = math.min(rng:NextNumber(45, 75), zMin + L - z)
-			local depth = rng:NextNumber(30, 55)
-			local height = rng:NextNumber(40, 85)
-			local inner = rng:NextNumber(150, 175)
-			local zMid = z + length / 2
-			local xMid = side * (inner + depth / 2)
-			if
-				self:IsAreaFree(xMid - depth / 2, xMid + depth / 2, zMid - length / 2, zMid + length / 2, 6)
-			then
-				local cf = CFrame.new(laneX + xMid, height / 2 - 4, zMid)
-					* CFrame.Angles(0, math.rad(rng:NextNumber(-8, 8)), 0)
-				BuildUtil.Static(
-					folder,
-					"CliffRock",
-					Vector3.new(depth, height, length),
-					cf,
-					color,
-					Enum.Material.Slate
-				)
-				BuildUtil.Static(
-					folder,
-					"CliffSnow",
-					Vector3.new(depth + 1, 1.6, length + 1),
-					cf * CFrame.new(0, height / 2 + 0.6, 0),
-					Palette.Snow,
-					Enum.Material.Snow,
-					{ CanCollide = false }
-				)
-			end
-			z += math.max(length * 0.8, 12)
-		end
-	end
-end
-
 function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	local run = self.run
 	local folder = Instance.new("Folder")
@@ -490,19 +354,11 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	local zMid = zMin + Track.ChunkLength / 2
 	local L = Track.ChunkLength
 	local laneX = run.laneX
-	local biome = RouteGenerator.BiomeAt(zMid)
+	local biome = RouteGenerator.BiomeAt(run.route, zMid)
 
 	-- Ground.
 	local regionCF, regionSize = chunkRegion(run, index)
 	workspace.Terrain:FillBlock(regionCF, regionSize, biome.Terrain)
-	for _ = 1, rng:NextInteger(biome.Mounds[1], biome.Mounds[2]) do
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local x = side * rng:NextNumber(40, Track.WorldHalfWidth - 40)
-		local z = zMin + rng:NextNumber(10, L - 10)
-		if self:IsAreaFree(x - 14, x + 14, z - 14, z + 14, 6) then
-			workspace.Terrain:FillBall(Vector3.new(laneX + x, -4, z), rng:NextNumber(9, 16), biome.Terrain)
-		end
-	end
 
 	-- Track bed (beyond the Sanctuary buffer there is no more rail).
 	if zMin <= Track.EndZ + 20 then
@@ -573,69 +429,16 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 		end
 	end
 
-	-- Pines and rocks, kept off the track corridor and out of feature footprints.
-	for _ = 1, rng:NextInteger(biome.Pines[1], biome.Pines[2]) do
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local x = side * (22 + rng:NextNumber() ^ 1.6 * (Track.WorldHalfWidth - 40))
-		local z = zMin + rng:NextNumber(2, L - 2)
-		if self:IsAreaFree(x - 5, x + 5, z - 5, z + 5, 4) then
-			local scale = rng:NextNumber(biome.PineScale[1], biome.PineScale[2])
-			buildPine(folder, Vector3.new(laneX + x, 0, z), scale, rng, biome.PineColor)
-		end
-	end
-	for _ = 1, rng:NextInteger(biome.Rocks[1], biome.Rocks[2]) do
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local x = side * rng:NextNumber(16, Track.WorldHalfWidth - 20)
-		local z = zMin + rng:NextNumber(2, L - 2)
-		if self:IsAreaFree(x - 4, x + 4, z - 4, z + 4, 3) then
-			local size = rng:NextNumber(2.5, 7)
-			BuildUtil.Static(
-				folder,
-				"Rock",
-				Vector3.new(size, size, size),
-				CFrame.new(laneX + x, size * 0.2, z),
-				biome.RockColor,
-				Enum.Material.Slate,
-				{ Shape = Enum.PartType.Ball }
-			)
-		end
-	end
-
-	-- Biome dressing.
-	for _ = 1, rng:NextInteger(biome.IceSheets[1], biome.IceSheets[2]) do
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local width = rng:NextNumber(40, 90)
-		local length = rng:NextNumber(50, 110)
-		local x = side * rng:NextNumber(30 + width / 2, Track.WorldHalfWidth - 20 - width / 2)
-		local z = zMin + rng:NextNumber(length / 2, math.max(length / 2, L - length / 2))
-		if self:IsAreaFree(x - width / 2, x + width / 2, z - length / 2, z + length / 2, 6) then
-			BuildUtil.Static(
-				folder,
-				"FrozenPond",
-				Vector3.new(width, 0.4, length),
-				CFrame.new(laneX + x, 0.2, z) * CFrame.Angles(0, math.rad(rng:NextNumber(-20, 20)), 0),
-				Palette.Ice,
-				Enum.Material.Ice
-			)
-		end
-	end
-	if biome.Cliffs then
-		self:_buildCliffs(folder, zMin, rng, biome.RockColor)
-	end
-	for _ = 1, rng:NextInteger(biome.DeadTrees[1], biome.DeadTrees[2]) do
-		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local x = side * (22 + rng:NextNumber() ^ 1.4 * (Track.WorldHalfWidth - 40))
-		local z = zMin + rng:NextNumber(2, L - 2)
-		if self:IsAreaFree(x - 4, x + 4, z - 4, z + 4, 3) then
-			buildDeadTree(folder, Vector3.new(laneX + x, 0, z), rng)
-		end
-	end
-	if rng:NextNumber() < biome.LanternChance then
-		local z = zMin + rng:NextNumber(10, L - 10)
-		if self:IsAreaFree(10, 14, z - 2, z + 2, 2) then
-			buildLantern(folder, Vector3.new(laneX + 12, 0, z))
-		end
-	end
+	-- Biome scenery (World/BiomeProps), kept off the track corridor and out of feature footprints.
+	BiomeProps.Dress({
+		folder = folder,
+		laneX = laneX,
+		zMin = zMin,
+		rng = rng,
+		isFree = function(xMin: number, xMax: number, z0: number, z1: number, padding: number): boolean
+			return self:IsAreaFree(xMin, xMax, z0, z1, padding)
+		end,
+	}, biome)
 
 	-- Invisible walls keep the crew inside the generated strip.
 	for _, side in { -1, 1 } do
@@ -699,7 +502,7 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 		Palette.DeepRed,
 		Enum.Material.Wood
 	)
-	BuildUtil.Sign(sign, "LAST STOP DEPOT — 20 KM TO THE SANCTUARY", Enum.NormalId.Left, Palette.Gold)
+	BuildUtil.Sign(sign, "LAST STOP DEPOT — 60 KM TO THE SANCTUARY", Enum.NormalId.Left, Palette.Gold)
 	BuildUtil.Static(
 		depot,
 		"BufferStop",

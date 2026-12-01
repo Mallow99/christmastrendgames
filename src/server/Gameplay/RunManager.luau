@@ -30,6 +30,7 @@ local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
 local DayNightService = require(script.Parent.Parent.World.DayNightService)
 local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
+require(script.Parent.Parent.World.PlaceBuilder) -- registers every templated place with PoiFactory
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local SafeZoneService = require(script.Parent.Parent.World.SafeZoneService)
 local TrackHazardService = require(script.Parent.Parent.World.TrackHazardService)
@@ -369,6 +370,7 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		bossesDefeated = {},
 		fuelBurnMultiplier = 1,
 		speedMultiplier = 1,
+		modifiers = {},
 		visibility = 1,
 		train = nil,
 		extraCars = nil,
@@ -484,7 +486,7 @@ function RunManager.StartRun(players: { Player }, options: any): string
 	end)
 	RunUtil.Toast(
 		run,
-		`All aboard the North Pole Express! ({run.difficulty}) — reach the Sanctuary 20 km north.`,
+		`All aboard the North Pole Express! ({run.difficulty}) — reach the Sanctuary {ExpressConfig.Track.FinishZ // 1000} km north.`,
 		"Good"
 	)
 	sendHud(run)

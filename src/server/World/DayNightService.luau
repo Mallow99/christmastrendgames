@@ -1,5 +1,6 @@
 --!strict
--- Per-run day/night cycle: 3 min twilight, then a 2 min blizzard night, repeating.
+-- Per-run day/night cycle: 6 min twilight, then a 4 min blizzard night, repeating (ExpressConfig.Cycle). Each
+-- night after the first spawns enemies a little faster (EnemyService, Spawning.NightDangerStep).
 -- Lighting is applied on each client (TrainEffectsClient) from the run folder attributes, so several runs can
 -- share one server without fighting over the global Lighting service.
 --

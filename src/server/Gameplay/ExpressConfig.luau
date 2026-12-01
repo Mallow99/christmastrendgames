@@ -1,13 +1,15 @@
 --!strict
 -- Every North Pole Express pacing and balance number lives here, so tuning never needs a code change.
--- Distances are studs (1 stud = 1 m for the 20 km route); times are seconds.
+-- Distances are studs (1 stud = 1 m for the 60 km route); times are seconds.
+
+local RouteConfig = require(script.Parent.RouteConfig)
 
 local ExpressConfig = {}
 
 ExpressConfig.Track = table.freeze({
 	StartZ = 40, -- locomotive front at run start
-	FinishZ = 20000, -- 20.0 km: North Pole Sanctuary
-	EndZ = 20140, -- buffer stop inside the Sanctuary; the train can never pass this
+	FinishZ = 60000, -- 60.0 km: North Pole Sanctuary
+	EndZ = 60140, -- buffer stop inside the Sanctuary; the train can never pass this
 	LaneSpacing = 3000, -- each concurrent run gets its own lane along X
 	FirstLaneX = 3000, -- keeps lanes clear of anything at the world origin
 	GroundY = 0,
@@ -110,8 +112,8 @@ ExpressConfig.CarAliases = table.freeze({
 }) :: { [string]: string }
 
 ExpressConfig.Cycle = table.freeze({
-	DaySeconds = 180, -- 3 min twilight
-	NightSeconds = 120, -- 2 min blizzard night
+	DaySeconds = 360, -- 6 min twilight
+	NightSeconds = 240, -- 4 min blizzard night (about 12 nights in a 2-hour run)
 })
 
 ExpressConfig.Rescue = table.freeze({
@@ -139,10 +141,14 @@ ExpressConfig.PassengerAbilities = table.freeze({
 })
 
 ExpressConfig.SafeZones = table.freeze({
+	-- One station at the end of each of legs 1-5 (RouteConfig.Route.Spine). Names and looks come from the leg
+	-- variant the run rolled; these are fallbacks.
 	Stations = table.freeze({
-		table.freeze({ Z = 5000, Name = "Candy Cane Junction" }),
-		table.freeze({ Z = 10000, Name = "Gingerbread Crossing" }),
-		table.freeze({ Z = 15000, Name = "Frostbite Station" }),
+		table.freeze({ Z = 8000, Name = "Candy Cane Junction" }),
+		table.freeze({ Z = 18000, Name = "Lowlands Station" }),
+		table.freeze({ Z = 28000, Name = "Highlands Station" }),
+		table.freeze({ Z = 40000, Name = "Deep Woods Station" }),
+		table.freeze({ Z = 50000, Name = "Long Night Station" }),
 	}),
 	SanctuaryName = "North Pole Sanctuary",
 	StationHalfLength = 170, -- the locomotive must stop within this many studs of the station marker
@@ -160,11 +166,28 @@ export type BossDef = {
 }
 
 ExpressConfig.Bosses = table.freeze({
-	Snowman = table.freeze({ SpawnAtTrainZ = 9000, GateZ = 9700, Enemy = "AbominableSnowman" }),
-	Krampus = table.freeze({ SpawnAtTrainZ = 19000, GateZ = 19700, Enemy = "Krampus" }),
+	Snowman = table.freeze({ SpawnAtTrainZ = 17000, GateZ = 17700, Enemy = "AbominableSnowman" }),
+	NutcrackerKing = table.freeze({ SpawnAtTrainZ = 39000, GateZ = 39700, Enemy = "NutcrackerKing" }),
+	Krampus = table.freeze({ SpawnAtTrainZ = 59000, GateZ = 59700, Enemy = "Krampus" }),
 }) :: { [string]: BossDef }
 
 ExpressConfig.BossMechanics = table.freeze({
+	NutcrackerKing = table.freeze({
+		VolleyInterval = table.freeze({ 7, 9 }), -- phase 1: marks up to 3 crew, then fires on each mark
+		VolleyTargets = 3,
+		VolleyRadius = 6,
+		VolleyDamage = 24,
+		VolleyTelegraph = 1.3,
+		SummonInterval = 16,
+		SummonCount = 3, -- Nutcracker soldiers
+		PhaseTwoAt = 0.5,
+		CannonInterval = 5, -- phase 2: a wide cannon blast at the crew's centre
+		CannonRadius = 11,
+		CannonDamage = 34,
+		CannonTelegraph = 1.6,
+		PhaseTwoSpeed = 1.2,
+		AmmoDrops = 3, -- ammo boxes knocked loose at phase two
+	}),
 	Snowman = table.freeze({
 		BoulderInterval = table.freeze({ 6, 8 }),
 		BoulderRange = 110,
@@ -206,225 +229,30 @@ ExpressConfig.Poi = table.freeze({
 	AmbushRadius = 130,
 })
 
--- The route is a fixed spine with rolled slots (World/RouteGenerator). Legs, their biomes, the stations and the
--- bosses never move; every slot along a leg rolls one structure from its table, then each leg's Limits are
--- enforced (a minimum is filled from Quiet or over-supplied slots, a maximum is re-rolled away). Weights are
--- relative. Slot kinds: PassengerStop, SnowedInCabin, AbandonedToyShop, FrozenDepot, SleighCrashSite, Blockade,
--- Quiet (nothing). Categories for Limits: Stop, Loot (the three POIs), Crash, Blockade, Quiet.
-export type RouteEntry = { Kind: string, Weight: number }
-export type RouteRoll = { RouteEntry }
-export type RouteSlot = { Z: number, Roll: string, Fixed: boolean? }
-export type RouteLeg = {
-	Key: string,
-	Name: string,
-	Blurb: string,
-	Biome: string,
-	StartZ: number,
-	EndZ: number,
-	Slots: { RouteSlot },
-	Limits: { [string]: { number } },
-}
-
-ExpressConfig.Route = table.freeze({
-	Jitter = 120, -- every slot's Z moves by up to this much either way
-	SlotShift = 60, -- if a slot's footprint is taken, services retry this much further along (up to 5 times)
-	Rolls = table.freeze({
-		Stop = { { Kind = "PassengerStop", Weight = 100 } },
-		Cabin = { { Kind = "SnowedInCabin", Weight = 100 } },
-		Gentle = {
-			{ Kind = "PassengerStop", Weight = 50 },
-			{ Kind = "SnowedInCabin", Weight = 25 },
-			{ Kind = "AbandonedToyShop", Weight = 15 },
-			{ Kind = "Quiet", Weight = 10 },
-		},
-		Open = {
-			{ Kind = "PassengerStop", Weight = 45 },
-			{ Kind = "SnowedInCabin", Weight = 15 },
-			{ Kind = "AbandonedToyShop", Weight = 15 },
-			{ Kind = "FrozenDepot", Weight = 15 },
-			{ Kind = "Quiet", Weight = 10 },
-		},
-		Rough = {
-			{ Kind = "PassengerStop", Weight = 40 },
-			{ Kind = "Blockade", Weight = 20 },
-			{ Kind = "FrozenDepot", Weight = 15 },
-			{ Kind = "AbandonedToyShop", Weight = 15 },
-			{ Kind = "Quiet", Weight = 10 },
-		},
-		Haunted = {
-			{ Kind = "PassengerStop", Weight = 45 },
-			{ Kind = "Blockade", Weight = 15 },
-			{ Kind = "AbandonedToyShop", Weight = 20 },
-			{ Kind = "SnowedInCabin", Weight = 10 },
-			{ Kind = "Quiet", Weight = 10 },
-		},
-		Rare = {
-			{ Kind = "SleighCrashSite", Weight = 40 },
-			{ Kind = "FrozenDepot", Weight = 25 },
-			{ Kind = "AbandonedToyShop", Weight = 20 },
-			{ Kind = "PassengerStop", Weight = 15 },
-		},
-		Supply = {
-			{ Kind = "FrozenDepot", Weight = 50 },
-			{ Kind = "AbandonedToyShop", Weight = 30 },
-			{ Kind = "SnowedInCabin", Weight = 20 },
-		}, -- stock up before a boss
-	} :: { [string]: RouteRoll }),
-	Legs = table.freeze({
-		{
-			Key = "Foothills",
-			Name = "The Pinewood Foothills",
-			Blurb = "Gentle country. Learn the train.",
-			Biome = "Pinewood",
-			StartZ = 0,
-			EndZ = 5000, -- Candy Cane Junction
-			Slots = {
-				{ Z = 700, Roll = "Stop", Fixed = true }, -- the first passenger always waits here
-				{ Z = 1250, Roll = "Cabin", Fixed = true }, -- and the first loot right after
-				{ Z = 1800, Roll = "Gentle" },
-				{ Z = 2350, Roll = "Gentle" },
-				{ Z = 2900, Roll = "Open" },
-				{ Z = 3450, Roll = "Gentle" },
-				{ Z = 4000, Roll = "Open" },
-				{ Z = 4500, Roll = "Open" },
-			},
-			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 0, 0 } },
-		},
-		{
-			Key = "FrozenLakes",
-			Name = "The Frozen Lakes",
-			Blurb = "Open ice. Whiteouts roll in fast out here.",
-			Biome = "FrozenLakes",
-			StartZ = 5000,
-			EndZ = 10000, -- Abominable Snowman at 9.7 km, Gingerbread Crossing at 10 km
-			Slots = {
-				{ Z = 5600, Roll = "Open" },
-				{ Z = 6150, Roll = "Open" },
-				{ Z = 6700, Roll = "Rare" },
-				{ Z = 7250, Roll = "Open" },
-				{ Z = 7800, Roll = "Open" },
-				{ Z = 8350, Roll = "Rough" },
-				{ Z = 8850, Roll = "Open" },
-				{ Z = 9250, Roll = "Supply", Fixed = true },
-			},
-			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 0, 1 } },
-		},
-		{
-			Key = "IcefangRidge",
-			Name = "Icefang Ridge",
-			Blurb = "A narrow canyon. Expect the line to be blocked.",
-			Biome = "IcefangRidge",
-			StartZ = 10000,
-			EndZ = 15000, -- Frostbite Station
-			Slots = {
-				{ Z = 10600, Roll = "Open" },
-				{ Z = 11150, Roll = "Rough" },
-				{ Z = 11700, Roll = "Open" },
-				{ Z = 12250, Roll = "Rare" },
-				{ Z = 12800, Roll = "Rough" },
-				{ Z = 13350, Roll = "Open" },
-				{ Z = 13900, Roll = "Rough" },
-				{ Z = 14450, Roll = "Open" },
-			},
-			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 1, 2 } },
-		},
-		{
-			Key = "Blackwood",
-			Name = "Krampus's Blackwood",
-			Blurb = "Dead trees and red lanterns. Something is watching.",
-			Biome = "Blackwood",
-			StartZ = 15000,
-			EndZ = 20000, -- Krampus at 19.7 km, the Sanctuary at 20 km
-			Slots = {
-				{ Z = 15600, Roll = "Haunted" },
-				{ Z = 16150, Roll = "Open" },
-				{ Z = 16700, Roll = "Haunted" },
-				{ Z = 17250, Roll = "Rare" },
-				{ Z = 17800, Roll = "Haunted" },
-				{ Z = 18350, Roll = "Open" },
-				{ Z = 18850, Roll = "Supply", Fixed = true },
-			},
-			Limits = { Stop = { 3, 5 }, Loot = { 2, 4 }, Blockade = { 1, 2 } },
-		},
-	} :: { RouteLeg }),
-	-- Across the whole route.
-	Limits = table.freeze({ Crash = { 1, 2 }, Blockade = { 2, 3 }, Stop = { 12, 18 } }),
-	LegMarkerOffset = 260, -- a leg's roadside sign stands this far past its start (leg 1 has the depot sign)
-})
-
-export type BiomeDef = {
-	Terrain: Enum.Material,
-	Pines: { number },
-	PineScale: { number },
-	PineColor: Color3,
-	Rocks: { number },
-	RockColor: Color3,
-	Mounds: { number },
-	IceSheets: { number }, -- frozen ponds beside the line
-	Cliffs: boolean, -- canyon walls on both sides
-	DeadTrees: { number },
-	LanternChance: number, -- per chunk: a red lantern post by the line
-	WhiteoutMultiplier: number, -- scales the whiteout roll while the train is in this biome
-}
-
-ExpressConfig.Biomes = table.freeze({
-	Pinewood = {
-		Terrain = Enum.Material.Snow,
-		Pines = { 12, 18 },
-		PineScale = { 0.8, 1.7 },
-		PineColor = Color3.fromRGB(30, 74, 52),
-		Rocks = { 2, 5 },
-		RockColor = Color3.fromRGB(110, 112, 118),
-		Mounds = { 2, 4 },
-		IceSheets = { 0, 0 },
-		Cliffs = false,
-		DeadTrees = { 0, 0 },
-		LanternChance = 0,
-		WhiteoutMultiplier = 0.6,
-	},
-	FrozenLakes = {
-		Terrain = Enum.Material.Snow,
-		Pines = { 3, 6 },
-		PineScale = { 0.7, 1.3 },
-		PineColor = Color3.fromRGB(40, 84, 74),
-		Rocks = { 1, 3 },
-		RockColor = Color3.fromRGB(128, 136, 148),
-		Mounds = { 1, 2 },
-		IceSheets = { 1, 3 },
-		Cliffs = false,
-		DeadTrees = { 0, 1 },
-		LanternChance = 0,
-		WhiteoutMultiplier = 1.5,
-	},
-	IcefangRidge = {
-		Terrain = Enum.Material.Snow,
-		Pines = { 5, 9 },
-		PineScale = { 0.9, 1.9 },
-		PineColor = Color3.fromRGB(28, 66, 50),
-		Rocks = { 5, 9 },
-		RockColor = Color3.fromRGB(92, 98, 112),
-		Mounds = { 2, 4 },
-		IceSheets = { 0, 0 },
-		Cliffs = true,
-		DeadTrees = { 0, 0 },
-		LanternChance = 0,
-		WhiteoutMultiplier = 1,
-	},
-	Blackwood = {
-		Terrain = Enum.Material.Snow,
-		Pines = { 5, 9 },
-		PineScale = { 1, 2 },
-		PineColor = Color3.fromRGB(20, 40, 34),
-		Rocks = { 2, 4 },
-		RockColor = Color3.fromRGB(70, 66, 72),
-		Mounds = { 1, 3 },
-		IceSheets = { 0, 0 },
-		Cliffs = false,
-		DeadTrees = { 6, 10 },
-		LanternChance = 0.5,
-		WhiteoutMultiplier = 1.25,
-	},
-} :: { [string]: BiomeDef })
+-- Route content (spine, leg variants, biomes, places, station themes, hired hands, side quests, rare finds)
+-- lives in RouteConfig and is re-exported here so every tuning number is still read from ExpressConfig.
+export type RouteEntry = RouteConfig.RouteEntry
+export type RouteRoll = RouteConfig.RouteRoll
+export type RouteSlot = RouteConfig.RouteSlot
+export type RouteLeg = RouteConfig.RouteLeg
+export type SpineLeg = RouteConfig.SpineLeg
+export type VariantDef = RouteConfig.VariantDef
+export type DangerDef = RouteConfig.DangerDef
+export type BiomeDef = RouteConfig.BiomeDef
+export type PropSpec = RouteConfig.PropSpec
+export type PlaceDef = RouteConfig.PlaceDef
+export type StationTheme = RouteConfig.StationTheme
+export type HandDef = RouteConfig.HandDef
+export type SideQuestDef = RouteConfig.SideQuestDef
+ExpressConfig.Route = RouteConfig.Route
+ExpressConfig.Variants = RouteConfig.Variants
+ExpressConfig.Biomes = RouteConfig.Biomes
+ExpressConfig.Places = RouteConfig.Places
+ExpressConfig.StationThemes = RouteConfig.StationThemes
+ExpressConfig.Hands = RouteConfig.Hands
+ExpressConfig.Hiring = RouteConfig.Hiring
+ExpressConfig.SideQuests = RouteConfig.SideQuests
+ExpressConfig.Vault = RouteConfig.Vault
 
 export type ItemDef = {
 	DisplayName: string,
@@ -492,6 +320,24 @@ ExpressConfig.Items = (
 			Shutter = true,
 			Size = Vector3.new(3, 2.4, 0.4),
 		}),
+		CoalCrate = table.freeze({
+			DisplayName = "Coal Crate",
+			Fuel = 45,
+			Sell = 18,
+			Size = Vector3.new(3, 2.2, 3),
+		}),
+		StarShard = table.freeze({
+			DisplayName = "Star Shard",
+			Fuel = 0,
+			Sell = 500,
+			Size = Vector3.new(1.4, 1.4, 1.4),
+		}),
+		MailSack = table.freeze({
+			DisplayName = "Mail Sack",
+			Fuel = 4,
+			Sell = 0,
+			Size = Vector3.new(2, 1.6, 1.4),
+		}),
 	}) :: any
 ) :: { [string]: ItemDef }
 
@@ -515,6 +361,7 @@ ExpressConfig.LootTables = table.freeze({
 	}),
 	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1 }),
 	SleighCrashSite = table.freeze({ GiftCrate = 3, AmmoBox = 2, Medkit = 2, SteelShutter = 1 }),
+	VaultHoard = table.freeze({ GoldenGift = 5, StarShard = 1, GiftCrate = 2 }),
 }) :: { [string]: { [string]: number } }
 
 ExpressConfig.LootCounts = table.freeze({
@@ -523,6 +370,22 @@ ExpressConfig.LootCounts = table.freeze({
 	FrozenDepot = table.freeze({ 4, 6 }),
 	SleighCrashSite = table.freeze({ 2, 3 }),
 }) :: { [string]: { number } }
+
+-- Every route place with its own loot table gets one under its kind (RouteConfig.Places).
+do
+	local merged = table.clone(ExpressConfig.LootTables)
+	local counts = table.clone(ExpressConfig.LootCounts)
+	for kind, def in RouteConfig.Places do
+		if def.Loot and not merged[kind] then
+			merged[kind] = table.freeze(table.clone(def.Loot))
+		end
+		if def.LootCount and not counts[kind] then
+			counts[kind] = table.freeze(table.clone(def.LootCount))
+		end
+	end
+	ExpressConfig.LootTables = table.freeze(merged)
+	ExpressConfig.LootCounts = table.freeze(counts)
+end
 
 ExpressConfig.Drag = table.freeze({
 	GrabRange = 14,
@@ -548,6 +411,21 @@ export type EnemyDef = {
 	RangedRange: number?,
 	Leaps: boolean?,
 	SlowOnHit: number?,
+	CarDamage: number?, -- multiplier on damage dealt to train cars (Gingerbread Brutes wreck them)
+	Swarm: { number }?, -- ambient spawns arrive as a group of this size
+	-- Lobbed attack: a telegraph ring marks where it lands; step out of it in time to dodge.
+	Lob: {
+		Range: number,
+		MinRange: number,
+		Radius: number,
+		Damage: number,
+		Telegraph: number,
+		Cooldown: number,
+		Slow: number?,
+	}?,
+	Aura: { Radius: number, Speed: number, Damage: number }?, -- buffs other enemies nearby while alive
+	Stealth: number?, -- nearly invisible until a crew member is within this many studs
+	Look: { [string]: any }?, -- appearance for EnemyService (skin, shirt, pants, hat, hatColor, eyeColor, ...)
 }
 
 ExpressConfig.Enemies = (
@@ -604,6 +482,171 @@ ExpressConfig.Enemies = (
 			Scale = 0.9,
 			IsBoss = false,
 		}),
+		-- Route enemies (RouteConfig variant rosters decide where each one appears).
+		GingerbreadBrute = table.freeze({
+			DisplayName = "Gingerbread Brute",
+			Health = 260,
+			WalkSpeed = 11,
+			Damage = 22,
+			AttackCooldown = 2,
+			Reach = 6.5,
+			Aggro = 140,
+			Bounty = 30,
+			Scale = 1.5,
+			IsBoss = false,
+			CarDamage = 2,
+			Look = table.freeze({
+				skin = Color3.fromRGB(160, 98, 54),
+				shirt = Color3.fromRGB(160, 98, 54),
+				pants = Color3.fromRGB(150, 90, 50),
+				hat = "None",
+				eyeColor = Color3.fromRGB(250, 250, 250),
+				scarf = Color3.fromRGB(230, 40, 50),
+			}),
+		}),
+		IcicleImp = table.freeze({
+			DisplayName = "Icicle Imp",
+			Health = 30,
+			WalkSpeed = 24,
+			Damage = 6,
+			AttackCooldown = 0.8,
+			Reach = 4,
+			Aggro = 170,
+			Bounty = 6,
+			Scale = 0.55,
+			IsBoss = false,
+			Leaps = true,
+			Swarm = table.freeze({ 3, 5 }),
+			Look = table.freeze({
+				skin = Color3.fromRGB(170, 230, 255),
+				shirt = Color3.fromRGB(110, 200, 245),
+				pants = Color3.fromRGB(90, 170, 220),
+				hat = "Horns",
+				hatColor = Color3.fromRGB(220, 245, 255),
+				eyeColor = Color3.fromRGB(40, 120, 255),
+				material = Enum.Material.Ice,
+			}),
+		}),
+		Yeti = table.freeze({
+			DisplayName = "Yeti",
+			Health = 220,
+			WalkSpeed = 13,
+			Damage = 18,
+			AttackCooldown = 1.6,
+			Reach = 7,
+			Aggro = 190,
+			Bounty = 35,
+			Scale = 1.6,
+			IsBoss = false,
+			Lob = table.freeze({
+				Range = 90,
+				MinRange = 16,
+				Radius = 7,
+				Damage = 26,
+				Telegraph = 1.4,
+				Cooldown = 6,
+			}),
+			Look = table.freeze({
+				skin = Color3.fromRGB(225, 232, 240),
+				shirt = Color3.fromRGB(215, 222, 232),
+				pants = Color3.fromRGB(205, 212, 222),
+				hat = "None",
+				eyeColor = Color3.fromRGB(60, 160, 255),
+				material = Enum.Material.Snow,
+			}),
+		}),
+		ToyDrummer = table.freeze({
+			DisplayName = "Toy Soldier Drummer",
+			Health = 80,
+			WalkSpeed = 14,
+			Damage = 8,
+			AttackCooldown = 1.4,
+			Reach = 5,
+			Aggro = 150,
+			Bounty = 25,
+			Scale = 1,
+			IsBoss = false,
+			Aura = table.freeze({ Radius = 40, Speed = 1.3, Damage = 1.25 }),
+			Look = table.freeze({
+				skin = Color3.fromRGB(234, 192, 160),
+				shirt = Color3.fromRGB(30, 60, 160),
+				pants = Color3.fromRGB(250, 250, 250),
+				hat = "Helmet",
+				hatColor = Color3.fromRGB(176, 28, 36),
+				eyeColor = Color3.fromRGB(16, 16, 18),
+			}),
+		}),
+		IceWitch = table.freeze({
+			DisplayName = "Ice Witch",
+			Health = 90,
+			WalkSpeed = 14,
+			Damage = 8,
+			AttackCooldown = 1.5,
+			Reach = 5,
+			Aggro = 180,
+			Bounty = 28,
+			Scale = 1,
+			IsBoss = false,
+			Lob = table.freeze({
+				Range = 85,
+				MinRange = 10,
+				Radius = 8,
+				Damage = 20,
+				Telegraph = 1.1,
+				Cooldown = 4.5,
+				Slow = 0.55,
+			}),
+			Look = table.freeze({
+				skin = Color3.fromRGB(200, 220, 240),
+				shirt = Color3.fromRGB(70, 60, 140),
+				pants = Color3.fromRGB(50, 40, 110),
+				hat = "ElfHat",
+				hatColor = Color3.fromRGB(50, 40, 110),
+				eyeColor = Color3.fromRGB(110, 230, 255),
+			}),
+		}),
+		ShadowElf = table.freeze({
+			DisplayName = "Shadow Elf",
+			Health = 70,
+			WalkSpeed = 22,
+			Damage = 15,
+			AttackCooldown = 0.9,
+			Reach = 5,
+			Aggro = 160,
+			Bounty = 22,
+			Scale = 0.85,
+			IsBoss = false,
+			Stealth = 28,
+			Look = table.freeze({
+				skin = Color3.fromRGB(40, 36, 48),
+				shirt = Color3.fromRGB(20, 18, 26),
+				pants = Color3.fromRGB(20, 18, 26),
+				hat = "ElfHat",
+				hatColor = Color3.fromRGB(20, 18, 26),
+				eyeColor = Color3.fromRGB(255, 60, 40),
+			}),
+		}),
+		NutcrackerKing = table.freeze({
+			DisplayName = "The Nutcracker King",
+			Health = 4200,
+			WalkSpeed = 13,
+			Damage = 32,
+			AttackCooldown = 1.6,
+			Reach = 9,
+			Aggro = 280,
+			Bounty = 700,
+			Scale = 2.5,
+			IsBoss = true,
+			Look = table.freeze({
+				skin = Color3.fromRGB(234, 192, 160),
+				shirt = Color3.fromRGB(176, 28, 36),
+				pants = Color3.fromRGB(16, 16, 18),
+				hat = "Helmet",
+				hatColor = Color3.fromRGB(240, 190, 60),
+				eyeColor = Color3.fromRGB(16, 16, 18),
+				scarf = Color3.fromRGB(240, 190, 60),
+			}),
+		}),
 		AbominableSnowman = table.freeze({
 			DisplayName = "Abominable Snowman",
 			Health = 2600,
@@ -646,7 +689,11 @@ ExpressConfig.Spawning = table.freeze({
 	LeapRange = 45,
 	LeapCooldown = 8,
 	BossHealthPerExtraPlayer = 0.35,
-	DistanceRamp = 0.5, -- enemy health grows by up to +50% over the 20 km
+	-- Enemy strength and spawn rate come from the leg's Danger (RouteConfig.Route.Spine), on top of difficulty.
+	EliteHealth = 1.6, -- an Elite has this much more health...
+	EliteDamage = 1.25, -- ...hits this much harder...
+	EliteBounty = 2, -- ...and is worth this much more
+	NightDangerStep = 0.04, -- every night after the first adds this much to night spawn rate
 })
 
 export type WeaponDef = {

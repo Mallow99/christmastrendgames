@@ -1,7 +1,8 @@
 --!strict
 -- Boss encounters. Each boss guards a gate the train cannot pass until it falls:
---   * Abominable Snowman (mini-boss) behind a snow-drift blockade at 9.7 km, before Gingerbread Crossing.
---   * Krampus at the North Pole Sanctuary gate (19.7 km); the Sanctuary only accepts the train once he is down.
+--   * Abominable Snowman (mini-boss) behind a snow-drift blockade at 17.7 km, end of the Lowlands.
+--   * The Nutcracker King behind a toy-soldier barricade at the end of the Deep Woods (39.7 km).
+--   * Krampus at the North Pole Sanctuary gate (59.7 km); the Sanctuary only accepts the train once he is down.
 -- The boss bar is published on the run folder (BossName, BossHealth, BossMaxHealth) for any HUD to read.
 
 local BuildUtil = require(script.Parent.BuildUtil)
@@ -14,7 +15,7 @@ local BossService = {}
 BossService.__index = BossService
 
 export type Encounter = {
-	key: string, -- "Snowman" | "Krampus"
+	key: string, -- "Snowman" | "NutcrackerKing" | "Krampus"
 	enemyKind: string,
 	spawnAtTrainZ: number,
 	gateZ: number,
@@ -130,6 +131,55 @@ function BossService._buildGate(self: BossService, encounter: Encounter): Model
 			Enum.Material.Wood
 		)
 		BuildUtil.Sign(sign, "BEWARE THE YETI", Enum.NormalId.Front, Palette.White)
+	elseif encounter.key == "NutcrackerKing" then
+		-- A toy-soldier barricade: striped drums, a wooden wall and two banner poles.
+		BuildUtil.Static(
+			model,
+			"ToyWall",
+			Vector3.new(30, 8, 2),
+			CFrame.new(laneX, 4, z),
+			Palette.Red,
+			Enum.Material.WoodPlanks
+		)
+		for index = -2, 2 do
+			BuildUtil.Static(
+				model,
+				"Drum",
+				Vector3.new(5, 5, 5),
+				CFrame.new(laneX + index * 6, 2.5, z - 3),
+				if index % 2 == 0 then Palette.Gold else Palette.White,
+				Enum.Material.SmoothPlastic,
+				{ Shape = Enum.PartType.Cylinder }
+			)
+		end
+		for _, side in { -1, 1 } do
+			BuildUtil.Static(
+				model,
+				"BannerPole",
+				Vector3.new(0.6, 16, 0.6),
+				CFrame.new(laneX + side * 16, 8, z),
+				Palette.Gold,
+				Enum.Material.Metal
+			)
+			BuildUtil.Static(
+				model,
+				"Banner",
+				Vector3.new(0.2, 5, 4),
+				CFrame.new(laneX + side * 16, 13, z - 2.2),
+				Palette.Red,
+				Enum.Material.Fabric,
+				{ CanCollide = false }
+			)
+		end
+		local sign = BuildUtil.Static(
+			model,
+			"Warning",
+			Vector3.new(10, 3, 0.4),
+			CFrame.new(laneX - 14, 5, z - 6),
+			Palette.Black,
+			Enum.Material.Wood
+		)
+		BuildUtil.Sign(sign, "BY ORDER OF THE KING", Enum.NormalId.Front, Palette.Gold)
 	else
 		local barrier = BuildUtil.Static(
 			model,

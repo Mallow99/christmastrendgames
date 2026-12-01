@@ -439,7 +439,9 @@ function TrainController._targetSpeed(self: TrainController): number
 	if self.fuel <= 0 then
 		return 0
 	end
-	local target = TrainConfig.Speeds[self.throttle] * self.run.speedMultiplier
+	local target = TrainConfig.Speeds[self.throttle]
+		* self.run.speedMultiplier
+		* RunUtil.Modifier(self.run, "Speed")
 	-- A battered locomotive cannot reach full steam.
 	local loco = self.cars[1]
 	if loco then
@@ -474,6 +476,7 @@ function TrainController.Step(self: TrainController, dt: number)
 	local burn = FuelConfig.BurnPerSecond[burnLevel]
 		* run.diff.FuelBurn
 		* run.fuelBurnMultiplier
+		* RunUtil.Modifier(run, "FuelBurn")
 		* self.classFuelMultiplier
 		* (if isNight then FuelConfig.NightMultiplier else 1)
 	local hadFuel = self.fuel > 0

@@ -877,12 +877,12 @@ for _, passenger in run.passengers.passengers do
 		expectedOrnaments += RunUtil.Payout(run, 5 * passenger.archetype.ornaments)
 	end
 end
-run.train.z = 5010
+run.train.z = ExpressConfig.SafeZones.Stations[1].Z + 10
 run.train.speed = 0
 run.train:_layout(true)
 frames(60)
 local station = run.safeZones:GetDockedStation()
-check(station ~= nil and station.name == "Candy Cane Junction", "docks at the 5 km Safe Zone")
+check(station ~= nil and station.name == "Candy Cane Junction", "docks at the first Safe Zone")
 check(
 	station.model ~= nil and station.model.Parent ~= nil and station.model:FindFirstChild("Stand_Coal") ~= nil,
 	"docked station is physically present (rebuilt if it had despawned)"
@@ -916,10 +916,10 @@ p1.__walking = false
 -- Eliminated players respawn at the next dock.
 CrewService.Eliminate(run, p2, "test")
 check(run.players[p2].state == "Eliminated", "elimination")
-run.train.z = 5300
+run.train.z = ExpressConfig.SafeZones.Stations[1].Z + 300
 run.train:_layout(true)
 frames(10)
-run.train.z = 10050
+run.train.z = ExpressConfig.SafeZones.Stations[2].Z + 50
 run.train:_layout(true)
 run.train:SetBlocker("Boss_Snowman", nil)
 
@@ -942,7 +942,7 @@ for _, model in run.enemiesFolder:GetChildren() do
 		horrorsBefore += 1
 	end
 end
-run.train.z = 7000
+run.train.z = ExpressConfig.SafeZones.Stations[1].Z + 4000
 run.train:_layout(true)
 if run.dayNight:IsNight() then
 	run.dayNight:Advance() -- to day first, so the next Advance is a real nightfall
@@ -970,7 +970,7 @@ for _, player in { p1, p2 } do
 end
 CrewService.HealAll(run)
 run.dayNight:Advance() -- back to day so night spawns do not swarm the test crew
-run.train.z = 9640
+run.train.z = ExpressConfig.Bosses.Snowman.GateZ - 60
 run.train.speed = 0
 run.train.fuel = 80
 fire("TrainControl", p1, { action = "Throttle", value = "FULL" })
@@ -991,7 +991,7 @@ if not boss then
 	end
 	print("DIAG front", run.train:FrontZ(), "blockade z", blockadeFeature.z)
 end
-check(boss and boss.key == "Snowman" and boss.model, "Abominable Snowman spawns before 10 km")
+check(boss and boss.key == "Snowman" and boss.model, "Abominable Snowman spawns at the end of the Lowlands")
 check(run.folder:GetAttribute("BossName") == "Abominable Snowman", "boss bar attributes published")
 local fuelAtGate = run.train.fuel
 frames(30 * 20)
@@ -1092,7 +1092,14 @@ check(RunManager.AttachExtraCar(runId, "ArmoredFlatbed") == true, "AttachExtraCa
 check(run.turrets:Count() == turretsNow + 1, "armored flatbed comes with a turret")
 check(RunManager.AttachExtraCar("nope", "ArmoredFlatbed") == false, "AttachExtraCar rejects unknown runs")
 check(RunManager.AttachExtraCar(runId, "Spaceship") == false, "AttachExtraCar rejects unknown car types")
-run.train.z = 19050
+-- The Nutcracker King guards the Deep Woods on the way; this test goes straight on to Krampus.
+for _, encounter in run.bosses.encounters do
+	if encounter.key == "NutcrackerKing" then
+		encounter.defeated = true
+		run.train:SetBlocker("Boss_NutcrackerKing", nil)
+	end
+end
+run.train.z = ExpressConfig.Bosses.Krampus.SpawnAtTrainZ + 50
 run.train.speed = 0
 frames(10)
 local krampus = run.bosses:GetActive()
@@ -1164,7 +1171,7 @@ run.enemies:Damage(krampus.model, 1e7, p2, "SnowballTurret")
 frames(10)
 check(run.bossesDefeated.Krampus, "Krampus defeated")
 run.enemies:ClearNonBosses()
-run.train.z = 20010
+run.train.z = ExpressConfig.Track.FinishZ + 10
 run.train.speed = 0
 fire("TrainControl", p1, { action = "Throttle", value = "STOP" })
 frames(30 * 4)
@@ -1177,8 +1184,9 @@ check(
 	"RunEnded contract payload"
 )
 check(
-	type(endedPayload.distanceKm) == "number" and endedPayload.distanceKm == 20,
-	"RunEnded distance is 20 km"
+	type(endedPayload.distanceKm) == "number"
+		and endedPayload.distanceKm == ExpressConfig.Track.FinishZ / 1000,
+	"RunEnded distance is the full route"
 )
 check(endedPayload.ornamentsEarned >= 60, "victory ornaments included")
 check(#endedEvents == 1 and endedEvents[1].runId == runId, "OnRunEnded callback fired")

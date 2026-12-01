@@ -52,6 +52,7 @@ export type Run = {
 	bossesDefeated: { [string]: boolean },
 	fuelBurnMultiplier: number, -- weather and events stack here (1 = normal)
 	speedMultiplier: number, -- passengers and events stack here (1 = normal)
+	modifiers: { [string]: { [string]: number } }, -- source -> { FuelBurn, Speed, Sell, ShopPrice } multipliers
 	visibility: number, -- 1 = clear, lower = whiteout (presentation only)
 	train: any,
 	extraCars: any,
@@ -247,6 +248,20 @@ function RunUtil.Payout(run: Run, base: number): number
 end
 
 -- Distance (in studs) along the track: train-relative Z.
+-- Route modifiers multiply across sources (the current leg, each hired hand). Keys: FuelBurn, Speed, Sell,
+-- ShopPrice. A source is replaced wholesale; pass nil to remove it.
+function RunUtil.SetModifiers(run: Run, source: string, values: { [string]: number }?)
+	run.modifiers[source] = values
+end
+
+function RunUtil.Modifier(run: Run, key: string): number
+	local product = 1
+	for _, values in run.modifiers do
+		product *= values[key] or 1
+	end
+	return product
+end
+
 function RunUtil.LocalPosition(run: Run, worldPosition: Vector3): Vector3
 	return Vector3.new(worldPosition.X - run.laneX, worldPosition.Y, worldPosition.Z)
 end

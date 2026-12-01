@@ -374,7 +374,7 @@ function TrackHazardService.Step(self: TrackHazardService, dt: number)
 			local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
 			local chance = (
 				if isNight then HazardConfig.WhiteoutChanceNight else HazardConfig.WhiteoutChanceDay
-			) * RouteGenerator.BiomeAt(run.train:FrontZ()).WhiteoutMultiplier
+			) * RouteGenerator.BiomeAt(run.route, run.train:FrontZ()).WhiteoutMultiplier
 			if self.rng:NextNumber() < chance then
 				self:StartWhiteout(nil)
 			end

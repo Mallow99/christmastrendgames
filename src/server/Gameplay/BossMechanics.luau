@@ -6,6 +6,11 @@
 --     boulder lands and crushes anyone still in it (and dents cars / turrets in the splash).
 --   * Ground slam when anyone is within 16 studs: a red ring telegraph while he winds up, then a shockwave.
 --   * Enrages at 50% health: moves 25% faster and throws more often.
+-- The Nutcracker King (end of the Deep Woods, 2 phases):
+--   * Phase 1: marks up to three crew with red rings and fires a musket volley on each mark (move to dodge);
+--     calls Nutcracker soldiers from his regiment.
+--   * Phase 2 (below 50%): ammo spills loose, he speeds up and fires a wide cannon blast at the crew's centre,
+--     so a crew bunched together gets punished.
 -- Krampus (Sanctuary gate, 2-phase siege):
 --   * Phase 1: rings his bells to summon Elf Zombies and Frost Walkers.
 --   * Phase 2 (below 50%): his hide hardens (75% damage reduction) and a glowing weak point opens on his back.
@@ -22,6 +27,7 @@ local RunUtil = require(script.Parent.RunUtil)
 local Palette = BuildUtil.Palette
 local SnowmanConfig = ExpressConfig.BossMechanics.Snowman
 local KrampusConfig = ExpressConfig.BossMechanics.Krampus
+local KingConfig = ExpressConfig.BossMechanics.NutcrackerKing
 
 local BossMechanics = {}
 BossMechanics.__index = BossMechanics
@@ -281,6 +287,139 @@ function BossMechanics._summon(self: BossMechanics, origin: Vector3, count: numb
 	end
 end
 
+-- Crew who are Up within `range` of `origin`, nearest first.
+local function crewInRange(run: RunUtil.Run, origin: Vector3, range: number): { Player }
+	local list = {}
+	for player in run.players do
+		local root = RunUtil.GetRoot(player)
+		if root and RunUtil.IsUp(run, player) and (root.Position - origin).Magnitude <= range then
+			table.insert(list, player)
+		end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = RunUtil.GetRoot(a) :: BasePart, RunUtil.GetRoot(b) :: BasePart
+		return (ra.Position - origin).Magnitude < (rb.Position - origin).Magnitude
+	end)
+	return list
+end
+
+-- A telegraphed ground hit: ring now, damage after `delay` on whoever is still inside.
+function BossMechanics._marked(
+	self: BossMechanics,
+	model: Model,
+	position: Vector3,
+	radius: number,
+	delay: number,
+	damage: number,
+	source: string
+)
+	local center = Vector3.new(position.X, 0, position.Z)
+	RunUtil.Fx(
+		self.run,
+		{ kind = "Telegraph", position = center, radius = radius, duration = delay, color = "Red" }
+	)
+	self:_schedule(delay, function()
+		if model.Parent then
+			RunUtil.Fx(self.run, { kind = "Explosion", position = center, radius = radius })
+			self:_impact(center, radius, damage, source)
+		end
+	end)
+end
+
+function BossMechanics._stepNutcrackerKing(self: BossMechanics, state: BossState, now: number)
+	local run = self.run
+	local model = state.model
+	local root = bossRoot(model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local enemy = enemyRecord(run, model)
+	if not root or not humanoid or not enemy then
+		return
+	end
+	local difficulty = run.diff.EnemyDamage
+	if state.phase == 1 and humanoid.Health <= humanoid.MaxHealth * KingConfig.PhaseTwoAt then
+		state.phase = 2
+		run.folder:SetAttribute("BossPhase", 2)
+		enemy.speedBoost = KingConfig.PhaseTwoSpeed
+		self:_dropAmmo(root.Position, KingConfig.AmmoDrops)
+		RunUtil.Toast(run, "The Nutcracker King wheels out his CANNON! Spread out!", "Danger")
+		RunUtil.Fx(run, { kind = "Explosion", position = root.Position, radius = 14 })
+		state.nextBoulder = now + 2
+	end
+	if now < enemy.busyUntil then
+		return
+	end
+	local crew = crewInRange(run, root.Position, 140)
+	if #crew == 0 then
+		return
+	end
+	if now >= state.nextSummon then
+		state.nextSummon = now + KingConfig.SummonInterval
+		RunUtil.Toast(run, "The King calls his regiment!", "Danger")
+		local count = RunUtil.ScaleCount(run, KingConfig.SummonCount)
+		for index = 1, count do
+			local angle = index / count * math.pi * 2
+			local position = root.Position + Vector3.new(math.cos(angle) * 16, 0, math.sin(angle) * 16)
+			if run.enemies then
+				run.enemies:Spawn(
+					"Nutcracker",
+					CFrame.new(position.X, 0, position.Z),
+					{ forced = true, elite = false }
+				)
+			end
+		end
+	end
+	if now < state.nextBoulder then
+		return
+	end
+	enemy.busyUntil = now + 1
+	if state.phase == 1 then
+		state.nextBoulder = now
+			+ run.rng:NextNumber(KingConfig.VolleyInterval[1], KingConfig.VolleyInterval[2])
+		local points = {}
+		for index = 1, math.min(KingConfig.VolleyTargets, #crew) do
+			local target = RunUtil.GetRoot(crew[index]) :: BasePart
+			table.insert(points, Vector3.new(target.Position.X, 1, target.Position.Z))
+			self:_marked(
+				model,
+				target.Position,
+				KingConfig.VolleyRadius,
+				KingConfig.VolleyTelegraph,
+				KingConfig.VolleyDamage * difficulty,
+				"Royal Volley"
+			)
+		end
+		self:_schedule(KingConfig.VolleyTelegraph, function()
+			if model.Parent then
+				RunUtil.Fx(
+					run,
+					{ kind = "Shots", from = root.Position + Vector3.new(0, 8, 0), points = points }
+				)
+			end
+		end)
+	else
+		state.nextBoulder = now + KingConfig.CannonInterval
+		local sum = Vector3.zero
+		for _, player in crew do
+			sum += (RunUtil.GetRoot(player) :: BasePart).Position
+		end
+		local center = sum / #crew
+		RunUtil.Fx(run, {
+			kind = "Boulder",
+			from = root.Position + Vector3.new(0, 6, 0),
+			to = Vector3.new(center.X, 0, center.Z),
+			duration = KingConfig.CannonTelegraph,
+		})
+		self:_marked(
+			model,
+			center,
+			KingConfig.CannonRadius,
+			KingConfig.CannonTelegraph,
+			KingConfig.CannonDamage * difficulty,
+			"Royal Cannon"
+		)
+	end
+end
+
 function BossMechanics._stepKrampus(self: BossMechanics, state: BossState, now: number)
 	local run = self.run
 	local model = state.model
@@ -402,6 +541,8 @@ function BossMechanics._stepBoss(self: BossMechanics, model: Model)
 	local now = os.clock()
 	if state.key == "Snowman" then
 		self:_stepSnowman(state, now)
+	elseif state.key == "NutcrackerKing" then
+		self:_stepNutcrackerKing(state, now)
 	elseif state.key == "Krampus" then
 		self:_stepKrampus(state, now)
 	end

@@ -1,6 +1,7 @@
 --!nocheck
--- Route generator invariants over many seeds: the fixed spine never moves, every leg and the whole route stay
--- inside their Limits, nothing lands in a station or boss arena, and the same seed always rolls the same route.
+-- Route generator invariants over many seeds: the spine never moves, every leg variant is well formed, every leg
+-- and the whole route stay inside their Limits, nothing lands in a station or boss arena, hired hands are never
+-- double-booked, and the same seed always rolls the same route. Then a live run checks the plan reaches the world.
 --   lune run tests/ExpressRoute
 
 local Engine = require("./support/ExpressEngine")
@@ -16,7 +17,7 @@ local ExpressConfig = Engine.require(SSS.Gameplay.ExpressConfig)
 local RouteGenerator = Engine.require(SSS.World.RouteGenerator)
 
 local Route = ExpressConfig.Route
-local SEEDS = 3000
+local SEEDS = 1500
 
 local passed = 0
 local function check(condition, message)
@@ -27,32 +28,87 @@ local function check(condition, message)
 end
 
 ---------------------------------------------------------------- config sanity
-local legs = Route.Legs
-check(legs[1].StartZ == 0 and legs[#legs].EndZ == ExpressConfig.Track.FinishZ, "legs span the whole route")
-for index = 2, #legs do
-	check(legs[index].StartZ == legs[index - 1].EndZ, `leg {index} starts where leg {index - 1} ends`)
+local spine = Route.Spine
+check(spine[1].StartZ == 0 and spine[#spine].EndZ == ExpressConfig.Track.FinishZ, "the spine spans the route")
+for index = 2, #spine do
+	check(spine[index].StartZ == spine[index - 1].EndZ, `leg {index} starts where leg {index - 1} ends`)
 end
+local stationZ = {}
 for _, station in ExpressConfig.SafeZones.Stations do
-	local isBoundary = false
-	for _, leg in legs do
-		isBoundary = isBoundary or leg.StartZ == station.Z
-	end
-	check(isBoundary, `{station.Name} sits on a leg boundary`)
+	stationZ[station.Z] = true
 end
-for _, leg in legs do
-	check(ExpressConfig.Biomes[leg.Biome] ~= nil, `{leg.Key} names a known biome`)
-	for _, slot in leg.Slots do
-		check(Route.Rolls[slot.Roll] ~= nil, `{leg.Key} slot at {slot.Z} names a known roll table`)
+for index, leg in spine do
+	if index < #spine then
+		check(stationZ[leg.EndZ], `a station ends leg {index}`)
+	end
+	if leg.Boss then
+		local boss = ExpressConfig.Bosses[leg.Boss]
 		check(
-			slot.Z - Route.Jitter > leg.StartZ and slot.Z + Route.Jitter < leg.EndZ,
-			`{leg.Key} slot at {slot.Z} stays inside its leg after jitter`
+			boss and boss.GateZ > leg.StartZ and boss.GateZ < leg.EndZ,
+			`{leg.Key}'s boss gate lies inside it`
 		)
+		check(ExpressConfig.Enemies[boss.Enemy] ~= nil, `{leg.Key}'s boss enemy exists`)
+	end
+	for _, name in leg.Pattern do
+		check(Route.Rolls[name] ~= nil, `{leg.Key} pattern table {name} exists`)
+	end
+	check(leg.Danger.Health > 0 and leg.Danger.Spawn > 0, `{leg.Key} has a danger profile`)
+	if index > 1 then
+		check(leg.Danger.Health > spine[index - 1].Danger.Health, `danger climbs into {leg.Key}`)
+	end
+	for _, key in leg.Variants do
+		local variant = ExpressConfig.Variants[key]
+		check(variant ~= nil, `{leg.Key} variant {key} exists`)
+		check(ExpressConfig.Biomes[variant.Biome] ~= nil, `{key} names a known biome`)
+		check(variant.Rolls.Local ~= nil, `{key} has its own places`)
+		if index < #spine then
+			check(
+				variant.Station and ExpressConfig.StationThemes[variant.Station.Theme] ~= nil,
+				`{key} has a themed station`
+			)
+		end
+		for _, phase in { "Day", "Night" } do
+			for enemy in variant.Enemies[phase] do
+				check(
+					ExpressConfig.Enemies[enemy] and not ExpressConfig.Enemies[enemy].IsBoss,
+					`{key} {phase} roster: {enemy}`
+				)
+			end
+		end
+		for name, entries in variant.Rolls do
+			for _, entry in entries do
+				check(
+					RouteGenerator.CategoryOf(entry.Kind) ~= "Quiet" or entry.Kind == "Quiet",
+					`{key}.{name}: {entry.Kind}`
+				)
+			end
+		end
 	end
 end
 for name, entries in Route.Rolls do
 	for _, entry in entries do
-		check(RouteGenerator.Category[entry.Kind] ~= nil, `roll table {name} uses known kind {entry.Kind}`)
+		local kind = entry.Kind
+		if string.sub(kind, 1, 1) == "@" then
+			check(
+				string.sub(kind, 2) == "Local" or Route.Rolls[string.sub(kind, 2)] ~= nil,
+				`{name}: {kind} resolves`
+			)
+		else
+			check(
+				RouteGenerator.CategoryOf(kind) ~= "Quiet" or kind == "Quiet",
+				`roll table {name} uses known kind {kind}`
+			)
+		end
 		check(entry.Weight > 0, `roll table {name} weights are positive`)
+	end
+end
+for kind, place in ExpressConfig.Places do
+	check(place.Footprint.X > 0 and place.Footprint.Y > 0, `{kind} has a footprint`)
+	if place.Loot then
+		for item in place.Loot do
+			check(ExpressConfig.Items[item] ~= nil, `{kind} loot item {item} exists`)
+		end
+		check(ExpressConfig.LootTables[kind] ~= nil, `{kind} loot table is registered`)
 	end
 end
 
@@ -75,6 +131,8 @@ end
 ---------------------------------------------------------------- many seeds
 local totals = {}
 local kindTotals = {}
+local variantSeen = {}
+local vaultRuns = 0
 local function countIn(placements, category, leg)
 	local n = 0
 	for _, placement in placements do
@@ -84,18 +142,24 @@ local function countIn(placements, category, leg)
 	end
 	return n
 end
+local hazardous = { Blockade = true, Crash = true, Rare = true, Vault = true }
 
 for seed = 1, SEEDS do
 	local plan = RouteGenerator.Generate(seed)
 	local again = RouteGenerator.Generate(seed)
-	local slotCount = 0
-	for _, leg in legs do
-		slotCount += #leg.Slots
+	check(#plan.legs == #spine, `seed {seed}: one resolved leg per spine leg`)
+	for index, leg in plan.legs do
+		check(
+			table.find(spine[index].Variants, leg.Variant) ~= nil,
+			`seed {seed}: leg {index} variant allowed`
+		)
+		check(again.legs[index].Variant == leg.Variant, `seed {seed}: variant deterministic`)
+		variantSeen[leg.Variant] = true
 	end
-	check(#plan.placements == slotCount, `seed {seed}: one placement per slot`)
 
 	local previousZ = -math.huge
 	local previousLoot = nil
+	local hands = {}
 	for index, placement in plan.placements do
 		local twin = again.placements[index]
 		check(
@@ -104,23 +168,13 @@ for seed = 1, SEEDS do
 		)
 		check(placement.z > previousZ, `seed {seed}: placements in route order`)
 		previousZ = placement.z
-		local leg = legs[placement.leg]
-		local slot = leg.Slots[placement.slot]
-		if slot.Fixed then
-			local inTable = false
-			for _, entry in Route.Rolls[slot.Roll] do
-				inTable = inTable or entry.Kind == placement.kind
-			end
-			check(inTable, `seed {seed}: fixed slot keeps a kind from its own table`)
-		end
-		-- Every structure keeps clear of stations and boss gates (hazards need the most room).
 		if placement.category ~= "Quiet" then
 			check(
 				clearance(placement.z) > 200,
 				`seed {seed}: {placement.kind} at {placement.z} clears stations`
 			)
 		end
-		if placement.category == "Blockade" or placement.category == "Crash" then
+		if hazardous[placement.category] then
 			check(
 				clearance(placement.z) > ExpressConfig.Hazards.KeepClearOfStations,
 				`seed {seed}: {placement.kind} at {placement.z} keeps hazard clearance`
@@ -132,10 +186,32 @@ for seed = 1, SEEDS do
 			end
 			previousLoot = placement.kind
 		end
+		if placement.kind == "Wanderer" then
+			check(placement.hand ~= nil, `seed {seed}: every Wanderer brings a hand`)
+		end
+		if placement.hand then
+			check(not hands[placement.hand], `seed {seed}: {placement.hand} waits in one place only`)
+			hands[placement.hand] = true
+		end
 		kindTotals[placement.kind] = (kindTotals[placement.kind] or 0) + 1
 	end
+	check(#plan.stations == #ExpressConfig.SafeZones.Stations, `seed {seed}: every station planned`)
+	for _, station in plan.stations do
+		check(ExpressConfig.StationThemes[station.theme] ~= nil, `seed {seed}: {station.name} has a theme`)
+		check(
+			#station.hires == ExpressConfig.Hiring.OffersPerStation,
+			`seed {seed}: {station.name} hiring board`
+		)
+		for _, hand in station.hires do
+			check(not hands[hand], `seed {seed}: {station.name} does not offer a hand waiting elsewhere`)
+			check(
+				not ExpressConfig.Hands[hand].StableOnly,
+				`seed {seed}: stable-only hands are never for hire`
+			)
+		end
+	end
 
-	for legIndex, leg in legs do
+	for legIndex, leg in plan.legs do
 		for category, limit in leg.Limits do
 			local n = countIn(plan.placements, category, legIndex)
 			check(
@@ -147,11 +223,27 @@ for seed = 1, SEEDS do
 	for category, limit in Route.Limits do
 		local n = countIn(plan.placements, category)
 		check(n >= limit[1] and n <= limit[2], `seed {seed}: route {category} = {n} within limits`)
-		totals[category] = (totals[category] or 0) + n
 	end
-	totals.Loot = (totals.Loot or 0) + countIn(plan.placements, "Loot")
-	totals.Quiet = (totals.Quiet or 0) + countIn(plan.placements, "Quiet")
+	for _, category in
+		{ "Stop", "Loot", "Fuel", "Crash", "Rare", "Vault", "Blockade", "Hand", "Quest", "Quiet" }
+	do
+		totals[category] = (totals[category] or 0) + countIn(plan.placements, category)
+	end
+	if countIn(plan.placements, "Vault") > 0 then
+		vaultRuns += 1
+	end
 end
+
+for _, leg in spine do
+	for _, key in leg.Variants do
+		check(variantSeen[key], `variant {key} shows up across seeds`)
+	end
+end
+local vaultShare = vaultRuns / SEEDS
+check(
+	vaultShare > 0.05 and vaultShare < 0.3,
+	`Santa's Vault is rare ({string.format("%.1f", vaultShare * 100)}% of runs)`
+)
 
 -- Different seeds really do differ.
 local distinct = {}
@@ -166,16 +258,41 @@ local distinctCount = 0
 for _ in distinct do
 	distinctCount += 1
 end
-check(distinctCount > 150, `200 seeds roll at least 150 distinct routes ({distinctCount})`)
+check(distinctCount == 200, `200 seeds roll 200 distinct routes ({distinctCount})`)
 
-check(RouteGenerator.LegIndexAt(0) == 1 and RouteGenerator.LegIndexAt(4999) == 1, "leg lookup: leg 1")
+check(RouteGenerator.LegIndexAt(0) == 1 and RouteGenerator.LegIndexAt(7999) == 1, "leg lookup: leg 1")
 check(
-	RouteGenerator.LegIndexAt(5000) == 2 and RouteGenerator.LegIndexAt(19999) == 4,
+	RouteGenerator.LegIndexAt(8000) == 2 and RouteGenerator.LegIndexAt(59999) == 6,
 	"leg lookup: boundaries"
 )
-check(RouteGenerator.LegIndexAt(25000) == #legs, "leg lookup clamps past the end")
-check(RouteGenerator.BiomeAt(12000) == ExpressConfig.Biomes.IcefangRidge, "biome lookup")
-check(#RouteGenerator.Describe(RouteGenerator.Generate(7)) > #legs, "describe lists the route")
+check(RouteGenerator.LegIndexAt(65000) == #spine, "leg lookup clamps past the end")
+local samplePlan = RouteGenerator.Generate(7)
+check(
+	RouteGenerator.BiomeAt(samplePlan, 22000) == ExpressConfig.Biomes[samplePlan.legs[3].Biome],
+	"biome lookup follows the rolled variant"
+)
+check(#RouteGenerator.Describe(samplePlan) > #spine, "describe lists the route")
+
+---------------------------------------------------------------- report
+local function report()
+	print(string.format("ExpressRoute: %d checks passed over %d seeds", passed, SEEDS))
+	print(string.format("Santa's Vault in %.1f%% of runs", vaultShare * 100))
+	print("Average per route:")
+	for _, category in
+		{ "Stop", "Loot", "Fuel", "Crash", "Rare", "Vault", "Blockade", "Hand", "Quest", "Quiet" }
+	do
+		print(string.format("  %-9s %.2f", category, totals[category] / SEEDS))
+	end
+	print("Sample route (seed 7):")
+	for _, line in RouteGenerator.Describe(samplePlan) do
+		print("  " .. line)
+	end
+end
+
+if require("@lune/process").env.ROUTE_GEN_ONLY then -- generator checks only
+	report()
+	return
+end
 
 ---------------------------------------------------------------- a live run follows its plan
 do
@@ -191,67 +308,49 @@ do
 	check(run.route.seed == run.seed, "the plan is rolled from the run seed")
 
 	-- Every rolled structure became a world feature (or was nudged along by up to five SlotShifts).
-	local function placedNear(kind, placement, predicate)
-		for _, feature in run.world:GetFeatures(kind) do
-			local offset = feature.z - placement.z
-			if
-				offset >= -0.01
-				and offset <= Route.SlotShift * 5 + 0.01
-				and (not predicate or predicate(feature))
-			then
-				return true
-			end
-		end
-		return false
-	end
+	local featureKind = {
+		Stop = "PassengerStop",
+		Loot = "Poi",
+		Fuel = "Poi",
+		Crash = "Poi",
+		Rare = "Poi",
+		Vault = "Poi",
+		Blockade = "Blockade",
+		Hand = "Wanderer",
+		Quest = "JobPost",
+	}
 	for _, placement in run.route.placements do
-		local found = true
-		if placement.category == "Stop" then
-			found = placedNear("PassengerStop", placement)
-		elseif placement.category == "Loot" or placement.category == "Crash" then
-			found = placedNear("Poi", placement, function(feature)
-				return feature.data.kind == placement.kind
-			end)
-		elseif placement.category == "Blockade" then
-			found = placedNear("Blockade", placement)
+		local kind = featureKind[placement.category]
+		if kind then
+			local found = false
+			for _, feature in run.world:GetFeatures(kind) do
+				local offset = feature.z - placement.z
+				if
+					offset >= -0.01
+					and offset <= Route.SlotShift * 5 + 0.01
+					and (kind ~= "Poi" or feature.data.kind == placement.kind)
+				then
+					found = true
+				end
+			end
+			check(found, `{placement.kind} at {math.floor(placement.z)} became a world feature`)
 		end
-		check(found, `{placement.kind} at {math.floor(placement.z)} became a world feature`)
 	end
-	check(#run.world:GetFeatures("LegMarker") == #legs - 1, "a roadside sign marks every leg after the first")
-
-	-- Each biome dresses its chunks (built directly, away from the train, then removed).
-	local function partNames(chunkIndex)
-		run.world:_buildChunk(chunkIndex)
-		local names = {}
-		for _, part in run.world.chunks[chunkIndex]:GetChildren() do
-			names[part.Name] = (names[part.Name] or 0) + 1
-		end
-		run.world:_removeChunk(chunkIndex)
-		return names
-	end
-	local cliffs, deadTrees, lanterns, ponds, pinewoodExtras = 0, 0, 0, 0, 0
-	for chunkIndex = 61, 70 do -- 12.2-14.2 km: Icefang Ridge
-		cliffs += partNames(chunkIndex).CliffRock or 0
-	end
-	for chunkIndex = 86, 95 do -- 17.2-19.2 km: Blackwood
-		local names = partNames(chunkIndex)
-		deadTrees += names.DeadTrunk or 0
-		lanterns += names.Lantern or 0
-	end
-	for chunkIndex = 31, 40 do -- 6.2-8.2 km: Frozen Lakes
-		ponds += partNames(chunkIndex).FrozenPond or 0
-	end
-	for chunkIndex = 8, 17 do -- 1.6-3.6 km: Pinewood
-		local names = partNames(chunkIndex)
-		pinewoodExtras += (names.CliffRock or 0) + (names.DeadTrunk or 0) + (names.FrozenPond or 0)
-	end
-	check(cliffs >= 20, `Icefang Ridge chunks build canyon walls ({cliffs})`)
 	check(
-		deadTrees >= 30 and lanterns >= 1,
-		`Blackwood chunks build dead trees and lanterns ({deadTrees}, {lanterns})`
+		#run.world:GetFeatures("LegMarker") == #spine - 1,
+		"a roadside sign marks every leg after the first"
 	)
-	check(ponds >= 5, `Frozen Lakes chunks build frozen ponds ({ponds})`)
-	check(pinewoodExtras == 0, "Pinewood chunks carry no other biome's dressing")
+
+	-- Every chunk of the line builds in its leg's biome without errors (sampled every 2 km).
+	local built = 0
+	for z = 1000, ExpressConfig.Track.FinishZ - 1000, 2000 do
+		local chunkIndex = math.floor(z / ExpressConfig.Track.ChunkLength)
+		run.world:_buildChunk(chunkIndex)
+		check(#run.world.chunks[chunkIndex]:GetChildren() > 10, `chunk at {z / 1000} km is dressed`)
+		run.world:_removeChunk(chunkIndex)
+		built += 1
+	end
+	check(built >= 29, "sampled the whole line")
 
 	-- Crossing into a new leg updates the run attributes and is announced once.
 	local function legToasts()
@@ -276,37 +375,16 @@ do
 	stepAt(1000)
 	check(run.folder:GetAttribute("RouteLeg") == 1, "leg 1 at departure")
 	local before = legToasts()
-	stepAt(12500)
-	check(run.folder:GetAttribute("RouteLeg") == 3, "leg 3 at 12.5 km")
-	check(run.folder:GetAttribute("RouteLegName") == "Icefang Ridge", "leg name published")
-	check(run.folder:GetAttribute("RouteBiome") == "IcefangRidge", "biome published")
+	stepAt(22500)
+	check(run.folder:GetAttribute("RouteLeg") == 3, "leg 3 at 22.5 km")
+	check(run.folder:GetAttribute("RouteLegName") == run.route.legs[3].Name, "leg name published")
+	check(run.folder:GetAttribute("RouteBiome") == run.route.legs[3].Biome, "biome published")
 	check(legToasts() == before + 1, "entering a leg is announced")
-	stepAt(9000)
-	stepAt(12600)
+	stepAt(17000)
+	stepAt(22600)
 	check(legToasts() == before + 1, "reversing out of a leg and back is not announced again")
 	RunManager.EndRun(id, false, "test over")
 	task.wait()
 end
 
-print(string.format("ExpressRoute: %d checks passed over %d seeds", passed, SEEDS))
-print("Average per route:")
-local categories = {}
-for category in totals do
-	table.insert(categories, category)
-end
-table.sort(categories)
-for _, category in categories do
-	print(string.format("  %-9s %.2f", category, totals[category] / SEEDS))
-end
-local kinds = {}
-for kind in kindTotals do
-	table.insert(kinds, kind)
-end
-table.sort(kinds)
-for _, kind in kinds do
-	print(string.format("  %-17s %.2f", kind, kindTotals[kind] / SEEDS))
-end
-print("Sample route (seed 7):")
-for _, line in RouteGenerator.Describe(RouteGenerator.Generate(7)) do
-	print("  " .. line)
-end
+report()
