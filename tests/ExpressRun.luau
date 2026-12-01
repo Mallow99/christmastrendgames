@@ -283,7 +283,16 @@ frames(40)
 check(stop.state == "Live", "approaching stop spawns it")
 local npcs = run.npcFolder:GetChildren()
 check(#npcs >= 1, "stranded passengers spawned (" .. #npcs .. ")")
-local npc = npcs[1]
+local npc
+do
+	local best = math.huge
+	for _, candidate in npcs do
+		local distance = math.abs(candidate.PrimaryPart.Position.Z - stop.z)
+		if run.passengers.byModel[candidate] and distance < best then
+			npc, best = candidate, distance
+		end
+	end
+end
 p1.__walking = true
 teleport(p1, npc.PrimaryPart.Position + Vector3.new(3, 0, 0))
 -- Force a known real passenger for deterministic payouts.
@@ -299,8 +308,19 @@ run.train:_layout(true)
 check(math.abs(npc.PrimaryPart.Position.Z - (seatZ + 10)) < 0.01, "seated passenger rides with the car")
 run.train.z -= 10
 run.train:_layout(true)
-if #npcs >= 2 then
-	local second = npcs[2]
+-- The route is dense enough that the next stop's passengers may already be out: board one from this stop.
+local second
+for _, other in npcs do
+	if
+		other ~= npc
+		and run.passengers.byModel[other]
+		and (other.PrimaryPart.Position - npc.PrimaryPart.Position).Magnitude < 40
+	then
+		second = other
+		break
+	end
+end
+if second then
 	teleport(p1, second.PrimaryPart.Position + Vector3.new(3, 0, 0))
 	run.passengers.byModel[second].isMimic = false
 	second.PrimaryPart.RescuePrompt.Triggered:Fire(p1)
