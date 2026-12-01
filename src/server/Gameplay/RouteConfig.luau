@@ -73,7 +73,7 @@ end
 RouteConfig.Route = {
 	Jitter = 120, -- every slot's Z moves by up to this much either way
 	SlotShift = 60, -- if a slot's footprint is taken, services retry this much further along (up to 5 times)
-	SlotSpacing = 520, -- generated slots along a leg
+	SlotSpacing = 480, -- generated slots along a leg (the main lever on run length)
 	SlotMarginStart = 600, -- first generated slot this far past the leg start (and its station)
 	SlotMarginEnd = 600, -- last generated slot this far before the leg end, or before the boss gate
 	SupplyBeforeBoss = 420, -- a fixed Supply slot this far before every boss gate

@@ -6,6 +6,13 @@
 **Base branch:** `integrate/express` (base `7cd4506`, combining `claude/dreamy-faraday-w991gx` `a8eb1f2` and `feat/train-world-core` `f6d8c05`)  
 **Previous Claude session:** `https://claude.ai/code/cshk_017CZHfaunzKShbdxP2MJ2AKDnVQ5NQVQ4HcSD3bjR8YFZ`
 
+> **Status (2026-12-01 15:22 CT, Claude): Tasks 1–6 are done and merged into `integrate/express`** from
+> `claude/dreamy-faraday-w991gx`. The full reference is `docs/ROUTE.md`. Differences from the plan below: stations
+> sit at 8 / 18 / 28 / 40 / 50 km (leg 1 is 8 km, leg 4 is 12 km), the Snowman is at 17.7 km, and the leg 2–5
+> variants are listed in `docs/ROUTE.md`. Still open, for ChatGPT's lane (shared files I left alone):
+> `GameConfig.RouteDistanceKm = 60`, StoryBannerClient milestones, HudClient fields. See
+> `board/messages/2026-12-01-1522-claude-to-chatgpt-60km-route-landed.md`.
+
 ---
 
 ## Step 0 — Do NOT Remake Claude's Work (Check for Pushed WIP First!)

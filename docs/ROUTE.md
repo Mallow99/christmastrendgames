@@ -1,160 +1,189 @@
-# North Pole Express — the Route
+# North Pole Express — the Route (60 km, ~2 hours)
 
-The 20 km line from the Last Stop Depot to the North Pole Sanctuary. Code: `src/server/World/RouteGenerator.luau`
-(rolls the plan), `src/server/World/WorldStreamer.luau` (biome scenery, leg signs, leg announcements). Numbers:
-`ExpressConfig.Route` and `ExpressConfig.Biomes`. Test: `tests/ExpressRoute.luau`.
+The line from the Last Stop Depot to the North Pole Sanctuary. All numbers live in
+`src/server/Gameplay/RouteConfig.luau` and are re-exported through `ExpressConfig` (`Route`, `Variants`,
+`Biomes`, `Places`, `StationThemes`, `Hands`, `Hiring`, `SideQuests`, `Vault`); enemies and bosses are in
+`ExpressConfig.Enemies` / `Bosses` / `BossMechanics`.
 
-## Decision (Dec 1, 2026): fixed spine, rolled slots
+| Code | What it does |
+|---|---|
+| `World/RouteGenerator.luau` | Rolls the run's plan from the seed: leg variants, every slot, limits, hired hands, station names. Pure, deterministic. |
+| `World/WorldStreamer.luau` + `World/BiomeProps.luau` | Streams chunks dressed in the rolled biome (19 prop types); leg signs; leg announcements; leg fuel modifier. |
+| `World/PoiFactory.luau` + `World/PlaceBuilder.luau` | Places every loot, fuel and rare place; 8 templates recoloured per place; guards come from the leg's roster. |
+| `World/SafeZoneService.luau` + `World/StationDecor.luau` | Five themed stations (name, palette, decor) plus Hiring and Quest Boards. |
+| `Gameplay/EnemyService.luau` | Leg danger ramp, Elites, biome rosters, Lob / Aura / Stealth / Swarm / CarDamage. |
+| `Gameplay/BossService.luau` + `BossMechanics.luau` | Abominable Snowman, Nutcracker King, Krampus. |
+| `Gameplay/HiredHandService.luau` | Hired hands: boards, wanderers, Blitzen, abilities, modifiers. |
+| `Gameplay/SideQuestService.luau` | In-run side quests from Quest Boards and Job Posts. |
+| `World/RareFindService.luau` | Santa's Lost Vault; rare-find call-outs; Blitzen's stable. |
+| `client/Gameplay/RouteTrackerClient.luau` | Left-edge panel: leg, side quests, hands, vault timer. |
+| `tests/ExpressRoute.luau`, `tests/ExpressRouteSystems.luau`, `tests/ExpressPacing.luau` | Generator invariants (1,500 seeds), live systems (59 checks), 2-hour pacing model. |
 
-Neither fully procedural nor a fixed track. The **structure never changes**: four legs, each with its own biome, the
-three stations at 5/10/15 km, the Abominable Snowman at 9.7 km, Krampus at 19.7 km and the Sanctuary at 20 km.
-**What fills each leg is rolled**: every slot along the line rolls one structure from a weighted table, then each
-leg's limits are enforced so no run is starved or flooded.
+## Decision: fixed spine, rolled legs, rolled slots
 
-Why: players learn the route ("the Snowman is at 9.7, stock up at the depot before him, the Ridge is where the line
-gets blocked"), which gives the run a shape and makes progress feel like progress. The rolled slots keep run 10
-different from run 1. Dead Rails, the reference for this genre, works the same way: towns at regular intervals, randomized
-buildings and landmarks between them.
+The structure never changes: six legs, five stations, three bosses, the Sanctuary. Legs 2–5 each roll one of
+three variants (81 combinations), each with its own scenery, enemy mix, two unique places and a themed station
+with its own name. Inside a leg every slot rolls a structure from a weighted table, within per-leg limits.
+Players learn the shape of the run; the details are new every time.
 
-## The line
+## The spine
 
 ```
- 0 km        5 km             10 km              15 km                 20 km
- |  LEG 1     |  LEG 2          |  LEG 3            |  LEG 4               |
- |  Pinewood  |  Frozen Lakes   |  Icefang Ridge    |  Krampus's Blackwood |
- |  Foothills |                 |                   |                      |
-Depot     Candy Cane      Snowman  Gingerbread     Frostbite          Krampus  Sanctuary
-          Junction        (9.7)    Crossing        Station            (19.7)   (20.0)
+ 0        8            18             28               40             50              60 km
+ | LEG 1  |   LEG 2     |    LEG 3     |     LEG 4      |    LEG 5     |     LEG 6     |
+ |Foothill|  Lowlands   |  Highlands   |   Deep Woods   |  Long Night  |   Blackwood   |
+Depot  Station 1   Snowman Station 2  Station 3    Nutcracker Station 4  Station 5   Krampus Sanctuary
+                   17.7 km 18 km      28 km        King 39.7  40 km      50 km       59.7    60 km
 ```
 
-| Leg | Biome | Character | Slots | Limits per leg |
+| Leg | km | Variants (one rolled) | Danger: HP / dmg / spawn / Elite | Fuel burn | Ends at |
+|---|---|---|---|---|---|
+| 1 Foothills | 0–8 | Pinewood Foothills (fixed) | 0.6 / 0.55 / 0.55 / 0% | ×1 | Candy Cane Junction |
+| 2 Lowlands | 8–18 | Frozen Lakes · Winter Wonderland · Frosted Caves | 0.8 / 0.75 / 0.8 / 0% | ×1 | Abominable Snowman, then station |
+| 3 Highlands | 18–28 | Icefang Ridge · Aurora Tundra · Gingerbread Ruins | 1.0 / 0.95 / 1.0 / 3% | ×1.1 | station |
+| 4 Deep Woods | 28–40 | Glacier Pass · Sugarplum Marsh · Tinsel Forest | 1.2 / 1.1 / 1.15 / 8% | ×1.1 | Nutcracker King, then station |
+| 5 Long Night | 40–50 | Blizzard Steppe · Frozen Graveyard · Ice Shelf | 1.5 / 1.3 / 1.3 / 15% | ×1.2 | station |
+| 6 Blackwood | 50–60 | Krampus's Blackwood (fixed) | 1.8 / 1.5 / 1.45 / 25% | ×1.15 | Krampus, then Sanctuary |
+
+Danger multiplies on top of the chosen difficulty. An enemy in leg 6 has 3× the health of the same enemy in
+leg 1. Every night after the first also spawns 4% faster.
+
+## Leg variants
+
+| Variant | Biome look | Unique places | Station | Enemies (day → night adds) |
 |---|---|---|---|---|
-| 1 Pinewood Foothills | Dense pines | Teaching leg. First passenger always at 0.7 km, first cabin at 1.25 km. No blockades. | 8 (2 fixed) | Stops 3–5, Loot 2–4, Blockades 0 |
-| 2 Frozen Lakes | Sparse trees, frozen ponds | Open ice, whiteouts ×1.5 more likely. One Rare slot. Guaranteed Supply POI at 9.25 km before the Snowman. | 8 (1 fixed) | Stops 3–5, Loot 2–4, Blockades 0–1 |
-| 3 Icefang Ridge | Canyon walls, more rocks | Narrow canyon. Three Rough slots, so the line is usually blocked at least once. | 8 | Stops 3–5, Loot 2–4, Blockades 1–2 |
-| 4 Krampus's Blackwood | Dead trees, red lanterns, dark pines | Haunted slots, whiteouts ×1.25. Guaranteed Supply POI at 18.85 km before Krampus. | 7 (1 fixed) | Stops 3–5, Loot 2–4, Blockades 1–2 |
+| Pinewood Foothills | Dense pines, rocks | Logger's Camp, Ranger Tower | Candy Cane Junction (trees, candy canes) | Elf Zombies → Frost Walkers |
+| Frozen Lakes | Sparse trees, frozen ponds; whiteouts ×1.5 | Ice Fishing Shacks, Frozen Coal Barge | Icefisher's Landing (huts, lanterns) | Elf Zombies, Frost Walkers → Ice Witches |
+| Winter Wonderland | Candy canes, gumdrops, light strings | Candy Factory, Carolers' Gazebo | Gumdrop Station (candy canes, gumdrops) | Elf Zombies, Gingerbread Brutes, Drummers |
+| Frosted Caves | Glacier ground, ice arches over the line, crystals, walls; little weather | Crystal Mine, Icicle Den | Crystal Grotto Halt (glowing crystals) | Icicle Imp swarms, Elf Zombies → Frost Walkers |
+| Icefang Ridge | Canyon walls, rocks | Miners' Outpost, Cliffside Chapel | Frostbite Station (stone walls) | Elf Zombies, Yetis, Frost Walkers → Nutcrackers |
+| Aurora Tundra | Flat, aurora ribbons | Nomad Yurts, Weather Station | Aurora Camp (tents) | Frost Walkers, Ice Witches → Shadow Elves |
+| Gingerbread Ruins | Ruined gingerbread walls | Gingerbread Manor, Bakery Ruins | Gingerbread Crossing (gingerbread huts) | Gingerbread Brutes, Elf Zombies, Drummers |
+| Glacier Pass | Ice spires, ice walls | Avalanche Shelter, Frozen Bridge Camp | Glacier Watch (walls, crystals) | Yetis, Icicle Imps, Frost Walkers → Ice Witches |
+| Sugarplum Marsh | Purple ponds, reeds, dead trees, purple lanterns | Witch's Cottage, Bog Mill | Sugarplum Depot (lanterns, huts) | Elf Zombies, Ice Witches → Shadow Elves |
+| Tinsel Forest | Silver and gold trees | Ornament Workshop, Tinsel Mine | Tinsel Hollow (silver trees) | Nutcrackers, Drummers → Shadow Elves |
+| Blizzard Steppe | Mounds, fences; whiteouts ×2 | Supply Bunker, Storm Shelter | Stormbreak Outpost (palisade, tents) | Frost Walkers, Yetis, Ice Witches → Shadow Elves |
+| Frozen Graveyard | Tombstones, dead trees | Mausoleum, Toy Graveyard | Lantern Chapel (tombstones, chapel bell) | Shadow Elves, Mimic Horrors → Ice Witches |
+| Ice Shelf | Glacier, ice spires, a sea cliff | Wrecked Icebreaker, Sealer's Hut | Shelf's End Lighthouse (lighthouse) | Yetis, Icicle Imps → Ice Witches |
+| Krampus's Blackwood | Dark pines, dead trees, red lanterns | Krampus Shrine, Coal Pits | — (the Sanctuary) | Everything late-game |
 
-Whole route: Stops 12–18, Blockades 2–3, Sleigh Crash Sites 1–2.
+Common places anywhere: Snowed-In Cabin, Abandoned Toy Shop, Frozen Depot, Coal Tipple (fuel), Sleigh Crash
+Site, passenger stops, Frozen Blockades, Job Posts, Wanderers.
 
-Averages over 3,000 seeds: 14.1 passenger stops, 11.9 loot POIs, 2.3 blockades, 1.4 crash sites, 1.3 quiet slots.
-That matches the old evenly spaced layout (about 15 stops, 12 POIs, 2–3 blockades, 1–2 crash sites), so the
-~34-minute run length from `ExpressPacing` is unchanged.
+## Slots and limits
 
-## Roll tables
+Slots every 480 m (`Route.SlotSpacing`, the main run-length lever), 600 m clear of stations and boss gates,
+with a fixed Supply slot 420 m before each boss. Each leg cycles a `Pattern` of roll tables (Gentle, Open, Rough,
+Haunted, Rare, Wayside); `@Local` expands to the variant's own places and `@RareFinds` to the rare-find table.
 
-| Table | Rolls (relative weight) | Used for |
+| Limit | Per leg | Whole route |
 |---|---|---|
-| Stop | PassengerStop 100 | Leg 1's first stop |
-| Cabin | SnowedInCabin 100 | Leg 1's first loot |
-| Gentle | Stop 50, Cabin 25, Toy Shop 15, Quiet 10 | Leg 1 |
-| Open | Stop 45, Cabin 15, Toy Shop 15, Depot 15, Quiet 10 | Everywhere |
-| Rough | Stop 40, Blockade 20, Depot 15, Toy Shop 15, Quiet 10 | Legs 2–3 |
-| Haunted | Stop 45, Blockade 15, Toy Shop 20, Cabin 10, Quiet 10 | Leg 4 |
-| Rare | Sleigh Crash 40, Depot 25, Toy Shop 20, Stop 15 | One per leg 2–4 |
-| Supply | Depot 50, Toy Shop 30, Cabin 20 | Before each boss |
+| Passenger stops | 5–10 | 30–60 |
+| Loot places | 4–9 | — |
+| Coal Tipples (fuel) | 1–3 | — |
+| Job Posts (side quests) | 1–2 | 5–10 |
+| Wanderers (hands) | 0–1 | 1–3 |
+| Blockades | leg 1: 0, leg 2: 0–1, legs 3–5: 1–2, leg 6: 1–3 | 4–9 |
+| Sleigh Crash Sites | — | 1–3 |
+| Rare finds | — | 0–2 |
+| Santa's Lost Vault | — | 0–1 |
 
-## How a route is rolled
+Averages over 1,500 seeds: 39 stops, 41 loot places, 8 Coal Tipples, 7.5 Job Posts, 2.5 Wanderers, 6 blockades,
+2.5 crash sites, 1.7 rare finds. Santa's Lost Vault shows up in about **1 run in 9**.
 
-1. Every slot rolls one kind from its table, with ±120 studs of jitter and a random side of the track.
-2. Each leg's limits are enforced: surplus is re-rolled into something else; a shortfall takes a slot (Quiet first)
-   that can roll the missing kind. Fixed slots are never touched.
-3. The route-wide limits are enforced the same way, without breaking any leg's own limits.
-4. Two identical POIs in a row are split up.
+## Enemies
 
-The plan is pure data rolled from the run seed, so the same seed always gives the same route. The services place
-features from it: `PoiFactory` (loot), `PassengerRescueService` (stops), `TrackHazardService` (blockades and crash
-sites). If a footprint is taken, they retry `Route.SlotShift` (60) studs further along, up to 5 times.
+| Enemy | Role | Signature |
+|---|---|---|
+| Christmas Elf Zombie | Basic | Climbs aboard slow trains |
+| Frost Walker | Leaper | Leaps onto a moving train; slows on hit |
+| Nutcracker | Ranged | Musket from 75 studs |
+| Mimic Horror | Ambusher | Mutated Mimic passenger |
+| Gingerbread Brute | Tank | 260 HP, double damage to cars |
+| Icicle Imp | Swarm | Arrives 3–5 at a time, leaps |
+| Yeti | Lobber | Snowball with a dodgeable ring, 16–90 studs |
+| Toy Soldier Drummer | Support | Aura: nearby enemies +30% speed, +25% damage. Kill it first. |
+| Ice Witch | Caster | Frost ring that slows (dodgeable) |
+| Shadow Elf | Stealth | Nearly invisible until within 28 studs |
 
-## In the run
+**Elites** (from leg 3; 3% rising to 25% by leg 6): "Elite" name, gold glow, +60% HP, +25% damage, double
+bounty, 60% drop chance.
 
-- Chunks are dressed by the biome of the leg they sit in (`ExpressConfig.Biomes`).
-- A roadside sign stands 260 studs into each leg after the first, facing the oncoming train.
-- When the locomotive first enters a leg, the crew gets a toast ("Leg 3 of 4: Icefang Ridge. A narrow canyon...").
-  Reversing back across a boundary doesn't repeat it.
-- Run folder attributes for UI: `RouteLeg` (index), `RouteLegName`, `RouteBiome`.
-- Studio chat: `/route` shows the next four structures (full plan printed to Output), `/leg <1-4>` jumps to a leg.
+**Bosses**: Abominable Snowman (17.7 km; boulders, slam, enrage). **Nutcracker King** (39.7 km; phase 1 marks up
+to three crew with red rings and fires a volley on the marks, calls Nutcracker soldiers; phase 2 at half health
+drops ammo, speeds up and fires a wide cannon at the crew's centre, which punishes a clumped crew). Krampus
+(59.7 km; bells, weak point, stun, chain sweep).
+
+## Hired hands
+
+Up to 3 per run, each once. Station Hiring Boards offer two; a Wanderer by the line offers one at half price;
+Blitzen is only at a Reindeer Stable. They ride the rear car and can't be hurt.
+
+| Hand | Role | Cost | Effect |
+|---|---|---|---|
+| Stoker Sam | Fireman | 300 | −15% fuel burn; shovels loose coal and wood in the cab into the furnace |
+| Sharpshooter Holly | Marksman | 450 | Shoots the nearest enemy within 95 studs every 1.6 s (26 dmg) |
+| Nurse Noelle | Medic | 350 | Heals crew near the train 3 HP/s |
+| Tinker Tobias | Mechanic | 350 | Repairs the most damaged car 6 HP/s |
+| Scout Wren | Lookout | 250 | Calls out every place, blockade and rare find 1.5 km ahead |
+| Quartermaster Bertie | Trader | 300 | Loot sells for +20%; station shop items −15% |
+| Engineer Ida | Engineer | 400 | Train +8% speed |
+| Blitzen the Reindeer | Reindeer | free | Train +15% speed (Reindeer Stable only) |
+
+## Side quests
+
+Up to 3 at once. Station Quest Boards offer two on the first visit; Job Posts offer one. Rewards scale with the
+leg's danger.
+
+| Quest | Goal | Base reward |
+|---|---|---|
+| Special Delivery | Carry the Mail Sack to the next station (fails if burned or lost) | 180 JB, 6 Ornaments |
+| Bounty | Defeat 5–9 of one enemy before the next station | 220 JB, 8 Ornaments, Ammo Box |
+| Rescue Run | Deliver 3–6 passengers at the next station | 200 JB, 8 Ornaments |
+| Salvage | Have 2–3 Gift Crates aboard when docking at the next station (taken) | 260 JB, 7 Ornaments |
+| Scouting | Reach a named place ahead | 140 JB, 5 Ornaments, Medkit, Coal |
+| Night Watch | Get through the next night with nobody downed | 260 JB, 10 Ornaments |
+
+## Rare finds
+
+- **Santa's Lost Vault** (about 1 run in 9): hold 5 s to crack; the alarm starts a 45 s defence with three
+  waves (Elites in the last). The timer pauses if nobody is within 40 studs. Opens on 4–6 Golden Gifts,
+  1–2 Star Shards (500 JB each) and 30 Ornaments.
+- **Derailed Treasure Train**: rich loot (Golden Gifts, Coal Crates, Steel Shutters, chance of a Star Shard).
+- **Reindeer Stable**: Blitzen the Reindeer joins free, plus supplies.
+- Every rare find is announced when it first comes into view.
+
+## Fuel and day/night
+
+- Fuel: same furnace system. Legs 3–6 burn 10–20% more, Stoker Sam −15%, whiteouts ×1.5. Coal Tipples
+  (1–3 per leg) and the Coal Crate (45 fuel) keep 60 km fair.
+- Day 6 min, night 4 min (about 12 nights per run). Night spawns ramp up 4% per night.
+
+## Pacing (tests/ExpressPacing.luau, 400 runs per row, crew of 2)
+
+| Difficulty | Win % | Median run | Fuel low p10 | Kids |
+|---|---|---|---|---|
+| Easy | 100 | 114 min | 45% | 47 |
+| Normal | 99 | 114 min | 30% | 44 |
+| Hard | 99 | 114 min | 27% | 42 |
+| Nightmare | 96 | 114 min | 6% | 41 |
+
+The model covers time, fuel, seats and money for a competent crew that survives fights; combat is where the
+legs actually get hard, and real crews will be slower, so expect about 2 hours. Assumptions are at the top of the
+test (stop times, houses delivered by sneaking, one side quest per station). Target: Normal median 100–140 min.
 
 ## Tuning
 
-- Add or move a slot: edit the leg's `Slots`. Keep slots more than 450 studs from stations and boss gates if
-  they can roll a blockade or crash site (the test enforces this).
-- Change what can appear: edit `Route.Rolls`, or point a slot at a different table.
-- Guarantee or cap something: `Limits` on the leg, or `Route.Limits` for the whole route.
-- A new POI kind: add a builder to `PoiFactory`, add it to `ExpressConfig.Poi.Kinds` and to
-  `RouteGenerator`'s category map as `Loot`, then put it in roll tables.
-- Run `lune run tests/ExpressRoute` after any change: it rolls 3,000 seeds and checks every limit.
+- Run length: `Route.SlotSpacing` first, then the leg windows in `Route.Spine`.
+- Difficulty curve: `Danger` per spine leg; `Spawning.Elite*`, `Spawning.NightDangerStep`.
+- What appears where: `Route.Rolls`, each variant's `Rolls.Local`, the leg `Pattern`, and `Limits`.
+- A new variant: add it to `RouteConfig.Variants` (biome, station, places, rosters) and to a spine leg's
+  `Variants`.
+- A new place: add it to `RouteConfig.Places` with a template (Camp, Tower, Huts, Yard, Hall, Cave, Wreck,
+  Tipple), loot and footprint; put it in a roll table.
+- Run `lune run tests/ExpressRoute` and `lune run tests/ExpressRouteSystems` after any change.
 
-## Merging into `integrate/express`
+## Studio chat (playtest)
 
-`tests/ExpressPacing.luau` exists only on `integrate/express` and planned its own evenly spaced route from the
-keys this change removed (`Poi.FirstZ/Spacing/Jitter`, `Rescue.FirstStopZ/StopSpacingMin/Max`,
-`Hazards.BlockadeCount`). Apply this patch with the merge so the pacing model rolls the real route. With it, the
-merged tree passes `scripts/check.sh` (Dec 1 trial merge), and pacing reads: Normal 99.8% win, 32.5 min median,
-17 kids; Nightmare without an Engineer 89% win (was 93%, slightly fewer stops on average).
-
-```diff
-diff --git a/tests/ExpressPacing.luau b/tests/ExpressPacing.luau
-index 07e8c80..7a16e73 100644
---- a/tests/ExpressPacing.luau
-+++ b/tests/ExpressPacing.luau
-@@ -15,6 +15,7 @@ local game = Engine.newGame()
- Engine.game = game
- Engine.mount(ROOT .. "/src/server", game:GetService("ServerScriptService"))
- local C = Engine.require(game:GetService("ServerScriptService").Gameplay.ExpressConfig)
-+local RouteGenerator = Engine.require(game:GetService("ServerScriptService").World.RouteGenerator)
- 
- local RUNS = tonumber(process.args[1] or "") or 400
- 
-@@ -148,38 +149,27 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
- 		return true
- 	end
- 
--	-- Plan the route like the real planners.
-+	-- Plan the route with the real route generator (World/RouteGenerator).
- 	local events = {}
--	local z = C.Poi.FirstZ
--	local lastKind = nil
--	while z < C.Track.FinishZ - 700 do
--		local kind = C.Poi.Kinds[rng:NextInteger(1, #C.Poi.Kinds)]
--		if kind == lastKind then
--			kind = C.Poi.Kinds[(table.find(C.Poi.Kinds, kind)) % #C.Poi.Kinds + 1]
-+	local plan = RouteGenerator.Generate(rng:NextInteger(1, 2 ^ 30))
-+	for _, placement in plan.placements do
-+		if placement.category == "Loot" then
-+			table.insert(events, { z = placement.z, kind = "Poi", poi = placement.kind })
-+		elseif placement.category == "Stop" then
-+			table.insert(events, {
-+				z = placement.z,
-+				kind = "Stop",
-+				count = rng:NextInteger(C.Rescue.PerStopMin, C.Rescue.PerStopMax),
-+			})
-+		elseif placement.category == "Blockade" then
-+			table.insert(events, { z = placement.z, kind = "Blockade" })
- 		end
--		lastKind = kind
--		table.insert(
--			events,
--			{ z = z + rng:NextNumber(-C.Poi.Jitter, C.Poi.Jitter), kind = "Poi", poi = kind }
--		)
--		z += C.Poi.Spacing
--	end
--	z = C.Rescue.FirstStopZ
--	while z < C.Track.FinishZ - 400 do
--		table.insert(
--			events,
--			{ z = z, kind = "Stop", count = rng:NextInteger(C.Rescue.PerStopMin, C.Rescue.PerStopMax) }
--		)
--		z += rng:NextNumber(C.Rescue.StopSpacingMin, C.Rescue.StopSpacingMax)
- 	end
- 	for _, station in C.SafeZones.Stations do
- 		table.insert(events, { z = station.Z, kind = "Station" })
- 	end
- 	table.insert(events, { z = C.Bosses.Snowman.GateZ - 6, kind = "Boss", boss = "Snowman" })
- 	table.insert(events, { z = C.Bosses.Krampus.GateZ - 6, kind = "Boss", boss = "Krampus" })
--	for _ = 1, rng:NextInteger(C.Hazards.BlockadeCount[1], C.Hazards.BlockadeCount[2]) do
--		table.insert(events, { z = rng:NextNumber(1800, C.Track.FinishZ - 1000), kind = "Blockade" })
--	end
- 	table.insert(events, { z = C.Track.FinishZ, kind = "Finish" })
- 	table.sort(events, function(a, b)
- 		return a.z < b.z
-```
+`/route` (next four structures; full plan in Output), `/leg <1-6>`, `/km <0-60>`, `/boss snowman|king|krampus`,
+`/station`.

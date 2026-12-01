@@ -2,7 +2,8 @@
 -- Monte Carlo pacing model for North Pole Express, driven by the live ExpressConfig numbers.
 -- Plays a sensible crew strategy (loot every POI, burn coal/firewood, sell gifts, buy coal and cars at stations)
 -- and reports win rate, fuel margin, run length, deliveries and income per difficulty, then asserts the targets:
---   Normal >= 90% wins, Hard >= 70%, Nightmare >= 35%, median Normal run 18-40 minutes.
+--   Normal >= 90% wins, Hard >= 70%, Nightmare >= 35%, median Normal run 100-140 minutes (the 60 km route
+--   is built for about two hours).
 -- The model covers fuel, money, seats and time only; it assumes the crew survives combat, so it bounds how
 -- forgiving the economy is, not how hard a difficulty feels.
 --   lune run tests/ExpressPacing [runs]
@@ -23,9 +24,15 @@ local RUNS = tonumber(process.args[1] or "") or 400
 local A = {
 	poiStopSeconds = 50, -- walk in, fight the ambush, carry loot back
 	passengerStopSeconds = 25,
-	stationSeconds = 75,
-	bossSeconds = { Snowman = 100, Krampus = 160 },
+	stationSeconds = 110, -- deliver, sell, shop, read the Hiring and Quest Boards
+	bossSeconds = { Snowman = 100, NutcrackerKing = 140, Krampus = 160 },
 	blockadeSeconds = 35,
+	roadsideSeconds = 30, -- Job Post or Wanderer: stop, talk, take the job or hire
+	vaultSeconds = 30, -- on top of cracking and holding the alarm
+	questSeconds = 40, -- extra time per side quest (detours, bounty hunting)
+	questsPerStation = 1, -- side quests the crew takes at each Quest Board
+	houseSneakShare = 0.5, -- presents delivered by stopping to sneak in (the rest go down chimneys on the move)
+	houseSneakSeconds = 25,
 	mimicSpotChance = 0.5, -- crew notices a Mimic's tells and kicks it before night
 	killShare = 0.7, -- share of ambient spawns the crew actually kills
 	sellGifts = true,
@@ -88,7 +95,9 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 		local nightShare = C.Cycle.NightSeconds / (C.Cycle.DaySeconds + C.Cycle.NightSeconds)
 		local perSecond = (
 			(1 - nightShare) / C.Spawning.DayInterval + nightShare * 2 / C.Spawning.NightInterval
-		) * diff.SpawnRate
+		)
+			* diff.SpawnRate
+			* C.Route.Spine[RouteGenerator.LegIndexAt(state.z)].Danger.Spawn
 		local kills = seconds * perSecond * A.killShare
 		state.bucks += kills * 12 * diff.Payout
 	end
@@ -123,8 +132,10 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 			local step = math.min(200, toZ - state.z)
 			refuel()
 			local night = phaseNight(state.time)
+			local legBurn = C.Route.Spine[RouteGenerator.LegIndexAt(state.z)].FuelBurn
 			local burn = step
 				* burnPerStud
+				* legBurn
 				* diff.FuelBurn
 				* fuelClass
 				* (if night then C.Fuel.NightMultiplier else 1)
@@ -153,8 +164,13 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 	local events = {}
 	local plan = RouteGenerator.Generate(rng:NextInteger(1, 2 ^ 30))
 	for _, placement in plan.placements do
-		if placement.category == "Loot" then
+		local category = placement.category
+		if category == "Loot" or category == "Fuel" or category == "Rare" or category == "Crash" then
 			table.insert(events, { z = placement.z, kind = "Poi", poi = placement.kind })
+		elseif category == "Vault" then
+			table.insert(events, { z = placement.z, kind = "Vault" })
+		elseif category == "Hand" or category == "Quest" then
+			table.insert(events, { z = placement.z, kind = "Roadside" })
 		elseif placement.category == "Stop" then
 			table.insert(events, {
 				z = placement.z,
@@ -168,8 +184,16 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 	for _, station in C.SafeZones.Stations do
 		table.insert(events, { z = station.Z, kind = "Station" })
 	end
-	table.insert(events, { z = C.Bosses.Snowman.GateZ - 6, kind = "Boss", boss = "Snowman" })
-	table.insert(events, { z = C.Bosses.Krampus.GateZ - 6, kind = "Boss", boss = "Krampus" })
+	for key, boss in C.Bosses do
+		table.insert(events, { z = boss.GateZ - 6, kind = "Boss", boss = key })
+	end
+	-- Present deliveries: the cargo car's presents plus each station's restock, one house each.
+	local presents = C.Presents.StartAboard + C.Presents.RestockCount * #C.SafeZones.Stations
+	for index = 1, presents do
+		if rng:NextNumber() < A.houseSneakShare then
+			table.insert(events, { z = index / (presents + 1) * C.Track.FinishZ, kind = "House" })
+		end
+	end
 	table.insert(events, { z = C.Track.FinishZ, kind = "Finish" })
 	table.sort(events, function(a, b)
 		return a.z < b.z
@@ -181,11 +205,14 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 		end
 		if event.kind == "Poi" then
 			wait(A.poiStopSeconds)
-			local counts = C.LootCounts[event.poi]
+			local counts = C.LootCounts[event.poi] or { 3, 5 }
 			for _ = 1, rng:NextInteger(counts[1], counts[2]) do
 				local item = weightedPick(rng, C.LootTables[event.poi])
 				local def = C.Items[item]
-				if (item == "Coal" or item == "Firewood" or item == "RepairPlanks") and def.Fuel > 0 then
+				if
+					(item == "Coal" or item == "CoalCrate" or item == "Firewood" or item == "RepairPlanks")
+					and def.Fuel > 0
+				then
 					state.stock += def.Fuel
 				elseif A.sellGifts and def.Sell > 0 then
 					state.sellable += def.Sell
@@ -226,8 +253,19 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 			state.onboard, state.mimics, state.onboardPay, state.onboardOrn = 0, 0, 0, 0
 			state.bucks += state.sellable * diff.Payout
 			state.sellable = 0
-			-- Fuel shopping: cover the next 5 km plus a buffer.
-			local need = 5000 * burnPerStud * diff.FuelBurn * fuelClass * 1.06
+			-- Side quests from the board: extra time, extra pay.
+			for _ = 1, A.questsPerStation do
+				wait(A.questSeconds)
+				state.bucks += 200 * diff.Payout
+			end
+			-- Fuel shopping: cover the run to the next station (or the Sanctuary) plus a buffer.
+			local nextZ = C.Track.FinishZ
+			for _, other in C.SafeZones.Stations do
+				if other.Z > event.z + 1 then
+					nextZ = math.min(nextZ, other.Z)
+				end
+			end
+			local need = (nextZ - event.z) * burnPerStud * diff.FuelBurn * fuelClass * 1.15
 				+ A.coalBuffer
 				- state.fuel
 				- state.stock
@@ -250,9 +288,16 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 				state.left = math.max(0, state.left - C.Cars.PassengerCar.Seats)
 			end
 			state.left = 0
+		elseif event.kind == "Vault" then
+			wait(C.Vault.CrackSeconds + C.Vault.DefendSeconds + A.vaultSeconds)
+			state.sellable += 5 * C.Items.GoldenGift.Sell + 1.5 * C.Items.StarShard.Sell
+		elseif event.kind == "Roadside" then
+			wait(A.roadsideSeconds)
+		elseif event.kind == "House" then
+			wait(A.houseSneakSeconds)
 		elseif event.kind == "Boss" then
-			wait(A.bossSeconds[event.boss])
-			state.bucks += C.Enemies[if event.boss == "Snowman" then "AbominableSnowman" else "Krampus"].Bounty * diff.Payout
+			wait(A.bossSeconds[event.boss] or 140)
+			state.bucks += C.Enemies[C.Bosses[event.boss].Enemy].Bounty * diff.Payout
 			state.ornaments += math.floor(25 * diff.Payout)
 		elseif event.kind == "Blockade" then
 			wait(A.blockadeSeconds)
@@ -342,7 +387,7 @@ target(row("Normal", false).win >= 0.9, "Normal win rate below 90%")
 target(row("Hard", false).win >= 0.7, "Hard win rate below 70%")
 target(row("Nightmare", false).win >= 0.35, "Nightmare win rate below 35%")
 local m = row("Normal", false).minutes
-target(m >= 18 and m <= 40, ("Normal run length %.1f min outside 18-40"):format(m))
+target(m >= 100 and m <= 140, ("Normal run length %.1f min outside 100-140"):format(m))
 if #failures > 0 then
 	print("\nPacing targets missed:\n  " .. table.concat(failures, "\n  "))
 	error("pacing targets missed")
