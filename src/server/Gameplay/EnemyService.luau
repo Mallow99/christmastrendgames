@@ -878,6 +878,43 @@ function EnemyService._unstick(
 	return false
 end
 
+-- The cowcatcher: ordinary enemies the locomotive front swept through this frame take speed-scaled damage and
+-- are thrown clear of the rails (moving an anchored train by CFrame would otherwise clip or fling them).
+function EnemyService.Plow(self: EnemyService, fromZ: number, toZ: number, speed: number): number
+	local train = ExpressConfig.Train
+	if math.abs(speed) < train.PlowMinSpeed then
+		return 0
+	end
+	local laneX = self.run.laneX
+	local low, high = math.min(fromZ, toZ) - 1, math.max(fromZ, toZ) + 2
+	local damage = train.PlowDamage * math.clamp(math.abs(speed) / train.Speeds.FULL, 0.3, 1.2)
+	local count = 0
+	for model, enemy in self.enemies do
+		if not enemy.dead and not enemy.isBoss then
+			local position = enemy.root.Position
+			if
+				math.abs(position.X - laneX) <= train.PlowHalfWidth
+				and position.Z >= low
+				and position.Z <= high
+				and position.Y < train.RootHeight + 6
+			then
+				count += 1
+				local side = if position.X >= laneX then 1 else -1
+				enemy.model:PivotTo(
+					CFrame.new(
+						laneX + side * (train.PlowHalfWidth + 6),
+						position.Y + 1,
+						position.Z + math.sign(speed) * 4
+					)
+				)
+				RunUtil.Fx(self.run, { kind = "CarHit", position = position })
+				self:Damage(model, damage, nil, "Cowcatcher")
+			end
+		end
+	end
+	return count
+end
+
 -- The locomotive horn: ordinary enemies in range bolt away from `origin` for a moment. Returns how many fled.
 function EnemyService.Scare(self: EnemyService, origin: Vector3, radius: number, seconds: number): number
 	local now = os.clock()

@@ -19,6 +19,11 @@ Branches: `feat/train-world-core` (gameplay; mirrored to `claude/kind-newton-8um
 | Feedback | Floating health bars over damaged cars (BREACHED at zero). The horn now scatters ordinary enemies near the locomotive for 2.5 s (12 s cooldown). |
 | Onboarding | Eight one-time contextual tips (driving, low fuel, flares ahead, loot ahead, Safe Zone ahead, Mimics before nightfall, downed teammate, loose loot) — one per player per 20 s, remembered for the server session. |
 | Test stability | After the harness fixes, 16/16 consecutive full server-suite runs green. |
+| Retention | Eliminated crew rejoin aboard after 90 s (`Recovery.EliminatedRespawnSeconds`; 0 = Safe Zones only) instead of spectating up to a whole 5 km leg; a full-crew wipe still loses. |
+| Boss ammo | The Snowman's enrage knocks 2 ammo boxes loose; every Krampus stun spills 2 more (rewards weak-point play, prevents ammo starvation in the armoured phase). |
+| Weapons | Swap-to-reload: re-equipping a part-empty magazine weapon reloads it (the contract has no reload action), with a tip that teaches it. |
+| Cowcatcher | At 14+ studs/s the leading car hits ordinary enemies on the rails (up to 90 damage at FULL, scaled by speed) and throws them clear, instead of physics clipping/flinging. Bosses exempt. |
+| Run stats | `OnRunEnded` detail now includes `stats[userId] = {className, kills, rescues, revives}` for results screens and quests. |
 
 ### Integration status
 
