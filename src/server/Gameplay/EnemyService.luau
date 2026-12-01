@@ -40,6 +40,10 @@ export type Enemy = {
 	stunnedUntil: number, -- no moving or attacking (boss stun windows)
 	busyUntil: number, -- winding up a special attack: holds still, keeps its armour
 	speedBoost: number, -- enrage multiplier
+	progressAt: number, -- last time it got meaningfully closer to anything
+	progressPosition: Vector3,
+	detourUntil: number,
+	detourTarget: Vector3?,
 	leash: Vector3?,
 }
 
@@ -277,6 +281,10 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		dead = false,
 		spawnedAt = os.clock(),
 		aimingUntil = 0,
+		progressAt = os.clock(),
+		progressPosition = root.Position,
+		detourUntil = 0,
+		detourTarget = nil,
 		stunnedUntil = 0,
 		busyUntil = 0,
 		speedBoost = 1,
@@ -759,6 +767,7 @@ function EnemyService.Step(self: EnemyService, dt: number)
 		if now < enemy.stunnedUntil or now < enemy.busyUntil then
 			humanoid.WalkSpeed = 0
 			humanoid:MoveTo(position)
+			enemy.progressAt = now -- holding still on purpose is not being stuck
 			continue
 		end
 
@@ -769,6 +778,7 @@ function EnemyService.Step(self: EnemyService, dt: number)
 		end
 		if not target then
 			humanoid:MoveTo(position) -- idle
+			enemy.progressAt = now
 			continue
 		end
 		local chosen = target :: Target
@@ -794,11 +804,78 @@ function EnemyService.Step(self: EnemyService, dt: number)
 		local holdingFire = enemy.def.Ranged and chosen.kind == "Player" and chosen.distance < 30
 		if holdingFire or now < enemy.aimingUntil then
 			humanoid:MoveTo(position) -- hold position while aiming / shooting
+			enemy.progressAt = now
+		elseif now < enemy.detourUntil and enemy.detourTarget then
+			humanoid:MoveTo(enemy.detourTarget :: Vector3)
+		elseif self:_unstick(enemy, chosen, position, now) then
+			continue
 		else
 			humanoid:MoveTo(chosen.position)
 		end
 		self:_attack(enemy, chosen, now)
 	end
+end
+
+-- Stuck detection: MoveTo walks straight at its target, so a pine trunk or cabin wall can pin an enemy in place.
+-- Returns true when it took over this step (detour, hop, or despawn).
+function EnemyService._unstick(
+	self: EnemyService,
+	enemy: Enemy,
+	target: Target,
+	position: Vector3,
+	now: number
+): boolean
+	local recovery = ExpressConfig.Recovery
+	if (position - enemy.progressPosition).Magnitude >= recovery.StuckProgress then
+		enemy.progressPosition = position
+		enemy.progressAt = now
+		return false
+	end
+	if target.distance <= enemy.def.Reach + 2 then
+		enemy.progressAt = now -- in reach: standing still is attacking, not being stuck
+		return false
+	end
+	local stuckFor = now - enemy.progressAt
+	if enemy.isBoss then
+		if stuckFor >= recovery.BossUnstickSeconds then
+			local toward = Vector3.new(target.position.X - position.X, 0, target.position.Z - position.Z)
+			if toward.Magnitude > 0.1 then
+				enemy.model:PivotTo(enemy.model:GetPivot() + toward.Unit * 8 + Vector3.new(0, 2, 0))
+			end
+			enemy.progressAt = now
+			enemy.progressPosition = position
+			return true
+		end
+		return false
+	end
+	if stuckFor >= recovery.StuckDespawnSeconds then
+		local crewNear = false
+		for player in self.run.players do
+			local root = RunUtil.GetRoot(player)
+			if root and (root.Position - position).Magnitude < recovery.StuckDespawnCrewDistance then
+				crewNear = true
+				break
+			end
+		end
+		if not crewNear then
+			self:_despawn(enemy)
+			return true
+		end
+	end
+	if stuckFor >= recovery.StuckSeconds then
+		local toward = Vector3.new(target.position.X - position.X, 0, target.position.Z - position.Z)
+		local forward = if toward.Magnitude > 0.1 then toward.Unit else Vector3.new(0, 0, 1)
+		local sideways = Vector3.new(-forward.Z, 0, forward.X)
+			* (if self.run.rng:NextNumber() < 0.5 then -1 else 1)
+		enemy.detourTarget = position + (sideways + forward * 0.4) * recovery.DetourDistance
+		enemy.detourUntil = now + recovery.DetourSeconds
+		enemy.humanoid.Jump = true
+		enemy.humanoid:MoveTo(enemy.detourTarget :: Vector3)
+		-- Give the detour a fair chance before calling it stuck again (but keep the despawn clock running).
+		enemy.progressPosition = position
+		return true
+	end
+	return false
 end
 
 -- ClientDelta carry mode: enemies standing on a car move with the train (there is no conveyor velocity).

@@ -1605,6 +1605,88 @@ do
 	task.wait()
 end
 
+---------------------------------------------------------------- anti-softlock recovery
+do
+	local pk = Engine.newPlayer(game, 801, "Kit")
+	local pl = Engine.newPlayer(game, 802, "Lou")
+	local id = RunManager.StartRun({ pk, pl }, { difficulty = "Normal" })
+	local rec = RunUtil.GetRun(id)
+	frames(5)
+	local recovery = ExpressConfig.Recovery
+	-- Stuck enemy: jumps and detours, then is cleaned up if nobody is near.
+	pk.Character:PivotTo(CFrame.new(rec.laneX + 120, 3, rec.train:FrontZ() + 40))
+	pl.Character:PivotTo(rec.train:GetSpawnCFrames()[1])
+	local stuck = rec.enemies:Spawn(
+		"ElfZombie",
+		CFrame.new(rec.laneX + 80, 0, rec.train:FrontZ() + 40),
+		{ forced = true }
+	)
+	local stuckHumanoid = stuck:FindFirstChildOfClass("Humanoid")
+	stuckHumanoid.__frozen = true
+	frames(30 * 3)
+	local stuckRecord = rec.enemies:GetEnemy(stuck)
+	check(
+		stuckRecord and stuckHumanoid.Jump == true and stuckRecord.detourTarget ~= nil,
+		"a stuck enemy jumps and takes a detour"
+	)
+	pk.Character:PivotTo(rec.train:GetSpawnCFrames()[2])
+	frames(30 * (recovery.StuckDespawnSeconds + 2))
+	check(stuck.Parent == nil, "an enemy stuck with no crew nearby is cleaned up")
+	-- Stuck boss hops toward its target.
+	pk.Character:PivotTo(CFrame.new(rec.laneX + 30, 3, rec.train:FrontZ() + 30))
+	local yeti = rec.enemies:Spawn(
+		"AbominableSnowman",
+		CFrame.new(rec.laneX + 30, 0, rec.train:FrontZ() + 90),
+		{ boss = true }
+	)
+	yeti:FindFirstChildOfClass("Humanoid").__frozen = true
+	local yetiStart = yeti.PrimaryPart.Position
+	frames(30 * (recovery.BossUnstickSeconds + 1.5))
+	check((yeti.PrimaryPart.Position - yetiStart).Magnitude >= 7, "a stuck boss hops toward its target")
+	rec.enemies:Damage(yeti, 1e7, nil, "test")
+	rec.enemies:ClearNonBosses()
+	-- Left behind: hauled back aboard with frostbite.
+	local health = pk.Character.Humanoid.Health
+	pk.Character:PivotTo(CFrame.new(rec.laneX + 100, 3, rec.train:FrontZ() - 450))
+	frames(30 * 4)
+	check(
+		(root(pk).Position - rec.train:GetLocomotive().PrimaryPart.Position).Magnitude > 300,
+		"a short trip away is left alone"
+	)
+	frames(30 * recovery.LeftBehindSeconds)
+	local _, gap = rec.train:GetNearestCar(root(pk).Position)
+	check(gap < 15, "a crew member left far behind is hauled back aboard")
+	check(
+		pk.Character.Humanoid.Health == math.max(1, health - recovery.LeftBehindDamage),
+		"...with a little frostbite"
+	)
+	-- Dry furnace with nothing to burn: emergency coal arrives.
+	for _, leftover in rec.itemsFolder:GetChildren() do
+		leftover:Destroy()
+	end
+	rec.train.fuel = 0
+	rec.train.speed = 0
+	rec.train:SetThrottle("STOP", nil)
+	frames(30 * (recovery.SupplyDropAfter - 5))
+	check(#rec.itemsFolder:GetChildren() == 0, "no supply drop before the wait is up")
+	frames(30 * 7)
+	local droppedCoal = 0
+	for _, dropped in rec.itemsFolder:GetChildren() do
+		if dropped:GetAttribute("ItemId") == "Coal" then
+			droppedCoal += 1
+		end
+	end
+	check(droppedCoal == 2, "an empty, stranded train gets emergency coal")
+	frames(30 * 30)
+	check(#rec.itemsFolder:GetChildren() == droppedCoal, "no second drop while coal is lying nearby")
+	RunManager.EndRun(id, false, "recovery test")
+	for _, player in { pk, pl } do
+		Players.PlayerRemoving:Fire(player)
+		player.Parent = nil
+	end
+	task.wait()
+end
+
 ---------------------------------------------------------------- summary
 local problems = {}
 for _, w in Engine.warnings do

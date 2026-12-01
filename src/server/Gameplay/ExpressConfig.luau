@@ -537,6 +537,24 @@ ExpressConfig.Defenses = table.freeze({
 	ShutterSnapRange = 10,
 })
 
+-- Anti-softlock rules: nobody gets permanently stuck, separated, or stranded without fuel.
+ExpressConfig.Recovery = table.freeze({
+	StuckSeconds = 1.6, -- enemy made no progress toward its target for this long -> jump and sidestep
+	StuckProgress = 1.5, -- studs that count as progress
+	DetourSeconds = 0.9,
+	DetourDistance = 9,
+	StuckDespawnSeconds = 8, -- non-bosses still stuck this long, with no crew close by, are removed
+	StuckDespawnCrewDistance = 70,
+	BossUnstickSeconds = 4, -- bosses hop toward their target instead
+	LeftBehindDistance = 300, -- a crew member this far from every car...
+	LeftBehindSeconds = 10, -- ...for this long is hauled back aboard
+	LeftBehindDamage = 15, -- frostbite (never lethal)
+	SupplyDropAfter = 25, -- seconds stopped with an empty furnace and nothing burnable nearby
+	SupplyDropCooldown = 120,
+	SupplyDropSearchRadius = 160,
+	SupplyDropFreeCount = 3, -- the first drops bring 2 coal sacks, later ones 1
+})
+
 ExpressConfig.Combat = table.freeze({
 	MaxOriginOffset = 12, -- client-reported muzzle origin must be this close to the character
 	ReviveWindow = 15,
