@@ -120,6 +120,65 @@ builders.CandyCaneRifle = function(tool)
 	tool.Grip = CFrame.new(0, -0.1, 0.6)
 end
 
+builders.IcicleShotgun = function(tool)
+	local handle = handlePart(tool, Vector3.new(0.5, 0.6, 3), Palette.Ice, Enum.Material.Ice)
+	decor(
+		tool,
+		handle,
+		"Stock",
+		Vector3.new(0.45, 0.8, 1.2),
+		CFrame.new(0, -0.15, 1.6),
+		Palette.DarkWood,
+		Enum.Material.Wood
+	)
+	for index = -1, 1 do
+		decor(
+			tool,
+			handle,
+			"Icicle",
+			Vector3.new(0.22, 0.22, 1.2),
+			CFrame.new(index * 0.18, 0.1, -1.9) * CFrame.Angles(0, index * 0.08, 0),
+			Color3.fromRGB(200, 235, 255),
+			Enum.Material.Glass
+		)
+	end
+	muzzle(handle, Vector3.new(0, 0.1, -2.4))
+	tool.Grip = CFrame.new(0, -0.1, 0.5)
+end
+
+builders.PresentBomb = function(tool)
+	local handle = handlePart(tool, Vector3.new(1.2, 1.2, 1.2), Palette.Red, Enum.Material.SmoothPlastic)
+	decor(
+		tool,
+		handle,
+		"Ribbon",
+		Vector3.new(1.25, 1.25, 0.25),
+		CFrame.new(),
+		Palette.Gold,
+		Enum.Material.SmoothPlastic
+	)
+	decor(
+		tool,
+		handle,
+		"Ribbon",
+		Vector3.new(0.25, 1.25, 1.25),
+		CFrame.new(),
+		Palette.Gold,
+		Enum.Material.SmoothPlastic
+	)
+	decor(
+		tool,
+		handle,
+		"Fuse",
+		Vector3.new(0.15, 0.6, 0.15),
+		CFrame.new(0, 0.85, 0),
+		Palette.Black,
+		Enum.Material.Fabric
+	)
+	muzzle(handle, Vector3.new(0, 0, -0.8))
+	tool.Grip = CFrame.new(0, -0.2, 0)
+end
+
 builders.SnowballTurret = function(tool)
 	local handle = handlePart(tool, Vector3.new(1.4, 1.4, 1.4), Palette.Snow, Enum.Material.Snow)
 	decor(
@@ -177,8 +236,45 @@ function WeaponFactory.Create(weaponId: string): Tool
 	if def.Uses then
 		tool:SetAttribute("Uses", def.Uses)
 	end
+	if def.Pellets and def.Pellets > 1 then
+		tool:SetAttribute("Pellets", def.Pellets)
+	end
+	if def.Spread then
+		tool:SetAttribute("Spread", def.Spread)
+	end
 	builder(tool)
 	return tool
+end
+
+-- A thrown Present Bomb (one physics part with a fizzing fuse).
+function WeaponFactory.BuildBomb(cf: CFrame): BasePart
+	local bomb = BuildUtil.Part({
+		Name = "PresentBomb",
+		Size = Vector3.new(1.3, 1.3, 1.3),
+		CFrame = cf,
+		Color = Palette.Red,
+		Material = Enum.Material.SmoothPlastic,
+		Anchored = false,
+		CanCollide = true,
+	})
+	for _, size in { Vector3.new(1.35, 1.35, 0.25), Vector3.new(0.25, 1.35, 1.35) } do
+		local ribbon = BuildUtil.Part({
+			Name = "Ribbon",
+			Size = size,
+			CFrame = cf,
+			Color = Palette.Gold,
+			Anchored = false,
+			CanCollide = false,
+			Massless = true,
+			Parent = bomb,
+		})
+		BuildUtil.Weld(bomb, ribbon)
+	end
+	local sparks = Instance.new("Sparkles")
+	sparks.SparkleColor = Color3.fromRGB(255, 200, 80)
+	sparks.Parent = bomb
+	BuildUtil.PointLight(bomb, Color3.fromRGB(255, 150, 60), 2, 10)
+	return bomb
 end
 
 -- The deployed snowman turret (also mounted on Armored Turret Flatbeds).

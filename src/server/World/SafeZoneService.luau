@@ -54,6 +54,25 @@ SafeZoneService.ShopEntries = {
 		kind = "Tool",
 		cost = ExpressConfig.Shop.SnowballTurret,
 	},
+	{
+		key = "IcicleShotgun",
+		label = "Icicle Shotgun",
+		kind = "Tool",
+		cost = ExpressConfig.Shop.IcicleShotgun,
+	},
+	{
+		key = "PresentBomb",
+		label = "Present Bombs (x3)",
+		kind = "Tool",
+		cost = ExpressConfig.Shop.PresentBomb,
+	},
+	{
+		key = "SteelShutter",
+		label = "Steel Shutter Kit",
+		kind = "Item",
+		cost = ExpressConfig.Shop.SteelShutter,
+	},
+	{ key = "RepairPlanks", label = "Repair Planks", kind = "Item", cost = ExpressConfig.Shop.RepairPlanks },
 } :: { ShopEntry }
 
 type Station = {
@@ -426,7 +445,7 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 	station_piece(
 		model,
 		"ShopCounter",
-		Vector3.new(4, 3.5, 30),
+		Vector3.new(4, 3.5, 48),
 		origin * CFrame.new(3, 1.75, 0),
 		Palette.Wood,
 		Enum.Material.WoodPlanks
@@ -434,7 +453,7 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 	local awning = station_piece(
 		model,
 		"ShopAwning",
-		Vector3.new(8, 0.4, 32),
+		Vector3.new(8, 0.4, 50),
 		origin * CFrame.new(1, 8, 0),
 		Palette.Red,
 		Enum.Material.Fabric,

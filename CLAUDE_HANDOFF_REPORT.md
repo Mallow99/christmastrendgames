@@ -147,7 +147,7 @@ kept burning full-rate fuel; it now idles while blocked.
 
 | # | Item | State |
 |---|---|---|
-| 1 | Icicle Shotgun, Present Bomb, Barricade Repair / Steel Shutters | pending |
+| 1 | Icicle Shotgun, Present Bomb, Barricade Repair / Steel Shutters | ✅ Shotgun (7 pellets, 7° spread, 6 shells; Gunner starts with it), Present Bomb (thrown physics gift, 1.5 s fuse, 18-stud falloff blast, x3; Brawler starts with them), Repair Planks (weld onto a car: +200 HP), Reinforced Steel Shutters (weld near a window: snaps over it, +120 max HP, -10% car damage each, cap -50%). All in the Supply Shop and POI/enemy loot. |
 | 2 | Blizzard Whiteout, Frozen Track Blockade, Sleigh Crash Site | pending |
 | 3 | 5 passenger archetypes + 4 Mimic tells | pending |
 | 4 | Boss polish (Snowman boulder + slam telegraph, Krampus 2-phase siege) | pending |

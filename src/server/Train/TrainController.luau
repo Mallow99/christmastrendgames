@@ -339,6 +339,11 @@ function TrainController.DamageCar(self: TrainController, car: Model, amount: nu
 	if amount ~= amount or amount <= 0 then
 		return false
 	end
+	local shutters = (car:GetAttribute("Shutters") :: number?) or 0
+	if shutters > 0 then
+		local defenses = ExpressConfig.Defenses
+		amount *= 1 - math.min(defenses.MaxShutterReduction, shutters * defenses.ShutterReduction)
+	end
 	local health = (car:GetAttribute("Health") :: number?) or 0
 	local newHealth = math.max(0, health - amount)
 	car:SetAttribute("Health", newHealth)

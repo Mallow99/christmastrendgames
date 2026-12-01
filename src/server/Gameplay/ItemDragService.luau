@@ -248,6 +248,13 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	if hold then
 		release(player)
 	end
+	local itemId = part:GetAttribute("ItemId")
+	local def = ExpressConfig.Items[if type(itemId) == "string" then itemId else ""]
+	if def and def.Repair then
+		return ItemDragService._repairCar(run, player, part, car, def.Repair :: number)
+	elseif def and def.Shutter then
+		return ItemDragService._fitShutter(run, player, part, car)
+	end
 	unweld(part)
 	part.CanCollide = true
 	part.Anchored = false
@@ -255,6 +262,83 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	part:SetAttribute("Welded", true)
 	RunUtil.ToastTo(player, `Welded the {itemName(part)} to the train.`, "Good")
 	RunUtil.Fx(run, { kind = "Weld", position = part.Position })
+	return true
+end
+
+-- Barricade repair: Repair Planks nailed onto a car restore its health.
+function ItemDragService._repairCar(
+	run: RunUtil.Run,
+	player: Player,
+	item: BasePart,
+	car: Model,
+	amount: number
+): boolean
+	local maxHealth = (car:GetAttribute("MaxHealth") :: number?) or 0
+	local health = (car:GetAttribute("Health") :: number?) or 0
+	if health >= maxHealth then
+		RunUtil.ToastTo(player, "That car is already fully repaired.", "Info")
+		return false
+	end
+	run.train:HealCar(car, amount)
+	local position = item.Position
+	item:Destroy()
+	local carType = car:GetAttribute("CarType")
+	local carDef = ExpressConfig.Cars[if type(carType) == "string" then carType else ""]
+	RunUtil.Toast(
+		run,
+		`{player.DisplayName} barricaded the {if carDef then carDef.DisplayName else "car"} (+{amount} HP)`,
+		"Good"
+	)
+	RunUtil.Fx(run, { kind = "Weld", position = position })
+	return true
+end
+
+-- Reinforced Steel Shutters snap over the nearest open window of the car, adding max health and armour.
+function ItemDragService._fitShutter(run: RunUtil.Run, player: Player, item: BasePart, car: Model): boolean
+	local chassis = car.PrimaryPart :: BasePart
+	local best: BasePart? = nil
+	local bestDistance = ExpressConfig.Defenses.ShutterSnapRange
+	for _, descendant in car:GetDescendants() do
+		if
+			descendant:IsA("BasePart")
+			and descendant:GetAttribute("Window")
+			and not descendant:GetAttribute("Shuttered")
+		then
+			local distance = (descendant.Position - item.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = descendant, distance
+			end
+		end
+	end
+	if not best then
+		RunUtil.ToastTo(player, "Hold the shutter against an open car window to fit it.", "Warning")
+		return false
+	end
+	local window = best :: BasePart
+	local localCF = chassis.CFrame:ToObjectSpace(window.CFrame)
+	local outward = if localCF.Position.X >= 0 then 1 else -1
+	local plate = BuildUtil.Child(
+		chassis,
+		car,
+		"SteelShutter",
+		window.Size + Vector3.new(0.2, 0.3, 0.3),
+		localCF * CFrame.new(outward * 0.25, 0, 0),
+		BuildUtil.Palette.Steel,
+		Enum.Material.DiamondPlate
+	)
+	plate:SetAttribute("Placeholder", true)
+	window:SetAttribute("Shuttered", true)
+	local bonus = ExpressConfig.Defenses.ShutterHealth
+	car:SetAttribute("Shutters", ((car:GetAttribute("Shutters") :: number?) or 0) + 1)
+	car:SetAttribute("MaxHealth", ((car:GetAttribute("MaxHealth") :: number?) or 0) + bonus)
+	run.train:HealCar(car, bonus)
+	item:Destroy()
+	RunUtil.Toast(
+		run,
+		`{player.DisplayName} bolted a Reinforced Steel Shutter onto the train! (+{bonus} max HP)`,
+		"Good"
+	)
+	RunUtil.Fx(run, { kind = "Weld", position = plate.Position })
 	return true
 end
 

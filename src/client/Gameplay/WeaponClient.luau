@@ -23,8 +23,11 @@ local ammoLabel: TextLabel? = nil
 -- Hooks so the juice module can add recoil/camera kick without a require cycle.
 WeaponClient.OnFired = nil :: ((weaponId: string, kind: string, origin: Vector3, hit: Vector3) -> ())?
 
+local rng = Random.new()
+
 local TRACER_COLORS: { [string]: Color3 } = {
 	CandyCaneRifle = Color3.fromRGB(255, 80, 90),
+	IcicleShotgun = Color3.fromRGB(170, 225, 255),
 	SnowballTurret = Color3.fromRGB(230, 240, 255),
 }
 
@@ -195,9 +198,27 @@ local function fireOnce(tool: Tool)
 	local hit = origin + unit * 4
 	if kind == "Hitscan" then
 		local range = tool:GetAttribute("Range")
-		hit = localTracerEnd(origin, unit, if type(range) == "number" then range else 300)
+		local reach = if type(range) == "number" then range else 300
+		local pellets = tool:GetAttribute("Pellets")
+		local spread = tool:GetAttribute("Spread")
+		local color = TRACER_COLORS[weaponId] or Color3.fromRGB(255, 240, 200)
 		muzzleFlash(origin)
-		WeaponClient.DrawTracer(origin, hit, TRACER_COLORS[weaponId] or Color3.fromRGB(255, 240, 200))
+		hit = localTracerEnd(origin, unit, reach)
+		if type(pellets) == "number" and pellets > 1 then
+			-- Presentation only: the server rolls its own spread for the real pellets.
+			local angle = math.rad(if type(spread) == "number" then spread else 5)
+			local aim = CFrame.lookAt(Vector3.zero, unit)
+			for _ = 1, pellets do
+				local dir = (aim * CFrame.Angles(
+					rng:NextNumber(-angle, angle),
+					rng:NextNumber(-angle, angle),
+					0
+				)).LookVector
+				WeaponClient.DrawTracer(origin, localTracerEnd(origin, dir, reach), color, 0.08)
+			end
+		else
+			WeaponClient.DrawTracer(origin, hit, color)
+		end
 	end
 	local onFired = WeaponClient.OnFired
 	if onFired then

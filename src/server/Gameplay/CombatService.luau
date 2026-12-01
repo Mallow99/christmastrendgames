@@ -296,6 +296,63 @@ handlers.Deployable = function(run, player, tool, def, origin, direction, _weapo
 	RunUtil.Toast(run, `{player.DisplayName} deployed a Snowball Turret!`, "Good")
 end
 
+-- Splash damage around a point with linear falloff to `MinFalloff` at the edge.
+function CombatService.Explode(
+	run: RunUtil.Run,
+	player: Player?,
+	position: Vector3,
+	radius: number,
+	damage: number,
+	weaponId: string
+)
+	RunUtil.Fx(run, { kind = "Explosion", position = position, radius = radius })
+	if not run.enemies then
+		return
+	end
+	local minFalloff = ExpressConfig.Throwables.MinFalloff
+	for _, model in run.enemies:GetInRadius(position, radius) do
+		local enemyRoot = model.PrimaryPart
+		if enemyRoot then
+			local t = math.clamp((enemyRoot.Position - position).Magnitude / radius, 0, 1)
+			local amount = damage * (1 - t * (1 - minFalloff))
+			if player then
+				CombatService.DamageEnemy(run, player, model, amount, weaponId, enemyRoot.Position)
+			else
+				run.enemies:Damage(model, amount, nil, weaponId)
+			end
+		end
+	end
+end
+
+handlers.Throwable = function(run, player, tool, def, origin, direction, weaponId)
+	local throwables = ExpressConfig.Throwables
+	local uses = (tool:GetAttribute("Uses") :: number?) or 1
+	if uses <= 0 then
+		return
+	end
+	uses -= 1
+	tool:SetAttribute("Uses", uses)
+	if uses <= 0 then
+		tool:Destroy()
+	end
+	local bomb = WeaponFactory.BuildBomb(CFrame.new(origin + direction * 2))
+	bomb.Parent = run.itemsFolder.Parent
+	bomb.AssemblyLinearVelocity = direction * throwables.ThrowSpeed + Vector3.new(0, throwables.ThrowLift, 0)
+	pcall(function()
+		bomb:SetNetworkOwner(nil)
+	end)
+	run.cleaner:Add(bomb)
+	local damage = def.Damage * damageMultiplier(run, player, "Ranged")
+	task.delay(throwables.Fuse, function()
+		if run.ended or not bomb.Parent then
+			return
+		end
+		local position = bomb.Position
+		bomb:Destroy()
+		CombatService.Explode(run, player, position, def.Range, damage, weaponId)
+	end)
+end
+
 function CombatService.RegisterKind(kind: string, handler: Handler)
 	handlers[kind] = handler
 end

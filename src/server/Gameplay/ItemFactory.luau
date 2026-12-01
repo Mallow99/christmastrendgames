@@ -106,6 +106,33 @@ local function decorate(itemId: string, root: BasePart, rng: Random)
 			Enum.Material.SmoothPlastic,
 			{ CanCollide = false }
 		)
+	elseif itemId == "RepairPlanks" then
+		root.Transparency = 1
+		for index = 1, 3 do
+			BuildUtil.Child(
+				root,
+				root,
+				"Plank",
+				Vector3.new(size.X, 0.2, size.Z / 3 - 0.05),
+				CFrame.new(0, 0, (index - 2) * size.Z / 3) * CFrame.Angles(0, rng:NextNumber(-0.06, 0.06), 0),
+				Palette.Wood,
+				Enum.Material.WoodPlanks,
+				{ CanCollide = false }
+			)
+		end
+	elseif itemId == "SteelShutter" then
+		root.Color = Palette.Steel
+		root.Material = Enum.Material.DiamondPlate
+		BuildUtil.Child(
+			root,
+			root,
+			"Stripe",
+			Vector3.new(size.X + 0.05, 0.35, size.Z + 0.05),
+			CFrame.new(0, 0, 0),
+			Palette.Gold,
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false }
+		)
 	elseif itemId == "Medkit" then
 		root.Color = Palette.White
 		root.Material = Enum.Material.SmoothPlastic

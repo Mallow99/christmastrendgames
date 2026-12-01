@@ -156,6 +156,8 @@ export type ItemDef = {
 	Size: Vector3,
 	Ammo: number?,
 	Heal: number?,
+	Repair: number?, -- Repair Planks: car health restored when welded on
+	Shutter: boolean?, -- Steel Shutter Kit: welds over a car window
 }
 
 -- Item physics are single parts so they drag, weld and burn cleanly.
@@ -199,14 +201,42 @@ ExpressConfig.Items = (
 			Heal = 60,
 			Size = Vector3.new(1.6, 1.2, 1.6),
 		}),
+		RepairPlanks = table.freeze({
+			DisplayName = "Repair Planks",
+			Fuel = 10,
+			Sell = 10,
+			Repair = 200,
+			Size = Vector3.new(3.6, 0.6, 1.6),
+		}),
+		SteelShutter = table.freeze({
+			DisplayName = "Steel Shutter Kit",
+			Fuel = 0,
+			Sell = 40,
+			Shutter = true,
+			Size = Vector3.new(3, 2.4, 0.4),
+		}),
 	}) :: any
 ) :: { [string]: ItemDef }
 
 ExpressConfig.LootTables = table.freeze({
-	SnowedInCabin = table.freeze({ Firewood = 4, Coal = 3, GiftCrate = 2, Medkit = 2, AmmoBox = 2 }),
+	SnowedInCabin = table.freeze({
+		Firewood = 4,
+		Coal = 3,
+		GiftCrate = 2,
+		Medkit = 2,
+		AmmoBox = 2,
+		RepairPlanks = 2,
+	}),
 	AbandonedToyShop = table.freeze({ GiftCrate = 5, GoldenGift = 1, AmmoBox = 2, Medkit = 1, Coal = 1 }),
-	FrozenDepot = table.freeze({ Coal = 6, Firewood = 2, AmmoBox = 3, GiftCrate = 1 }),
-	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1 }),
+	FrozenDepot = table.freeze({
+		Coal = 6,
+		Firewood = 2,
+		AmmoBox = 3,
+		GiftCrate = 1,
+		SteelShutter = 2,
+		RepairPlanks = 2,
+	}),
+	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1 }),
 }) :: { [string]: { [string]: number } }
 
 ExpressConfig.LootCounts = table.freeze({
@@ -376,6 +406,26 @@ ExpressConfig.Weapons = (
 			Reserve = 70,
 			ReloadTime = 1.6,
 		}),
+		IcicleShotgun = table.freeze({
+			DisplayName = "Icicle Shotgun",
+			Kind = "Hitscan",
+			Damage = 11,
+			Cooldown = 0.9,
+			Range = 70,
+			Spread = 7,
+			Pellets = 7,
+			Magazine = 6,
+			Reserve = 30,
+			ReloadTime = 2.2,
+		}),
+		PresentBomb = table.freeze({
+			DisplayName = "Present Bomb",
+			Kind = "Throwable",
+			Damage = 140,
+			Cooldown = 1.2,
+			Range = 18, -- blast radius
+			Uses = 3,
+		}),
 		SnowballTurret = table.freeze({
 			DisplayName = "Snowball Turret",
 			Kind = "Deployable",
@@ -395,6 +445,20 @@ ExpressConfig.Turret = table.freeze({
 	SlowSeconds = 1.5,
 	MaxHealth = 220,
 	MaxPerRun = 10,
+})
+
+ExpressConfig.Throwables = table.freeze({
+	ThrowSpeed = 62,
+	ThrowLift = 22,
+	Fuse = 1.5,
+	MinFalloff = 0.3, -- damage fraction at the blast edge
+})
+
+ExpressConfig.Defenses = table.freeze({
+	ShutterHealth = 120, -- max health added to a car per steel shutter
+	ShutterReduction = 0.1, -- each shutter cuts incoming car damage by 10%...
+	MaxShutterReduction = 0.5, -- ...up to 50%
+	ShutterSnapRange = 10,
 })
 
 ExpressConfig.Combat = table.freeze({
@@ -505,7 +569,7 @@ ExpressConfig.Classes = (
 			RangedDamage = 1.25,
 			MeleeDamage = 1,
 			MaxHealth = 100,
-			ExtraLoadout = table.freeze({}),
+			ExtraLoadout = table.freeze({ "IcicleShotgun" }),
 			SellBonus = 1,
 		}),
 		Brawler = table.freeze({
@@ -513,7 +577,7 @@ ExpressConfig.Classes = (
 			RangedDamage = 1,
 			MeleeDamage = 1.5,
 			MaxHealth = 135,
-			ExtraLoadout = table.freeze({}),
+			ExtraLoadout = table.freeze({ "PresentBomb" }),
 			SellBonus = 1,
 		}),
 		Scavenger = table.freeze({
@@ -557,6 +621,10 @@ ExpressConfig.Shop = table.freeze({
 	AmmoBox = 30,
 	Medkit = 60,
 	SnowballTurret = 200,
+	IcicleShotgun = 350,
+	PresentBomb = 120,
+	SteelShutter = 150,
+	RepairPlanks = 80,
 }) :: { [string]: number }
 
 ExpressConfig.Hud = table.freeze({
