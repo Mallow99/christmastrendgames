@@ -1,7 +1,78 @@
 # CLAUDE_HANDOFF_REPORT — `[🎄] North Pole Express` (Agent 1: Train, World, Rescue & Combat)
 
-Branch: `feat/train-world-core` (mirrored to `claude/kind-newton-8umuvh`). Old game snapshot: `archive/old-game`.
-Everything below is pure code; **nothing has run in Roblox Studio yet** (headless VM).
+Branches: `feat/train-world-core` (gameplay; mirrored to `claude/kind-newton-8umuvh`), **`integrate/express`**
+(gameplay merged with Agent 2's `feat/lobby-monetization-ui` — **build and playtest this one**), `archive/old-game`
+(Gift Wrap Rush snapshot). Everything is pure code; **nothing has run in Roblox Studio yet** (headless VM).
+
+## Pre-playtest pass (Dec 1, after the overnight run)
+
+| Item | Result |
+|---|---|
+| Harnesses saved | `tests/ExpressRun.luau` (server, ~250 checks), `tests/ExpressClient.luau` (33), `tests/ExpressBridge.luau` (19, Core's real RunBridge), `tests/ExpressPacing.luau` (Monte Carlo), engine mock in `tests/support/`. All run in `scripts/check.sh`. |
+| Integration with Agent 2 | Merged on `integrate/express` with no textual conflicts. Full `check.sh` green on the merged tree. See "Integration status" below. |
+| Playtest debug commands | Studio-only chat commands (`/help`, `/km`, `/boss`, `/station`, `/night`, `/whiteout`, `/spawn`, `/kids`, `/loot`, `/car`, `/fuel`, `/bucks`, `/god`, `/down`, `/revive`, `/win`, `/lose`). |
+| Riding fallback | `ExpressConfig.Train.CarryMode = "ClientDelta"` switches from conveyor carry to client-side platform carry with no other change. |
+| Pacing model | See "Pacing" below. |
+| Mobile | Touch grabs are tap-only; my carry buttons hide while Core's touch panel is up (no duplicate controls). |
+| Performance | One run peaks around 2,800 parts (world ~2,000, train ~170, NPCs/enemies/loot the rest). |
+
+### Integration status
+
+Agent 2 adapted their `Core/RunBridge` to the original gameplay API at the same time as I adapted gameplay to
+their `RunOptions`. Both paths now work and are tested; the live one is theirs:
+
+- **Their bridge** translates class IDs (Traveler→Conductor, Conductor→Engineer, SantasGuard→Gunner,
+  ElfMedic→Medic, KrampusHunter→Brawler, RichKid→Scavenger), passes `{difficulty, extraCars, classMap}`, records
+  nights from `dayNight.cycle`, settles in `OnRunEnded` (then `RemovePlayer` + lodge return), and fits its armored
+  caboose as an Armored Flatbed with 2 extra seats. Verified by `tests/ExpressBridge.luau`.
+- **Gameplay also accepts** Core's raw `RunOptions` (`classes` by user ID with the same mapping,
+  `startingPassengerCars`, `armoredCaboose` → a dedicated Armored Caboose car with 4 seats, factory shutters and a
+  turret, plus `finish` / `recordNight` hooks), adopts a pre-set `ExpressRunId` GUID, and accepts
+  `AttachExtraCar(player)`. Agent 2 can switch to passing options straight through whenever they like.
+- Fixed for the merge: shop prices are read at use time (Core overrides the Passenger Car to 150 JB), the
+  class keys match Core's mapping, cleanup never clears a newer run tag, and decoration-part grabs resolve to the
+  item.
+- `scripts/check.sh` (on `integrate/express`) now skips the files the Express project excludes
+  (`globIgnorePaths`), which were reporting unresolvable requires.
+- Classes in perks terms: Engineer −20% fuel + turret; Medic one-hold revives; Gunner +25% ranged + shotgun;
+  Brawler +50% melee, 135 HP, Present Bombs, +35% boss damage; Scavenger +30% sell value, +150 JB at departure.
+
+### Pacing (tests/ExpressPacing.luau, 400 runs per row, crew of 2)
+
+| Difficulty | Win % | Median run | Fuel low point p10 | Kids delivered | Ornaments per win |
+|---|---|---|---|---|---|
+| Easy | 100 | 34 min | 29% | 22 | ~190 |
+| Normal | 100 | 34 min | 19% | 20 | ~200 |
+| Hard | 98 | 34 min | 5% | 18 | ~290 |
+| Nightmare | 93 | 34 min | −1% (buys ~5 coal) | 16 | ~400 |
+
+The model covers fuel, money, seats and time and assumes the crew survives fights, so combat is what actually
+separates the difficulties. Two owner-level calls it surfaces:
+
+1. **Ornament economy.** A Normal win pays ~200 Ornaments while Core's classes cost 50–150 and holiday items 20–35;
+   one run unlocks nearly everything, which undercuts the Robux class prices. Levers: `Rescue.KidPayoutOrnaments`
+   (5), boss Ornaments (25), `SafeZones.VictoryOrnaments` (50), or Core's prices.
+2. **Run length ~34 min**, of which ~26 are stops the crew chooses (POIs, passengers, stations, bosses). Lever:
+   `Poi.Spacing` (1500) and stop spacing; 2 km POIs would trim ~3–4 min.
+
+### First playtest script (Studio, `integrate/express`)
+
+Use Test → Clients and Servers with 2 players and the phone emulator on one of them. Chat commands work in Studio.
+
+1. **Lodge → departure.** Create a 2-seat Normal crew, pick classes, depart. Expect the arrival, then both players
+   in the locomotive cab, HUD showing fuel/time/seats.
+2. **Riding (biggest unknown).** Throttle up to FULL (E in the cab or the touch panel) and walk the length of the
+   train. If you slip, stop, set `ExpressConfig.Train.CarryMode = "ClientDelta"`, and repeat.
+3. **Loot and fuel.** `/loot coal 2` → grab (hold left click / tap), carry to the furnace, drop → fuel rises.
+   Grab a crate, carry it into a car, press F to weld, drive: it should ride along.
+4. **Passengers.** `/kids 3` → stop beside them, board (E). The last one is a Mimic: watch for its tells, kick it
+   (hold X). `/station` → dock → payouts and delivery.
+5. **Combat + downed.** `/spawn elfzombie 4`, use rifle and shovel. `/down` on one player, revive with the other.
+6. **Night + hazards.** `/night` (lighting, blizzard, spawns), `/whiteout 20`.
+7. **Bosses.** `/boss snowman`: boulder rings, slam ring, enrage. Then `/boss krampus`: bells, phase 2 weak
+   point on his back, stun. `/god` helps if you only want to watch.
+8. **Finish.** `/km 19.9` after Krampus, stop at the Sanctuary → victory → lodge with the result panel.
+9. **Phone pass.** Repeat 2–5 on the emulated phone: touch panel, tap-to-grab, prompts, readability.
 
 ## Status
 
@@ -22,12 +93,17 @@ src/server/World/      WorldStreamer, PoiFactory, SafeZoneService, DayNightServi
 src/server/Gameplay/   RunManager (public API), _ContractFallback, ExpressConfig (all tuning), RunUtil, Cleaner,
                        BuildUtil, CrewService, PassengerRescueService, NpcBuilder, ItemFactory, ItemDragService,
                        EnemyService, BossService, BossMechanics, CombatService, WeaponFactory, TurretService,
-                       StandaloneLobby, ExpressBootstrap.server.luau
-src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponClient, TrainEffectsClient, CameraJuiceClient
+                       DebugCommands, StandaloneLobby, ExpressBootstrap.server.luau
+src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponClient, TrainEffectsClient,
+                       CameraJuiceClient, TrainRideClient
+tests/                 ExpressRun, ExpressClient, ExpressBridge, ExpressPacing, support/ExpressEngine,
+                       support/RunSettlementStub   (added with the owner's OK on Dec 1)
 CLAUDE_HANDOFF_REPORT.md
 ```
 
-Not touched: `default.project.json`, `src/shared/Contracts/`, `src/server/Core/`, `src/client/UI/`, `docs/`, `tests/`.
+On `integrate/express` only: `scripts/check.sh` + `scripts/project-ignores.luau` (analysis honours the project's
+`globIgnorePaths`). Not touched anywhere: `default.project.json`, `src/shared/Contracts/`, `src/server/Core/`,
+`src/client/UI/`, `docs/`.
 
 ## Shared contract — how this side implements it
 
@@ -115,8 +191,9 @@ Medic (1-hold revives, 110 HP), Gunner (+25% ranged), Brawler (+50% melee, 135 H
 | `bash scripts/check.sh` (whole repo) | exit 0 — every existing Lune suite still passes |
 | Remote-name audit | all server lookups go through `_ContractFallback.GetRemote`, which asserts the name is one of the 7 contract names; client uses the same literals |
 | Leak audit | per-run `Cleaner` owns every connection/instance/subsystem; module-level per-player tables cleared on leave; verified by the harness (Heartbeat connection count returns to baseline) |
-| **Headless runtime harness (server)** | **196–197 checks pass; 15 of the last 16 runs fully green, 0 runtime warnings** (count varies with random stop sizes). The one intermittent is in the harness's long stateful blockade setup, not in game code; a diagnostic print is in place. |
-| **Headless client smoke test** | **26 checks pass, 0 warnings** — boots `ExpressClient`, drives all 27 Fx payload kinds (plus malformed ones), lighting/snow/boss bar, NPC animation, riding rattle/FOV, headlight beam, weapon fire contract + auto-fire, dragging/weld/drop, lighting restore and spectator camera |
+| **Headless runtime harness (server)** | **~250 checks pass, 0 runtime warnings** (count varies with random stop sizes) |
+| **Core bridge integration** | **19 checks pass** against Agent 2's real RunBridge |
+| **Headless client smoke test** | **33 checks pass, 0 warnings** — boots `ExpressClient`, drives all 27 Fx payload kinds (plus malformed ones), lighting/snow/boss bar, NPC animation, riding rattle/FOV, headlight beam, weapon fire contract + auto-fire, dragging/weld/drop, lighting restore and spectator camera |
 
 The runtime harness (`Engine.luau` + `Run.luau`, kept in the session scratchpad, not committed because `tests/` is
 outside my ownership) mocks the engine — instances, signals, weld/Motor6D propagation, humanoid walking, raycasts
@@ -133,21 +210,23 @@ before anyone arrived, so they despawned unseen (now he waits for the crew).
 ## Known risks (need a Studio playtest to confirm)
 
 - **Conveyor carry** at 55 studs/s: characters ride via the chassis `AssemblyLinearVelocity`. Expect slight slip on
-  sharp throttle changes; if it feels bad, the fix is a client-side delta-carry in `TrainEffectsClient`.
+  sharp throttle changes; if it feels bad, set `ExpressConfig.Train.CarryMode = "ClientDelta"` (already built
+  and tested).
 - Anchored CFrame stepping replicates without interpolation; remote players may see the train step slightly.
 - Custom enemy rigs use `RigType = R15` with an explicit `HipHeight` and non-colliding limbs — standard for custom
   rigs, but untested in Studio.
 - Drag uses client network ownership + a server-created `AlignPosition` whose target the client moves locally.
 - Terrain `FillBlock` per chunk (760×12×200) — watch server frame time on low-end hosts.
-- Mobile aiming uses `Mouse.Hit` (last touch); a crosshair-centre mode may feel better in first person.
+- Mobile aiming: tapping the screen with a tool fires at the tapped point (`Mouse.Hit`); Core's touch Fire button
+  fires at the centre reticle. Both reach the same server checks.
+- Two UIs share the screen (Core's HUD/panels and my toasts, boss bar, ammo readout). Check for overlaps on a phone.
 
 ## Owner steps
 
-1. Studio playtest: phone emulator + 2-player local server; drive to 5 km, board kids, dock, fight the Snowman.
-2. Pick audio for `ExpressConfig.Sounds` (horn, furnace, rifle, shovel, explosion).
-3. Decide whether the headless harnesses should be committed under `tests/` (needs your OK — outside my paths).
-   They are `Engine.luau` (engine mock), `Run.luau` (server, ~200 checks) and `Client.luau` (client, 26 checks),
-   currently only in this cloud session's scratchpad; they'll be lost when the session ends unless committed.
+1. Studio playtest on `integrate/express` — follow the "First playtest script" above.
+2. Decide the Ornament economy (see Pacing) and, if wanted, shorten runs.
+3. Pick audio for `ExpressConfig.Sounds` (horn, furnace, rifle, shovel, explosion).
+4. When happy, merge `integrate/express` into `main` (or have Agent 2 review it first).
 
 ## Stretch queue
 
