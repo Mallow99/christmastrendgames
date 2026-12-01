@@ -12,6 +12,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ExpressConfig = require(script.Parent.ExpressConfig)
+
 local ContractFallback = {}
 
 ContractFallback.Title = "[🎄] North Pole Express"
@@ -38,7 +40,7 @@ ContractFallback.Defaults = table.freeze({
 	difficulty = "Normal",
 	extraCars = 0,
 	reviveWindowSec = 15,
-	className = "Traveler",
+	className = "Conductor",
 })
 
 local remoteNameSet: { [string]: boolean } = {}
@@ -178,8 +180,17 @@ function ContractFallback.NormalizeOptions(options: any): NormalizedOptions
 end
 
 -- The class a player picked, from either map.
+-- `classMap` carries gameplay class names; `classes` (by user ID) carries ClassConfig IDs, translated here.
 function ContractFallback.ClassFor(options: NormalizedOptions, player: Player): string?
-	return options.classMap[player] or options.classesByUserId[player.UserId]
+	local direct = options.classMap[player]
+	if direct then
+		return direct
+	end
+	local id = options.classesByUserId[player.UserId]
+	if id then
+		return ExpressConfig.ClassConfigIds[id] or id
+	end
+	return nil
 end
 
 return ContractFallback
