@@ -9,17 +9,8 @@ local TweenService = game:GetService("TweenService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local Ui = {}
 
-Ui.Color = table.freeze({
-	Ink = Color3.fromRGB(243, 240, 226),
-	Muted = Color3.fromRGB(175, 194, 205),
-	Night = Color3.fromRGB(17, 30, 40),
-	Panel = Color3.fromRGB(25, 44, 57),
-	Edge = Color3.fromRGB(63, 91, 104),
-	Pine = Color3.fromRGB(40, 101, 85),
-	Red = Color3.fromRGB(153, 53, 59),
-	Gold = Color3.fromRGB(255, 208, 129),
-	Ice = Color3.fromRGB(123, 211, 232),
-})
+local theme = require(ReplicatedStorage.Config.Theme).Express
+Ui.Color = theme
 
 local sounds: { [number]: Sound } = {}
 local lastHover = -math.huge
@@ -108,25 +99,38 @@ function Ui.Button(
 ): TextButton
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, 0, 0, 44)
-	button.BackgroundColor3 = if bright then Ui.Color.Pine else Ui.Color.Panel
+	button.BackgroundColor3 = if bright then Ui.Color.Pine else Ui.Color.Red
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
 	button.Text = text
 	button.TextColor3 = Ui.Color.Ink
-	button.TextSize = 14
+	button.TextSize = 16
 	button.TextWrapped = true
-	button.Font = Enum.Font.GothamBold
+	button.Font = theme.DisplayFont
+	button.TextStrokeColor3 = Ui.Color.Night
+	button.TextStrokeTransparency = 0.55
 	button.Parent = parent
-	Ui.Trim(button, 8)
-	local outline = Ui.Outline(button, Ui.Color.Ice)
-	outline.Transparency = 0.72
+	Ui.Trim(button, 16)
+	local outline = Ui.Outline(button, if bright then Ui.Color.Gold else Ui.Color.Ink)
+	outline.Thickness = 2
+	outline.Transparency = 0.18
 	if enabled == false then
 		button.Interactable = false
 		button.Selectable = false
 		button.BackgroundColor3 = Ui.Color.Panel
 		button.TextColor3 = Ui.Color.Muted
+		outline.Transparency = 0.72
 		return button
 	end
+	local shine = Ui.Frame(button, "SugarGlaze", UDim2.new(0.2, 0, 0, 3))
+	shine.Position = UDim2.fromOffset(12, 4)
+	shine.BackgroundColor3 = Ui.Color.Ink
+	shine.BackgroundTransparency = 0.65
+	Ui.Trim(shine, 2)
+	local shineBounds = Instance.new("UISizeConstraint")
+	shineBounds.MaxSize = Vector2.new(32, 3)
+	shineBounds.Parent = shine
+
 	local tween: Tween? = nil
 	local restingTextSize = button.TextSize
 	local textTween: Tween? = nil
@@ -137,8 +141,8 @@ function Ui.Button(
 		if tween then
 			tween:Cancel()
 		end
-		local opacity = if pressed then 0 else if hovered or selected then 0.1 else 0.72
-		outline.Thickness = if pressed then 3 else 1
+		local opacity = if pressed then 0 else if hovered or selected then 0.04 else 0.18
+		outline.Thickness = if pressed then 4 else 2
 		if GuiService.ReducedMotionEnabled then
 			outline.Transparency = opacity
 		else
@@ -242,20 +246,29 @@ function Ui.Create()
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundTransparency = 0
 	panel.BackgroundColor3 = Ui.Color.Night
-	Ui.Trim(panel, 14)
-	Ui.Outline(panel, Ui.Color.Ice).Transparency = 0.49
+	Ui.Trim(panel, 20)
+	Ui.Outline(panel, Ui.Color.Gold).Thickness = 3
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize = Vector2.new(520, 620)
 	bounds.Parent = panel
 
 	local heading = Ui.Label(panel, "", 54, 24, Ui.Color.Gold)
-	heading.Font = Enum.Font.GothamBlack
+	heading.Font = theme.DisplayFont
 	heading.Position = UDim2.fromOffset(18, 4)
 	heading.Size = UDim2.new(1, -78, 0, 54)
-	local divider = Ui.Frame(panel, "Divider", UDim2.new(1, -36, 0, 1))
-	divider.Position = UDim2.fromOffset(18, 59)
-	divider.BackgroundColor3 = Ui.Color.Edge
+	local divider = Ui.Frame(panel, "PeppermintRibbon", UDim2.new(1, -36, 0, 5))
+	divider.Position = UDim2.fromOffset(18, 56)
+	divider.BackgroundColor3 = Ui.Color.Ink
 	divider.BackgroundTransparency = 0
+	divider.ClipsDescendants = true
+	for i = 0, 24 do
+		local stripe = Ui.Frame(divider, "Stripe", UDim2.new(0.018, 0, 0, 24))
+		stripe.AnchorPoint = Vector2.new(0.5, 0.5)
+		stripe.Position = UDim2.fromScale(i / 24, 0.5)
+		stripe.BackgroundColor3 = Ui.Color.Red
+		stripe.BackgroundTransparency = 0
+		stripe.Rotation = 35
+	end
 
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Content"

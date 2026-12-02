@@ -57,6 +57,8 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 
 ### Phone pass
 
+Check the cranberry and evergreen buttons in both landscape and portrait. Invite friends, Show menu and the close button should be legible at phone scale. Hold Boarding to see its gold rim thicken. With reduced motion enabled, the rim should change while the label stays still.
+
 Repeat the lodge, boarding, driving, grabbing and the revive screen on the emulated phone: touch panel,
 tap-to-grab, prompts, text readability, nothing overlapping the route tracker or the boss bar.
 

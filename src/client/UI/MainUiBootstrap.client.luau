@@ -159,7 +159,8 @@ dock.AnchorPoint = Vector2.new(1, 0)
 dock.Position = UDim2.new(1, -8, 0, 8)
 dock.BackgroundColor3 = Ui.Color.Night
 dock.BackgroundTransparency = 0.15
-Ui.Trim(dock, 12)
+Ui.Trim(dock, 20)
+Ui.Outline(dock, Ui.Color.Gold).Thickness = 2
 Ui.Pad(dock, 6)
 Ui.Stack(dock, nil, 6)
 
