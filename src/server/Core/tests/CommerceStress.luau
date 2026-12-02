@@ -289,10 +289,19 @@ local contracts: { [string]: string } = {}
 for name in modules do
 	contracts[name] = name
 end
+-- Dated services read the time through DevClock; here it follows the harness clock with no offset.
+modules.DevClock = {
+	Offset = function()
+		return 0
+	end,
+	Epoch = function()
+		return unixOrigin + math.floor(now)
+	end,
+}
 local guid = 0
 local services: { [string]: any } = {
 	Players = players,
-	ReplicatedStorage = { Contracts = contracts },
+	ReplicatedStorage = { Contracts = contracts, Utils = { DevClock = "DevClock" } },
 	ServerScriptService = {
 		FindFirstChild = function()
 			return {

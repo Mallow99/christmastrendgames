@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
@@ -306,7 +307,7 @@ function MonetizationService.Start()
 			reply(player, "Use the holiday calendar for missed dates.")
 			return
 		elseif key == "CalendarCatchup" then
-			local epochNow = os.time()
+			local epochNow = DevClock.Epoch()
 			if
 				epochNow >= Config.Calendar.CatchupSalesEnd
 				or profile.CalendarTickets > 0

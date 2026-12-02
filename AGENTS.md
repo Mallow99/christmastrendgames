@@ -130,30 +130,24 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: NPC models/animation, giant bosses + lobby + player animation, then a variety and modeling pass
-  (elf outfits, Frost Wolf, Snow Globe, real gear/item/train/lobby models) (Claude, Dec 2), ready for the owner's
-  Studio playtest on Dec 3.
+Milestone and task: playtest day (Claude, Dec 2). Owner does a solo Studio walkthrough, sends notes and screenshots,
+  agents fix, then a friends run in a published private test copy, then fixes again. Before that: NPC models and
+  animation, giant bosses, lobby/player animation, the variety pass (elf outfits, Frost Wolf, Snow Globe, real
+  gear/item/train/lobby models), and progression dev commands.
 Branch / commit and active Studio test version: claude/friendly-fermat-on7l0l (off main e3e4e0b). No Studio
   session has run yet.
-Changes made and files touched (variety pass): EnemyModels (ELF_VARIANTS + EnemyModels.Variants, FrostWolf
-  quadruped costume), EnemyService (variant roll, Freeze), ExpressConfig (FrostWolf, WeaponDef Duration/Freeze),
-  RouteConfig (wolf night rosters), ArsenalConfig (SnowGlobe), CombatService (Freeze burst), WeaponFactory (a builder
-  for every weapon/tool, BuildGlobe, DecorateMine), SurvivalTools, ItemFactory (DRESS), TrainBuilder (festoon pass),
-  LobbyBuilder (new arrival train; NPCs placed with the lobby origin), DebugCommands (/give), NpcAnimSets
-  (Death/Flinch overrides), NpcAnimator (Frozen tint), TrainEffectsClient (Freeze fx), express_clips.py (wolf
-  clips), tools/preview/dump_world.luau, tests (NpcAnimation, ExpressRun), docs (MODELING §7, PLAYTEST, PLAN,
-  preview PNGs). Earlier passes: see MODELING §7.
-How to see the change in a fresh play session: /spawn elfzombie 8, /night + /spawn frostwolf 4, /give snowglobe 2,
-  /give (lists gear), walk the train; lodge NPCs and the arrival train. Checklist: docs/PLAYTEST.md §1.
-Checks run with expected and observed results: bash scripts/check.sh: lint, format, types and every test green;
-  in the last full run ExpressRouteSystems' Scout Wren check flaked (known) and passed alone, and every test after
-  it was rerun and passed. NpcAnimation 708/708; ExpressRun 403 (Snow Globe freeze/thaw/brittle, /give); DreamTown
-  part budget raised 1100 -> 1250 for the ~210-part arrival train.
-Known bugs and decisions that still matter: unverified in Studio: tool grip orientation for the new gear models,
-  wolf ground contact at speed, giant bosses in their arenas, foot skate, phone frame rate in big fights (wolves
-  come in packs). Player emotes need the default Animate. Melee still has no wind-up.
-Next task, file ownership, and done condition: fix what the playtest surfaces; then onboarding funnel,
-  favorite/invite prompts, SoundGroups/settings (QUALITY-BAR §6).
-Owner steps needed: Studio solo/phone pass + friends run; check Avatar settings (R6/R15) in Creator Hub; audio IDs;
-  Creator Hub IDs; Group/Discord/Trello.
+Changes made this session (latest): Core/DevProfileCommands (save-editing chat commands: /data /kit /ornaments
+  /tokens /carcredits /tickets /class /livery /pass /calendar /time /quests /milestones /lore /codes /onboarding
+  /starterpack /runs /stat /reset, @name/@all targets, work in the lodge); DebugCommands (lodge commands, grouped
+  /help, owner access in a published copy via Debug.CreatorCommands, /allow and /deny for the session);
+  shared Utils/DevClock (server-wide date offset read by calendar, quests, codes and their UIs);
+  tests/DevCommands.luau; CommerceStress DevClock stub; docs/PLAYTEST.md rewritten for today's loop.
+How to see the change in a fresh play session: docs/PLAYTEST.md "Dev commands" table; /help in chat.
+Checks run with expected and observed results: see the commit; DevCommands 42/42.
+Known bugs and decisions that still matter: unverified in Studio: tool grip orientation, wolf ground contact,
+  giant bosses in arenas, phone frame rate, riding at speed. Studio saves are mock (fresh every session).
+  LAUNCH: set ExpressConfig.Debug.CreatorCommands = false and keep AllowedUserIds empty.
+Next task, file ownership, and done condition: fix the owner's solo-walkthrough notes, then the friends-run notes.
+Owner steps needed: solo pass in Studio; publish a separate private test experience for friends (PLAYTEST §3);
+  audio IDs; Creator Hub IDs.
 ```

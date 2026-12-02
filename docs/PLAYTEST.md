@@ -1,8 +1,9 @@
-# North Pole Express — Studio playtest
+# North Pole Express — playtest day
 
-For the owner's first Studio session (Dec 2, lunch) and the friends run that afternoon. Nothing here touches
-the live game or your Roblox account. **Nothing has run in Studio yet**, so expect some red text in Output:
-the most useful thing to bring back is that text (copy it, or screenshot the Output window).
+Today's loop: **(1) your solo walkthrough in Studio → (2) send me your notes and screenshots, I fix → (3) friends
+run in a published test copy → (4) their notes, I fix.** Nothing here touches a live game or your Roblox account.
+Nothing has run in Studio yet, so expect some red text in Output: screenshot it (View → Output), that's the most
+useful thing to bring back alongside your own notes.
 
 The retired Gift Wrap Rush checklist is on `archive/old-game`.
 
@@ -10,7 +11,7 @@ The retired Gift Wrap Rush checklist is on `archive/old-game`.
 
 **Fastest (no tools):** open `build/game.rbxl` from the chat, or build it yourself below. Studio → File → Open.
 
-**To fix things live (needs the toolchain once):** in Git Bash in the repo folder:
+**To pull fixes live between rounds (needs the toolchain once):** in Git Bash in the repo folder:
 
 ```bash
 git pull
@@ -18,11 +19,41 @@ bash scripts/setup-agent-env.sh
 bash scripts/check.sh        # ends with no errors; writes build/game.rbxl
 ```
 
-Then either open `build/game.rbxl`, or run `rojo serve` and press **Connect** in the Rojo Studio plugin so code
-edits sync straight into Studio.
+Then either open `build/game.rbxl`, or run `rojo serve` and press **Connect** in the Rojo Studio plugin so my
+fixes sync straight into the open place.
 
 Studio settings that matter: **Test → Device** = a landscape phone for the phone pass, and **Test → Clients
-and Servers** (2 players) for anything co-op. Chat debug commands (`/help`) only work in Studio.
+and Servers** (2 players) for anything co-op.
+
+**Saves in Studio are throwaway:** every Studio play session starts as a brand-new player (Studio uses a mock save
+store). Use the commands below to jump to any point of progression instead of grinding. Shop buttons in Studio
+grant the item for free ("Studio test purchase granted"), so you can test every purchase flow there.
+
+## Dev commands (type in chat)
+
+`/help` lists them all. Run commands need you on a train; **save commands work anywhere, including the lodge.**
+End any save command with `@name` (part of a name is enough) or `@all` to do it to other players.
+
+| Want to… | Type |
+|---|---|
+| See someone's save | `/data`, `/data @all` |
+| Unlock everything + 5,000 Ornaments, tokens, credits, tickets | `/kit` (or `/kit @all` for the friends) |
+| Currency | `/ornaments 500`, `/ornaments set 0`, `/tokens 3`, `/carcredits 2`, `/tickets 2` |
+| Classes | `/class all`, `/class elfmedic`, `/class lock all` (back to Traveler only) |
+| Train liveries | `/livery all`, `/livery lock all` |
+| Game passes (test ownership, no Robux) | `/pass all`, `/pass doubleornaments`, `/pass revoke all` |
+| Advent calendar | `/calendar open today`, `/calendar open 2026-12-10`, `/calendar open all`, `/calendar reset` |
+| Pretend it's another day (calendar, daily quests, dated codes) | `/time 2026-12-24`, `/time +1d`, `/time reset` |
+| Daily quests | `/quests complete` (ready to claim), `/quests reset` |
+| Milestones / titles / lore | `/milestones all`, `/milestones reset`, `/lore all`, `/lore reset`, `/stat farthestkm 40` |
+| Replay first-time stuff | `/onboarding reset`, `/codes reset`, `/starterpack reset` (+ `/runs 1` so it can show) |
+| Wipe a save to brand new | `/reset confirm` (or `/reset confirm @all` between friends rounds) |
+| Let a friend use commands this session | `/allow @name`, `/deny @name` |
+| On a run | `/km 30`, `/leg 3`, `/station`, `/boss krampus`, `/spawn frostwolf 4`, `/give snowglobe`, `/loot coal 3`, `/kids 3`, `/fuel`, `/bucks 500`, `/god`, `/heal`, `/down`, `/night`, `/whiteout 20`, `/win`, `/lose` |
+
+There is no spin wheel in the game. The daily thing is the **Advent calendar** (one date a day, Missed Day
+Tickets for gaps), which is what `/calendar`, `/tickets` and `/time` cover. If you meant something else by
+"spins", tell me and I'll add it.
 
 ## 1. Solo pass (you, ~45 minutes)
 
@@ -36,6 +67,21 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 - [ ] Step on **Boarding Pad 1** and **don't touch anything**. The panel opens; the pad sign counts down from
       15 s; the train pulls in (5 s) and you leave alone. *(Changed today: pads used to wait forever for 4 players.)*
 - [ ] Step on a pad, open the panel, pick **1 (Solo)**: the countdown drops to 8 s. Step off: the crew is gone.
+
+### Progression and shop (new today, ~10 minutes, use the commands)
+
+- [ ] `/ornaments 2000`, then buy a class in Crew Classes and select it: the lodge and your next run use it.
+- [ ] `/class lock all`: the panel shows them locked again and you're back to Traveler.
+- [ ] Liveries come from calendar dates: `/livery all`, equip one in the Train Shop, board: the train wears it.
+- [ ] `/carcredits 2`, then on a run spend one to couple an extra car. `/pass armoredcaboose` and
+      `/pass startingpassengercar`, then board: the run starts with those cars.
+- [ ] Calendar: `/calendar open today` (or open it by hand); `/time 2026-12-10`, reopen the calendar: older dates
+      need a Missed Day Ticket (`/tickets 2`), today's is free. `/time reset` when done.
+- [ ] Quests: `/quests complete`, claim each one, Ornaments go up. `/time +1d`: a new set rolls.
+- [ ] Codes: redeem `NORTHPOLE`; `/codes reset`; redeem again.
+- [ ] Milestones: `/milestones all` (titles and milestone classes unlock), `/lore all` (codex fills).
+- [ ] Starter Pack: `/runs 1` then check the offer shows once; buy it (free in Studio); it doesn't come back.
+- [ ] `/reset confirm`: you're a brand-new player again; the welcome card shows.
 
 ### First run (Normal)
 
@@ -107,7 +153,13 @@ Enemies are built from welded parts on a stock R6 rig and animate from generated
 Repeat the lodge, boarding, driving, grabbing and the revive screen on the emulated phone: touch panel,
 tap-to-grab, prompts, text readability, nothing overlapping the route tracker or the boss bar.
 
-## 2. Friends run (afternoon)
+## 2. Fix round
+
+Send me your notes and screenshots (Output errors included) in whatever form is fastest. I'll fix, push, and
+tell you which ones are done; `git pull` + `rojo serve` (or a fresh `build/game.rbxl`) picks them up. Anything
+you want changed before friends see it, flag as **before friends**.
+
+## 3. Friends run
 
 **Studio-only multi-player:** Test → Clients and Servers with 2–4 players runs real co-op on your PC. Good for
 checking boarding together, separate lanes, and revives, but it's you on every window.
@@ -121,6 +173,12 @@ checking boarding together, separate lanes, and revives, but it's you on every w
    need an age check. If they can't get in, the documented fallback is a Community with a Tester role.
 3. Friends join from the experience page. Start with 2 of you on one pad, then two crews on two pads at once.
 
+**Commands in the published copy:** you (the experience owner) get them automatically; friends don't unless
+you type `/allow @name`. Saves there are real (that test experience's own DataStores, separate from any future
+live game), so progress sticks between sessions. Shop buttons won't work there (no product IDs yet): give
+things with `/kit @all`, `/pass ... @all`, `/ornaments 1000 @all` instead. Between rounds, `/reset confirm @all`
+puts everyone back to new-player.
+
 What to watch with friends:
 
 - [ ] Two friends on one pad leave together; a friend arriving mid-countdown still makes it.
@@ -130,7 +188,7 @@ What to watch with friends:
 - [ ] Someone leaves mid-run: the rest carry on; if nobody's left standing the run ends and everyone's home.
 - [ ] Frame rate and train smoothness for the friend who isn't hosting.
 
-## 3. What the headless playtest already covers
+## 4. What the headless playtest already covers
 
 `tests/ExpressPlaytest.luau` (in `check.sh`) drives the real lodge, RunBridge and RunManager as a new
 10-year-old would: spawning, button-mashing, solo and duo pads, separate lanes, garbage on every client
@@ -142,3 +200,6 @@ that's what this checklist is for.
 Still open: audio IDs are zero (silent) and marketplace IDs are placeholders. Two older gameplay checks are
 timing-sensitive and can fail once under load (ExpressRun's Snowman slam, ExpressRouteSystems' Scout Wren);
 rerun before treating them as real.
+
+**Before launch:** set `ExpressConfig.Debug.CreatorCommands = false` (it gives the owner these commands in any
+published copy) and keep `AllowedUserIds` empty.

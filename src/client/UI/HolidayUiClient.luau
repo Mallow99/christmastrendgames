@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local HolidayConfig = require(ReplicatedStorage.Contracts.HolidayConfig)
 local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
@@ -17,7 +18,7 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 	local function open()
 		screen.Open("Holiday", if showCodes then "Codes & Updates" else HolidayConfig.Title, function(body)
 			local data = ClientState.Get()
-			local now = workspace:GetServerTimeNow()
+			local now = DevClock.ServerNow()
 			detailCountdown = nil
 			Ui.Label(body, string.format("%d Ornaments available", data.ornaments), 30, 15)
 			if showCodes then
@@ -91,7 +92,7 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 	local wasOpen: boolean? = nil
 	task.spawn(function()
 		while screen.Gui.Parent do
-			local now = workspace:GetServerTimeNow()
+			local now = DevClock.ServerNow()
 			local openNow = HolidayConfig.IsOpen(now)
 			if screen.Active() == "Holiday" then
 				if openNow ~= wasOpen then

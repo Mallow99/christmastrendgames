@@ -1,7 +1,9 @@
 --!strict
--- Playtest shortcuts, typed in chat. Enabled only in Roblox Studio, or for user IDs listed in
--- `ExpressConfig.Debug.AllowedUserIds` (empty by default, so live servers never expose them).
+-- Playtest shortcuts, typed in chat. Enabled in Roblox Studio; for user IDs in `ExpressConfig.Debug.AllowedUserIds`;
+-- for the experience owner in a published copy while `Debug.CreatorCommands` is on (switch it off for launch); and
+-- for anyone an allowed player has /allow-ed this server session.
 --
+-- On a run:
 --   /help                  list commands            /km <n>            jump the train to n km
 --   /station               jump to the next Safe Zone                  /boss snowman|king|krampus
 --   /fuel [pct]            set fuel (default 100)   /bucks <n>         add Jingle Bucks
@@ -15,6 +17,13 @@
 --   /hire <hand>           hire a hand for free     /quest <kind>      take a side quest of that kind
 --   /rare                  jump to the next rare find or Santa's Lost Vault
 --   /give <gear> [n]       put a weapon or tool in your backpack (e.g. snowglobe)
+--
+-- Anywhere, editing saves (Core/DevProfileCommands; end with @name or @all to target others):
+--   /data  /kit  /ornaments [set] <n>  /tokens  /carcredits  /tickets  /class [lock] <id|all>
+--   /livery [lock] <id|all>  /pass [revoke] <key|all>  /calendar open <date|all|today> | reset
+--   /time [+3d|-1d|2026-12-24|reset]  /quests complete|reset  /milestones all|reset  /lore all|reset
+--   /codes reset  /onboarding reset  /starterpack reset  /runs <n>  /stat <name> <n>  /reset confirm
+--   /allow @name  /deny @name
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +31,7 @@ local RunService = game:GetService("RunService")
 
 local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
 local CombatService = require(script.Parent.CombatService)
+local DevProfileCommands = require(script.Parent.Parent.Core.DevProfileCommands)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
@@ -32,9 +42,14 @@ local DebugCommands = {}
 
 type Handler = (run: RunUtil.Run, player: Player, args: { string }) -> string?
 
+type LodgeHandler = (player: Player, args: { string }) -> string?
+
 local started = false
 local commands: { [string]: Handler } = {}
+local lodgeCommands: { [string]: LodgeHandler } = {}
 local order: { string } = {}
+local lodgeOrder: { string } = {}
+local allowedThisSession: { [number]: boolean } = {}
 
 -- Hook for ending runs without a require cycle (RunManager sets it).
 DebugCommands.EndRun = nil :: ((string, boolean, string?) -> boolean)?
@@ -44,11 +59,24 @@ local function register(name: string, handler: Handler)
 	table.insert(order, name)
 end
 
+-- Commands that work anywhere (lodge or run): save editing, the dev clock, permissions.
+local function registerLodge(name: string, handler: LodgeHandler, _help: string?)
+	lodgeCommands[name] = handler
+	table.insert(lodgeOrder, name)
+end
+
 function DebugCommands.IsAllowed(player: Player): boolean
-	if RunService:IsStudio() then
+	if RunService:IsStudio() or allowedThisSession[player.UserId] then
 		return true
 	end
-	return table.find(ExpressConfig.Debug.AllowedUserIds, player.UserId) ~= nil
+	if table.find(ExpressConfig.Debug.AllowedUserIds, player.UserId) ~= nil then
+		return true
+	end
+	-- The experience owner, in a published copy, while CreatorCommands is on (switch it off for launch).
+	return ExpressConfig.Debug.CreatorCommands == true
+		and game.CreatorType == Enum.CreatorType.User
+		and game.CreatorId ~= 0
+		and player.UserId == game.CreatorId
 end
 
 -- Moves the train (and everyone riding it) to `z`, stopped, and lets the world stream in around it.
@@ -77,7 +105,7 @@ local function aheadOf(run: RunUtil.Run, distance: number, side: number): CFrame
 end
 
 register("help", function()
-	return "Commands: /" .. table.concat(order, " /")
+	return "On a run: /" .. table.concat(order, " /") .. "\nAnywhere: /" .. table.concat(lodgeOrder, " /")
 end)
 
 register("km", function(run, _player, args)
@@ -379,12 +407,53 @@ register("lose", function(run)
 end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.
+DevProfileCommands.Install(registerLodge)
+
+registerLodge("allow", function(player, args)
+	local targets, problem = DevProfileCommands.Targets(player, args)
+	if not targets then
+		return problem
+	end
+	local names = {}
+	for _, target in targets do
+		allowedThisSession[target.UserId] = true
+		table.insert(names, target.Name)
+	end
+	return `Debug commands allowed this server session: {table.concat(names, ", ")}`
+end, "let other players use debug commands this session")
+
+registerLodge("deny", function(player, args)
+	local targets, problem = DevProfileCommands.Targets(player, args)
+	if not targets then
+		return problem
+	end
+	local names = {}
+	for _, target in targets do
+		if target ~= player then
+			allowedThisSession[target.UserId] = nil
+			table.insert(names, target.Name)
+		end
+	end
+	return `Debug commands taken back from: {table.concat(names, ", ")}`
+end, "take debug commands back")
+
 function DebugCommands.Execute(player: Player, text: string): string?
 	if string.sub(text, 1, 1) ~= "/" or not DebugCommands.IsAllowed(player) then
 		return nil
 	end
-	local words = string.split(string.sub(text, 2), " ")
+	local words = {}
+	for word in string.gmatch(string.sub(text, 2), "%S+") do
+		table.insert(words, word)
+	end
 	local name = string.lower(table.remove(words, 1) or "")
+	local lodgeHandler = lodgeCommands[name]
+	if lodgeHandler then
+		local ok, reply = pcall(lodgeHandler, player, words)
+		if not ok then
+			return `/{name} failed: {reply}`
+		end
+		return reply
+	end
 	local handler = commands[name]
 	if not handler then
 		return nil
@@ -420,7 +489,11 @@ function DebugCommands.Start()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "ExpressDebugCommands"
-	for _, name in order do
+	local all = table.clone(order)
+	for _, name in lodgeOrder do
+		table.insert(all, name)
+	end
+	for _, name in all do
 		local command = Instance.new("TextChatCommand")
 		command.Name = `Express_{name}`
 		command.PrimaryAlias = `/{name}`

@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Art = require(ReplicatedStorage.Contracts.SeasonalArt)
@@ -40,7 +41,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 	local countdown: TextLabel? = nil
 
 	local function draw()
-		local now = workspace:GetServerTimeNow()
+		local now = DevClock.ServerNow()
 		renderedDay = math.floor((now - Calendar.Midnight) / 86400)
 		local isNewYear = season == "NewYear"
 		local days = if isNewYear then Calendar.NewYear else Calendar.Christmas
@@ -182,7 +183,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 
 	local function open()
 		autoOpened = true
-		season = if workspace:GetServerTimeNow() >= Calendar.NewYearStartsAt then "NewYear" else "Christmas"
+		season = if DevClock.ServerNow() >= Calendar.NewYearStartsAt then "NewYear" else "Christmas"
 		draw()
 	end
 	local function maybeOpen()
@@ -196,7 +197,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 		then
 			return
 		end
-		local now = workspace:GetServerTimeNow()
+		local now = DevClock.ServerNow()
 		local days = if now >= Calendar.NewYearStartsAt then Calendar.NewYear else Calendar.Christmas
 		for _, day in days do
 			if now >= day.StartsAt and now < day.EndsAt and not data.calendarClaims[day.Id] then
@@ -222,7 +223,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 		while screen.Gui.Parent do
 			task.wait(1)
 			if screen.Active() == "Daily" then
-				local now = workspace:GetServerTimeNow()
+				local now = DevClock.ServerNow()
 				if renderedDay ~= math.floor((now - Calendar.Midnight) / 86400) then
 					draw()
 				elseif countdown then

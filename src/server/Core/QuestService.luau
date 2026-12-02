@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local DailyRewardConfig = require(ReplicatedStorage.Contracts.DailyRewardConfig)
 local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local QuestConfig = require(ReplicatedStorage.Contracts.QuestConfig)
@@ -17,7 +18,7 @@ local function ensureDay(data: Types.Profile, day: number)
 end
 
 function QuestService.Record(data: Types.Profile, metric: QuestConfig.Metric, value: number)
-	local day = DailyRewardConfig.Day(os.time())
+	local day = DailyRewardConfig.Day(DevClock.Epoch())
 	ensureDay(data, day)
 	if data.QuestDay == day then
 		for _, quest in QuestConfig.ForDay(day) do
@@ -53,7 +54,7 @@ function QuestService.Record(data: Types.Profile, metric: QuestConfig.Metric, va
 end
 
 function QuestService.Claim(player: Player, id: string): (boolean, string?)
-	local day = DailyRewardConfig.Day(os.time())
+	local day = DailyRewardConfig.Day(DevClock.Epoch())
 	return DataService.Edit(player, function(data)
 		if data.QuestDay == day then
 			for _, quest in QuestConfig.ForDay(day) do

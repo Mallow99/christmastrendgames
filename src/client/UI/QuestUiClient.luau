@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local DailyRewardConfig = require(ReplicatedStorage.Contracts.DailyRewardConfig)
 local QuestConfig = require(ReplicatedStorage.Contracts.QuestConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
@@ -13,7 +14,7 @@ function QuestUiClient.Start(screen: Ui.Screen)
 	local function open()
 		screen.Open("Quests", "Quests & milestones", function(body)
 			local data = ClientState.Get()
-			local today = DailyRewardConfig.Day(os.time())
+			local today = DailyRewardConfig.Day(DevClock.Epoch())
 			Ui.Label(body, "Daily quests", 29, 18, Ui.Color.Gold)
 			Ui.Label(
 				body,
@@ -80,10 +81,10 @@ function QuestUiClient.Start(screen: Ui.Screen)
 		end
 	end)
 	task.spawn(function()
-		local lastDay = DailyRewardConfig.Day(os.time())
+		local lastDay = DailyRewardConfig.Day(DevClock.Epoch())
 		while screen.Gui.Parent do
 			task.wait(30)
-			local today = DailyRewardConfig.Day(os.time())
+			local today = DailyRewardConfig.Day(DevClock.Epoch())
 			if today ~= lastDay then
 				lastDay = today
 				if screen.Active() == "Quests" then

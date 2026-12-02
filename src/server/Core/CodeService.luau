@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local HolidayConfig = require(ReplicatedStorage.Contracts.HolidayConfig)
 local DataService = require("./DataService")
 
@@ -14,7 +15,7 @@ function CodeService.Redeem(player: Player, entered: string): (boolean, string?)
 	end
 	local code = string.upper(string.match(entered, "^%s*(.-)%s*$") or "")
 	local reward = PromoCodes.RewardFor(code)
-	if not reward or not PromoCodes.IsActive(code, os.time()) then
+	if not reward or not PromoCodes.IsActive(code, DevClock.Epoch()) then
 		return false, "That code is unavailable."
 	end
 	local description = if reward.reviveTokens
@@ -33,7 +34,7 @@ end
 
 function CodeService.Purchase(player: Player, id: string): (boolean, string?)
 	local offer = HolidayConfig.Offers[id]
-	if not offer or not HolidayConfig.IsOpen(os.time()) then
+	if not offer or not HolidayConfig.IsOpen(DevClock.Epoch()) then
 		return false, "This holiday offer is unavailable."
 	end
 	return DataService.Edit(player, function(data)

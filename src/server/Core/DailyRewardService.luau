@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Advent = require("./AdventProgress")
@@ -26,7 +27,7 @@ function DailyRewardService.Start()
 			return
 		end
 		local claimed, message = DataService.Edit(player, function(data)
-			return Advent.Claim(data, os.time(), date, action == "UseTicket")
+			return Advent.Claim(data, DevClock.Epoch(), date, action == "UseTicket")
 		end)
 		if claimed then
 			task.spawn(DataService.SaveUntil, player, function(snapshot: Types.Profile)
