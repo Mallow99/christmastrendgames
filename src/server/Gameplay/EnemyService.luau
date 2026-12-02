@@ -13,7 +13,11 @@
 -- All AI runs on the server at 5 Hz; enemy root parts are server-owned so clients cannot fling them.
 
 local BuildUtil = require(script.Parent.BuildUtil)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AnimSignal = require(ReplicatedStorage.Anim.AnimSignal)
 local CrewService = require(script.Parent.CrewService)
+local EnemyModels = require(script.Parent.EnemyModels)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local NpcBuilder = require(script.Parent.NpcBuilder)
@@ -87,58 +91,6 @@ type Fields = {
 }
 
 export type EnemyService = typeof(setmetatable({} :: Fields, EnemyService))
-
-local APPEARANCE: { [string]: { [string]: any } } = {
-	ElfZombie = {
-		skin = Color3.fromRGB(140, 170, 120),
-		shirt = Palette.Green,
-		pants = Palette.DeepRed,
-		hat = "ElfHat",
-		hatColor = Palette.DeepRed,
-		eyeColor = Color3.fromRGB(210, 255, 90),
-	},
-	FrostWalker = {
-		skin = Palette.Ice,
-		shirt = Color3.fromRGB(120, 180, 230),
-		pants = Palette.Snow,
-		hat = "None",
-		eyeColor = Color3.fromRGB(90, 240, 255),
-		material = Enum.Material.Ice,
-	},
-	Nutcracker = {
-		skin = Palette.Skin,
-		shirt = Palette.Red,
-		pants = Palette.Black,
-		hat = "Helmet",
-		hatColor = Palette.Black,
-		eyeColor = Palette.Black,
-	},
-	MimicHorror = {
-		skin = Color3.fromRGB(70, 30, 70),
-		shirt = Palette.Black,
-		pants = Color3.fromRGB(40, 20, 40),
-		hat = "Horns",
-		hatColor = Palette.Black,
-		eyeColor = Palette.Flare,
-	},
-	AbominableSnowman = {
-		skin = Palette.Snow,
-		shirt = Palette.White,
-		pants = Palette.Snow,
-		hat = "None",
-		eyeColor = Color3.fromRGB(60, 160, 255),
-		material = Enum.Material.Snow,
-	},
-	Krampus = {
-		skin = Color3.fromRGB(60, 40, 35),
-		shirt = Color3.fromRGB(45, 30, 28),
-		pants = Color3.fromRGB(30, 22, 20),
-		hat = "Horns",
-		hatColor = Color3.fromRGB(30, 26, 24),
-		eyeColor = Palette.Flare,
-		scarf = Palette.Gold,
-	},
-}
 
 function EnemyService.new(run: RunUtil.Run): EnemyService
 	return setmetatable(
@@ -223,28 +175,15 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		damage *= Spawning.EliteDamage
 		bounty *= Spawning.EliteBounty
 	end
-	local look = APPEARANCE[kind] or def.Look or APPEARANCE.ElfZombie
 	local feet = CFrame.new(cf.Position.X, ExpressConfig.Track.GroundY, cf.Position.Z)
 	if cf.Position.Y > ExpressConfig.Track.GroundY + 1 then
 		feet = CFrame.new(cf.Position) -- spawning on a platform or car floor
 	end
-	local model = NpcBuilder.Build({
-		name = kind,
-		scale = def.Scale,
-		skin = look.skin,
-		shirt = look.shirt,
-		pants = look.pants,
-		hat = look.hat,
-		hatColor = look.hatColor,
-		eyeColor = look.eyeColor,
-		scarf = look.scarf,
-		material = look.material,
-		humanoid = true,
+	local model = EnemyModels.Build(kind, feet, {
 		health = math.floor(health),
 		walkSpeed = def.WalkSpeed * run.diff.EnemySpeed,
 		displayName = if elite then `Elite {def.DisplayName}` else def.DisplayName,
-	}, feet)
-	NpcBuilder.SetEyes(model, look.eyeColor, true)
+	})
 	model:SetAttribute("ExpressEnemy", kind)
 	model:SetAttribute("IsBoss", def.IsBoss)
 	if elite then
@@ -260,41 +199,6 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 				part:SetAttribute("StealthTransparency", part.Transparency)
 				part.Transparency = 0.88
 			end
-		end
-	end
-	if kind == "Nutcracker" then
-		local arm = model:FindFirstChild("Right Arm")
-		if arm and arm:IsA("BasePart") then
-			BuildUtil.Child(
-				arm,
-				model,
-				"Musket",
-				Vector3.new(0.3, 0.3, 4) * def.Scale,
-				CFrame.new(0, -0.9 * def.Scale, -1.6 * def.Scale),
-				Palette.DarkWood,
-				Enum.Material.Wood,
-				{
-					CanCollide = false,
-				}
-			)
-		end
-	elseif kind == "FrostWalker" then
-		local torso = model:FindFirstChild("Torso")
-		if torso then
-			local frost = Instance.new("ParticleEmitter")
-			frost.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-			frost.Color = ColorSequence.new(Palette.Ice)
-			frost.LightEmission = 0.6
-			frost.Size = NumberSequence.new(0.4, 0)
-			frost.Lifetime = NumberRange.new(0.6, 1.2)
-			frost.Rate = 12
-			frost.Speed = NumberRange.new(1, 2)
-			frost.Parent = torso
-		end
-	elseif def.IsBoss then
-		local torso = model:FindFirstChild("Torso")
-		if torso then
-			BuildUtil.PointLight(torso, look.eyeColor, 2, 26)
 		end
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
@@ -384,7 +288,11 @@ function EnemyService.Damage(
 		end
 	end
 	enemy.humanoid:TakeDamage(amount)
-	return enemy.humanoid.Health <= 0
+	local killed = enemy.humanoid.Health <= 0
+	if not killed then
+		AnimSignal.Hit(model) -- clients flash, hitstop and flinch
+	end
+	return killed
 end
 
 function EnemyService.Slow(self: EnemyService, model: Model, factor: number, seconds: number)
@@ -662,6 +570,7 @@ function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, player: Play
 		{ kind = "Telegraph", position = muzzlePoint, radius = 1.5, duration = 0.5, color = "Red" }
 	)
 	enemy.aimingUntil = os.clock() + 0.6
+	AnimSignal.PlayRole(enemy.model, "Shoot", 0.55)
 	task.delay(0.55, function()
 		if enemy.dead or run.ended or not RunUtil.IsUp(run, player) then
 			return
@@ -750,6 +659,7 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 		if target.distance <= reach + 1 then
 			enemy.lastAttack = now
 			RunUtil.Fx(run, { kind = "Swipe", position = enemy.root.Position, enemy = enemy.kind })
+			AnimSignal.PlayRole(enemy.model, "Attack")
 			CrewService.DamagePlayer(
 				run,
 				player,
@@ -768,6 +678,7 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 			local hit = enemy.damage * enemy.auraDamage * (enemy.def.CarDamage or 1)
 			local breached = run.train:DamageCar(car, hit)
 			RunUtil.Fx(run, { kind = "CarHit", position = target.position })
+			AnimSignal.PlayRole(enemy.model, "Attack")
 			if breached and run.passengers then
 				run.passengers:DamageCar(car, hit * CombatConfig.BreachPassengerDamageFraction)
 			end
@@ -793,6 +704,7 @@ function EnemyService._board(self: EnemyService, enemy: Enemy, car: Model, leap:
 	enemy.lastLeap = os.clock()
 	if leap then
 		RunUtil.Fx(self.run, { kind = "Leap", position = landing.Position })
+		AnimSignal.PlayRole(enemy.model, "Land")
 	end
 end
 
@@ -802,6 +714,7 @@ function EnemyService._lob(self: EnemyService, enemy: Enemy, targetPosition: Vec
 	local run = self.run
 	local landing = Vector3.new(targetPosition.X, ExpressConfig.Track.GroundY, targetPosition.Z)
 	enemy.busyUntil = os.clock() + 0.8
+	AnimSignal.PlayRole(enemy.model, "Lob")
 	RunUtil.Fx(run, {
 		kind = "Telegraph",
 		position = landing,

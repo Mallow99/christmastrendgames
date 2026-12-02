@@ -7,10 +7,14 @@
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local NpcAnimator = require(script.Parent.NpcAnimator)
+
+local BiomeLighting = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomeLighting"))
 local WeaponClient = require(script.Parent.WeaponClient)
 
 local TrainEffectsClient = {}
@@ -457,8 +461,12 @@ local function captureLighting()
 		FogEnd = Lighting.FogEnd,
 		FogColor = Lighting.FogColor,
 		OutdoorAmbient = Lighting.OutdoorAmbient,
+		Ambient = Lighting.Ambient,
+		ColorShift_Top = Lighting.ColorShift_Top,
 		AtmosphereDensity = if found then found.Density else nil,
 		AtmosphereHaze = if found then found.Haze else nil,
+		AtmosphereColor = if found then found.Color else nil,
+		AtmosphereDecay = if found then found.Decay else nil,
 	}
 end
 
@@ -473,10 +481,14 @@ local function restoreLighting()
 	Lighting.FogEnd = saved.FogEnd
 	Lighting.FogColor = saved.FogColor
 	Lighting.OutdoorAmbient = saved.OutdoorAmbient
+	Lighting.Ambient = saved.Ambient
+	Lighting.ColorShift_Top = saved.ColorShift_Top
 	local atmo = atmosphere
 	if atmo and saved.AtmosphereDensity then
 		atmo.Density = saved.AtmosphereDensity
 		atmo.Haze = saved.AtmosphereHaze
+		atmo.Color = saved.AtmosphereColor
+		atmo.Decay = saved.AtmosphereDecay
 	end
 end
 
@@ -498,7 +510,7 @@ local function updateLighting(folder: Folder, dt: number)
 	local clock, brightness, fogEnd, density
 	if isNight then
 		clock = 0.5
-		brightness = 0.6
+		brightness = BiomeLighting.Night.Brightness
 		fogEnd = 260 * vis
 		density = 0.5 + (1 - vis) * 0.3
 	else
@@ -515,6 +527,16 @@ local function updateLighting(folder: Folder, dt: number)
 	else
 		Lighting.ClockTime = lerp(Lighting.ClockTime, clock, alpha)
 	end
+	-- Biome tint (BiomeLighting): colours drift over ~4 s so a new leg washes in; night mixes toward cold blue.
+	local biome = BiomeLighting.Get(folder:GetAttribute("RouteBiome") :: string?)
+	local night = BiomeLighting.Night
+	local mix = if isNight then night.Mix else 0
+	local tint = math.clamp(dt * 0.35, 0, 1)
+	Lighting.Ambient = Lighting.Ambient:Lerp(biome.Ambient:Lerp(night.Ambient, mix), tint)
+	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(biome.Outdoor:Lerp(night.Outdoor, mix), tint)
+	Lighting.ColorShift_Top = Lighting.ColorShift_Top:Lerp(biome.Shift:Lerp(night.Shift, mix), tint)
+	brightness *= biome.Brightness
+	density += biome.Density
 	Lighting.Brightness = lerp(Lighting.Brightness, brightness, alpha)
 	Lighting.FogEnd = lerp(Lighting.FogEnd, fogEnd, alpha)
 	Lighting.FogColor = if isNight then Color3.fromRGB(150, 160, 190) else Color3.fromRGB(200, 190, 210)
@@ -522,6 +544,8 @@ local function updateLighting(folder: Folder, dt: number)
 	if atmo then
 		atmo.Density = lerp(atmo.Density, density, alpha)
 		atmo.Haze = lerp(atmo.Haze, if isNight then 2.5 else 1.4, alpha)
+		atmo.Color = atmo.Color:Lerp(biome.Haze:Lerp(night.Haze, mix), tint)
+		atmo.Decay = atmo.Decay:Lerp(biome.Decay:Lerp(night.Decay, mix), tint)
 	end
 	local emitter = snowEmitter
 	if emitter then
@@ -556,62 +580,6 @@ local function ensureSnow()
 	emitter.Parent = part
 	part.Parent = workspace.CurrentCamera
 	snowPart, snowEmitter = part, emitter
-end
-
--- NPC procedural animation -------------------------------------------------------------------------
-
-local function setTransform(model: Model, jointName: string, transform: CFrame)
-	local torso = model:FindFirstChild("Torso")
-	local joint = torso and torso:FindFirstChild(jointName)
-	if joint and joint:IsA("Motor6D") then
-		joint.Transform = transform
-	end
-end
-
-local function animateFolder(folder: Instance?, now: number, cameraPosition: Vector3, enemies: boolean)
-	if not folder then
-		return
-	end
-	for _, model in folder:GetChildren() do
-		if not model:IsA("Model") then
-			continue
-		end
-		local root = model.PrimaryPart
-		if not root or (root.Position - cameraPosition).Magnitude > 160 then
-			continue
-		end
-		local phase = (root.Position.X + root.Position.Z) * 0.37
-		if enemies then
-			if model:GetAttribute("Dead") then
-				continue
-			end
-			local velocity = root.AssemblyLinearVelocity
-			local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-			local swing = if speed > 1 then math.sin(now * (6 + speed * 0.3) + phase) * 0.8 else 0
-			setTransform(model, "Left Hip", CFrame.Angles(swing, 0, 0))
-			setTransform(model, "Right Hip", CFrame.Angles(-swing, 0, 0))
-			-- Shambling arms reach forward.
-			local reach = math.rad(80) + math.sin(now * 3 + phase) * 0.15
-			setTransform(model, "Left Shoulder", CFrame.Angles(reach, 0, 0))
-			setTransform(model, "Right Shoulder", CFrame.Angles(reach, 0, 0))
-		else
-			if model:GetAttribute("Celebrating") then
-				local bob = math.sin(now * 10 + phase) * 0.3
-				setTransform(model, "Left Shoulder", CFrame.Angles(0, 0, -math.rad(150) + bob))
-				setTransform(model, "Right Shoulder", CFrame.Angles(0, 0, math.rad(150) - bob))
-			elseif model:GetAttribute("Waving") then
-				setTransform(
-					model,
-					"Right Shoulder",
-					CFrame.Angles(0, 0, math.rad(150) + math.sin(now * 8 + phase) * 0.45)
-				)
-				setTransform(model, "Left Shoulder", CFrame.identity)
-			else
-				setTransform(model, "Right Shoulder", CFrame.identity)
-				setTransform(model, "Left Shoulder", CFrame.identity)
-			end
-		end
-	end
 end
 
 -- Main loop -----------------------------------------------------------------------------------------
@@ -723,9 +691,9 @@ local function step(dt: number)
 	updateLighting(folder, dt)
 	updateBossBar(folder)
 	updateSpectator(folder)
-	local now = os.clock()
-	animateFolder(folder:FindFirstChild("Passengers"), now, camera.CFrame.Position, false)
-	animateFolder(folder:FindFirstChild("Enemies"), now, camera.CFrame.Position, true)
+	local serverNow = workspace:GetServerTimeNow()
+	NpcAnimator.Step(folder:FindFirstChild("Passengers"), dt, camera.CFrame.Position, serverNow)
+	NpcAnimator.Step(folder:FindFirstChild("Enemies"), dt, camera.CFrame.Position, serverNow)
 end
 
 function TrainEffectsClient.Start()

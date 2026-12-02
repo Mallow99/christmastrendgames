@@ -18,6 +18,9 @@
 --     often and sweeps his chains in a telegraphed circle.
 -- Timed events run off Step (os.clock), not task.delay, so they stop the moment the run ends.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AnimSignal = require(ReplicatedStorage.Anim.AnimSignal)
 local BuildUtil = require(script.Parent.BuildUtil)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
@@ -111,6 +114,7 @@ function BossMechanics._onSpawned(self: BossMechanics, key: string, model: Model
 	end
 	self.bosses[model] = state
 	self.run.folder:SetAttribute("BossPhase", 1)
+	AnimSignal.PlayRole(model, "Roar", 0.6)
 end
 
 local function bossRoot(model: Model): BasePart?
@@ -200,6 +204,7 @@ function BossMechanics._stepSnowman(self: BossMechanics, state: BossState, now: 
 		)
 		self:_dropAmmo(root.Position, SnowmanConfig.EnrageAmmoDrops)
 		RunUtil.Fx(run, { kind = "Explosion", position = root.Position, radius = 12 })
+		AnimSignal.PlayRole(model, "Roar")
 	end
 	if now < enemy.busyUntil then
 		return
@@ -210,6 +215,7 @@ function BossMechanics._stepSnowman(self: BossMechanics, state: BossState, now: 
 			+ SnowmanConfig.SlamCooldown
 				* (if state.enraged then SnowmanConfig.EnrageIntervalScale else 1)
 		enemy.busyUntil = now + SnowmanConfig.SlamTelegraph + 0.3
+		AnimSignal.PlayRole(model, "Special", SnowmanConfig.SlamTelegraph) -- fists land with the shockwave
 		local center = Vector3.new(root.Position.X, 0, root.Position.Z)
 		RunUtil.Fx(run, {
 			kind = "Telegraph",
@@ -241,6 +247,7 @@ function BossMechanics._stepSnowman(self: BossMechanics, state: BossState, now: 
 			local targetRoot = RunUtil.GetRoot(target) :: BasePart
 			local landing = Vector3.new(targetRoot.Position.X, 0, targetRoot.Position.Z)
 			enemy.busyUntil = now + 0.8
+			AnimSignal.PlayRole(model, "Lob")
 			RunUtil.Fx(run, {
 				kind = "Telegraph",
 				position = landing,
@@ -342,6 +349,7 @@ function BossMechanics._stepNutcrackerKing(self: BossMechanics, state: BossState
 		enemy.speedBoost = KingConfig.PhaseTwoSpeed
 		self:_dropAmmo(root.Position, KingConfig.AmmoDrops)
 		RunUtil.Toast(run, "The Nutcracker King wheels out his CANNON! Spread out!", "Danger")
+		AnimSignal.PlayRole(model, "Roar")
 		RunUtil.Fx(run, { kind = "Explosion", position = root.Position, radius = 14 })
 		state.nextBoulder = now + 2
 	end
@@ -372,6 +380,12 @@ function BossMechanics._stepNutcrackerKing(self: BossMechanics, state: BossState
 		return
 	end
 	enemy.busyUntil = now + 1
+	-- The sabre comes down as the shots (phase 1) or the cannonball (phase 2) land.
+	AnimSignal.PlayRole(
+		model,
+		"Special",
+		if state.phase == 1 then KingConfig.VolleyTelegraph else KingConfig.CannonTelegraph
+	)
 	if state.phase == 1 then
 		state.nextBoulder = now
 			+ run.rng:NextNumber(KingConfig.VolleyInterval[1], KingConfig.VolleyInterval[2])
@@ -439,6 +453,7 @@ function BossMechanics._stepKrampus(self: BossMechanics, state: BossState, now: 
 			weakPoint.CanQuery = true
 			BuildUtil.PointLight(weakPoint, Palette.Gold, 3, 18)
 		end
+		AnimSignal.PlayRole(model, "Roar")
 		RunUtil.Toast(
 			run,
 			"KRAMPUS BEGINS HIS SIEGE! His hide hardens — shoot the GLOWING WEAK POINT on his back!",
@@ -449,18 +464,23 @@ function BossMechanics._stepKrampus(self: BossMechanics, state: BossState, now: 
 	end
 	local stunned = now < state.stunnedUntil
 	run.folder:SetAttribute("BossStunned", if stunned then true else nil)
+	if model:GetAttribute("Stunned") ~= (if stunned then true else nil) then
+		AnimSignal.SetStunned(model, stunned)
+	end
 	if stunned then
 		return
 	end
 	-- Only ring for minions once someone is close enough to fight them.
 	if now >= state.nextSummon and nearestPlayer(run, root.Position, 0, 160) then
 		state.nextSummon = now + KrampusConfig.SummonInterval[state.phase]
+		AnimSignal.PlayRole(model, "Summon", 0.4)
 		self:_summon(root.Position, RunUtil.ScaleCount(run, KrampusConfig.SummonCount[state.phase]))
 	end
 	if state.phase == 2 and now >= state.nextChain and now >= enemy.busyUntil then
 		if nearestPlayer(run, root.Position, 0, KrampusConfig.ChainRadius + 4) then
 			state.nextChain = now + KrampusConfig.ChainCooldown
 			enemy.busyUntil = now + KrampusConfig.ChainTelegraph + 0.3
+			AnimSignal.PlayRole(model, "Special", KrampusConfig.ChainTelegraph) -- the spin peaks on impact
 			local center = Vector3.new(root.Position.X, 0, root.Position.Z)
 			RunUtil.Fx(run, {
 				kind = "Telegraph",

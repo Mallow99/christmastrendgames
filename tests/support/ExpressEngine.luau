@@ -135,6 +135,11 @@ local DEFAULTS = {
 	Size = Vector3.new(4, 1, 2),
 	CFrame = CFrame.new(),
 	AssemblyLinearVelocity = Vector3.new(),
+	-- Lighting and Atmosphere colours (always set on the real services).
+	Ambient = roblox.Color3.fromRGB(70, 70, 70),
+	OutdoorAmbient = roblox.Color3.fromRGB(127, 127, 127),
+	ColorShift_Top = roblox.Color3.new(0, 0, 0),
+	Decay = roblox.Color3.fromRGB(92, 60, 13),
 	Health = 100,
 	MaxHealth = 100,
 	WalkSpeed = 16,
@@ -713,7 +718,12 @@ function Engine.newGame()
 	service("ReplicatedStorage")
 	service("ServerScriptService")
 	service("ServerStorage")
-	service("Lighting")
+	local lighting = service("Lighting")
+	local atmosphere = newInstance("Atmosphere", "Atmosphere")
+	atmosphere.__props.Color = roblox.Color3.fromRGB(199, 199, 199)
+	atmosphere.__props.Density = 0.3
+	atmosphere.__props.Haze = 0
+	atmosphere.Parent = lighting
 	service("Players")
 	service("RunService")
 	service("Debris")
