@@ -36,6 +36,6 @@ else
 fi
 
 rojo build -o build/game.rbxl
-for test in tests/*.luau; do
+for test in tests/*.luau src/server/Core/tests/*.luau; do
   lune run "$test"
 done

@@ -59,7 +59,9 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	end
 
 	local function departureBlocker(party: Party): Types.DepartureBlocker?
-		if #party.members ~= party.size then
+		-- A pad's size is its maximum ("Max players in your square"); a crew made from the panel reserves seats.
+		local short = if party.padId then #party.members == 0 else #party.members ~= party.size
+		if short then
 			return "Seats"
 		elseif not optionsFor(party) then
 			return "Profile"
@@ -280,7 +282,8 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				lobby.Arrival()
 				local options = optionsFor(party)
 				members = table.clone(party.members)
-				if #members ~= party.size or not options then
+				local seatsShort = if party.padId then #members == 0 else #members ~= party.size
+				if seatsShort or not options then
 					return false,
 						"Boarding reopened because a crew member left or their save became unavailable."
 				end
@@ -481,8 +484,13 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				for _, pad in lobby.Pads do
 					local party = padParties[pad.id]
 					if party and party.phase == "Lobby" and departureBlocker(party) == nil then
-						if not party.countdownEndsAt then
-							party.countdownEndsAt = now + GameConfig.PadAutoDepartSeconds
+						-- Open seats get a longer wait so friends can hop on; a full pad leaves sooner.
+						local target = now
+							+ if #party.members >= party.size
+								then GameConfig.PadAutoDepartSeconds
+								else GameConfig.PadOpenSeatSeconds
+						if not party.countdownEndsAt or target < party.countdownEndsAt then
+							party.countdownEndsAt = target
 							padsDirty = true
 						elseif now >= party.countdownEndsAt then
 							party.countdownEndsAt = nil

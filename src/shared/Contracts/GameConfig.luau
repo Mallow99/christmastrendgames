@@ -40,7 +40,8 @@ return table.freeze({
 	Title = "[🎄] North Pole Express",
 	RouteDistanceKm = 20,
 	ArrivalSeconds = 5,
-	PadAutoDepartSeconds = 8,
+	PadAutoDepartSeconds = 8, -- countdown once every seat on a pad is taken
+	PadOpenSeatSeconds = 15, -- countdown while a pad still has open seats (solo kids, friends on the way)
 	ReviveWindowSec = 15,
 	BasePassengerSeats = 2,
 	PartySizes = table.freeze({ 1, 2, 3, 4 }),
