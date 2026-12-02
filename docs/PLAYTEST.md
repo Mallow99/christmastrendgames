@@ -49,8 +49,10 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 - [ ] Night and weather: `/night`, `/whiteout 20`.
 - [ ] Bosses: `/boss snowman`, `/boss king`, `/boss krampus` (`/god` if you only want to watch).
 - [ ] Route: `/route` lists what this run rolled; `/leg 3`, `/km 58`, then finish at the Sanctuary.
-- [ ] Victory returns you to the lodge with a result panel and Ornaments.
-- [ ] Lose a run (`/lose`): you're back in the lodge and can board again straight away.
+- [ ] Victory: the VICTORY banner shows on the train for ~3 s, then you're in the lodge with a result panel.
+- [ ] Lose a run (`/lose`): same 3 s RUN OVER moment, then the lodge, and you can board again straight away.
+- [ ] Tap **Leave** in the run HUD: it asks first ("Keep riding" / "Back to the lodge"). Leaving puts you in the
+      lodge with no Ornaments for that run. Check the 5 HUD buttons still fit on a portrait phone.
 
 ### Phone pass
 
@@ -75,7 +77,8 @@ What to watch with friends:
 
 - [ ] Two friends on one pad leave together; a friend arriving mid-countdown still makes it.
 - [ ] Two crews at once each get their own train and never see each other's world.
-- [ ] Revive each other; let one bleed out — they spectate until the next Safe Zone.
+- [ ] Revive each other; let one bleed out — they spectate until the next Safe Zone, or tap Leave.
+- [ ] One friend taps Leave mid-run: they're back in the lodge, the rest keep riding.
 - [ ] Someone leaves mid-run: the rest carry on; if nobody's left standing the run ends and everyone's home.
 - [ ] Frame rate and train smoothness for the friend who isn't hosting.
 
@@ -83,13 +86,11 @@ What to watch with friends:
 
 `tests/ExpressPlaytest.luau` (in `check.sh`) drives the real lodge, RunBridge and RunManager as a new
 10-year-old would: spawning, button-mashing, solo and duo pads, separate lanes, garbage on every client
-remote, wandering off the train, bleeding out, quitting mid-run, defeat, victory, re-boarding and rejoining.
-49 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
+remote, wandering off the train, bleeding out, the Leave button, quitting mid-run, defeat, victory,
+re-boarding and rejoining.
+56 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
 that's what this checklist is for.
 
-Known gaps it records:
-
-- No **Leave run / back to lodge** button. An eliminated player spectates until the next Safe Zone, and a bored
-  player's only exit is leaving the game.
-- Win or lose, the crew is moved to the lodge in the same instant; the "VICTORY" moment never lands on the train.
-- Audio IDs are zero (silent) and marketplace IDs are placeholders.
+Still open: audio IDs are zero (silent) and marketplace IDs are placeholders. Two older gameplay checks are
+timing-sensitive and can fail once under load (ExpressRun's Snowman slam, ExpressRouteSystems' Scout Wren);
+rerun before treating them as real.

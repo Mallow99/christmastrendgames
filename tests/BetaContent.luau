@@ -277,7 +277,8 @@ run.bossesDefeated.Snowman = true
 run.presentsDelivered = 7
 Engine.clock += 22
 assert(Manager.EndRun(run.id, true, "Beta report check"), "run should end successfully")
-task.wait()
+-- The crew stays aboard for the end-of-run moment before Core settles them.
+task.wait(require("../src/shared/Contracts/GameConfig").RunEndSettleSeconds + 0.2)
 task.wait()
 local report
 for _, entry in Settlement.finishes do

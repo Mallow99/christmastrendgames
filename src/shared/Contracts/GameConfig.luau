@@ -43,6 +43,7 @@ return table.freeze({
 	PadAutoDepartSeconds = 8, -- countdown once every seat on a pad is taken
 	PadOpenSeatSeconds = 15, -- countdown while a pad still has open seats (solo kids, friends on the way)
 	ReviveWindowSec = 15,
+	RunEndSettleSeconds = 3, -- the crew stays on the train this long after a win or loss before the lodge
 	BasePassengerSeats = 2,
 	PartySizes = table.freeze({ 1, 2, 3, 4 }),
 	Difficulties = difficulties,

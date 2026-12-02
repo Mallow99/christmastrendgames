@@ -177,7 +177,8 @@ check(
 -- Settlement.
 local runId = run.id
 RunManager.EndRun(runId, true, "bridge victory")
-task.wait()
+-- The crew stays aboard for the end-of-run moment before Core settles them.
+task.wait(require("../src/shared/Contracts/GameConfig").RunEndSettleSeconds + 0.2)
 task.wait()
 check(#Settlement.finishes == 2, "Core settles each crew member")
 check(

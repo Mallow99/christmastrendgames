@@ -331,6 +331,14 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			sendList(player)
 			return
 		end
+		if request.action == "LeaveRun" then
+			local left, reason = RunBridge.LeaveRun(player)
+			message(
+				player,
+				if left then "You hopped off the train and headed back to the lodge." else reason or ""
+			)
+			return
+		end
 		if player:GetAttribute("ExpressRunId") ~= nil then
 			message(player, "Return to the lodge to board another train.")
 			return

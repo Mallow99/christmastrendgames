@@ -137,9 +137,12 @@ How to see the change in a fresh play session: step on a Boarding Pad and wait; 
 Checks run with expected and observed results: bash scripts/check.sh exit 0 (Selene, StyLua, strict Luau 0 errors,
   Rojo, all Lune suites incl. ExpressPlaytest 49 checks, DreamTown, CommerceStress). ExpressRun's Snowman slam
   check flaked once under load (passed 3/3 alone).
-Known bugs and decisions that still matter: no Leave-run button (eliminated players wait for the next Safe Zone);
-  RunBridge returns the crew to the lodge the instant a run ends (no victory moment on the train); audio and
-  marketplace IDs are placeholders; riding at FULL speed is untested (CarryMode fallback exists).
+Follow-up (same day): run HUD "Leave" button with a confirm (PartyAction LeaveRun -> RunBridge.LeaveRun; leaving
+  forfeits the run's rewards, the crew rides on); crews now stay aboard GameConfig.RunEndSettleSeconds (3 s) after a
+  win or loss before the lodge takes them back. ExpressPlaytest is 56 checks.
+Known bugs and decisions that still matter: audio and marketplace IDs are placeholders; riding at FULL speed is
+  untested (CarryMode fallback exists); owner is reworking enemy/character models with outside advice (keep art
+  behind the asset contracts); ExpressRun Snowman slam and ExpressRouteSystems Scout Wren checks can flake under load.
 Next task, file ownership, and done condition: owner's Studio pass (docs/PLAYTEST.md); fix what it surfaces.
 Owner steps needed: Studio solo/phone pass; publish a separate private test experience and add friends with Play
   permission for the afternoon run; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.

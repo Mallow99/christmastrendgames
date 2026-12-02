@@ -56,13 +56,31 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 
 	local lower = Ui.Row(panel, "PassengersAndCash", 44)
 	local capacity = Ui.Label(lower, "", 44, 13)
-	capacity.Size = UDim2.new(0.23, -5, 1, 0)
+	capacity.Size = UDim2.new(0.2, -5, 1, 0)
 	local bucks = Ui.Label(lower, "", 44, 13, Ui.Color.Gold)
-	bucks.Size = UDim2.new(0.25, -5, 1, 0)
+	bucks.Size = UDim2.new(0.22, -5, 1, 0)
 	local buy = Ui.Button(lower, "Buy Extra Car", openTrainShop)
-	buy.Size = UDim2.new(0.32, -6, 1, 0)
+	buy.Size = UDim2.new(0.28, -6, 1, 0)
 	local journal = Ui.Button(lower, "Journal", openJournal)
-	journal.Size = UDim2.new(0.20, -5, 1, 0)
+	journal.Size = UDim2.new(0.15, -5, 1, 0)
+	-- Leaving forfeits this run's Ornaments, so it asks first (kids tap everything).
+	local leave = Ui.Button(lower, "Leave", function()
+		screen.Open("LeaveRun", "Leave the train?", function(body)
+			local warning = Ui.Label(
+				body,
+				"You'll go back to the lodge and won't earn this run's Ornaments. Your crew keeps riding.",
+				0,
+				15
+			)
+			warning.AutomaticSize = Enum.AutomaticSize.Y
+			Ui.Button(body, "Keep riding", screen.Close, true)
+			Ui.Button(body, "Back to the lodge", function()
+				screen.Close()
+				events.PartyAction:FireServer({ action = "LeaveRun" })
+			end)
+		end)
+	end)
+	leave.Size = UDim2.new(0.15, -5, 1, 0)
 
 	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.88, 0, 0, 58))
 	local subtitleText = Ui.Label(subtitle, "", 58, 14, Ui.Color.Gold)
@@ -200,6 +218,9 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 
 	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
 		if Players.LocalPlayer:GetAttribute("ExpressRunId") == nil then
+			if screen.Active() == "LeaveRun" then
+				screen.Close()
+			end
 			panel.Visible = false
 			subtitle.Visible = false
 			clearAlerts()

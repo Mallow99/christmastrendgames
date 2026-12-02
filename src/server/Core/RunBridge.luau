@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
+local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local DataService = require("./DataService")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
@@ -14,6 +15,7 @@ local RunSettlement = require("./RunSettlement")
 
 type Run = {
 	id: string,
+	ended: boolean?,
 	players: { [Player]: { state: string, reviveDeadline: number } },
 	train: {
 		AddFuel: (self: any, amount: number) -> number,
@@ -80,8 +82,9 @@ local function retireRun(current: Manager, runId: string, detail: EndDetail, lob
 		return
 	end
 	registered[runId] = nil
-	-- RunManager publishes its shared summary and marks the world ended in its own callback.
-	task.defer(function()
+	-- RunManager publishes its shared summary and marks the world ended in its own callback. The crew stays on the
+	-- train for a moment so the VICTORY / RUN OVER banner lands before the lodge takes them back.
+	task.delay(GameConfig.RunEndSettleSeconds, function()
 		for _, player in detail.players do
 			if player.Parent == Players and player:GetAttribute("ExpressRunId") == runId then
 				local result = table.clone(detail) :: Types.RunEnded
@@ -194,6 +197,32 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 		TrainLiveryVisuals.Apply(run.train:GetLocomotive(), profile.SelectedTrainLivery)
 	end
 	return true
+end
+
+-- A player chooses to leave their train and go back to the lodge. Like leaving the game, they forfeit the run's
+-- rewards (only the crew still aboard at the end is settled); the rest of the crew carries on.
+function RunBridge.LeaveRun(player: Player): (boolean, string?)
+	local current = manager
+	local lobbyReturn = returnToLobby
+	local tagged = player:GetAttribute("ExpressRunId")
+	local finished: Run? = if current and type(tagged) == "string" then current.GetRun(tagged) else nil
+	if finished and finished.ended then
+		return false, "This run is over. The lodge is bringing everyone back."
+	end
+	local run = current and current.GetRunForPlayer(player)
+	if not current or not lobbyReturn or not run or not run.players[player] then
+		return false, "You are not on a train."
+	end
+	local ok, problem = pcall(function()
+		current.RemovePlayer(player)
+		return nil
+	end)
+	if not ok then
+		warn("[North Pole Express] LeaveRun failed: " .. tostring(problem))
+		return false, "The train could not let you off. Try again."
+	end
+	lobbyReturn(player)
+	return true, nil
 end
 
 function RunBridge.RevivePlayer(player: Player): (boolean, string?)

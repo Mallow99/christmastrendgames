@@ -146,7 +146,6 @@ end
 
 ---------------------------------------------------------------- reporting
 local passed = 0
-local findings: { string } = {}
 local function check(condition, message)
 	if not condition then
 		for _, w in Engine.warnings do
@@ -157,16 +156,6 @@ local function check(condition, message)
 	passed += 1
 	print("ok  " .. message)
 end
--- Known rough edges a new player hits. Recorded, printed, and kept honest: if one stops being true the suite
--- fails so the finding gets removed.
-local function finding(isStillTrue, message)
-	if not isStillTrue then
-		error("FINDING NO LONGER TRUE (update the playtest): " .. message, 2)
-	end
-	table.insert(findings, message)
-	print("note " .. message)
-end
-
 local function step(seconds)
 	local count = math.max(1, math.ceil(seconds * 30))
 	for index = 1, count do
@@ -421,35 +410,46 @@ check(
 )
 check(not duoRun.ended, "the run goes on while Leo is still up")
 check(RunUtil.GetRunForPlayer(ava) == duoRun, "the eliminated kid stays with the crew")
-finding(
-	true,
-	"there is no 'leave run / back to lodge' button: an eliminated kid spectates until the next Safe Zone "
-		.. "(up to ~10 km) and a bored kid's only exit is leaving the game"
-)
 
--- Leo's mum calls him for dinner: he leaves the game mid-run.
-quit(leo)
-step(ExpressConfig.Combat.DefeatGrace + 1)
-check(RunUtil.GetRunForPlayer(leo) == nil, "a kid who leaves the game is removed from the run")
-check(duoRun.ended, "with Leo gone and Ava eliminated, nobody is left in the fight and the run ends")
-step(2)
+-- Bored of spectating, Ava taps Leave -> Back to the lodge.
+local settledBefore = #Settlement.finishes
+send(ava, { action = "LeaveRun" })
+step(1)
+check(RunUtil.GetRunForPlayer(ava) == nil and not duoRun.players[ava], "Leave takes the kid off the train")
 check(
 	ava:GetAttribute("ExpressRunId") == nil and ava.RespawnLocation == lobby.Spawn,
-	"the eliminated kid is sent back to the lodge"
+	"and respawns them in the lodge"
 )
+check(not duoRun.ended and RunUtil.GetRunForPlayer(leo) == duoRun, "Leo's run carries on without her")
+check(#Settlement.finishes == settledBefore, "leaving forfeits the run's rewards (nothing is settled)")
+send(ava, { action = "LeaveRun" })
+check(
+	latest(ava, "Message") and string.find(latest(ava, "Message").text, "not on a train", 1, true),
+	"pressing Leave again in the lodge just says she's not on a train"
+)
+send(ava, { action = "Create", size = 2, difficulty = "Normal", friendsOnly = false })
+check(own(ava) ~= nil, "she can host a new crew straight away")
+send(ava, { action = "Leave" })
 
--- Ava leaves the game from the lodge.
-quit(ava)
-task.wait(8.5) -- RunManager clears an ended run's world after a real 8 s task.delay
+-- Leo's mum calls him for dinner: he leaves the game mid-run, so the train is empty.
+quit(leo)
 step(1)
-check(RunUtil.GetRun(duoRun.id) == nil, "the finished duo run is unregistered and its lane freed")
+check(RunUtil.GetRunForPlayer(leo) == nil, "a kid who leaves the game is removed from the run")
+check(duoRun.ended and RunUtil.GetRun(duoRun.id) == nil, "an empty run ends at once and frees its lane")
 
 ---------------------------------------------------------------- 6. Mia loses, then goes again
 CrewService.DamagePlayer(miaRun, mia, 9999, nil)
 task.wait(ExpressConfig.Combat.ReviveWindow + 0.5)
-step(3)
+step(ExpressConfig.Combat.DefeatGrace + 0.5)
 check(miaRun.ended and miaRun.victory == false, "a solo kid who is eliminated loses the run")
-step(2)
+check(mia:GetAttribute("ExpressRunId") == miaRun.id, "she stays on the train for the RUN OVER moment")
+send(mia, { action = "LeaveRun" })
+check(
+	latest(mia, "Message") and string.find(latest(mia, "Message").text, "run is over", 1, true),
+	"Leave during that moment can't skip her settlement"
+)
+task.wait(GameConfig.RunEndSettleSeconds + 0.3)
+step(1)
 check(mia:GetAttribute("ExpressRunId") == nil, "Mia's run tag is cleared")
 check(mia.RespawnLocation == lobby.Spawn and mia.Character ~= nil, "Mia is respawned at the lodge")
 check(RunUtil.GetRunForPlayer(mia) == nil, "Mia is no longer counted in any run")
@@ -484,7 +484,10 @@ check(
 
 -- She wins this one.
 RunManager.EndRun(secondRun.id, true, "playtest victory")
-step(3)
+step(0.5)
+check(mia:GetAttribute("ExpressRunId") == secondRun.id, "the winner sees VICTORY on the train first")
+task.wait(GameConfig.RunEndSettleSeconds + 0.3)
+step(1)
 check(
 	mia:GetAttribute("ExpressRunId") == nil and mia.RespawnLocation == lobby.Spawn,
 	"a winner is sent back to the lodge"
@@ -499,7 +502,4 @@ check(
 )
 
 check(#Engine.warnings == 0, "no warnings logged across the whole playtest")
-print(("\n%d playtest checks passed. %d findings:"):format(passed, #findings))
-for _, text in findings do
-	print("  - " .. text)
-end
+print(("\n%d playtest checks passed."):format(passed))
