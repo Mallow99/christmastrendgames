@@ -186,7 +186,8 @@ for _, descendant in town:GetDescendants() do
 		assert(not descendant.CanCollide and not descendant.CanQuery, "gifts are decorative")
 	end
 end
-assert(sceneryParts < 1100, "the town should stay within its decorative part budget")
+-- About 1,000 for the town itself plus ~210 for the arrival train (anchored, no collision, no queries).
+assert(sceneryParts < 1250, "the town should stay within its decorative part budget")
 assert(
 	bulbs >= 60 and wreaths == 3 and stars == 2 and gifts == 4,
 	"Christmas lights, wreaths, tree stars, and gifts should dress the town"

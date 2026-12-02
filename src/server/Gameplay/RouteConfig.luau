@@ -249,7 +249,7 @@ RouteConfig.Variants = {
 		Rolls = {
 			Local = { { Kind = "LoggersCamp", Weight = 55 }, { Kind = "RangerTower", Weight = 45 } },
 		},
-		Enemies = roster({ ElfZombie = 10 }, { ElfZombie = 8, FrostWalker = 2 }),
+		Enemies = roster({ ElfZombie = 10 }, { ElfZombie = 8, FrostWalker = 2, FrostWolf = 2 }),
 	},
 	-- Leg 2: the Lowlands.
 	FrozenLakes = {
@@ -299,7 +299,7 @@ RouteConfig.Variants = {
 		},
 		Enemies = roster(
 			{ ElfZombie = 5, Yeti = 2, FrostWalker = 3 },
-			{ Yeti = 3, FrostWalker = 4, Nutcracker = 2 }
+			{ Yeti = 3, FrostWalker = 4, Nutcracker = 2, FrostWolf = 3 }
 		),
 	},
 	AuroraTundra = {
@@ -312,7 +312,7 @@ RouteConfig.Variants = {
 		},
 		Enemies = roster(
 			{ FrostWalker = 5, ElfZombie = 4, IceWitch = 1 },
-			{ FrostWalker = 5, IceWitch = 3, ShadowElf = 2 }
+			{ FrostWalker = 5, IceWitch = 3, ShadowElf = 2, FrostWolf = 2 }
 		),
 	},
 	GingerbreadRuins = {
@@ -379,7 +379,7 @@ RouteConfig.Variants = {
 		},
 		Enemies = roster(
 			{ FrostWalker = 5, Yeti = 3, IceWitch = 2 },
-			{ FrostWalker = 4, Yeti = 3, IceWitch = 3, ShadowElf = 2 }
+			{ FrostWalker = 4, Yeti = 3, IceWitch = 3, ShadowElf = 2, FrostWolf = 3 }
 		),
 	},
 	FrozenGraveyard = {
@@ -418,7 +418,7 @@ RouteConfig.Variants = {
 		},
 		Enemies = roster(
 			{ ElfZombie = 3, ShadowElf = 3, Nutcracker = 2, GingerbreadBrute = 2 },
-			{ ShadowElf = 4, IceWitch = 3, Yeti = 2, GingerbreadBrute = 2, ToyDrummer = 1 }
+			{ ShadowElf = 4, IceWitch = 3, Yeti = 2, GingerbreadBrute = 2, ToyDrummer = 1, FrostWolf = 3 }
 		),
 	},
 } :: { [string]: VariantDef }

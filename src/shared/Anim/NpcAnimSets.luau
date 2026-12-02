@@ -15,6 +15,8 @@ export type AnimSet = {
 	Roar: string?, -- boss entrance and phase changes
 	Wave: string?,
 	Cheer: string?,
+	Death: string?, -- overrides the shared Death (bodies that aren't upright, like the wolf)
+	Flinch: string?, -- overrides the shared Flinch
 }
 
 local Default: AnimSet = { Idle = "Idle", Move = "Walk", Attack = "Claw", Land = "Land" }
@@ -33,6 +35,13 @@ local Sets: { [string]: AnimSet } = {
 	Yeti = { Idle = "BruteIdle", Move = "Lumber", Attack = "Smash", Lob = "Throw", Land = "Land" },
 	ToyDrummer = { Idle = "Drumming", Move = "DrumMarch", Attack = "Claw", Land = "Land" },
 	IceWitch = { Idle = "WitchIdle", Move = "Glide", Attack = "Cast", Lob = "Cast", Land = "Land" },
+	FrostWolf = {
+		Idle = "WolfIdle",
+		Move = "WolfRun",
+		Attack = "WolfBite",
+		Death = "WolfDeath",
+		Flinch = "WolfFlinch",
+	},
 	ShadowElf = { Idle = "Idle", Move = "Scurry", Attack = "Claw", Land = "Land" },
 	NutcrackerKing = {
 		Idle = "SoldierIdle",

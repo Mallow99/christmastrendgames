@@ -85,6 +85,14 @@ table.sort(kinds)
 for _, kind in kinds do
 	table.insert(models, dump(EnemyModels.Build(kind, feet)))
 end
+-- Every variant of kinds that roll one per spawn.
+for _, kind in kinds do
+	for _, variant in EnemyModels.Variants(kind) or {} do
+		local m = EnemyModels.Build(kind, feet, { variant = variant })
+		m.Name = `{kind}:{variant}`
+		table.insert(models, dump(m))
+	end
+end
 -- A sample passenger on the plain rig.
 local Palette = Engine.require(Gameplay.BuildUtil).Palette
 table.insert(

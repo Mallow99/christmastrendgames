@@ -446,6 +446,34 @@ function CombatService.Explode(
 	end
 end
 
+-- Snow Globe: a snowstorm that freezes ordinary enemies solid (bosses are slowed) and chips them for `damage`.
+function CombatService.Freeze(
+	run: RunUtil.Run,
+	player: Player?,
+	position: Vector3,
+	radius: number,
+	seconds: number,
+	multiplier: number,
+	damage: number,
+	weaponId: string
+)
+	RunUtil.Fx(run, { kind = "Freeze", position = position, radius = radius, duration = seconds })
+	if not run.enemies then
+		return
+	end
+	for _, model in run.enemies:GetInRadius(position, radius) do
+		run.enemies:Freeze(model, seconds, multiplier)
+		local enemyRoot = model.PrimaryPart
+		if damage > 0 and enemyRoot then
+			if player then
+				CombatService.DamageEnemy(run, player, model, damage, weaponId, enemyRoot.Position)
+			else
+				run.enemies:Damage(model, damage, nil, weaponId)
+			end
+		end
+	end
+end
+
 handlers.Throwable = function(run, player, tool, def, origin, direction, weaponId)
 	local throwables = ExpressConfig.Throwables
 	local uses = (tool:GetAttribute("Uses") :: number?) or 1
@@ -457,7 +485,11 @@ handlers.Throwable = function(run, player, tool, def, origin, direction, weaponI
 	if uses <= 0 then
 		tool:Destroy()
 	end
-	local bomb = WeaponFactory.BuildBomb(CFrame.new(origin + direction * 2))
+	local freezeMultiplier = def.Freeze
+	local freezes = freezeMultiplier ~= nil
+	local bomb = if freezes
+		then WeaponFactory.BuildGlobe(CFrame.new(origin + direction * 2))
+		else WeaponFactory.BuildBomb(CFrame.new(origin + direction * 2))
 	bomb.Parent = run.itemsFolder.Parent
 	bomb.AssemblyLinearVelocity = direction * throwables.ThrowSpeed + Vector3.new(0, throwables.ThrowLift, 0)
 	pcall(function()
@@ -474,7 +506,20 @@ handlers.Throwable = function(run, player, tool, def, origin, direction, weaponI
 		end
 		local position = bomb.Position
 		bomb:Destroy()
-		CombatService.Explode(run, player, position, def.Range, damage, weaponId)
+		if freezes then
+			CombatService.Freeze(
+				run,
+				player,
+				position,
+				def.Range,
+				def.Duration or 3,
+				freezeMultiplier :: number,
+				damage,
+				weaponId
+			)
+		else
+			CombatService.Explode(run, player, position, def.Range, damage, weaponId)
+		end
 	end)
 end
 

@@ -987,6 +987,76 @@ def build_actions():
 	)
 
 
+# ---- the Frost Wolf: a quadruped on the R6 rig ----------------------------------------------------------------------
+# The torso lies flat (lean 90), arms and legs swing down as front and hind legs (raise 90), the head tips back up
+# (nod -90). EnemyModels' FrostWolf costume is authored for exactly this pose.
+def wolf_pose(lean=90.0, up=0.0, forward=0.0, nod=-90.0, front=90.0, hind=90.0, tilt=0.0, spread=0.0):
+	return P(
+		Torso={"lean": lean, "tilt": tilt, "pos": {"up": up, "forward": forward}},
+		Head={"nod": nod},
+		RArm={"raise": front, "spread": spread},
+		LArm={"raise": front, "spread": spread},
+		RLeg={"raise": hind, "spread": spread},
+		LLeg={"raise": hind, "spread": spread},
+	)
+
+
+def wolf_ground(p):
+	"""Torso height that puts the hind paws on the floor (front paws are lengthened to match in the costume)."""
+	return lifted_pose(p)
+
+
+def build_wolf():
+	loop(
+		"WolfIdle",
+		60,
+		30,
+		lambda phi: wolf_ground(
+			wolf_pose(lean=88 + 1.5 * breath(phi), nod=-88 + 5 * math.sin(2 * math.pi * phi + 1), tilt=2 * breath(phi))
+		),
+	)
+
+	def run(phi):
+		s_ = math.sin(2 * math.pi * phi)
+		c2 = math.cos(4 * math.pi * phi)
+		p = wolf_pose(lean=90 + 7 * s_, nod=-90 - 7 * s_, front=90 + 32 * s_, hind=90 - 30 * s_)
+		p = wolf_ground(p)
+		torso = dict(p["Torso"])
+		pos = dict(torso["pos"])
+		pos["up"] += 0.18 * (1 + c2) / 2  # flight between pushes
+		torso["pos"] = pos
+		return {**p, "Torso": torso}
+
+	frames = [pose(run(f / 16)) for f in range(16)]
+	frames.append(frames[0])
+	register("WolfRun", frames, 30, True, 1, stride=stride_for(32) * 1.7)
+
+	base = wolf_ground(wolf_pose())
+	up = base["Torso"]["pos"]["up"]
+	crouch = wolf_pose(lean=96, up=up - 0.15, forward=-0.35, nod=-98, front=78, hind=100)
+	lunge = wolf_pose(lean=84, up=up + 0.1, forward=0.9, nod=-72, front=128, hind=70)
+	action(
+		"WolfBite",
+		[(0, base, "sineInOut"), (8, crouch, "linear"), (11, crouch, "snap"), (14, lunge, "settle"), (24, lunge, "recover"), (38, base, "linear")],
+		leads={"Torso": 1, "Head": -1},
+		markers={"hit": 14},
+		strike=(8, 16),
+	)
+	action(
+		"WolfFlinch",
+		[(0, base, "snap"), (4, wolf_pose(lean=82, up=up, forward=-0.25, nod=-78), "settle"), (18, base, "linear")],
+		markers={"hit": 4},
+		priority=3,
+	)
+	slump = wolf_pose(lean=90, up=up - 0.55, tilt=82, nod=-60, front=60, hind=118, spread=20)
+	action(
+		"WolfDeath",
+		[(0, base, "snap"), (8, wolf_pose(lean=80, up=up + 0.1, nod=-70), "quadIn"), (26, slump, "settle"), (50, slump, "linear")],
+		markers={"hit": 26},
+		priority=4,
+	)
+
+
 # ---- export --------------------------------------------------------------------------------------------------------
 def quat(m):
 	"""3x3 rotation -> (x, y, z, w)."""
@@ -1019,6 +1089,7 @@ def build():
 	build_locomotion()
 	build_idles()
 	build_actions()
+	build_wolf()
 	return CLIPS
 
 

@@ -130,25 +130,28 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: NPC models/animation, then giant bosses + lobby + player animation (Claude, Dec 2), ready
-  for the owner's Studio playtest on Dec 3.
+Milestone and task: NPC models/animation, giant bosses + lobby + player animation, then a variety and modeling pass
+  (elf outfits, Frost Wolf, Snow Globe, real gear/item/train/lobby models) (Claude, Dec 2), ready for the owner's
+  Studio playtest on Dec 3.
 Branch / commit and active Studio test version: claude/friendly-fermat-on7l0l (off main e3e4e0b). No Studio
   session has run yet.
-Changes made and files touched: stock R6 NpcBuilder; EnemyModels (13 costumes; giant Krampus with hunch, goat legs,
-  sack whose tie is the weak point; gorilla Snowman; lobby Elf/Conductor; EnemyModels.Costume); ExpressConfig boss
-  Scale/Reach/radii; src/shared/Anim/{NpcClips (generated, 37 clips), NpcAnimSets, AnimSignal}; client NpcAnimator
-  (locomotion + timed actions + hit feedback + giant stomps), LobbyAnimClient, PlayerAnimClient, WeaponClient slash
-  cue, CameraJuiceClient.Shake; Core/LobbyBuilder NPCs on the rig, lawn snowman Wobble; BossMechanics/EnemyService
-  signals; Config/BiomeLighting; tests/NpcAnimation.luau (624 checks); mock GetBoundingBox + Lighting defaults;
-  tools/anim/express_clips.py, tools/preview/*; docs (MODELING §7, PLAYTEST, QUALITY-BAR, TOOLS, PLAN, preview PNGs).
-How to see the change in a fresh play session: lodge (Elf and Conductor animate and wave), /spawn elfzombie 4,
-  /boss snowman | king | krampus, /leg N. Checklist: docs/PLAYTEST.md §1 "Enemy models" and "Lobby and player".
-Checks run with expected and observed results: bash scripts/check.sh exit 0 (see commit); NpcAnimation 624/624;
-  ExpressRouteSystems' Scout Wren check flaked once under load and passed 2/2 alone (known flake).
-Known bugs and decisions that still matter: unverified in Studio: giant bosses in their arenas (stuck on scenery?),
-  foot skate at speed, death clip + physics tip-over, phone frame rate in big fights, whether players walk in place
-  while riding at speed. Player emotes need the default Animate (they no-op on custom characters). Melee still has
-  no wind-up.
+Changes made and files touched (variety pass): EnemyModels (ELF_VARIANTS + EnemyModels.Variants, FrostWolf
+  quadruped costume), EnemyService (variant roll, Freeze), ExpressConfig (FrostWolf, WeaponDef Duration/Freeze),
+  RouteConfig (wolf night rosters), ArsenalConfig (SnowGlobe), CombatService (Freeze burst), WeaponFactory (a builder
+  for every weapon/tool, BuildGlobe, DecorateMine), SurvivalTools, ItemFactory (DRESS), TrainBuilder (festoon pass),
+  LobbyBuilder (new arrival train; NPCs placed with the lobby origin), DebugCommands (/give), NpcAnimSets
+  (Death/Flinch overrides), NpcAnimator (Frozen tint), TrainEffectsClient (Freeze fx), express_clips.py (wolf
+  clips), tools/preview/dump_world.luau, tests (NpcAnimation, ExpressRun), docs (MODELING §7, PLAYTEST, PLAN,
+  preview PNGs). Earlier passes: see MODELING §7.
+How to see the change in a fresh play session: /spawn elfzombie 8, /night + /spawn frostwolf 4, /give snowglobe 2,
+  /give (lists gear), walk the train; lodge NPCs and the arrival train. Checklist: docs/PLAYTEST.md §1.
+Checks run with expected and observed results: bash scripts/check.sh: lint, format, types and every test green;
+  in the last full run ExpressRouteSystems' Scout Wren check flaked (known) and passed alone, and every test after
+  it was rerun and passed. NpcAnimation 708/708; ExpressRun 403 (Snow Globe freeze/thaw/brittle, /give); DreamTown
+  part budget raised 1100 -> 1250 for the ~210-part arrival train.
+Known bugs and decisions that still matter: unverified in Studio: tool grip orientation for the new gear models,
+  wolf ground contact at speed, giant bosses in their arenas, foot skate, phone frame rate in big fights (wolves
+  come in packs). Player emotes need the default Animate. Melee still has no wind-up.
 Next task, file ownership, and done condition: fix what the playtest surfaces; then onboarding funnel,
   favorite/invite prompts, SoundGroups/settings (QUALITY-BAR §6).
 Owner steps needed: Studio solo/phone pass + friends run; check Avatar settings (R6/R15) in Creator Hub; audio IDs;

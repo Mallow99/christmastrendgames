@@ -321,6 +321,27 @@ local function onFx(payload: any)
 		explosion.DestroyJointRadiusPercent = 0
 		explosion.Parent = workspace.CurrentCamera
 		burst(position, Color3.fromRGB(255, 170, 80), radius * 1.6, 0.4)
+	elseif kind == "Freeze" and position then
+		-- Snow Globe: the glass bursts into a frosty dome that hangs for the freeze, then thaws away.
+		local radius = if type(payload.radius) == "number" then payload.radius else 12
+		local hold = if type(payload.duration) == "number" then payload.duration else 3
+		local dome = effectPart(
+			"ExpressFreeze",
+			Vector3.one,
+			CFrame.new(position),
+			Color3.fromRGB(190, 235, 255),
+			Enum.PartType.Ball
+		)
+		dome.Material = Enum.Material.Ice
+		dome.Transparency = 0.35
+		TweenService:Create(dome, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = Vector3.one * radius * 2,
+		}):Play()
+		task.delay(0.25 + hold * 0.7, function()
+			TweenService:Create(dome, TweenInfo.new(hold * 0.3), { Transparency = 1 }):Play()
+		end)
+		Debris:AddItem(dome, hold + 0.5)
+		burst(position, Color3.fromRGB(235, 248, 255), radius * 1.2, 0.5)
 	elseif kind == "Telegraph" and position then
 		local color = if payload.color == "Blue"
 			then Color3.fromRGB(80, 160, 255)

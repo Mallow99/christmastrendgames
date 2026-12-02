@@ -49,6 +49,8 @@ export type Enemy = {
 	spawnedAt: number,
 	aimingUntil: number,
 	stunnedUntil: number, -- no moving or attacking (boss stun windows)
+	frozenUntil: number, -- Snow Globe: frozen solid, takes `frozenMultiplier` damage
+	frozenMultiplier: number,
 	busyUntil: number, -- winding up a special attack: holds still, keeps its armour
 	speedBoost: number, -- enrage multiplier
 	progressAt: number, -- last time it got meaningfully closer to anything
@@ -179,7 +181,9 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 	if cf.Position.Y > ExpressConfig.Track.GroundY + 1 then
 		feet = CFrame.new(cf.Position) -- spawning on a platform or car floor
 	end
+	local variants = EnemyModels.Variants(kind)
 	local model = EnemyModels.Build(kind, feet, {
+		variant = if variants then variants[run.rng:NextInteger(1, #variants)] else nil,
 		health = math.floor(health),
 		walkSpeed = def.WalkSpeed * run.diff.EnemySpeed,
 		displayName = if elite then `Elite {def.DisplayName}` else def.DisplayName,
@@ -230,6 +234,8 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		detourUntil = 0,
 		detourTarget = nil,
 		stunnedUntil = 0,
+		frozenUntil = 0,
+		frozenMultiplier = 1,
 		busyUntil = 0,
 		speedBoost = 1,
 		leash = opts.leash,
@@ -287,12 +293,38 @@ function EnemyService.Damage(
 			return false
 		end
 	end
+	if os.clock() < enemy.frozenUntil then
+		amount *= enemy.frozenMultiplier -- frozen solid: brittle
+	end
 	enemy.humanoid:TakeDamage(amount)
 	local killed = enemy.humanoid.Health <= 0
 	if not killed then
 		AnimSignal.Hit(model) -- clients flash, hitstop and flinch
 	end
 	return killed
+end
+
+-- Snow Globe: ordinary enemies freeze solid (no moving or attacking) for `seconds` and take `multiplier` damage;
+-- bosses are slowed instead. Clients show the ice through the model's `Frozen` attribute.
+function EnemyService.Freeze(self: EnemyService, model: Model, seconds: number, multiplier: number)
+	local enemy = self.enemies[model]
+	if not enemy or enemy.dead then
+		return
+	end
+	if enemy.isBoss then
+		self:Slow(model, 0.6, seconds)
+		return
+	end
+	local untilTime = os.clock() + seconds
+	enemy.frozenUntil = untilTime
+	enemy.frozenMultiplier = multiplier
+	enemy.stunnedUntil = math.max(enemy.stunnedUntil, untilTime)
+	model:SetAttribute("Frozen", true)
+	task.delay(seconds, function()
+		if enemy.frozenUntil == untilTime and model.Parent then
+			model:SetAttribute("Frozen", nil)
+		end
+	end)
 end
 
 function EnemyService.Slow(self: EnemyService, model: Model, factor: number, seconds: number)

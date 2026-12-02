@@ -26,6 +26,7 @@ export type Gear = {
 	BlockadeMultiplier: number?,
 	Duration: number?,
 	Heal: number?,
+	Freeze: number?, -- Snow Globe: enemies caught in the storm freeze for Duration s and take this damage multiplier
 }
 
 local gear: { [string]: Gear } = {
@@ -187,6 +188,23 @@ local gear: { [string]: Gear } = {
 	},
 }
 
+gear.SnowGlobe = {
+	DisplayName = "Snow Globe",
+	Tier = "Midgame",
+	Category = "Tool",
+	Cost = 160,
+	WhereFound = "Toy-shop stops and supply stations",
+	Description = "Shake it and throw it: the glass bursts into a snowstorm that freezes every ordinary enemy inside solid. Frozen enemies take 50% more damage. Bosses are only slowed.",
+	UnlockFraction = 0.2,
+	Kind = "Throwable",
+	Damage = 10,
+	Cooldown = 1.2,
+	Range = 14, -- storm radius
+	Uses = 2,
+	Duration = 3.5, -- freeze seconds
+	Freeze = 1.5,
+}
+
 for _, def in gear do
 	table.freeze(def)
 end
@@ -204,6 +222,7 @@ return table.freeze({
 		"Spyglass",
 		"FrostMine",
 		"HotCocoaThermos",
+		"SnowGlobe",
 	}),
 	WhiteoutInterval = 5,
 	WhiteoutDamage = 3,

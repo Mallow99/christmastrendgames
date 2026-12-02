@@ -530,6 +530,43 @@ task.wait(1.7)
 frames(2)
 check(frost.Humanoid.Health < frostHealth, "Present Bomb splash damages enemies in the blast")
 run.enemies:ClearNonBosses()
+-- Snow Globe: the burst freezes enemies solid (stunned, brittle) for a few seconds, then they thaw.
+check(CombatService.GiveTool(run, p1, "SnowGlobe"), "grant Snow Globes")
+local globeTool = arm(p1, "SnowGlobe")
+local frozenElf = run.enemies:Spawn(
+	"ElfZombie",
+	CFrame.new(p1.Character.Head.Position + Vector3.new(0, -4, -6)),
+	{ forced = true }
+)
+local frozenHealth = frozenElf.Humanoid.Health
+frames(40)
+fire(
+	"WeaponFire",
+	p1,
+	{ origin = p1.Character.Head.Position, direction = Vector3.new(0, 0, -1), weaponId = "SnowGlobe" }
+)
+check(globeTool:GetAttribute("Uses") == 1, "throwing uses one Snow Globe")
+task.wait(1.7)
+frames(2)
+check(frozenElf:GetAttribute("Frozen") == true, "the Snow Globe freezes enemies in the burst")
+check(frozenElf.Humanoid.Health < frozenHealth, "the Snow Globe burst chips frozen enemies")
+local brittleBefore = frozenElf.Humanoid.Health
+run.enemies:Damage(frozenElf, 4, p1, "Test")
+local brittleHit = brittleBefore - frozenElf.Humanoid.Health
+-- The freeze window runs on os.clock (simulated frames) and the attribute clears on task.delay (real time).
+local freezeSeconds = Engine.require(RS.Contracts.ArsenalConfig).ById.SnowGlobe.Duration + 0.3
+frames(math.ceil(freezeSeconds * 30))
+task.wait(freezeSeconds)
+frames(2)
+check(frozenElf:GetAttribute("Frozen") == nil, "frozen enemies thaw when the freeze ends")
+local thawedBefore = frozenElf.Humanoid.Health
+run.enemies:Damage(frozenElf, 4, p1, "Test")
+local thawedHit = thawedBefore - frozenElf.Humanoid.Health
+check(
+	brittleHit > thawedHit * 1.4,
+	string.format("frozen enemies take extra damage (%.1f vs %.1f)", brittleHit, thawedHit)
+)
+run.enemies:ClearNonBosses()
 -- Steel shutter on the extra passenger car.
 local carriage = run.train:GetCars()[3]
 local windowPart
@@ -1588,6 +1625,20 @@ do
 	local items = #dbg.itemsFolder:GetChildren()
 	DebugCommands.Execute(pg, "/loot goldengift 2")
 	check(#dbg.itemsFolder:GetChildren() == items + 2, "/loot")
+	check(DebugCommands.Execute(pg, "/give snowglobe") == "Gave SnowGlobe.", "/give hands out gear")
+	local globes = nil
+	for _, holder in { pg:FindFirstChildOfClass("Backpack"), pg.Character } do
+		for _, tool in holder and holder:GetChildren() or {} do
+			if tool:GetAttribute("WeaponId") == "SnowGlobe" then
+				globes = tool
+			end
+		end
+	end
+	check(globes ~= nil, "/give puts the Snow Globe in the backpack")
+	check(
+		string.find(DebugCommands.Execute(pg, "/give") or "", "SnowGlobe", 1, true) ~= nil,
+		"/give lists gear"
+	)
 	local carCount = #dbg.train:GetCars()
 	DebugCommands.Execute(pg, "/car armored")
 	check(#dbg.train:GetCars() == carCount + 1, "/car")

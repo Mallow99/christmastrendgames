@@ -146,6 +146,61 @@ for _, kind in kinds do
 	)
 end
 
+-- Elf Zombies roll one of several outfits per spawn; each builds on the same rig and reads differently.
+do
+	local variants = EnemyModels.Variants("ElfZombie")
+	check(variants ~= nil and #variants >= 4, "ElfZombie: has at least four outfit variants")
+	local looks = {}
+	for _, variant in variants or {} do
+		local model = EnemyModels.Build("ElfZombie", CFrame.new(0, 0, 0), { variant = variant })
+		check(model:GetAttribute("Variant") == variant, `ElfZombie:{variant}: carries its Variant attribute`)
+		local count, names = 0, {}
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				count += 1
+				names[d.Name] = true
+			end
+		end
+		check(count <= 45, `ElfZombie:{variant}: {count} parts within the 45-part budget`)
+		local signature = {}
+		for name in names do
+			table.insert(signature, name)
+		end
+		table.sort(signature)
+		local key = model:FindFirstChild("Torso").Color:ToHex() .. table.concat(signature, ",")
+		check(not looks[key], `ElfZombie:{variant}: looks different from the other variants`)
+		looks[key] = true
+	end
+	check(EnemyModels.Variants("Krampus") == nil, "bosses have no outfit variants")
+end
+
+-- The Frost Wolf runs on all fours with its own clips (bite, flinch and a sideways death).
+do
+	local set = NpcAnimSets.All.FrostWolf
+	for _, key in { "Idle", "Move", "Attack", "Death", "Flinch" } do
+		check(set[key] and NpcClips[set[key]] ~= nil, `FrostWolf: {key} clip {set[key]} exists`)
+	end
+	local def = ExpressConfig.Enemies.FrostWolf
+	check(def.Leaps == true and not def.IsBoss, "FrostWolf: a leaping pack enemy, not a boss")
+	local RouteConfig = Engine.require(SSS.Gameplay.RouteConfig)
+	local packs = 0
+	local seen = {}
+	local function scan(value, depth)
+		if type(value) ~= "table" or seen[value] or depth > 8 then
+			return
+		end
+		seen[value] = true
+		for key, inner in value do
+			if key == "FrostWolf" and type(inner) == "number" and inner > 0 then
+				packs += 1
+			end
+			scan(inner, depth + 1)
+		end
+	end
+	scan(RouteConfig, 0)
+	check(packs > 0, `FrostWolf: appears on route rosters ({packs})`)
+end
+
 -- Ray vs oriented box (slab test in the box's space).
 local function rayHitsBox(origin, direction, cf, size)
 	local o = cf:PointToObjectSpace(origin)
@@ -404,6 +459,44 @@ do
 			end
 		end
 		return false
+	end
+	local function standsOn(npc, matName)
+		local mat = npc and npc:FindFirstChild(matName, true)
+		if not mat then
+			return false
+		end
+		local feet = npc:GetPivot().Position
+		local flat = Vector3.new(feet.X - mat.Position.X, 0, feet.Z - mat.Position.Z)
+		return flat.Magnitude < 1.5
+	end
+	check(standsOn(elf, "Elf Mat"), "lobby: the Elf stands on its mat")
+	check(standsOn(conductor, "Conductor Mat"), "lobby: the Conductor stands on its mat")
+	local train = town and town:FindFirstChild("Midnight Arrival Train", true)
+	check(train ~= nil and train.PrimaryPart ~= nil, "lobby: the arrival train is built with a pivot")
+	if train then
+		local trainParts, queryable, beam = 0, 0, nil
+		for _, d in train:GetDescendants() do
+			if d:IsA("BasePart") then
+				trainParts += 1
+				if d.CanQuery or d.CanCollide or d.CanTouch then
+					queryable += 1
+				end
+			elseif d.ClassName == "SpotLight" then
+				beam = d
+			end
+		end
+		check(trainParts >= 120 and trainParts <= 320, `lobby: arrival train is modeled ({trainParts} parts)`)
+		check(queryable == 0, "lobby: arrival train parts never collide, touch or block rays")
+		check(
+			beam ~= nil and string.find(tostring(beam.Face), "Right") ~= nil,
+			"lobby: the headlight beam points down the line"
+		)
+		check(
+			train:FindFirstChild("Locomotive")
+				and train:FindFirstChild("Tender")
+				and train:FindFirstChild("Coach"),
+			"lobby: locomotive, tender and coach"
+		)
 	end
 	check(elf and hasPrompt(elf, "ExpressClasses"), "lobby: the Elf keeps its Crew Classes prompt")
 	check(

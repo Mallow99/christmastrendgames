@@ -14,10 +14,14 @@
 --   /leg <1-6>             jump to the start of a route leg
 --   /hire <hand>           hire a hand for free     /quest <kind>      take a side quest of that kind
 --   /rare                  jump to the next rare find or Santa's Lost Vault
+--   /give <gear> [n]       put a weapon or tool in your backpack (e.g. snowglobe)
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
+local CombatService = require(script.Parent.CombatService)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
@@ -287,6 +291,31 @@ register("loot", function(run, player, args)
 		ItemFactory.Spawn(run, resolved, root.CFrame * CFrame.new((index - 1) * 2.5, 0, -4))
 	end
 	return `Spawned {count} {resolved}.`
+end)
+
+register("give", function(run, player, args)
+	local wanted = string.lower(args[1] or "")
+	local ids = {}
+	for _, id in Arsenal.Order do
+		table.insert(ids, id)
+	end
+	for _, id in sortedKeys(ExpressConfig.Weapons) do
+		if not table.find(ids, id) then
+			table.insert(ids, id)
+		end
+	end
+	for _, id in ids do
+		if wanted ~= "" and string.lower(id) == wanted then
+			local count = math.clamp(tonumber(args[2] or "") or 1, 1, 5)
+			for _ = 1, count do
+				if not CombatService.GiveTool(run, player, id) then
+					return `Could not give {id}.`
+				end
+			end
+			return `Gave {id}.`
+		end
+	end
+	return `Usage: /give <{table.concat(ids, "|")}> [n]`
 end)
 
 register("car", function(run, _player, args)

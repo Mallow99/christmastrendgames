@@ -709,6 +709,27 @@ ExpressConfig.Enemies = (
 				eyeColor = Color3.fromRGB(255, 60, 40),
 			}),
 		}),
+		FrostWolf = table.freeze({
+			DisplayName = "Frost Wolf",
+			Health = 48,
+			WalkSpeed = 26,
+			Damage = 9,
+			AttackCooldown = 0.9,
+			Reach = 4.5,
+			Aggro = 220,
+			Bounty = 9,
+			Scale = 1,
+			IsBoss = false,
+			Leaps = true,
+			Swarm = table.freeze({ 3, 4 }), -- they hunt in packs
+			Look = table.freeze({
+				skin = Color3.fromRGB(176, 190, 206),
+				shirt = Color3.fromRGB(150, 164, 182),
+				pants = Color3.fromRGB(120, 134, 152),
+				hat = "None",
+				eyeColor = Color3.fromRGB(110, 220, 255),
+			}),
+		}),
 		NutcrackerKing = table.freeze({
 			DisplayName = "The Nutcracker King",
 			Health = 4200,
@@ -792,6 +813,8 @@ export type WeaponDef = {
 	ReloadTime: number?,
 	Arc: number?,
 	Uses: number?,
+	Duration: number?, -- Snow Globe: seconds enemies stay frozen
+	Freeze: number?, -- Snow Globe: damage multiplier on frozen enemies
 }
 
 ExpressConfig.Weapons = (

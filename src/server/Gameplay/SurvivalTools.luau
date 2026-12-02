@@ -6,6 +6,7 @@ local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local CrewService = require(script.Parent.CrewService)
 local RunUtil = require(script.Parent.RunUtil)
+local WeaponFactory = require(script.Parent.WeaponFactory)
 
 type Trap = { part: BasePart, owner: Player, expires: number }
 
@@ -111,10 +112,11 @@ function SurvivalTools.Use(
 			Parent = run.itemsFolder,
 		})
 		mine.CanQuery = false
-		mine:SetAttribute("Placeholder", true)
+		mine.Transparency = 0.2
 		if chassis then
 			BuildUtil.Weld(chassis, mine)
 		end
+		WeaponFactory.DecorateMine(mine)
 		local list = traps[run]
 		if not list then
 			list = {}

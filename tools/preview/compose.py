@@ -33,7 +33,13 @@ def posed(model, transforms=None, root=None):
 	parts = model["parts"]
 	rest = [mat(p["cf"]) for p in parts]
 	world = {}
-	hrp = next(i for i, p in enumerate(parts) if p["name"] == "HumanoidRootPart")
+	hrp = next((i for i, p in enumerate(parts) if p["name"] == "HumanoidRootPart"), None)
+	if hrp is None:  # props, tools, cars, scenery: rest positions as built, set down on the ground plane (y = 0)
+		world = {i: rest[i] for i in range(len(parts))}
+		lo, _ = bounds(model, world)
+		lift = np.eye(4)
+		lift[1, 3] = -lo[1]
+		return {i: lift @ m for i, m in world.items()}
 	world[hrp] = rest[hrp] if root is None else root
 	motors = {m["p1"]: m for m in model["motors"]}
 	welds = {}
@@ -153,8 +159,12 @@ def main():
 	ap.add_argument("--frames", type=int, default=8)
 	ap.add_argument("--columns", type=int, default=0)
 	ap.add_argument("--cell", default="420x520")
+	ap.add_argument("--group", default="", help="only models whose group matches (dump_world.luau)")
+	ap.add_argument("--camera", default="", help="fixed camera 'x,y,z:tx,ty,tz[:fov]' for every cell")
 	a = ap.parse_args()
 	models = json.load(open(a.models))
+	if a.group:
+		models = [m for m in models if m.get("group") == a.group]
 	kinds = [k for k in a.kinds.split(",") if k]
 	if a.clip:
 		import express_clips
@@ -165,6 +175,11 @@ def main():
 	else:
 		views = [tuple(float(x) for x in v.split(":")) for v in a.views.split(",")]
 		cells = model_cells(models, kinds, views)
+	if a.camera:
+		pos, tgt, *fov = a.camera.split(":")
+		cam = {"position": [float(x) for x in pos.split(",")], "target": [float(x) for x in tgt.split(",")], "fov": float(fov[0]) if fov else 45}
+		for cell in cells:
+			cell["camera"] = cam
 	w, h = (int(x) for x in a.cell.split("x"))
 	columns = a.columns or min(len(cells), 5)
 	json.dump({"columns": columns, "cell": [w, h], "cells": cells}, open(a.out, "w"))

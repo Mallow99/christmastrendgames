@@ -90,6 +90,7 @@ type Ctx = {
 	s: number,
 	parts: { [string]: BasePart },
 	look: { [string]: any },
+	variant: string?,
 }
 
 type PieceOpts = {
@@ -407,6 +408,7 @@ end
 -- Costumes
 
 local COSTUMES: { [string]: (Ctx) -> () } = {}
+local ELF_VARIANTS: { [string]: { look: { [string]: any }, dress: (Ctx) -> () } }
 
 function COSTUMES.ElfZombie(c: Ctx)
 	local skin = c.look.skin :: Color3
@@ -474,6 +476,10 @@ function COSTUMES.ElfZombie(c: Ctx)
 			Palette.DeepRed,
 			Enum.Material.Fabric
 		)
+	end
+	local variant = c.variant and ELF_VARIANTS[c.variant]
+	if variant then
+		variant.dress(c)
 	end
 end
 
@@ -1884,6 +1890,444 @@ function COSTUMES.Krampus(c: Ctx)
 	)
 end
 
+-- Elf Zombie jobs: each spawn rolls one (EnemyService), so a horde reads as a whole workshop gone bad.
+ELF_VARIANTS = {
+	Toymaker = {
+		look = { shirt = Palette.Green, pants = Palette.DeepRed, hat = "ElfHat", hatColor = Palette.DeepRed },
+		dress = function(c: Ctx)
+			piece(
+				c,
+				"Torso",
+				"Apron",
+				Vector3.new(1.7, 1.8, 0.1),
+				CFrame.new(0, -0.35, -0.56),
+				Color3.fromRGB(120, 78, 50),
+				Enum.Material.Fabric,
+				{ query = false }
+			)
+			piece(
+				c,
+				"Torso",
+				"ApronPocket",
+				Vector3.new(0.8, 0.45, 0.06),
+				CFrame.new(0.3, -0.75, -0.62),
+				Color3.fromRGB(96, 60, 38),
+				Enum.Material.Fabric,
+				{ query = false, shadow = false }
+			)
+			local grip = CFrame.new(0, -1.05, -0.1)
+			piece(
+				c,
+				"Right Arm",
+				"HammerHandle",
+				Vector3.new(1.3, 0.14, 0.14),
+				grip * CFrame.new(0, 0, -0.55) * FORWARD,
+				Palette.Wood,
+				Enum.Material.Wood,
+				{ shape = CYL, query = false }
+			)
+			piece(
+				c,
+				"Right Arm",
+				"HammerHead",
+				Vector3.new(0.3, 0.32, 0.62),
+				grip * CFrame.new(0, 0.05, -1.15) * CFrame.Angles(math.rad(90), 0, 0),
+				Palette.Steel,
+				Enum.Material.Metal,
+				{ query = false }
+			)
+		end,
+	},
+	Mechanic = {
+		look = {
+			shirt = Color3.fromRGB(60, 74, 100),
+			pants = Color3.fromRGB(44, 52, 70),
+			hat = "Beanie",
+			hatColor = Color3.fromRGB(230, 120, 40),
+		},
+		dress = function(c: Ctx)
+			for _, side in { -1, 1 } do
+				piece(
+					c,
+					"Head",
+					"Goggle",
+					Vector3.new(0.14, 0.34, 0.34),
+					CFrame.new(side * 0.26, 0.38, -0.55) * FORWARD,
+					Color3.fromRGB(150, 220, 255),
+					Enum.Material.Glass,
+					{ shape = CYL, query = false, shadow = false }
+				)
+			end
+			piece(
+				c,
+				"Head",
+				"GoggleStrap",
+				Vector3.new(1.32, 0.12, 1.25),
+				CFrame.new(0, 0.38, 0),
+				Color3.fromRGB(40, 30, 26),
+				Enum.Material.Fabric,
+				{ query = false, shadow = false }
+			)
+			piece(
+				c,
+				"Torso",
+				"Bib",
+				Vector3.new(1.4, 1.0, 0.08),
+				CFrame.new(0, 0.15, -0.54),
+				c.look.pants,
+				Enum.Material.Fabric,
+				{ query = false, shadow = false }
+			)
+			piece(
+				c,
+				"Torso",
+				"Smudge",
+				Vector3.new(0.4, 0.25, 0.05),
+				CFrame.new(-0.45, -0.4, -0.58),
+				Color3.fromRGB(30, 30, 34),
+				nil,
+				{ query = false, shadow = false }
+			)
+			local grip = CFrame.new(0, -1.05, -0.1)
+			piece(
+				c,
+				"Right Arm",
+				"WrenchShaft",
+				Vector3.new(0.16, 0.1, 1.4),
+				grip * CFrame.new(0, 0, -0.6),
+				Palette.Steel,
+				Enum.Material.Metal,
+				{ query = false }
+			)
+			piece(
+				c,
+				"Right Arm",
+				"WrenchJaw",
+				Vector3.new(0.45, 0.12, 0.3),
+				grip * CFrame.new(0, 0, -1.35),
+				Palette.Steel,
+				Enum.Material.Metal,
+				{ query = false }
+			)
+		end,
+	},
+	Baker = {
+		look = { shirt = Color3.fromRGB(236, 232, 224), pants = Color3.fromRGB(150, 100, 72), hat = "None" },
+		dress = function(c: Ctx)
+			piece(
+				c,
+				"Head",
+				"ChefBand",
+				Vector3.new(0.4, 1.3, 1.3),
+				CFrame.new(0, 0.72, 0) * UPRIGHT,
+				Palette.White,
+				Enum.Material.Fabric,
+				{ shape = CYL, query = false }
+			)
+			piece(
+				c,
+				"Head",
+				"ChefPuff",
+				Vector3.new(1.5, 1.0, 1.5),
+				CFrame.new(0, 1.2, 0),
+				Palette.White,
+				Enum.Material.Fabric,
+				{ shape = BALL }
+			)
+			piece(
+				c,
+				"Torso",
+				"Apron",
+				Vector3.new(1.7, 1.9, 0.1),
+				CFrame.new(0, -0.4, -0.56),
+				Palette.White,
+				Enum.Material.Fabric,
+				{ query = false }
+			)
+			piece(
+				c,
+				"Torso",
+				"Flour",
+				Vector3.new(0.5, 0.35, 0.05),
+				CFrame.new(0.4, 0.2, -0.62),
+				Color3.fromRGB(250, 250, 250),
+				nil,
+				{ query = false, shadow = false }
+			)
+			local grip = CFrame.new(0, -1.05, -0.1)
+			piece(
+				c,
+				"Right Arm",
+				"RollingPin",
+				Vector3.new(1.4, 0.32, 0.32),
+				grip * CFrame.new(0, 0, -0.75) * FORWARD,
+				Color3.fromRGB(214, 170, 120),
+				Enum.Material.Wood,
+				{ shape = CYL, query = false }
+			)
+			piece(
+				c,
+				"Right Arm",
+				"PinHandle",
+				Vector3.new(0.5, 0.14, 0.14),
+				grip * CFrame.new(0, 0, -1.65) * FORWARD,
+				Color3.fromRGB(150, 100, 60),
+				Enum.Material.Wood,
+				{ shape = CYL, query = false }
+			)
+		end,
+	},
+	Wrapper = {
+		look = { shirt = Palette.Red, pants = Palette.Green, hat = "ElfHat", hatColor = Palette.Green },
+		dress = function(c: Ctx)
+			piece(
+				c,
+				"Torso",
+				"Sash",
+				Vector3.new(0.35, 2.6, 0.08),
+				CFrame.new(0, 0, -0.53) * CFrame.Angles(0, 0, math.rad(35)),
+				Palette.Gold,
+				Enum.Material.Fabric,
+				{ query = false, shadow = false }
+			)
+			for _, side in { -1, 1 } do
+				piece(
+					c,
+					"Torso",
+					"BowLoop",
+					Vector3.new(0.6, 0.45, 0.25),
+					CFrame.new(side * 0.3, 0.55, 0.62) * CFrame.Angles(0, 0, side * math.rad(25)),
+					Palette.Gold,
+					Enum.Material.Fabric,
+					{ query = false }
+				)
+			end
+			piece(
+				c,
+				"Left Arm",
+				"PaperRoll",
+				Vector3.new(2.2, 0.5, 0.5),
+				CFrame.new(0, -0.5, -0.4) * FORWARD * CFrame.Angles(0, 0, math.rad(20)),
+				Color3.fromRGB(40, 140, 90),
+				Enum.Material.Fabric,
+				{ shape = CYL, query = false }
+			)
+			for k = -1, 1 do
+				piece(
+					c,
+					"Left Arm",
+					"PaperStripe",
+					Vector3.new(0.12, 0.52, 0.52),
+					CFrame.new(0, -0.5 + k * 0.25, -0.4 - k * 0.6)
+						* FORWARD
+						* CFrame.Angles(0, 0, math.rad(20)),
+					Palette.Red,
+					Enum.Material.Fabric,
+					{ shape = CYL, query = false, shadow = false }
+				)
+			end
+		end,
+	},
+}
+
+function EnemyModels.Variants(kind: string): { string }?
+	if kind == "ElfZombie" then
+		return { "Toymaker", "Mechanic", "Baker", "Wrapper" }
+	end
+	return nil
+end
+
+-- The Frost Wolf runs on all fours: every wolf clip lays the torso flat (lean 90), swings the arms and legs down
+-- as front and hind legs (raise 90) and tips the head back up (nod -90). The costume is authored in each part's
+-- own frame for that pose; the plain R6 parts are hidden.
+function COSTUMES.FrostWolf(c: Ctx)
+	local fur = c.look.shirt :: Color3
+	local pale = Color3.fromRGB(226, 234, 242)
+	local dark = Color3.fromRGB(92, 104, 122)
+	local ice = Color3.fromRGB(170, 225, 255)
+	for _, name in { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+		hide(c, name)
+	end
+	for _, child in c.model:GetChildren() do
+		if child.Name == "Hand" and child:IsA("BasePart") then
+			child.Transparency = 1 -- NpcBuilder's hands would sit beside the front paws
+			child.CanQuery = false
+		end
+	end
+	-- Body: torso local +Y is the wolf's forward, -Z its belly.
+	piece(
+		c,
+		"Torso",
+		"Barrel",
+		Vector3.new(1.3, 2.7, 1.25),
+		CFrame.new(0, 0.05, 0.05),
+		fur,
+		Enum.Material.Fabric
+	)
+	piece(
+		c,
+		"Torso",
+		"Chest",
+		Vector3.new(1.45, 1.45, 1.45),
+		CFrame.new(0, 0.85, -0.05),
+		pale,
+		Enum.Material.Fabric,
+		{ shape = BALL }
+	)
+	piece(
+		c,
+		"Torso",
+		"Haunch",
+		Vector3.new(1.35, 1.3, 1.3),
+		CFrame.new(0, -0.95, 0.05),
+		fur,
+		Enum.Material.Fabric,
+		{ shape = BALL }
+	)
+	piece(
+		c,
+		"Torso",
+		"Belly",
+		Vector3.new(1.0, 2.0, 0.2),
+		CFrame.new(0, 0, -0.6),
+		pale,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
+	for i = 0, 2 do
+		piece(
+			c,
+			"Torso",
+			"IceSpike",
+			Vector3.new(0.2, 0.55 - i * 0.08, 0.2),
+			CFrame.new(0, 0.85 - i * 0.75, 0.78) * CFrame.Angles(math.rad(-30), 0, 0),
+			ice,
+			Enum.Material.Ice,
+			{ transparency = 0.1, query = false, shadow = false }
+		)
+	end
+	curl(
+		c,
+		"Torso",
+		"Tail",
+		CFrame.new(0, -1.35, 0.35) * CFrame.Angles(0, 0, math.rad(-90)) * CFrame.Angles(0, math.rad(-35), 0),
+		3,
+		0.5,
+		0.22,
+		0.45,
+		CFrame.Angles(0, math.rad(-18), 0),
+		fur,
+		pale,
+		Enum.Material.Fabric
+	)
+	-- Head (upright in the wolf pose): skull, long snout, jaw with fangs, tall ears, a ruff.
+	piece(c, "Head", "Skull", Vector3.new(1.0, 0.85, 1.0), CFrame.new(0, 0.05, 0), fur, Enum.Material.Fabric)
+	piece(
+		c,
+		"Head",
+		"Snout",
+		Vector3.new(0.55, 0.45, 0.85),
+		CFrame.new(0, -0.1, -0.85),
+		fur,
+		Enum.Material.Fabric
+	)
+	piece(
+		c,
+		"Head",
+		"Muzzle",
+		Vector3.new(0.5, 0.2, 0.8),
+		CFrame.new(0, -0.32, -0.82),
+		pale,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
+	piece(
+		c,
+		"Head",
+		"Nose",
+		Vector3.new(0.24, 0.18, 0.12),
+		CFrame.new(0, -0.02, -1.3),
+		Palette.Black,
+		nil,
+		{ query = false, shadow = false }
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Head",
+			"Fang",
+			Vector3.new(0.08, 0.2, 0.08),
+			CFrame.new(side * 0.16, -0.46, -1.08),
+			Palette.White,
+			nil,
+			{ query = false, shadow = false }
+		)
+		piece(
+			c,
+			"Head",
+			"Ear",
+			Vector3.new(0.3, 0.55, 0.18),
+			CFrame.new(side * 0.32, 0.6, 0.15) * CFrame.Angles(math.rad(-10), 0, side * math.rad(-12)),
+			dark,
+			Enum.Material.Fabric,
+			{ query = false }
+		)
+		piece(
+			c,
+			"Head",
+			"Ruff",
+			Vector3.new(0.6, 0.9, 0.9),
+			CFrame.new(side * 0.5, -0.25, 0.35),
+			pale,
+			Enum.Material.Fabric,
+			{ shape = BALL, query = false }
+		)
+	end
+	placeEyes(c, 0.24, 0.15, -0.52, 0.16)
+	-- Legs: each limb's local -Y points at the ground and -Z forward. Front legs sit under the chest (the R6
+	-- shoulders are wide), hind legs bend like a dog's: thigh forward, hock back.
+	for _, arm in { "Left Arm", "Right Arm" } do
+		local inward = if arm == "Left Arm" then 0.95 else -0.95
+		local top, wrist = Vector3.new(inward, 0.4, 0), Vector3.new(inward, -1.2, 0.05)
+		segment(c, arm, "Foreleg", top, wrist, 0.42, 0.42, fur, Enum.Material.Fabric)
+		piece(
+			c,
+			arm,
+			"Shoulder",
+			Vector3.new(0.7, 0.9, 0.7),
+			CFrame.new(top),
+			fur,
+			Enum.Material.Fabric,
+			{ shape = BALL, query = false }
+		)
+		piece(
+			c,
+			arm,
+			"Paw",
+			Vector3.new(0.45, 0.22, 0.55),
+			CFrame.new(inward, -1.42, -0.12),
+			pale,
+			Enum.Material.Fabric
+		)
+	end
+	for _, leg in { "Left Leg", "Right Leg" } do
+		local hip, knee = Vector3.new(0, 0.85, 0.05), Vector3.new(0, 0.05, -0.4)
+		local hock, paw = Vector3.new(0, -0.55, 0.35), Vector3.new(0, -0.9, 0.2)
+		segment(c, leg, "Thigh", hip, knee, 0.6, 0.65, fur, Enum.Material.Fabric)
+		segment(c, leg, "Shin", knee, hock, 0.4, 0.4, fur, Enum.Material.Fabric)
+		segment(c, leg, "Hock", hock, paw, 0.34, 0.34, dark, Enum.Material.Fabric)
+		piece(
+			c,
+			leg,
+			"Paw",
+			Vector3.new(0.45, 0.22, 0.55),
+			CFrame.new(0, -0.98, 0.05),
+			pale,
+			Enum.Material.Fabric
+		)
+	end
+end
+
 -- Lobby characters (Core/LobbyBuilder). Same rig and rules; the lobby client animates them.
 function COSTUMES.LobbyElf(c: Ctx)
 	local skin = c.look.skin :: Color3
@@ -2175,7 +2619,13 @@ function EnemyModels.KrampusWeakPoint(_torso: BasePart, scale: number): (CFrame,
 end
 
 -- Dresses an NpcBuilder rig in the costume named `kind` (an enemy kind, "LobbyElf" or "LobbyConductor").
-function EnemyModels.Costume(model: Model, kind: string, look: { [string]: any }, scale: number)
+function EnemyModels.Costume(
+	model: Model,
+	kind: string,
+	look: { [string]: any },
+	scale: number,
+	variant: string?
+)
 	local costume = COSTUMES[kind]
 	if not costume then
 		return
@@ -2184,19 +2634,31 @@ function EnemyModels.Costume(model: Model, kind: string, look: { [string]: any }
 	for _, name in { "HumanoidRootPart", "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
 		parts[name] = model:FindFirstChild(name) :: BasePart
 	end
-	costume({ model = model, s = scale, parts = parts, look = look })
+	costume({ model = model, s = scale, parts = parts, look = look, variant = variant })
 	model:SetAttribute("Costume", kind)
+	if variant then
+		model:SetAttribute("Variant", variant)
+	end
 end
 
 -- Builds the enemy body for `kind` standing on `feet`. Gameplay fields (health, speed, name) come from options.
 function EnemyModels.Build(
 	kind: string,
 	feet: CFrame,
-	options: { health: number?, walkSpeed: number?, displayName: string? }?
+	options: { health: number?, walkSpeed: number?, displayName: string?, variant: string? }?
 ): Model
 	local def = ExpressConfig.Enemies[kind]
 	local look = EnemyModels.Look(kind)
-	local opts: { health: number?, walkSpeed: number?, displayName: string? } = options or {}
+	local variant = options and options.variant
+	local variantDef = if variant and kind == "ElfZombie" then ELF_VARIANTS[variant] else nil
+	if variantDef then
+		look = table.clone(look)
+		for key, value in variantDef.look do
+			look[key] = value
+		end
+	end
+	local opts: { health: number?, walkSpeed: number?, displayName: string?, variant: string? } = options
+		or {}
 	local scale = if def then def.Scale else 1
 	local model = NpcBuilder.Build({
 		name = kind,
@@ -2216,7 +2678,7 @@ function EnemyModels.Build(
 	}, feet)
 	NpcBuilder.SetEyes(model, look.eyeColor, true)
 	model:SetAttribute("AnimSet", kind)
-	EnemyModels.Costume(model, kind, look, scale)
+	EnemyModels.Costume(model, kind, look, scale, if variantDef then variant else nil)
 
 	-- Kind extras that are not just shape: the Nutcracker's musket, Frost Walker frost, the boss glow.
 	if kind == "Nutcracker" then

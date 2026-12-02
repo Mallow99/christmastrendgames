@@ -77,6 +77,21 @@ Enemies are built from welded parts on a stock R6 rig and animate from generated
       `/night` is cold blue and still readable.
 - [ ] Performance: `/spawn elfzombie 20` near the train on the phone emulator; watch the frame rate.
 
+### Variety pass: elves, wolves, gear, train (new Dec 2, ~10 minutes)
+
+- [ ] `/spawn elfzombie 8`: you should see a mix of outfits (toymaker, mechanic, baker, wrapper), all animating
+      the same way. `docs/preview/elf-variants.png` shows them.
+- [ ] `/night` then `/spawn frostwolf 4`: a pack runs on all fours, faster than elves, leaps onto cars, bites,
+      and collapses onto its side when it dies. Check it doesn't look like it's floating or sinking.
+- [ ] `/give snowglobe 2`: throw one at a group. An ice dome grows, the enemies inside tint blue and stop dead for
+      3.5 seconds, and your hits on them do 1.5x. Bosses only slow down. Is it fun, and is 160 the right price?
+- [ ] `/give` lists every weapon and tool: give yourself a few and check each one sits right in the hand (grip at
+      the palm, barrel pointing forward). This is the one thing the offline renders can't check.
+- [ ] Walk the train: garland and lanterns, the locomotive's domes, bell and nameplate, the tender's coal, the
+      caboose chimney. Nothing you can bump into or that blocks shooting.
+- [ ] Lodge: the Elf and the Conductor stand on their mats by their stalls. Start a run and watch the arrival
+      train pull in: locomotive, tender and a lit coach, headlight pointing ahead.
+
 ### Lobby and player animation (new Dec 2)
 
 - [ ] The Elf Quartermaster bobs and scribbles in its ledger; the Chief Conductor sways his lantern and checks his

@@ -810,10 +810,434 @@ local builders: { [string]: (CFrame) -> Model } = {
 	ArmoredFlatbed = buildArmoredFlatbed,
 }
 
+-- Holiday dressing and mechanical detail on top of every car: garland with bulbs along the roof edges, wreaths,
+-- corner lanterns, and per-type extras (the locomotive's domes, bell, wreath, coupling rods and nameplate; the
+-- caboose's chimney; the flatbed's sandbags). Pure decoration: no collision, no queries, no touch, so the hull,
+-- seats, prompts and combat are untouched (TrainBuilder.GetHullSize is attribute-based).
+local BULB_COLORS = {
+	Color3.fromRGB(255, 70, 70),
+	Color3.fromRGB(255, 210, 80),
+	Color3.fromRGB(80, 220, 120),
+	Color3.fromRGB(90, 170, 255),
+}
+
+local function deco(
+	root: BasePart,
+	model: Model,
+	name: string,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	shape: Enum.PartType?
+): BasePart
+	local part = Child(root, model, name, size, offset, color, material, {
+		Shape = shape,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = size.Magnitude > 2.5,
+	})
+	return part
+end
+
+local function wreath(root: BasePart, model: Model, at: CFrame, radius: number)
+	for i = 0, 9 do
+		local a = i * math.pi / 5
+		deco(
+			root,
+			model,
+			"Wreath",
+			Vector3.one * radius * 0.55,
+			at * CFrame.new(math.cos(a) * radius, math.sin(a) * radius, 0),
+			Palette.Pine,
+			Enum.Material.Grass,
+			Enum.PartType.Ball
+		)
+	end
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5 + 0.3
+		deco(
+			root,
+			model,
+			"Berry",
+			Vector3.one * radius * 0.22,
+			at * CFrame.new(math.cos(a) * radius, math.sin(a) * radius, -radius * 0.2),
+			Palette.Red,
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+	end
+	for _, side in { -1, 1 } do
+		deco(
+			root,
+			model,
+			"Bow",
+			Vector3.new(radius * 0.6, radius * 0.45, radius * 0.2),
+			at * CFrame.new(side * radius * 0.3, -radius, -radius * 0.25) * CFrame.Angles(0, 0, side * 0.5),
+			Palette.Red,
+			Enum.Material.Fabric
+		)
+	end
+end
+
+local function garland(root: BasePart, model: Model, length: number, y: number, zCenter: number?)
+	local run = length - 1.2
+	local zc = zCenter or 0
+	for _, side in { -1, 1 } do
+		local x = side * (CAR_WIDTH / 2 + 0.55)
+		deco(
+			root,
+			model,
+			"Garland",
+			Vector3.new(run, 0.42, 0.42),
+			CFrame.new(x, y, zc) * CFrame.Angles(0, math.pi / 2, 0),
+			Palette.Pine,
+			Enum.Material.Grass,
+			Enum.PartType.Cylinder
+		)
+		local count = math.floor(run / 2.4)
+		for i = 0, count - 1 do
+			local z = zc - run / 2 + (i + 0.5) * run / count
+			deco(
+				root,
+				model,
+				"Bulb",
+				Vector3.one * 0.32,
+				CFrame.new(x + side * 0.15, y - 0.25, z),
+				BULB_COLORS[i % #BULB_COLORS + 1],
+				Enum.Material.Neon,
+				Enum.PartType.Ball
+			)
+		end
+	end
+end
+
+local function lanterns(root: BasePart, model: Model, length: number, y: number)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local at = CFrame.new(x * (CAR_WIDTH / 2 + 0.45), y, z * (length / 2 - 0.5))
+			deco(root, model, "Lantern", Vector3.new(0.45, 0.6, 0.45), at, Palette.Warm, Enum.Material.Neon)
+			deco(
+				root,
+				model,
+				"LanternCap",
+				Vector3.new(0.6, 0.15, 0.6),
+				at * CFrame.new(0, 0.38, 0),
+				Palette.Iron,
+				Enum.Material.Metal
+			)
+		end
+	end
+end
+
+local function festoon(model: Model, carType: string)
+	local root = model.PrimaryPart :: BasePart
+	local length = (model:GetAttribute("Length") :: number?) or 20
+	local roofEdge = FLOOR + WALL_HEIGHT + 0.55
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	if carType == "Locomotive" then
+		local boilerY = FLOOR + 3.2
+		deco(
+			root,
+			model,
+			"SteamDome",
+			Vector3.new(2.3, 2.3, 2.3),
+			CFrame.new(0, boilerY + 3.1, 4),
+			Palette.Brass,
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+		deco(
+			root,
+			model,
+			"DomeBase",
+			Vector3.new(1.2, 2.2, 2.2),
+			CFrame.new(0, boilerY + 2.7, 4) * upright,
+			Palette.Brass,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		deco(
+			root,
+			model,
+			"SandDome",
+			Vector3.new(1.8, 1.8, 1.8),
+			CFrame.new(0, boilerY + 2.95, -0.5),
+			Palette.Red,
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+		deco(
+			root,
+			model,
+			"BellYoke",
+			Vector3.new(0.2, 1.1, 0.2),
+			CFrame.new(0, boilerY + 3.4, 7.4),
+			Palette.Brass,
+			Enum.Material.Metal
+		)
+		deco(
+			root,
+			model,
+			"Bell",
+			Vector3.new(0.9, 0.9, 0.9),
+			CFrame.new(0, boilerY + 3.9, 7.4),
+			Palette.Gold,
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+		for i = 0, 2 do
+			deco(
+				root,
+				model,
+				"StackStripe",
+				Vector3.new(0.35, 2.25, 2.25),
+				CFrame.new(0, FLOOR + 6.4 + i * 0.9, 10) * upright,
+				if i % 2 == 0 then Palette.Red else Palette.White,
+				Enum.Material.SmoothPlastic,
+				Enum.PartType.Cylinder
+			)
+		end
+		wreath(root, model, CFrame.new(0, boilerY, 13.15) * CFrame.Angles(0, math.pi, 0), 1.5)
+		-- Coupling rods tie the driving wheels together on both sides.
+		local wheelY = -ExpressConfig.Train.RootHeight + ExpressConfig.Track.RailTopY + 1.4 - 0.5
+		for _, side in { -1, 1 } do
+			deco(
+				root,
+				model,
+				"CouplingRod",
+				Vector3.new(0.25, 0.35, 16.5),
+				CFrame.new(side * 4.85, wheelY - 0.45, 1),
+				Palette.Steel,
+				Enum.Material.Metal
+			)
+			deco(
+				root,
+				model,
+				"RunningStripe",
+				Vector3.new(0.12, 0.35, 24),
+				CFrame.new(side * 5.05, FLOOR + 0.25, 0),
+				Palette.Gold,
+				Enum.Material.Metal
+			)
+			local plate = deco(
+				root,
+				model,
+				"Nameplate",
+				Vector3.new(0.12, 0.9, 5.5),
+				CFrame.new(side * 5.1, FLOOR + 1.6, -8.5),
+				Palette.Brass,
+				Enum.Material.Metal
+			)
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left
+			gui.CanvasSize = Vector2.new(550, 90)
+			gui.Parent = plate
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(1, 1)
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.FredokaOne
+			label.TextScaled = true
+			label.TextColor3 = Palette.DeepRed
+			label.Text = "NORTH POLE EXPRESS"
+			label.Parent = gui
+		end
+		garland(root, model, 9, roofEdge + 0.05, -8.5) -- along the cab roof only (cab spans z -13..-4)
+		return
+	end
+	if carType == "ArmoredFlatbed" then
+		for i = -2, 2 do
+			for _, side in { -1, 1 } do
+				deco(
+					root,
+					model,
+					"Sandbag",
+					Vector3.new(1.4, 0.7, 2.2),
+					CFrame.new(side * 3.6, FLOOR + 0.35, i * 3.4) * CFrame.Angles(0, 0.15 * i, 0),
+					Color3.fromRGB(176, 150, 104),
+					Enum.Material.Fabric
+				)
+			end
+		end
+		deco(
+			root,
+			model,
+			"AmmoCrate",
+			Vector3.new(1.6, 1.0, 1.2),
+			CFrame.new(-2.6, FLOOR + 0.5, -length / 2 + 1.6),
+			Palette.DeepGreen,
+			Enum.Material.Wood
+		)
+		deco(
+			root,
+			model,
+			"AmmoCrate",
+			Vector3.new(1.6, 1.0, 1.2),
+			CFrame.new(2.6, FLOOR + 0.5, length / 2 - 1.6),
+			Palette.DeepGreen,
+			Enum.Material.Wood
+		)
+		lanterns(root, model, length, FLOOR + 2.6)
+		return
+	end
+	if carType == "CoalTender" then
+		-- An open tender: low side boards, a heaped load behind the hopper, lanterns on the boards.
+		for _, side in { -1, 1 } do
+			deco(
+				root,
+				model,
+				"TenderSide",
+				Vector3.new(0.4, 2.2, length - 1),
+				CFrame.new(side * (CAR_WIDTH / 2 - 0.2), FLOOR + 1.1, 0),
+				Palette.Coal,
+				Enum.Material.Metal
+			)
+			deco(
+				root,
+				model,
+				"TenderTrim",
+				Vector3.new(0.5, 0.25, length - 0.9),
+				CFrame.new(side * (CAR_WIDTH / 2 - 0.2), FLOOR + 2.3, 0),
+				Palette.Brass,
+				Enum.Material.Metal
+			)
+			wreath(
+				root,
+				model,
+				CFrame.new(side * (CAR_WIDTH / 2 + 0.15), FLOOR + 1.2, length / 4)
+					* CFrame.Angles(0, side * math.pi / 2, 0),
+				0.6
+			)
+		end
+		local seed = Random.new(11)
+		for _ = 1, 16 do
+			deco(
+				root,
+				model,
+				"CoalLump",
+				Vector3.one * seed:NextNumber(0.9, 1.5),
+				CFrame.new(
+					seed:NextNumber(-3.4, 3.4),
+					FLOOR + seed:NextNumber(0.3, 1.1),
+					seed:NextNumber(-length / 2 + 1.5, -1)
+				),
+				Palette.Coal,
+				Enum.Material.Slate,
+				Enum.PartType.Ball
+			)
+		end
+		lanterns(root, model, length, FLOOR + 2.8)
+		return
+	end
+	if not model:FindFirstChild("Roof") or carType == "MimicQuarantineCar" then
+		-- Open cars get corner posts; the workshop also gets a striped canvas canopy over its benches.
+		for _, x in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				deco(
+					root,
+					model,
+					"Post",
+					Vector3.new(0.4, WALL_HEIGHT, 0.4),
+					CFrame.new(x * (CAR_WIDTH / 2 - 0.3), FLOOR + WALL_HEIGHT / 2, z * (length / 2 - 0.4)),
+					Palette.DarkWood,
+					Enum.Material.Wood
+				)
+			end
+		end
+		if not model:FindFirstChild("Roof") then
+			local strips = 6
+			for i = 0, strips - 1 do
+				deco(
+					root,
+					model,
+					"Canopy",
+					Vector3.new(CAR_WIDTH + 1, 0.3, length / strips),
+					CFrame.new(0, FLOOR + WALL_HEIGHT + 0.15, -length / 2 + (i + 0.5) * length / strips),
+					if i % 2 == 0 then Palette.Red else Palette.White,
+					Enum.Material.Fabric
+				)
+			end
+			for _, side in { -1, 1 } do
+				for k = 0, 5 do
+					deco(
+						root,
+						model,
+						"Scallop",
+						Vector3.new(0.2, 0.5, length / 6 - 0.2),
+						CFrame.new(
+							side * (CAR_WIDTH / 2 + 0.5),
+							FLOOR + WALL_HEIGHT - 0.15,
+							-length / 2 + (k + 0.5) * length / 6
+						),
+						if k % 2 == 0 then Palette.Red else Palette.White,
+						Enum.Material.Fabric
+					)
+				end
+			end
+		end
+	end
+	garland(root, model, length, roofEdge)
+	lanterns(root, model, length, FLOOR + WALL_HEIGHT - 0.9)
+	for _, side in { -1, 1 } do
+		wreath(
+			root,
+			model,
+			CFrame.new(side * (CAR_WIDTH / 2 + 0.35), FLOOR + WALL_HEIGHT - 1.6, 0)
+				* CFrame.Angles(0, side * math.pi / 2, 0),
+			0.75
+		)
+	end
+	if carType == "Caboose" or carType == "ArmoredCaboose" then
+		local chimneyAt = CFrame.new(-2.8, roofEdge + 1.1, -length / 2 + 2.5)
+		local chimney = deco(
+			root,
+			model,
+			"Chimney",
+			Vector3.new(2.0, 0.7, 0.7),
+			chimneyAt * upright,
+			Palette.Iron,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		deco(
+			root,
+			model,
+			"ChimneyCap",
+			Vector3.new(0.3, 1.0, 1.0),
+			chimneyAt * CFrame.new(0, 1.0, 0) * upright,
+			Palette.Iron,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		smoke.Color = ColorSequence.new(Color3.fromRGB(200, 200, 210))
+		smoke.Transparency = NumberSequence.new(0.5, 1)
+		smoke.Size = NumberSequence.new(0.6, 2.4)
+		smoke.Lifetime = NumberRange.new(1.5, 2.5)
+		smoke.Rate = 4
+		smoke.Speed = NumberRange.new(2, 3)
+		smoke.EmissionDirection = Enum.NormalId.Top
+		smoke.Parent = chimney
+		for i = 0, 4 do
+			deco(
+				root,
+				model,
+				"LadderRung",
+				Vector3.new(1.4, 0.14, 0.14),
+				CFrame.new(3.2, FLOOR + 1.2 + i * 1.1, -length / 2 - 0.25),
+				Palette.Iron,
+				Enum.Material.Metal
+			)
+		end
+	end
+end
+
 function TrainBuilder.Build(carType: string, cf: CFrame, parent: Instance?): Model
 	local builder = builders[carType]
 	assert(builder or ExpressConfig.Cars[carType], `[TrainBuilder] unknown car type {carType}`)
 	local model = if builder then builder(cf) else buildSpecialCar(carType, cf)
+	festoon(model, carType)
 	if parent then
 		model.Parent = parent
 	end

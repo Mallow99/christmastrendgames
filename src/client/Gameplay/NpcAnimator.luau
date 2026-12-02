@@ -307,8 +307,9 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 			flash(model)
 			state.frozenUntil = now + HITSTOP
 			local current = state.action
-			if not current or current.clip.name == "Flinch" or current.fadingOut then
-				local flinch = decode("Flinch")
+			local flinchName = set.Flinch or "Flinch"
+			if not current or current.clip.name == flinchName or current.fadingOut then
+				local flinch = decode(flinchName)
 				if flinch then
 					local track = newTrack(flinch, 0, 1, 0)
 					track.maxWeight = 0.65
@@ -322,7 +323,7 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 	-- Server-triggered actions; death overrides everything and holds.
 	if model:GetAttribute("Dead") and not state.dead then
 		state.dead = true
-		local death = decode("Death")
+		local death = decode(set.Death or "Death")
 		if death then
 			local track = newTrack(death, 0, 1, 0)
 			track.hold = true
@@ -358,7 +359,22 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 		loco.speed = rate
 	end
 
-	local frozen = now < state.frozenUntil
+	-- Snow Globe: frozen solid, the pose stops and the body takes an icy tint until it thaws.
+	local iced = model:GetAttribute("Frozen") == true
+	local tint = model:FindFirstChild("FrozenTint")
+	if iced and not tint then
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "FrozenTint"
+		highlight.FillColor = Color3.fromRGB(170, 225, 255)
+		highlight.FillTransparency = 0.25
+		highlight.OutlineColor = Color3.fromRGB(235, 250, 255)
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.Adornee = model
+		highlight.Parent = model
+	elseif not iced and tint then
+		tint:Destroy()
+	end
+	local frozen = iced or now < state.frozenUntil
 	local advance = if frozen then 0 else dt
 	if loco then
 		local before = loco.t
@@ -393,7 +409,13 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 		local before = action.t
 		action.t += advance * action.speed
 		local hit = action.clip.hit
-		if state.giant and hit and before < hit and action.t >= hit and action.clip.name ~= "Flinch" then
+		if
+			state.giant
+			and hit
+			and before < hit
+			and action.t >= hit
+			and action.clip.name ~= (set.Flinch or "Flinch")
+		then
 			local ground = root.CFrame * CFrame.new(0, -3 * state.scale, -2 * state.scale)
 			stomp(model, ground.Position, 0.8)
 		end

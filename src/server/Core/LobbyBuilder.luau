@@ -94,49 +94,385 @@ function LobbyBuilder.Sign(parent: BasePart, message: string, face: Enum.NormalI
 	return label
 end
 
+-- The midnight train that pulls in when a run boards: a 4-4-0 locomotive, a coal tender and one lit coach, built
+-- along +X (its direction of travel) on the Track 01 gauge. Everything is anchored decoration; Arrival() glides
+-- the whole model by its pivot (the locomotive frame).
 local function buildTrain(parent: Model): (Model, Sound?, SpotLight, CFrame)
 	local model = Instance.new("Model")
 	model.Name = "Midnight Arrival Train"
-	model:SetAttribute("Placeholder", true)
 	model.Parent = parent
-	local base =
-		part(model, "Locomotive", Vector3.new(15, 3.3, 6), Vector3.new(0, 2.5, -26), red, Enum.Material.Metal)
-	model.PrimaryPart = base
-	part(model, "Cab", Vector3.new(5.4, 5, 5.8), Vector3.new(-4.7, 4.8, -26), iron, Enum.Material.Metal)
-	part(model, "Roof", Vector3.new(6.1, 0.45, 6.5), Vector3.new(-4.7, 7.38, -26), snow)
-	part(model, "Boiler", Vector3.new(9, 3.4, 4.6), Vector3.new(2, 4.15, -26), iron, Enum.Material.Metal)
-	part(
-		model,
-		"Smokestack",
-		Vector3.new(1.3, 2.4, 1.3),
-		Vector3.new(4.7, 6.3, -26),
-		iron,
-		Enum.Material.Metal
-	)
-	for _, x in { -5.4, 0, 5.1 } do
-		for _, z in { -28.75, -23.25 } do
-			local wheel = part(
-				model,
+	local Z = -26 -- centre line before the train is moved onto the rails
+	local GAUGE = 2.5 -- half the distance between the two rails
+	local RAIL_TOP = 0.34
+	local function block(
+		name: string,
+		size: Vector3,
+		x: number,
+		y: number,
+		z: number,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		return part(model, name, size, Vector3.new(x, y, Z + z), color, material)
+	end
+	-- Roblox cylinders run along X; `axis` turns them upright (Y) or across the track (Z).
+	local function cyl(
+		name: string,
+		length: number,
+		diameter: number,
+		x: number,
+		y: number,
+		z: number,
+		color: Color3,
+		material: Enum.Material?,
+		axis: string?
+	): Part
+		local piece = block(name, Vector3.new(length, diameter, diameter), x, y, z, color, material)
+		piece.Shape = Enum.PartType.Cylinder
+		if axis == "Y" then
+			piece.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+		elseif axis == "Z" then
+			piece.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+		end
+		return piece
+	end
+	local function ball(
+		name: string,
+		diameter: number,
+		x: number,
+		y: number,
+		z: number,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		local piece = block(name, Vector3.one * diameter, x, y, z, color, material)
+		piece.Shape = Enum.PartType.Ball
+		return piece
+	end
+	local function wheelSet(x: number, radius: number, color: Color3)
+		for _, side in { -1, 1 } do
+			cyl(
 				"Wheel",
-				Vector3.new(0.5, 2.8, 2.8),
-				Vector3.new(x, 1.65, z),
-				iron,
-				Enum.Material.Metal
+				0.45,
+				radius * 2,
+				x,
+				RAIL_TOP + radius,
+				side * GAUGE,
+				color,
+				Enum.Material.Metal,
+				"Z"
 			)
-			wheel.Shape = Enum.PartType.Cylinder
-			wheel.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+			cyl(
+				"Hub",
+				0.55,
+				radius * 0.55,
+				x,
+				RAIL_TOP + radius,
+				side * GAUGE,
+				gold,
+				Enum.Material.Metal,
+				"Z"
+			)
 		end
 	end
-	local lamp =
-		part(model, "Headlight", Vector3.new(1, 1, 0.75), Vector3.new(6.7, 5, -23), gold, Enum.Material.Neon)
+	local function bulbs(fromX: number, toX: number, y: number, z: number)
+		local count = math.floor((toX - fromX) / 1.8)
+		for i = 0, count do
+			local bulb = ball(
+				"Bulb",
+				0.32,
+				fromX + i * 1.8,
+				y,
+				z,
+				lightColors[i % #lightColors + 1],
+				Enum.Material.Neon
+			)
+			bulb.CastShadow = false
+		end
+		local wire = block(
+			"Garland",
+			Vector3.new(toX - fromX, 0.16, 0.22),
+			(fromX + toX) / 2,
+			y + 0.12,
+			z,
+			evergreen,
+			Enum.Material.Grass
+		)
+		wire.CastShadow = false
+	end
+	local function wreath(x: number, y: number, z: number, radius: number, facing: string)
+		for i = 0, 7 do
+			local angle = i / 8 * math.pi * 2
+			local u, v = math.cos(angle) * radius, math.sin(angle) * radius
+			if facing == "X" then
+				ball(
+					"Wreath",
+					radius * 0.8,
+					x,
+					y + v,
+					z + u,
+					if i % 4 == 0 then hollyRed else needleGreen,
+					Enum.Material.Grass
+				)
+			else
+				ball(
+					"Wreath",
+					radius * 0.8,
+					x + u,
+					y + v,
+					z,
+					if i % 4 == 0 then hollyRed else needleGreen,
+					Enum.Material.Grass
+				)
+			end
+		end
+	end
+
+	-- Locomotive frame, the model's pivot.
+	local base = block("Locomotive", Vector3.new(16.4, 0.7, 4.6), 0.4, 2.35, 0, iron, Enum.Material.Metal)
+	model.PrimaryPart = base
+	for _, side in { -1, 1 } do
+		block(
+			"Running Board",
+			Vector3.new(10.4, 0.18, 0.9),
+			2.6,
+			3.6,
+			side * 2.45,
+			darkWood,
+			Enum.Material.Wood
+		)
+		block(
+			"Running Board Edge",
+			Vector3.new(10.4, 0.12, 0.08),
+			2.6,
+			3.6,
+			side * 2.92,
+			gold,
+			Enum.Material.Metal
+		)
+		block("Frame Stripe", Vector3.new(16.4, 0.14, 0.06), 0.4, 2.35, side * 2.32, red, Enum.Material.Metal)
+	end
+	-- Drivers, pony truck and the rods that tie the drivers together.
+	for _, x in { -4.6, -0.9 } do
+		wheelSet(x, 1.55, red)
+	end
+	for _, x in { 4.6, 6.6 } do
+		wheelSet(x, 0.8, red)
+	end
+	for _, side in { -1, 1 } do
+		block(
+			"Side Rod",
+			Vector3.new(4.3, 0.24, 0.16),
+			-2.75,
+			RAIL_TOP + 1.2,
+			side * (GAUGE + 0.4),
+			gold,
+			Enum.Material.Metal
+		)
+		block(
+			"Main Rod",
+			Vector3.new(5.4, 0.22, 0.14),
+			1.8,
+			RAIL_TOP + 1.55,
+			side * (GAUGE + 0.55),
+			iron,
+			Enum.Material.Metal
+		)
+		cyl("Cylinder", 2.2, 1.3, 5.6, 2.62, side * 2.6, iron, Enum.Material.Metal)
+		cyl("Cylinder Cap", 0.25, 1.38, 6.75, 2.62, side * 2.6, gold, Enum.Material.Metal)
+	end
+	-- Boiler, smokebox and everything on top of them.
+	cyl("Boiler", 10, 3.6, 1.8, 4.55, 0, iron, Enum.Material.Metal)
+	for _, x in { -1.6, 1.4, 4.4 } do
+		cyl("Boiler Band", 0.28, 3.72, x, 4.55, 0, gold, Enum.Material.Metal)
+	end
+	cyl("Smokebox", 1.7, 3.7, 7.65, 4.55, 0, Color3.fromRGB(22, 24, 34), Enum.Material.Metal)
+	cyl("Smokebox Door", 0.2, 3.0, 8.55, 4.55, 0, iron, Enum.Material.Metal)
+	ball("Door Boss", 0.45, 8.65, 4.55, 0, gold, Enum.Material.Metal)
+	wreath(8.72, 4.55, 0, 1.05, "X")
+	ball("Wreath Bow", 0.5, 8.8, 3.45, 0, hollyRed, Enum.Material.Fabric)
+	cyl("Smokestack", 2.3, 1.2, 7.3, 7.35, 0, iron, Enum.Material.Metal, "Y")
+	local crown = cyl("Stack Crown", 0.55, 1.9, 7.3, 8.7, 0, iron, Enum.Material.Metal, "Y")
+	cyl("Stack Band", 0.22, 1.32, 7.3, 7.0, 0, gold, Enum.Material.Metal, "Y")
+	cyl("Steam Dome", 1.0, 1.6, 3.6, 6.6, 0, gold, Enum.Material.Metal, "Y")
+	ball("Steam Dome Cap", 1.6, 3.6, 7.05, 0, gold, Enum.Material.Metal)
+	cyl("Sand Dome", 0.9, 1.4, 0.6, 6.55, 0, red, Enum.Material.Metal, "Y")
+	ball("Sand Dome Cap", 1.4, 0.6, 6.95, 0, red, Enum.Material.Metal)
+	block("Bell Yoke", Vector3.new(0.2, 0.7, 0.9), 5.6, 6.65, 0, gold, Enum.Material.Metal)
+	ball("Bell", 0.85, 5.6, 6.75, 0, gold, Enum.Material.Metal)
+	cyl("Whistle", 0.7, 0.28, -1.8, 6.65, 0, gold, Enum.Material.Metal, "Y")
+	local headlight =
+		block("Headlight", Vector3.new(0.2, 0.95, 0.95), 9.25, 7.0, 0, cream, Enum.Material.Neon)
+	block("Headlight Housing", Vector3.new(1.3, 1.25, 1.25), 8.55, 7.0, 0, iron, Enum.Material.Metal)
+	block("Headlight Hood", Vector3.new(1.5, 0.15, 1.45), 8.6, 7.7, 0, gold, Enum.Material.Metal)
+	-- Pilot (cowcatcher) and buffer beam.
+	block("Buffer Beam", Vector3.new(0.5, 0.95, 5.0), 8.85, 2.15, 0, red, Enum.Material.Metal)
+	for i = -2, 2 do
+		local bar =
+			block("Pilot Bar", Vector3.new(1.9, 0.18, 0.28), 9.6, 1.25, i * 0.95, iron, Enum.Material.Metal)
+		bar.CFrame *= CFrame.Angles(0, 0, math.rad(-38))
+	end
+	block("Pilot Rail", Vector3.new(0.25, 0.25, 4.6), 10.25, 0.62, 0, iron, Enum.Material.Metal)
+	-- Cab.
+	block("Cab", Vector3.new(4.9, 4.4, 5.3), -5.25, 5.0, 0, red, Enum.Material.Metal)
+	block("Cab Stripe", Vector3.new(4.95, 0.22, 5.36), -5.25, 3.35, 0, gold, Enum.Material.Metal)
+	for _, side in { -1, 1 } do
+		for _, x in { -6.3, -4.2 } do
+			local window = block(
+				"Cab Window",
+				Vector3.new(1.5, 1.4, 0.1),
+				x,
+				5.8,
+				side * 2.66,
+				Color3.fromRGB(255, 214, 140),
+				Enum.Material.Neon
+			)
+			window.Transparency = 0.15
+			block(
+				"Window Frame",
+				Vector3.new(1.75, 1.65, 0.06),
+				x,
+				5.8,
+				side * 2.63,
+				gold,
+				Enum.Material.Metal
+			)
+		end
+	end
+	for _, z in { -1.4, 1.4 } do
+		local window = block(
+			"Cab Front Window",
+			Vector3.new(0.1, 1.1, 1.2),
+			-2.78,
+			6.2,
+			z,
+			Color3.fromRGB(255, 214, 140),
+			Enum.Material.Neon
+		)
+		window.Transparency = 0.15
+	end
+	block("Cab Roof", Vector3.new(6.0, 0.4, 6.1), -5.25, 7.4, 0, iron, Enum.Material.Metal)
+	block("Cab Roof Snow", Vector3.new(5.7, 0.3, 5.8), -5.25, 7.75, 0, snow, Enum.Material.Snow)
+	bulbs(-8.0, -2.4, 7.05, 3.1)
+	bulbs(-8.0, -2.4, 7.05, -3.1)
+	-- Faces the platform side (+Z).
+	local plate = block("Nameplate", Vector3.new(6.2, 1.1, 0.1), 2.0, 4.3, 2.92, darkWood, Enum.Material.Wood)
+	LobbyBuilder.Sign(plate, "NORTH POLE EXPRESS", Enum.NormalId.Back)
+	block("Nameplate Trim", Vector3.new(6.45, 1.3, 0.06), 2.0, 4.3, 2.88, gold, Enum.Material.Metal)
+
+	-- Tender.
+	block("Tender Frame", Vector3.new(7.2, 0.6, 4.6), -11.9, 2.25, 0, iron, Enum.Material.Metal)
+	block("Tender", Vector3.new(7.0, 2.9, 5.2), -11.9, 4.0, 0, evergreen, Enum.Material.Metal)
+	block("Tender Trim", Vector3.new(7.05, 0.2, 5.26), -11.9, 5.35, 0, gold, Enum.Material.Metal)
+	block("Tender Stripe", Vector3.new(7.05, 0.16, 5.26), -11.9, 3.0, 0, hollyRed, Enum.Material.Metal)
+	block("Coal", Vector3.new(6.2, 0.7, 4.4), -11.6, 5.7, 0, Color3.fromRGB(18, 18, 22), Enum.Material.Slate)
+	for i, offset in
+		{
+			Vector3.new(-1.8, 0, -1),
+			Vector3.new(0.4, 0, 1.1),
+			Vector3.new(1.9, 0, -0.6),
+			Vector3.new(-0.6, 0, 0.2),
+		}
+	do
+		ball(
+			"Coal Lump",
+			0.9 + (i % 2) * 0.3,
+			-11.6 + offset.X,
+			6.1,
+			offset.Z,
+			Color3.fromRGB(26, 26, 30),
+			Enum.Material.Slate
+		)
+	end
+	block("Tender Snow", Vector3.new(2.2, 0.3, 4.2), -14.4, 5.95, 0, snow, Enum.Material.Snow)
+	wreath(-11.9, 4.2, 2.64, 0.75, "Z")
+	wreath(-11.9, 4.2, -2.64, 0.75, "Z")
+	for _, x in { -9.7, -14.1 } do
+		wheelSet(x, 0.85, iron)
+		block("Tender Bogie", Vector3.new(2.6, 0.45, 4.4), x, RAIL_TOP + 1.2, 0, iron, Enum.Material.Metal)
+	end
+	block("Coupler", Vector3.new(1.2, 0.35, 0.5), -8.1, 2.1, 0, iron, Enum.Material.Metal)
+
+	-- One warmly lit coach.
+	local COACH = -24.6
+	block("Coupler", Vector3.new(1.4, 0.35, 0.5), -16.0, 2.1, 0, iron, Enum.Material.Metal)
+	block("Coach Frame", Vector3.new(16, 0.6, 4.8), COACH, 2.3, 0, iron, Enum.Material.Metal)
+	block("Coach", Vector3.new(15.6, 4.4, 5.6), COACH, 4.85, 0, burgundy, Enum.Material.Wood)
+	block("Coach Skirt", Vector3.new(15.65, 1.0, 5.66), COACH, 3.0, 0, darkWood, Enum.Material.Wood)
+	block("Coach Stripe", Vector3.new(15.65, 0.18, 5.68), COACH, 3.62, 0, gold, Enum.Material.Metal)
+	block("Coach Eave", Vector3.new(15.65, 0.18, 5.68), COACH, 6.7, 0, gold, Enum.Material.Metal)
+	block("Coach Roof", Vector3.new(16.4, 0.45, 6.2), COACH, 7.3, 0, iron, Enum.Material.Metal)
+	block("Clerestory", Vector3.new(13.6, 0.75, 3.0), COACH, 7.85, 0, iron, Enum.Material.Metal)
+	block("Coach Roof Snow", Vector3.new(15.8, 0.28, 1.4), COACH, 7.62, 2.25, snow, Enum.Material.Snow)
+	block("Coach Roof Snow", Vector3.new(15.8, 0.28, 1.4), COACH, 7.62, -2.25, snow, Enum.Material.Snow)
+	block("Clerestory Snow", Vector3.new(13.4, 0.25, 2.8), COACH, 8.33, 0, snow, Enum.Material.Snow)
+	for _, side in { -1, 1 } do
+		for i = -2, 2 do
+			local x = COACH + i * 2.8
+			local window = block(
+				"Coach Window",
+				Vector3.new(1.9, 1.7, 0.1),
+				x,
+				5.2,
+				side * 2.82,
+				Color3.fromRGB(255, 214, 140),
+				Enum.Material.Neon
+			)
+			window.Transparency = 0.15
+			block(
+				"Window Frame",
+				Vector3.new(2.15, 1.95, 0.06),
+				x,
+				5.2,
+				side * 2.8,
+				gold,
+				Enum.Material.Metal
+			)
+		end
+		bulbs(COACH - 7.6, COACH + 7.6, 6.95, side * 3.15)
+		for _, x in { COACH - 7.55, COACH + 7.55 } do
+			block(
+				"Vestibule Rail",
+				Vector3.new(0.18, 3.2, 0.18),
+				x,
+				4.4,
+				side * 2.4,
+				gold,
+				Enum.Material.Metal
+			)
+		end
+	end
+	for _, x in { COACH - 7.85, COACH + 7.85 } do
+		block("End Door", Vector3.new(0.12, 3.0, 1.6), x, 4.5, 0, darkWood, Enum.Material.Wood)
+	end
+	for _, x in { COACH - 5.6, COACH + 5.6 } do
+		block("Coach Bogie", Vector3.new(3.4, 0.45, 4.4), x, RAIL_TOP + 1.2, 0, iron, Enum.Material.Metal)
+		wheelSet(x - 0.9, 0.85, iron)
+		wheelSet(x + 0.9, 0.85, iron)
+	end
+	block("Tail Lamp", Vector3.new(0.2, 0.55, 0.55), COACH - 8.1, 5.9, 1.8, hollyRed, Enum.Material.Neon)
+
 	local beam = Instance.new("SpotLight")
-	beam.Face = Enum.NormalId.Back
+	beam.Face = Enum.NormalId.Right -- +X, the way the train runs
 	beam.Color = Color3.fromRGB(255, 218, 145)
-	beam.Angle = 80
-	beam.Range = 42
+	beam.Angle = 70
+	beam.Range = 48
 	beam.Brightness = 8
 	beam.Enabled = false
-	beam.Parent = lamp
+	beam.Parent = headlight
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 196, 120)
+	glow.Range = 14
+	glow.Brightness = 1.2
+	local glowPart = block("Coach Glow", Vector3.one, COACH, 5.2, 0, burgundy)
+	glowPart.Transparency = 1
+	glow.Parent = glowPart
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(205, 210, 220)
+	smoke.Opacity = 0.18
+	smoke.RiseVelocity = 4
+	smoke.Size = 1.6
+	smoke.Parent = crown
 	local horn
 	if AssetIds.ArrivalHorn > 0 then
 		horn = Instance.new("Sound")
@@ -149,6 +485,13 @@ local function buildTrain(parent: Model): (Model, Sound?, SpotLight, CFrame)
 			child.CanCollide = false
 			child.CanTouch = false
 			child.CanQuery = false
+			if
+				child.Material == Enum.Material.Neon
+				or string.find(child.Name, "Wreath")
+				or child.Name == "Bulb"
+			then
+				child.CastShadow = false
+			end
 		end
 	end
 	local arrival = base.CFrame + Vector3.new(0, 0, -29)
@@ -1159,7 +1502,7 @@ local function lobbyNpc(
 	scale: number
 ): (Model, BasePart, BasePart)
 	-- Face +Z, toward the Shop Walk (rigs face -Z by default).
-	local feet = CFrame.new(base + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, math.pi, 0)
+	local feet = CFrame.new(origin + base + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, math.pi, 0)
 	local npc = NpcBuilder.Build({
 		name = name,
 		scale = scale,

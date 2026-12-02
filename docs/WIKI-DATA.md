@@ -481,6 +481,10 @@ The live configuration covers 60 km.
 
 `FrostWalker` · Enemy · 90 base HP · 12 damage · 15 bounty.
 
+### Frost Wolf
+
+`FrostWolf` · Enemy · 48 base HP · 9 damage · 9 bounty.
+
 ### Gingerbread Brute
 
 `GingerbreadBrute` · Enemy · 260 base HP · 22 damage · 30 bounty.
@@ -587,6 +591,10 @@ The live configuration covers 60 km.
 ### Hot Cocoa Thermos
 
 `HotCocoaThermos` · Early tool · 55 Jingle Bucks · First supply station. 1 s cooldown. Restore 35 health and ward off frost chills and whiteout frostbite for 15 seconds.
+
+### Snow Globe
+
+`SnowGlobe` · Midgame tool · 160 Jingle Bucks · Toy-shop stops and supply stations. 1.2 s cooldown · 10 base damage · 14 stud reach. Shake it and throw it: the glass bursts into a snowstorm that freezes every ordinary enemy inside solid. Frozen enemies take 50% more damage. Bosses are only slowed.
 
 
 ## Train cars and upgrades
