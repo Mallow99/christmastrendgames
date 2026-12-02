@@ -101,5 +101,25 @@ table.insert(
 		humanoid = false,
 	}, feet))
 )
+-- The lobby characters (LobbyBuilder dresses NpcBuilder rigs the same way).
+for _, lobby in {
+	{ "LobbyElf", 0.95, { skin = Palette.Skin, shirt = Palette.Green, pants = Palette.Green, hat = "ElfHat", hatColor = Palette.Red } },
+	{ "LobbyConductor", 1.05, { skin = Palette.Skin, shirt = Palette.DeepRed, pants = Palette.Iron, hat = "None", scarf = Palette.Red } },
+} do
+	local look = lobby[3]
+	local npc = NpcBuilder.Build({
+		name = lobby[1],
+		scale = lobby[2],
+		skin = look.skin,
+		shirt = look.shirt,
+		pants = look.pants,
+		hat = look.hat,
+		hatColor = look.hatColor,
+		scarf = look.scarf,
+		humanoid = false,
+	}, feet)
+	EnemyModels.Costume(npc, lobby[1], look, lobby[2])
+	table.insert(models, dump(npc))
+end
 fs.writeFile(out, serde.encode("json", models))
 print(`wrote {#models} models to {out}`)

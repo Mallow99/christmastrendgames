@@ -63,15 +63,29 @@ Enemies are built from welded parts on a stock R6 rig and animate from generated
       and flinch when you hit them, and slump to their knees when they die. Nothing slides or T-poses.
 - [ ] `/spawn nutcracker 2`: they march; a musket shot raises the gun for half a second first.
 - [ ] Ride at speed with an enemy aboard a car: it should stand idle, not run in place.
-- [ ] `/boss snowman`: a roar on arrival; the ground slam's fists land when the red ring explodes.
-- [ ] `/boss krampus`: horns, tongue, chains and switches show; at half health he roars, the gold weak point on
-      his back is visible and shootable (nothing in the way); his chain sweep spin lands with the red ring; when
-      stunned he slumps.
+- [ ] Bosses are giants now (King 3.3x, Krampus 4x, Snowman 4.6x a passenger; `docs/preview/bosses.png`). Each
+      giant footstep shakes the camera and kicks up snow. Check they fit their arenas and can still reach you.
+- [ ] `/boss snowman`: he knuckle-walks on his long arms like a gorilla; a roar on arrival; the ground slam's fists
+      land when the red ring explodes (slam radius is now 19).
+- [ ] `/boss krampus`: hunched, goat legs and hooves, horns, chains, switches, and a sack on his back with a kid's
+      boots sticking out. At half health he roars and the sack's tie glows gold: that is the weak point now (it
+      used to be mid-back). Shoot it from behind; nothing should block it. His chain sweep (radius now 15) spins
+      with the red ring; when stunned he slumps.
 - [ ] `/boss king`: the sabre comes down as the volley lands; the brass wind-up key on his back takes extra
       damage from weak-point gear.
 - [ ] `/leg 5` and the other legs: each biome tints the light differently (caves darker and teal, Sugarplum pink);
       `/night` is cold blue and still readable.
 - [ ] Performance: `/spawn elfzombie 20` near the train on the phone emulator; watch the frame rate.
+
+### Lobby and player animation (new Dec 2)
+
+- [ ] The Elf Quartermaster bobs and scribbles in its ledger; the Chief Conductor sways his lantern and checks his
+      pocket watch. Walk up to either: they wave. Both prompts (Crew Classes, Train Shop) still open their panels.
+- [ ] The lawn snowman rocks gently.
+- [ ] Your own character: idle, walk, run and jump play (Roblox's default Animate). Swing the Snow Shovel: your
+      arm slashes. Board a run: your character waves. A boss appears: you point at it. Win: you cheer.
+      (Emotes only play while you stand still; that's the default Animate's rule.) Try it on both an R6 and an
+      R15 avatar if the experience allows both (Creator Hub > Avatar settings).
 
 ### Phone pass
 

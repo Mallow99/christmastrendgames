@@ -130,27 +130,27 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: NPC models and animation pass (Claude, Dec 2), on top of consolidated main.
+Milestone and task: NPC models/animation, then giant bosses + lobby + player animation (Claude, Dec 2), ready
+  for the owner's Studio playtest on Dec 3.
 Branch / commit and active Studio test version: claude/friendly-fermat-on7l0l (off main e3e4e0b). No Studio
   session has run yet.
-Changes made and files touched: NpcBuilder uses stock R6 joint frames (+ RigScale/AnimSet attributes); new
-  EnemyModels.luau (looks moved out of EnemyService, per-kind costumes for all 13 enemies, Nutcracker King
-  WindUpKey); src/shared/Anim/{NpcClips (generated), NpcAnimSets, AnimSignal}; client NpcAnimator replaces the
-  sine-wave limbs in TrainEffectsClient; EnemyService/BossMechanics signal attacks, lobs, shots, leaps, roars,
-  slams, sweeps, summons, stuns and hits; PassengerRescueService head-turn uses NpcBuilder.HeadYaw;
-  Config/BiomeLighting.luau + TrainEffectsClient biome tints, night Brightness 1.05; tests/NpcAnimation.luau;
-  tools/anim/express_clips.py, tools/preview/*; mock Lighting defaults; docs MODELING §0/§1/§3/§7, QUALITY-BAR §6,
-  PLAYTEST §1, TOOLS, PLAN; docs/preview/*.png.
-How to see the change in a fresh play session: /spawn elfzombie 4 (shamble, claw, flash, slump), /boss krampus,
-  /leg N for biome light. Checklist: docs/PLAYTEST.md "Enemy models and animation".
-Checks run with expected and observed results: bash scripts/check.sh exit 0 (Selene 0/0, StyLua, strict Luau,
-  Rojo, all Lune suites incl. NpcAnimation 585 checks, ExpressPlaytest 56, ExpressRoute 719,792). Clip audits
-  clean except intentional notes (Death knock-back hop, Sweep spin inside its strike window).
-Known bugs and decisions that still matter: never seen in Studio: watch for feet skating at high speed, the
-  Humanoid's physical tip-over combining with the Death clip, Highlight limit (31) in big fights (flashes capped
-  at 10), part counts on low-end phones (bosses up to ~95 parts, regulars ~25-40). Lobby NPCs (Conductor, Elf)
-  and hired hands outside the run folder are not animated yet. Melee damage still lands instantly (no wind-up).
-Next task, file ownership, and done condition: owner's Studio pass incl. the new enemy section; fix what it
-  surfaces. Then: onboarding funnel, favorite/invite prompts, SoundGroups/settings (QUALITY-BAR §6).
-Owner steps needed: Studio solo/phone pass; friends run; audio IDs; Creator Hub IDs; Group/Discord/Trello.
+Changes made and files touched: stock R6 NpcBuilder; EnemyModels (13 costumes; giant Krampus with hunch, goat legs,
+  sack whose tie is the weak point; gorilla Snowman; lobby Elf/Conductor; EnemyModels.Costume); ExpressConfig boss
+  Scale/Reach/radii; src/shared/Anim/{NpcClips (generated, 37 clips), NpcAnimSets, AnimSignal}; client NpcAnimator
+  (locomotion + timed actions + hit feedback + giant stomps), LobbyAnimClient, PlayerAnimClient, WeaponClient slash
+  cue, CameraJuiceClient.Shake; Core/LobbyBuilder NPCs on the rig, lawn snowman Wobble; BossMechanics/EnemyService
+  signals; Config/BiomeLighting; tests/NpcAnimation.luau (624 checks); mock GetBoundingBox + Lighting defaults;
+  tools/anim/express_clips.py, tools/preview/*; docs (MODELING §7, PLAYTEST, QUALITY-BAR, TOOLS, PLAN, preview PNGs).
+How to see the change in a fresh play session: lodge (Elf and Conductor animate and wave), /spawn elfzombie 4,
+  /boss snowman | king | krampus, /leg N. Checklist: docs/PLAYTEST.md §1 "Enemy models" and "Lobby and player".
+Checks run with expected and observed results: bash scripts/check.sh exit 0 (see commit); NpcAnimation 624/624;
+  ExpressRouteSystems' Scout Wren check flaked once under load and passed 2/2 alone (known flake).
+Known bugs and decisions that still matter: unverified in Studio: giant bosses in their arenas (stuck on scenery?),
+  foot skate at speed, death clip + physics tip-over, phone frame rate in big fights, whether players walk in place
+  while riding at speed. Player emotes need the default Animate (they no-op on custom characters). Melee still has
+  no wind-up.
+Next task, file ownership, and done condition: fix what the playtest surfaces; then onboarding funnel,
+  favorite/invite prompts, SoundGroups/settings (QUALITY-BAR §6).
+Owner steps needed: Studio solo/phone pass + friends run; check Avatar settings (R6/R15) in Creator Hub; audio IDs;
+  Creator Hub IDs; Group/Discord/Trello.
 ```
