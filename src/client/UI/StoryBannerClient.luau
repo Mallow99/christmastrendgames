@@ -14,7 +14,7 @@ local steps = {
 	{
 		title = "Welcome to North Pole Express",
 		icon = "★   →   ⌂",
-		text = "Playing with friends? Tap Invite friends in the side menu. Once everyone is in the lodge, meet at the same glowing Boarding Pad.",
+		text = "Ready to ride? Tap Boarding to create a crew here, or walk to a glowing pad. Playing together? Invite friends from the side menu.",
 	},
 	{
 		title = "Step onto a Boarding Pad",

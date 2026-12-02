@@ -64,7 +64,15 @@ tap-to-grab, prompts, text readability, nothing overlapping the route tracker or
 
 Start a timer at spawn with a first-time player on a phone. Leave the calendar, shop and rewards alone. Watch when they first make the train move and what they try when the fuel runs low. Let them choose whether to keep playing at five minutes. Hold a throttle button, drag off it and release, then tap it normally. Look for an immediate press cue, a canceled first action and one gear change on the tap.
 
-December 2 headless baseline, starting directly on the pad with a ready profile and simulated cab riding: automatic boarding at 20.5 s, first throttle at 25 s, 1.25 km at 60 s. The scripted driver changed gears without refueling or spending. By minute three the train had stopped at 4.70 km with zero fuel and remained there through minute five. The wallet stayed flat and the run emitted zero warnings. A separate button-state check exercised 25 press/release cycles and reduced motion. Phone rendering, player discovery and willingness to keep playing need an observed session.
+December 2 headless checks start at the Warming Lodge spawn with a fresh, ready profile. The scenarios drive the client button callbacks and server boarding logic. Tap times are scripted. The renderer, device hit testing and Roblox invite dialog need a phone.
+
+| Five-minute scenario | Observed result |
+| --- | --- |
+| Stay in the lodge | Finished the welcome guide, hid and restored the side menu, tried an unavailable invite, browsed classes and train upgrades, switched calendar seasons, checked quests, created and left a private two-seat crew, and reopened the guide. Back in the lodge with its menu visible at 5:00. |
+| Explore, then board | After browsing, tapped Boarding at 2:33, Create crew at 2:40 and Depart now at 2:48. Aboard at 2:53. Skipped dispatch and tapped Throttle at 3:00. Reached 3.29 km at 5:00. |
+| Go straight to the train | Skipped the welcome guide at 0:02, opened Boarding at 0:04, created the default solo crew at 0:06 and requested departure at 0:08. Aboard at 0:13 and driving at 0:15. |
+
+The three scenarios emitted zero mock-engine warnings. No purchases or reward claims were needed. A separate button-state check exercised 25 press/release cycles and reduced motion. In the private phone session, watch what a first-time player chooses without prompting, whether they find Boarding, and whether a real friend can accept the invite.
 
 ## 2. Friends run (afternoon)
 

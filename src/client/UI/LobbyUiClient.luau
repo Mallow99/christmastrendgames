@@ -142,6 +142,17 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 			for _, party in parties do
 				local isOwn = party.leaderId == player.UserId or ownId == party.id
 				if isOwn then
+					if party.phase == "Lobby" then
+						if party.departureBlocker then
+							Ui.Label(body, waitingMessages[party.departureBlocker], 40, 14, Ui.Color.Muted)
+						elseif party.leaderId == player.UserId then
+							Ui.Button(body, "Depart now", function()
+								send("Depart", nil)
+							end, true)
+						else
+							Ui.Label(body, "Crew ready. Your leader can depart.", 36, 14, Ui.Color.Ice)
+						end
+					end
 					local padPrefix = if party.padId then string.format("Pad %d · ", party.padId) else ""
 					Ui.Label(
 						body,
@@ -200,15 +211,6 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 							)
 						end
 
-						if party.departureBlocker then
-							Ui.Label(body, waitingMessages[party.departureBlocker], 40, 14, Ui.Color.Muted)
-						elseif party.leaderId == player.UserId then
-							Ui.Button(body, "Depart now", function()
-								send("Depart", nil)
-							end, true)
-						else
-							Ui.Label(body, "Crew ready. Your leader can depart.", 36, 14, Ui.Color.Ice)
-						end
 						Ui.Button(body, "Leave crew", function()
 							send("Leave", nil)
 						end)
@@ -217,8 +219,12 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 				end
 			end
 
+			Ui.Button(body, "Create crew", function()
+				send("Create", nil)
+			end, true)
 			Ui.Label(body, "Create a crew (or step on a Boarding Pad)", 26, 16)
 			Ui.Label(body, difficultySummary(difficulty), 24, 13, Ui.Color.Gold)
+
 			local sizes = Ui.Row(body, "CrewSize", 44)
 			for _, value in GameConfig.PartySizes do
 				local button = Ui.Button(sizes, if value == 1 then "1 (Solo)" else tostring(value), function()
@@ -235,9 +241,6 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 				friendsOnly = not friendsOnly
 				open()
 			end)
-			Ui.Button(body, "Create crew", function()
-				send("Create", nil)
-			end, true)
 
 			Ui.Label(body, "Open crews", 30, 17)
 			local found = false
