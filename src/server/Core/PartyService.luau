@@ -36,6 +36,8 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	local membership: { [Player]: Party } = {}
 	local padParties: { [number]: Party } = {}
 	local padNoticeAt: { [Player]: number } = {}
+	-- A physical boarder must step out before the pad can pick them up again.
+	local standingPad: { [Player]: number } = {}
 	local nextId = 0
 	local arriving = false
 
@@ -408,6 +410,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 
 	Players.PlayerRemoving:Connect(function(player)
 		padNoticeAt[player] = nil
+		standingPad[player] = nil
 		leave(player)
 	end)
 
@@ -448,16 +451,18 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 						local pos = playerPosition(player)
 						if pos then
 							local current = membership[player]
-							if current and current.padId and current.phase == "Lobby" then
-								local ownPad = lobby.Pads[current.padId]
-								if ownPad and not insidePad(pos, ownPad, 1.5) then
+							local padId = standingPad[player]
+							if padId and not insidePad(pos, lobby.Pads[padId], 1.5) then
+								standingPad[player] = nil
+								if current and current.padId == padId and current.phase == "Lobby" then
 									leave(player)
 								end
-							elseif not current then
+							elseif not current and not padId then
 								for _, pad in lobby.Pads do
 									if insidePad(pos, pad, 0) then
 										local existing = padParties[pad.id]
 										if not existing then
+											standingPad[player] = pad.id
 											createParty(player, 4, "Normal", false, pad.id)
 											remote:FireClient(player, { kind = "PadEntered", padId = pad.id })
 										elseif existing.phase == "Lobby" then
@@ -471,13 +476,17 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 														existing.size
 													)
 												)
-											elseif not joinParty(player, existing, true) then
-												if existing.friendsOnly then
-													notifyPad(
-														player,
-														"This square is open to the leader's friends."
-													)
-												end
+											elseif joinParty(player, existing, true) then
+												standingPad[player] = pad.id
+												remote:FireClient(
+													player,
+													{ kind = "PadEntered", padId = pad.id }
+												)
+											elseif existing.friendsOnly then
+												notifyPad(
+													player,
+													"This square is open to the leader's friends."
+												)
 											end
 										end
 										break

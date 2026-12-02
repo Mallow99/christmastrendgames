@@ -273,6 +273,14 @@ step(0.5)
 check(own(mia) and own(mia).padId == 1, "stepping on Pad 1 hosts a crew there")
 check(latest(mia, "PadEntered") ~= nil, "the boarding panel opens for the pad host")
 check(own(mia).departureBlocker == nil, "a pad's player count is a maximum, so a solo kid is ready at once")
+send(mia, { action = "Leave" })
+step(1)
+check(own(mia) == nil, "leaving a pad crew stays effective while standing on the pad")
+placeAt(mia, lobbyCenter)
+step(0.5)
+placeAt(mia, pad1.center)
+step(0.5)
+check(own(mia) and own(mia).padId == 1, "stepping out and back in boards again")
 -- A solo kid does not touch the panel and just waits on the pad.
 step(GameConfig.PadOpenSeatSeconds - 3)
 check(own(mia) and own(mia).phase == "Lobby", "open seats hold the pad long enough for friends to hop on")
@@ -297,12 +305,20 @@ local ava = join(202, "Ava")
 local pad2 = lobby.Pads[2]
 placeAt(leo, pad2.center + Vector3.new(0, 3, 0))
 step(0.5)
+send(ava, { action = "Join", id = own(leo).id })
+step(1)
+check(
+	own(ava) and own(ava).id == own(leo).id,
+	"a boarder joining via the menu keeps their seat away from the pad"
+)
+send(ava, { action = "Leave" })
 placeAt(ava, pad2.center + Vector3.new(1, 3, 1))
 step(0.5)
 check(
 	own(ava) and own(leo) and own(ava).id == own(leo).id,
 	"a friend stepping on the same pad joins the crew"
 )
+check(latest(ava, "PadEntered") ~= nil, "walking onto a friend's pad opens boarding for the guest")
 -- Leo opens the panel: Easy, Friends only, max 2. The pad is now full, so it leaves on the short countdown.
 send(leo, { action = "Configure", size = 2, difficulty = "Easy", friendsOnly = true })
 step(GameConfig.PadAutoDepartSeconds + 0.5)
