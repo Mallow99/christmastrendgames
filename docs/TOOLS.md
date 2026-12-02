@@ -71,6 +71,17 @@ About 1,200 open-source effects with exact settings (bow snap, sparkle, rebirth,
 - Any agent: clone into `.agents/vendor/roblox-vfxmith` and reference.
 - https://github.com/Frxctured/roblox-vfxmith
 
+## Art and animation tools (Python, offline)
+
+Added Dec 2, 2026 from a friend's Roblox toolkit (see `docs/MODELING.md`). They run in a cloud shell; none of them need Studio. Install with `python3 -m pip install numpy scipy lz4 zstandard` (plus `requests` for the uploader, on the owner's PC).
+
+| Tool | What it does | Who runs it |
+|---|---|---|
+| `tools/anim/r6min.py` | Minimal R6 clip pipeline: stock rig, named-angle poses, eases, leads, 60 fps bake, pop/feet audit, KeyframeSequence `.rbxmx` export. `python3 tools/anim/r6min.py <out_dir>` writes a demo jab and prints `audit: clean`. | Agents |
+| `tools/anim/measure_r6.py`, `measure_table.py` | Measure any R6 `.rbxmx` clip: world-space angles, speeds, leads, arm/leg twinning. Use them to compare against the targets in `docs/MODELING.md` §4. | Agents |
+| `tools/rbx/rbxl.py`, `rbxlx.py` | Read binary (`.rbxl/.rbxm`) and XML (`.rbxlx/.rbxmx`) places and models offline. Lune cannot read binary models. Treat files you study as someone else's work: learn from them, don't ship their assets. | Agents |
+| `tools/upload/upload_assets.py` | Bulk upload animations, sounds, images and meshes through Open Cloud; writes `asset_ids.json` and resumes safely. Never creates passes or products. | **Owner only**, with their own key in `ROBLOX_API_KEY` |
+
 ## Useful extras
 
 - **Roblox/creator-docs** — the whole Creator Hub docs as a repo; clone into `.agents/vendor/creator-docs` and grep it instead of guessing. https://github.com/Roblox/creator-docs

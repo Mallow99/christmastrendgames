@@ -32,6 +32,7 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 6. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
 7. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
 8. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
+9. `docs/MODELING.md` & `docs/QUALITY-BAR.md` — **before any art, animation, lighting, VFX or launch work**: the mesh/animation pipeline (with the NPC rig decision) and the ship bar with the Express gap audit
 
 ## Hard rules
 
@@ -91,6 +92,8 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `docs/PLAN.md` | Goal, locked decisions, timeline, 16+ vs All Ages requirements, decisions log |
 | `docs/DESIGN.md` | Retired fixed-counter prototype spec (reference & regression tests) |
 | `docs/ASSETS.md` | Replaceable-art rules and per-kind asset contracts |
+| `docs/MODELING.md` | Mesh, lighting and animation pipeline: budgets, FBX/import gotchas, NPC rig decision, R6 animation targets and audit |
+| `docs/QUALITY-BAR.md` | Quality standards, common-bug checklist, combat feel, launch bar, and Express measured against it |
 | `board/` | Agent Relay Board (`README.md`, `STATE.md`, `status/`, `messages/`); run `bash scripts/board.sh` |
 | `docs/CHATGPT-DESIGN.md` | ChatGPT's original design, reference only (January backlog) |
 | `docs/TASKS.md` | Ordered backlog with done conditions |
@@ -105,6 +108,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `prompts/chat3-card-packs.md` | Split prompt: optional card-packs game (Later) |
 | `scripts/setup-agent-env.sh` | Installs the toolchain (with SHA-256 fallback) and vendors skills into `.agents/vendor/` |
 | `scripts/board.sh` | Prints live Central time, git status, `board/STATE.md`, agent leases, and recent messages |
+| `tools/anim/`, `tools/rbx/`, `tools/upload/` | Offline R6 clip generator and measurer, place-file readers, owner-run Open Cloud asset uploader (`docs/TOOLS.md`) |
 | `assets/` | Art templates by kind (Street, Shop, Props, Gifts, Parcels, Characters, Fixtures, Decor), mapped to `ReplicatedStorage.Assets` |
 | `.agents/vendor/` | Vendored skill packs, toolchain, and docs (git-ignored, restored by setup script) |
 
