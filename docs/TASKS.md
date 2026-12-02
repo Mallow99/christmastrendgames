@@ -4,6 +4,10 @@ Ordered backlog for **Gift Wrap Rush** — **active spec: `docs/BIBLE.md`** (wal
 
 Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud agents write the code and list the Studio steps), **Owner** = only the owner can do it, **Beta** = part of the minimum public 16+ beta.
 
+## North Pole Express
+
+- [x] **Aurora Line cosmetics.** (`287c25d`) Locomotive paint, personal Warmth Lantern skin, and 3D previews in Train Shop → Paint & Gear. Studio visual sign-off and Creator Hub IDs are pending.
+
 ## Agent lanes
 
 Coordinated via the **Relay Protocol** (`board/README.md`, `board/STATE.md`). Always run `git pull --rebase origin main && bash scripts/board.sh` before claiming files.

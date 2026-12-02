@@ -22,6 +22,7 @@ If an art change forces a code change, the contract was too loose. Fix the contr
 | `assets/Characters/<Key>` | `ReplicatedStorage.Assets.Characters.<Key>` | Customers and other non-player figures |
 | `assets/Fixtures/<Key>` | `ReplicatedStorage.Assets.Fixtures.<Key>` | Upgrades that appear in the shop (Stock Rack and so on) |
 | `assets/Decor/<Key>` | `ReplicatedStorage.Assets.Decor.<Key>` | Seasonal shop and street dressing. Keys are in `src/shared/Config/Decor.luau`. |
+| `assets/Cosmetics/<Key>` | `ReplicatedStorage.Assets.Cosmetics.<Key>` | Express shop previews and equipped skin models. Keys are in `src/shared/Contracts/MonetizationConfig.luau`. |
 
 `default.project.json` maps `assets/` to `ReplicatedStorage.Assets`, so both the server (which clones shops) and clients (which clone presentation models) can reach the templates. The file name is the key: `assets/Gifts/BoxedToy.model.json` and `assets/Gifts/BoxedToy.rbxm` both become `Assets.Gifts.BoxedToy`. Never keep both at once.
 
@@ -42,6 +43,13 @@ Every asset, whatever its kind:
 | Character | Between the feet, on the ground | Within 4 × 6 × 2 (the body fills the `CustomerSpot` volume; arms may reach past it) | Faces −Z | `CanCollide` off. Optional `Pose` child models later. |
 | Fixture | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot and outside every marker volume | n/a | None yet |
 | Decor | The shop's pivot (author it in shop-local coordinates) | Inside the shop plot, or in the outdoor strip seen through the window (X −7 to −14.5, Z −12 to 12, down to 2.5 below the ground). Outside every marker volume and clear of the camera's view of the gift and customer. | n/a | `CanCollide` off. Indoors it decorates walls, ceiling, door and window only, so it never clashes with fixtures. Plots line up along Z, 24 studs apart, so the outdoor strip never overlaps a neighbour's. |
+
+Express cosmetic models:
+
+| Key | Pivot | Size envelope | Required markers or attributes |
+|---|---|---|---|
+| `AuroraLocomotive` | Chassis center | Within 12 × 16 × 32 studs, nose toward +Z | Preview only. Match the lead locomotive's Aurora Line paint. |
+| `AuroraLantern` | Existing Warmth Lantern handle center | Within 1.25 × 2 × 1.25 studs, grip stays at the pivot | The server welds the parts to the native handle. All asset parts have `CanCollide`, `CanTouch`, and `CanQuery` off. |
 
 Shop markers in detail (from B9, positions relative to the shop pivot):
 
