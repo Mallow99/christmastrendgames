@@ -90,6 +90,36 @@ function Ui.Label(parent: Instance, text: string, height: number, size: number?,
 	return label
 end
 
+-- Small stationary lights keep the holiday trim readable even with reduced motion.
+function Ui.ChristmasLights(parent: GuiObject, count: number): Frame
+	local strand = Ui.Frame(parent, "ChristmasLights", UDim2.new(1, 0, 0, 10))
+	local wire = Ui.Frame(strand, "Wire", UDim2.new(1, -14, 0, 2))
+	wire.Position = UDim2.fromOffset(7, 1)
+	wire.BackgroundTransparency = 0
+	wire.BackgroundColor3 = theme.Edge
+	local colors = { theme.BulbRed, theme.Gold, theme.BulbMint, theme.BulbBlue }
+	for index = 1, count do
+		local color = colors[(index - 1) % #colors + 1]
+		local halo = Ui.Frame(strand, "Glow", UDim2.fromOffset(15, 13))
+		halo.AnchorPoint = Vector2.new(0.5, 0.5)
+		halo.Position = UDim2.new((index - 0.5) / count, 0, 0, 5)
+		halo.BackgroundColor3 = color
+		halo.BackgroundTransparency = 0.78
+		Ui.Trim(halo, 8)
+		local bulb = Ui.Frame(halo, "Bulb", UDim2.fromOffset(7, 9))
+		bulb.Position = UDim2.fromOffset(4, 2)
+		bulb.BackgroundTransparency = 0
+		bulb.BackgroundColor3 = color
+		Ui.Trim(bulb, 5)
+		local glint = Ui.Frame(bulb, "Reflection", UDim2.fromOffset(2, 3))
+		glint.Position = UDim2.fromOffset(1, 1)
+		glint.BackgroundColor3 = theme.Ink
+		glint.BackgroundTransparency = 0.08
+		Ui.Trim(glint, 2)
+	end
+	return strand
+end
+
 function Ui.Button(
 	parent: Instance,
 	text: string,
@@ -122,10 +152,27 @@ function Ui.Button(
 		outline.Transparency = 0.72
 		return button
 	end
+	-- A separate translucent surface puts most of the reflection at the edges of the lettering.
+	local enamel = Ui.Frame(button, "Enamel", UDim2.fromScale(1, 1))
+	enamel.BackgroundColor3 = Color3.new(1, 1, 1)
+	enamel.BackgroundTransparency = 0
+	Ui.Trim(enamel, 16)
+	local glass = Instance.new("UIGradient")
+	glass.Rotation = 90
+	glass.Color = ColorSequence.new(theme.Ink, theme.Night)
+	glass.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0.16, 0.73),
+		NumberSequenceKeypoint.new(0.45, 0.90),
+		NumberSequenceKeypoint.new(0.49, 1),
+		NumberSequenceKeypoint.new(0.78, 1),
+		NumberSequenceKeypoint.new(1, 0.50),
+	})
+	glass.Parent = enamel
 	local shine = Ui.Frame(button, "SugarGlaze", UDim2.new(0.2, 0, 0, 3))
 	shine.Position = UDim2.fromOffset(12, 4)
 	shine.BackgroundColor3 = Ui.Color.Ink
-	shine.BackgroundTransparency = 0.65
+	shine.BackgroundTransparency = 0.17
 	Ui.Trim(shine, 2)
 	local shineBounds = Instance.new("UISizeConstraint")
 	shineBounds.MaxSize = Vector2.new(32, 3)
@@ -251,6 +298,24 @@ function Ui.Create()
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize = Vector2.new(520, 620)
 	bounds.Parent = panel
+
+	local lights = Ui.ChristmasLights(panel, 12)
+	lights.Position = UDim2.fromOffset(18, 0)
+	lights.Size = UDim2.new(1, -36, 0, 10)
+
+	local ornament = Ui.Frame(panel, "StationBauble", UDim2.fromOffset(29, 29))
+	ornament.Position = UDim2.fromOffset(17, 20)
+	ornament.BackgroundTransparency = 0
+	ornament.BackgroundColor3 = theme.Red
+	Ui.Trim(ornament, 15)
+	Ui.Outline(ornament, theme.Gold).Thickness = 2
+	local cap = Ui.Frame(ornament, "GoldCap", UDim2.fromOffset(11, 5))
+	cap.Position = UDim2.fromOffset(9, -5)
+	cap.BackgroundColor3 = theme.Gold
+	cap.BackgroundTransparency = 0
+	Ui.Trim(cap, 2)
+	local star = Ui.Label(ornament, "✦", 29, 20, theme.Ink)
+	star.TextXAlignment = Enum.TextXAlignment.Center
 
 	local heading = Ui.Label(panel, "", 54, 24, Ui.Color.Gold)
 	heading.Font = theme.DisplayFont
@@ -378,6 +443,10 @@ function Ui.Create()
 			end
 			local comingFromLobby = active == nil
 			active = key
+			ornament.Visible = key == "Boarding"
+			local inset = if ornament.Visible then 55 else 18
+			heading.Position = UDim2.fromOffset(inset, 4)
+			heading.Size = UDim2.new(1, -60 - inset, 0, 54)
 			heading.Text = title
 			Ui.Clear(body)
 			render(body)

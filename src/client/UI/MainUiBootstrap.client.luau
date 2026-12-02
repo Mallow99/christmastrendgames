@@ -154,7 +154,7 @@ local function openTownMenu()
 	end)
 end
 
-local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.fromOffset(196, 156))
+local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.fromOffset(196, 172))
 dock.AnchorPoint = Vector2.new(1, 0)
 dock.Position = UDim2.new(1, -8, 0, 8)
 dock.BackgroundColor3 = Ui.Color.Night
@@ -163,6 +163,9 @@ Ui.Trim(dock, 20)
 Ui.Outline(dock, Ui.Color.Gold).Thickness = 2
 Ui.Pad(dock, 6)
 Ui.Stack(dock, nil, 6)
+
+local lights = Ui.ChristmasLights(dock, 6)
+lights.LayoutOrder = -1
 
 local collapsed = false
 local actions = Ui.Frame(dock, "Actions", UDim2.fromOffset(184, 94))
@@ -183,7 +186,7 @@ toggle = Ui.Button(menuRow, "Hide", function()
 	actions.Visible = not collapsed
 	menu.Visible = not collapsed
 	toggle.Text = if collapsed then "Show menu" else "Hide"
-	dock.Size = if collapsed then UDim2.fromOffset(100, 56) else UDim2.fromOffset(196, 156)
+	dock.Size = if collapsed then UDim2.fromOffset(100, 72) else UDim2.fromOffset(196, 172)
 	if collapsed then
 		toggle.Size = UDim2.fromScale(1, 1)
 	else
