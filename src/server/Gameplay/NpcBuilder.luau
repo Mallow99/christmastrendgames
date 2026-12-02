@@ -4,7 +4,8 @@
 -- Rig contract (so real art can replace it):
 --   * `HumanoidRootPart` (invisible, 2x2x1 * scale) is the root; the feet sit `PivotHeight(scale)` below it.
 --   * Body parts: Torso, Head, Left Arm, Right Arm, Left Leg, Right Leg, joined by Motor6Ds named
---     RootJoint, Neck, Left Shoulder, Right Shoulder, Left Hip, Right Hip (clients animate `Motor6D.Transform`).
+--     RootJoint, Neck, Left Shoulder, Right Shoulder, Left Hip, Right Hip with stock R6 C0/C1 frames scaled by
+--     `RigScale` (attribute). Clients animate them through `Motor6D.Transform` (client `NpcAnimator`).
 --   * Eyes are parts `LeftEye` / `RightEye` welded to the head (mimic tells recolour them).
 --   * Passengers have no Humanoid (the root is anchored); enemies get a Humanoid with HipHeight set, so the
 --     non-colliding limbs never trip the physics.
@@ -37,15 +38,69 @@ function NpcBuilder.PivotHeight(scale: number): number
 	return 3 * scale
 end
 
-local function motor(name: string, part0: BasePart, part1: BasePart, jointWorld: CFrame): Motor6D
-	local joint = Instance.new("Motor6D")
-	joint.Name = name
-	joint.Part0 = part0
-	joint.Part1 = part1
-	joint.C0 = part0.CFrame:ToObjectSpace(jointWorld)
-	joint.C1 = part1.CFrame:ToObjectSpace(jointWorld)
-	joint.Parent = part0
-	return joint
+-- Stock R6 joint frames (docs/MODELING.md §1), so standard R6 KeyframeSequences, the Animation Editor and the
+-- generated clips in `ReplicatedStorage.Anim` all pose these rigs correctly. Positions scale with the NPC.
+local ROOT_ROTATION = CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+local RIGHT_ROTATION = CFrame.new(0, 0, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0)
+local LEFT_ROTATION = CFrame.new(0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+
+export type JointDef = {
+	name: string,
+	part0: string,
+	part1: string,
+	c0: Vector3, -- C0 position (rig units, multiplied by the NPC's scale)
+	c1: Vector3, -- C1 position
+	rotation: CFrame, -- shared by C0 and C1
+}
+
+local function joint(
+	name: string,
+	part0: string,
+	part1: string,
+	c0: Vector3,
+	c1: Vector3,
+	rotation: CFrame
+): JointDef
+	return { name = name, part0 = part0, part1 = part1, c0 = c0, c1 = c1, rotation = rotation }
+end
+
+NpcBuilder.Joints = table.freeze({
+	joint("RootJoint", "HumanoidRootPart", "Torso", Vector3.zero, Vector3.zero, ROOT_ROTATION),
+	joint("Neck", "Torso", "Head", Vector3.new(0, 1, 0), Vector3.new(0, -0.5, 0), ROOT_ROTATION),
+	joint(
+		"Right Shoulder",
+		"Torso",
+		"Right Arm",
+		Vector3.new(1, 0.5, 0),
+		Vector3.new(-0.5, 0.5, 0),
+		RIGHT_ROTATION
+	),
+	joint(
+		"Left Shoulder",
+		"Torso",
+		"Left Arm",
+		Vector3.new(-1, 0.5, 0),
+		Vector3.new(0.5, 0.5, 0),
+		LEFT_ROTATION
+	),
+	joint("Right Hip", "Torso", "Right Leg", Vector3.new(1, -1, 0), Vector3.new(0.5, 1, 0), RIGHT_ROTATION),
+	joint("Left Hip", "Torso", "Left Leg", Vector3.new(-1, -1, 0), Vector3.new(-0.5, 1, 0), LEFT_ROTATION),
+}) :: { JointDef }
+
+-- Turns a head about its own vertical axis through the Neck (stock R6: the C0 frame's Z axis is up).
+function NpcBuilder.HeadYaw(angle: number): CFrame
+	return CFrame.Angles(0, 0, angle)
+end
+
+local function motor(parts: { [string]: BasePart }, def: JointDef, scale: number): Motor6D
+	local motor6d = Instance.new("Motor6D")
+	motor6d.Name = def.name
+	motor6d.Part0 = parts[def.part0]
+	motor6d.Part1 = parts[def.part1]
+	motor6d.C0 = CFrame.new(def.c0 * scale) * def.rotation
+	motor6d.C1 = CFrame.new(def.c1 * scale) * def.rotation
+	motor6d.Parent = parts[def.part0]
+	return motor6d
 end
 
 local function bodyPart(
@@ -250,12 +305,20 @@ function NpcBuilder.Build(spec: NpcSpec, feet: CFrame): Model
 		BuildUtil.Weld(arm, hand, "HandWeld")
 	end
 
-	motor("RootJoint", root, torso, rootCF)
-	motor("Neck", torso, head, rootCF * CFrame.new(0, 1 * s, 0))
-	motor("Left Shoulder", torso, leftArm, rootCF * CFrame.new(-1.5 * s, 0.75 * s, 0))
-	motor("Right Shoulder", torso, rightArm, rootCF * CFrame.new(1.5 * s, 0.75 * s, 0))
-	motor("Left Hip", torso, leftLeg, rootCF * CFrame.new(-0.5 * s, -1 * s, 0))
-	motor("Right Hip", torso, rightLeg, rootCF * CFrame.new(0.5 * s, -1 * s, 0))
+	local parts: { [string]: BasePart } = {
+		HumanoidRootPart = root,
+		Torso = torso,
+		Head = head,
+		["Left Arm"] = leftArm,
+		["Right Arm"] = rightArm,
+		["Left Leg"] = leftLeg,
+		["Right Leg"] = rightLeg,
+	}
+	for _, def in NpcBuilder.Joints do
+		motor(parts, def, s)
+	end
+	model:SetAttribute("RigScale", s)
+	model:SetAttribute("AnimSet", "Passenger") -- clip set (ReplicatedStorage.Anim.NpcAnimSets); enemies override
 
 	for _, side in { -1, 1 } do
 		local eye = bodyPart(

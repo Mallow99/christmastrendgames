@@ -1173,7 +1173,7 @@ function PassengerRescueService._showTells(self: PassengerRescueService, passeng
 		local neck = torso and torso:FindFirstChild("Neck")
 		if neck and neck:IsA("Motor6D") then
 			local original = neck.C0
-			neck.C0 = original * CFrame.Angles(0, math.pi, 0)
+			neck.C0 = original * NpcBuilder.HeadYaw(math.pi)
 			task.delay(0.6, function()
 				if neck.Parent then
 					neck.C0 = original
