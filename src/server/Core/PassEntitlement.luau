@@ -15,6 +15,9 @@ function PassEntitlement.Grant(data: Types.Profile, key: string, pass: Config.Pa
 	if pass.ClassId then
 		data.OwnedClasses[pass.ClassId] = true
 	end
+	if pass.LiveryId then
+		data.OwnedTrainLiveries[pass.LiveryId] = true
+	end
 end
 
 return table.freeze(PassEntitlement)

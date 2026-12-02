@@ -13,7 +13,7 @@ export type Product = {
 	DonationRobux: number?,
 	Label: string?,
 }
-export type Pass = { Id: number, Robux: number, ClassId: string? }
+export type Pass = { Id: number, Robux: number, ClassId: string?, LiveryId: string? }
 
 export type AdventReward = {
 	Ornaments: number?,
@@ -23,7 +23,17 @@ export type AdventReward = {
 	Livery: string?,
 }
 
-local liveries: { [string]: { Name: string, Body: string, Trim: string, Pattern: string } } = table.freeze({
+type Livery = {
+	Name: string,
+	Body: string,
+	Trim: string,
+	Pattern: string,
+	PreviewModel: string?,
+	LanternModel: string?,
+}
+
+local auroraId = "AuroraLine"
+local liveries: { [string]: Livery } = table.freeze({
 	Classic = table.freeze({ Name = "Classic Express", Body = "", Trim = "", Pattern = "" }),
 	Snowplow = table.freeze({ Name = "Snowplow Blue", Body = "3B6482", Trim = "AFDDEA", Pattern = "Frost" }),
 	GoldenPolar = table.freeze({
@@ -37,6 +47,14 @@ local liveries: { [string]: { Name: string, Body: string, Trim: string, Pattern:
 		Body = "241B48",
 		Trim = "D6C2FF",
 		Pattern = "Starburst",
+	}),
+	[auroraId] = table.freeze({
+		Name = "Aurora Line",
+		Body = "17635D",
+		Trim = "E3BA74",
+		Pattern = "Starburst",
+		PreviewModel = "AuroraLocomotive",
+		LanternModel = "AuroraLantern",
 	}),
 })
 
@@ -171,6 +189,8 @@ local donationOrder = table.freeze({
 })
 
 local passes: { [string]: Pass } = {
+	-- Paste the Creator Hub pass ID here after the cosmetic set is approved.
+	[auroraId] = { Id = 0, Robux = 249, LiveryId = auroraId },
 	DoubleOrnaments = { Id = 0, Robux = 149 },
 	StartingPassengerCar = { Id = 0, Robux = CarUpgradeConfig.PassengerCar.Robux },
 	ArmoredCaboose = { Id = 0, Robux = CarUpgradeConfig.ArmoredCaboose.Robux },
@@ -188,6 +208,7 @@ local classPassIds: { [string]: number } = {
 	SantasApprentice = 0,
 }
 local giftProductIds: { [string]: number } = {
+	[auroraId] = 0,
 	DoubleOrnaments = 0,
 	StartingPassengerCar = 0,
 	ArmoredCaboose = 0,
@@ -291,6 +312,7 @@ return table.freeze({
 		Describe = adventDescription,
 	}),
 	TrainLiveries = liveries,
+	AuroraLineId = auroraId,
 	PublicCodes = table.freeze(publicCodes),
 	PublicCodeOrder = table.freeze({ "NORTHPOLE", "RESCUE", "SANTA2026" }),
 	CreatorCodes = table.freeze(creatorCodes),
