@@ -128,14 +128,17 @@ function Ui.Button(
 		return button
 	end
 	local tween: Tween? = nil
+	local restingTextSize = button.TextSize
+	local textTween: Tween? = nil
+	local pressed = false
 	local hovered = false
 	local selected = false
 	local function highlight()
 		if tween then
 			tween:Cancel()
 		end
-		local emphasized = hovered or selected
-		local opacity = if emphasized then 0.1 else 0.72
+		local opacity = if pressed then 0 else if hovered or selected then 0.1 else 0.72
+		outline.Thickness = if pressed then 3 else 1
 		if GuiService.ReducedMotionEnabled then
 			outline.Transparency = opacity
 		else
@@ -144,6 +147,34 @@ function Ui.Button(
 			nextTween:Play()
 		end
 	end
+	-- React on contact, including taps that are released outside the button.
+	-- Animate the label so the touch target and surrounding layout stay still.
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local isPressed = button.GuiState == Enum.GuiState.Press
+		if pressed == isPressed then
+			return
+		end
+		pressed = isPressed
+		highlight()
+		if textTween then
+			textTween:Cancel()
+		end
+		if GuiService.ReducedMotionEnabled then
+			button.TextSize = restingTextSize
+			return
+		end
+		local reaction = TweenService:Create(
+			button,
+			TweenInfo.new(
+				if pressed then 0.1 else 0.18,
+				if pressed then Enum.EasingStyle.Quad else Enum.EasingStyle.Back,
+				Enum.EasingDirection.Out
+			),
+			{ TextSize = if pressed then restingTextSize * 0.92 else restingTextSize }
+		)
+		textTween = reaction
+		reaction:Play()
+	end)
 	button.MouseEnter:Connect(function()
 		hovered = true
 		highlight()

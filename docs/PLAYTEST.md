@@ -60,6 +60,12 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 Repeat the lodge, boarding, driving, grabbing and the revive screen on the emulated phone: touch panel,
 tap-to-grab, prompts, text readability, nothing overlapping the route tracker or the boss bar.
 
+### Five-minute first-session check
+
+Start a timer at spawn with a first-time player on a phone. Leave the calendar, shop and rewards alone. Watch when they first make the train move and what they try when the fuel runs low. Let them choose whether to keep playing at five minutes. Hold a throttle button, drag off it and release, then tap it normally. Look for an immediate press cue, a canceled first action and one gear change on the tap.
+
+December 2 headless baseline, starting directly on the pad with a ready profile and simulated cab riding: automatic boarding at 20.5 s, first throttle at 25 s, 1.25 km at 60 s. The scripted driver changed gears without refueling or spending. By minute three the train had stopped at 4.70 km with zero fuel and remained there through minute five. The wallet stayed flat and the run emitted zero warnings. A separate button-state check exercised 25 press/release cycles and reduced motion. Phone rendering, player discovery and willingness to keep playing need an observed session.
+
 ## 2. Friends run (afternoon)
 
 **Studio-only multi-player:** Test → Clients and Servers with 2–4 players runs real co-op on your PC. Good for
