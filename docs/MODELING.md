@@ -4,17 +4,17 @@ How North Pole Express gets real models, animation and lighting. This turns a fr
 
 Tools referenced here are in `tools/anim/`, `tools/rbx/` and `tools/upload/` (see `docs/TOOLS.md` → "Art and animation tools").
 
-## 0. Where we are (Dec 2, 2026, checked in code)
+## 0. Where we are (Dec 2, 2026, checked in code; updated after the NPC pass the same day)
 
 | Area | Today | Source |
 |---|---|---|
-| Meshes | **None.** Every visual is Parts built in code (`NpcBuilder`, `PlaceBuilder`, `PoiFactory`, `HouseService`, `TrainController`...) or Rojo `.model.json` greyboxes from `tools/greybox/`. | `grep MeshPart src` → 0 |
-| Animation assets | **None.** No `AnimationId`, `LoadAnimation` or `KeyframeSequence` anywhere. Enemies swing their limbs procedurally by writing `Motor6D.Transform` (`NpcBuilder` ~line 563). | `grep AnimationId src` → 0 |
-| NPC rig | R6-shaped (Torso, Head, arms, legs; joints `RootJoint`, `Neck`, `Left/Right Shoulder`, `Left/Right Hip`), but the joint frames are **axis-aligned**, not stock R6, and the Humanoid is labelled `R15`. | `NpcBuilder.luau` lines 40–46, 253–258, 291 |
-| Lighting | One global setup (`default.project.json` → `Lighting`, plus the lobby's `LobbyBuilder`). The run's biomes (Pinewood, Frozen Lakes, Winter Wonderland, Frosted Caves, Icefang Ridge...) all share it. | `RouteConfig.luau`, `default.project.json` |
+| Meshes | **None yet.** Enemy bodies are now detailed part-built costumes (§7). Every visual is Parts built in code (`NpcBuilder`, `PlaceBuilder`, `PoiFactory`, `HouseService`, `TrainController`...) or Rojo `.model.json` greyboxes from `tools/greybox/`. | `grep MeshPart src` → 0 |
+| Animation | **33 generated clips** (`src/shared/Anim/NpcClips.luau`) played by the client `NpcAnimator` into `Motor6D.Transform`. Still no uploaded `AnimationId`s, on purpose (§7). | `tools/anim/express_clips.py` |
+| NPC rig | **Stock R6 joint frames** (option A below, done Dec 2), scaled by the `RigScale` attribute. The Humanoid is still labelled `R15`; nothing plays Roblox animations on it, so that label has no effect. | `NpcBuilder.Joints` |
+| Lighting | Per-biome presets (14 biomes) blended on the client over the day/night cycle (§3). | `src/shared/Config/BiomeLighting.luau` |
 | Offline renders | `tools/marketing/render_store_art.py` already drives Blender's `bpy` for store art. | `tools/marketing/` |
 
-## 1. Rig decision (needed before any enemy animation work)
+## 1. Rig decision (made Dec 2: option A)
 
 Standard R6 clips (Roblox's Animation Editor, Blender R6 rigs, `tools/anim/r6min.py`) store each pose as a `Motor6D.Transform` **in stock R6 joint space**. Our NPC joints use different `C0`/`C1` frames, so a standard clip would twist every limb the wrong way.
 
@@ -99,7 +99,7 @@ The friend's best lighting lesson came from studying how a polished open-world g
 - **High Bloom threshold (~2.4).** Only Neon and bright lights bloom; snow and walls never glow.
 - **Events get a full preset**, not a filter: a Krampus gate or a Nightmare run recolours everything.
 
-Express mapping: a `LightingPresets` config keyed by the biome names in `RouteConfig` (plus `Night`, `Blizzard` and boss-gate states), and a client controller that tweens on leg changes. That is a small, self-contained feature; it is listed in `docs/QUALITY-BAR.md` §6 as a gap, not built yet.
+Express mapping (built Dec 2): `src/shared/Config/BiomeLighting.luau` holds one preset per `RouteConfig` biome (Ambient, OutdoorAmbient, ColorShift_Top, Atmosphere Color and Decay, a Brightness multiplier and a density offset). `TrainEffectsClient` reads the run folder's `RouteBiome` attribute and drifts toward the preset over about 4 s; at night it mixes 60% toward a cold blue base, and night Brightness rose from 0.6 to 1.05 so scenes stay readable. Still to do: boss-gate and blizzard presets as named states.
 
 ## 4. Animation
 
@@ -198,6 +198,19 @@ Generation gets about 80% of the way. For hero clips (boss signatures), the comm
 6. Owner imports and uploads under the experience's owner; ids go into config, never into code.
 7. Keeps the kind's contract from `docs/ASSETS.md` (pivot, size envelope, markers); `Placeholder` removed.
 8. One short Studio look, then stop: in-engine iteration is the expensive part.
+
+## 7. Express NPCs: how the models and clips work (Dec 2)
+
+**Models.** `src/server/Gameplay/EnemyModels.luau` builds every enemy: `NpcBuilder` makes the stock R6 body, then a per-kind costume welds extra parts to the six body parts (Krampus: goat snout and tongue, seven-segment curled horns, fur mantle, chains, bells, hooves, birch switches; the Nutcracker King: crowned shako, beard, sabre, cape and a shootable `WindUpKey`; and so on for all 13 enemies). Rules the code and `tests/NpcAnimation.luau` enforce: body part names, eyes and Motor6D names never change; costume parts are massless, non-colliding, never fire Touched, and are welded to exactly one body part; bulky parts stay queryable (shots on the costume count), thin details are not; regular enemies stay within 45 parts and bosses within 110; nothing queryable covers Krampus' phase-2 weak point. Part-built on purpose: no uploads, and every piece can later be swapped for a mesh welded the same way.
+
+**Clips.** `tools/anim/express_clips.py` authors 33 clips as named-angle poses on top of `tools/anim/r6min.py`: locomotion (Walk, Run, Shamble, Lumber, March, DrumMarch, Glide, Prowl, Scurry), idles, actions (Claw, Chop, Smash, Slam, Throw, Cast, Shoot, Command, Ring, Sweep, Roar, Land), Flinch, Death, Stunned, and the passengers' Wave and Cheer. They are audited at 60 fps, shipped at 30 fps (idles 15), and written to `src/shared/Anim/NpcClips.luau` (generated; StyLua skips it). `src/shared/Anim/NpcAnimSets.luau` maps each kind to its clips.
+
+**Playback.** The client `src/client/Gameplay/NpcAnimator.luau` writes `Motor6D.Transform` every frame: a locomotion layer chosen by ground speed (the train car's velocity is subtracted, so riders stand still) at a stride-matched rate, plus a one-shot action layer that fades in over the top. The server triggers actions with `src/shared/Anim/AnimSignal.luau` (attributes `AnimAction`, `AnimHitAt`, `AnimNonce`); the client stretches the wind-up so the clip's `hit` marker lands at `AnimHitAt`, which is how the Snowman's fists meet his shockwave and Krampus' spin meets the chain-sweep ring. `HitNonce` gives a white flash, a 60 ms hitstop and a flinch; `Stunned` holds a slumped loop; `Dead` plays Death and holds it. Clips are data, so they work live without uploads; if the owner ever wants Roblox-hosted clips, the same poses export to `.rbxmx` with `r6min.to_rbxmx`.
+
+**Changing things.**
+- New or edited costume: change `EnemyModels.luau`, then preview it (below) before committing.
+- New or edited clip: change `tools/anim/express_clips.py`, run `python3 tools/anim/express_clips.py` (prints the audit per clip; fix every note or put the fast part inside the clip's `strike` window), preview, commit the regenerated `NpcClips.luau`. `--check` fails if the committed file is stale.
+- Preview (no Studio): `lune run tools/preview/dump_models.luau /tmp/models.json`, then `python3 tools/preview/compose.py /tmp/models.json /tmp/scene.json [--kinds Krampus --views 20:8,200:15]` or `--kinds Krampus --clip Chop --frames 8`, then `node tools/preview/render.mjs /tmp/scene.json out.png` (needs `cd tools/preview && npm install three@0.160.0` once). The committed sheets are `docs/preview/enemies.png` and `docs/preview/clips.png`.
 
 ## Sources
 

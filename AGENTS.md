@@ -93,6 +93,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `docs/DESIGN.md` | Retired fixed-counter prototype spec (reference & regression tests) |
 | `docs/ASSETS.md` | Replaceable-art rules and per-kind asset contracts |
 | `docs/MODELING.md` | Mesh, lighting and animation pipeline: budgets, FBX/import gotchas, NPC rig decision, R6 animation targets and audit |
+| `docs/preview/` | Rendered contact sheets of every enemy and the main clips (regenerate with `tools/preview/`) |
 | `docs/QUALITY-BAR.md` | Quality standards, common-bug checklist, combat feel, launch bar, and Express measured against it |
 | `board/` | Agent Relay Board (`README.md`, `STATE.md`, `status/`, `messages/`); run `bash scripts/board.sh` |
 | `docs/CHATGPT-DESIGN.md` | ChatGPT's original design, reference only (January backlog) |
@@ -108,7 +109,7 @@ Owner steps needed (Studio, Creator Hub, publishing, testers)
 | `prompts/chat3-card-packs.md` | Split prompt: optional card-packs game (Later) |
 | `scripts/setup-agent-env.sh` | Installs the toolchain (with SHA-256 fallback) and vendors skills into `.agents/vendor/` |
 | `scripts/board.sh` | Prints live Central time, git status, `board/STATE.md`, agent leases, and recent messages |
-| `tools/anim/`, `tools/rbx/`, `tools/upload/` | Offline R6 clip generator and measurer, place-file readers, owner-run Open Cloud asset uploader (`docs/TOOLS.md`) |
+| `tools/anim/`, `tools/preview/`, `tools/rbx/`, `tools/upload/` | NPC clip generator (`express_clips.py`) and R6 measurer, offline model/clip renderer, place-file readers, owner-run Open Cloud asset uploader (`docs/TOOLS.md`) |
 | `assets/` | Art templates by kind (Street, Shop, Props, Gifts, Parcels, Characters, Fixtures, Decor), mapped to `ReplicatedStorage.Assets` |
 | `.agents/vendor/` | Vendored skill packs, toolchain, and docs (git-ignored, restored by setup script) |
 
@@ -129,25 +130,27 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: Consolidation + headless kid playtest (Claude, Dec 2). main = integrate/express (60 km route,
-  hands, quests, rare finds) + feat/express-holiday-calendar (ChatGPT beta lane, Advent/New Year calendar).
-Branch / commit and active Studio test version: main (from claude/game-consolidation-playtest-sbe3h0).
-  No Studio session has run yet. Old shop game: archive/old-game.
-Changes made and files touched: merge (AGENTS.md conflict only); scripts/export-wiki.luau reads the 60 km route
-  (docs/WIKI-DATA.md regenerated); PartyService + GameConfig.PadOpenSeatSeconds: pads depart with whoever is aboard
-  (15 s with open seats, 8 s when full) instead of waiting for every seat; tests/ExpressPlaytest.luau; check.sh also
-  runs src/server/Core/tests; docs/PLAYTEST.md rewritten for Express.
-How to see the change in a fresh play session: step on a Boarding Pad and wait; you leave alone after 15 s.
-Checks run with expected and observed results: bash scripts/check.sh exit 0 (Selene, StyLua, strict Luau 0 errors,
-  Rojo, all Lune suites incl. ExpressPlaytest 49 checks, DreamTown, CommerceStress). ExpressRun's Snowman slam
-  check flaked once under load (passed 3/3 alone).
-Follow-up (same day): run HUD "Leave" button with a confirm (PartyAction LeaveRun -> RunBridge.LeaveRun; leaving
-  forfeits the run's rewards, the crew rides on); crews now stay aboard GameConfig.RunEndSettleSeconds (3 s) after a
-  win or loss before the lodge takes them back. ExpressPlaytest is 56 checks.
-Known bugs and decisions that still matter: audio and marketplace IDs are placeholders; riding at FULL speed is
-  untested (CarryMode fallback exists); owner is reworking enemy/character models with outside advice (keep art
-  behind the asset contracts); ExpressRun Snowman slam and ExpressRouteSystems Scout Wren checks can flake under load.
-Next task, file ownership, and done condition: owner's Studio pass (docs/PLAYTEST.md); fix what it surfaces.
-Owner steps needed: Studio solo/phone pass; publish a separate private test experience and add friends with Play
-  permission for the afternoon run; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
+Milestone and task: NPC models and animation pass (Claude, Dec 2), on top of consolidated main.
+Branch / commit and active Studio test version: claude/friendly-fermat-on7l0l (off main e3e4e0b). No Studio
+  session has run yet.
+Changes made and files touched: NpcBuilder uses stock R6 joint frames (+ RigScale/AnimSet attributes); new
+  EnemyModels.luau (looks moved out of EnemyService, per-kind costumes for all 13 enemies, Nutcracker King
+  WindUpKey); src/shared/Anim/{NpcClips (generated), NpcAnimSets, AnimSignal}; client NpcAnimator replaces the
+  sine-wave limbs in TrainEffectsClient; EnemyService/BossMechanics signal attacks, lobs, shots, leaps, roars,
+  slams, sweeps, summons, stuns and hits; PassengerRescueService head-turn uses NpcBuilder.HeadYaw;
+  Config/BiomeLighting.luau + TrainEffectsClient biome tints, night Brightness 1.05; tests/NpcAnimation.luau;
+  tools/anim/express_clips.py, tools/preview/*; mock Lighting defaults; docs MODELING §0/§1/§3/§7, QUALITY-BAR §6,
+  PLAYTEST §1, TOOLS, PLAN; docs/preview/*.png.
+How to see the change in a fresh play session: /spawn elfzombie 4 (shamble, claw, flash, slump), /boss krampus,
+  /leg N for biome light. Checklist: docs/PLAYTEST.md "Enemy models and animation".
+Checks run with expected and observed results: bash scripts/check.sh exit 0 (Selene 0/0, StyLua, strict Luau,
+  Rojo, all Lune suites incl. NpcAnimation 585 checks, ExpressPlaytest 56, ExpressRoute 719,792). Clip audits
+  clean except intentional notes (Death knock-back hop, Sweep spin inside its strike window).
+Known bugs and decisions that still matter: never seen in Studio: watch for feet skating at high speed, the
+  Humanoid's physical tip-over combining with the Death clip, Highlight limit (31) in big fights (flashes capped
+  at 10), part counts on low-end phones (bosses up to ~95 parts, regulars ~25-40). Lobby NPCs (Conductor, Elf)
+  and hired hands outside the run folder are not animated yet. Melee damage still lands instantly (no wind-up).
+Next task, file ownership, and done condition: owner's Studio pass incl. the new enemy section; fix what it
+  surfaces. Then: onboarding funnel, favorite/invite prompts, SoundGroups/settings (QUALITY-BAR §6).
+Owner steps needed: Studio solo/phone pass; friends run; audio IDs; Creator Hub IDs; Group/Discord/Trello.
 ```

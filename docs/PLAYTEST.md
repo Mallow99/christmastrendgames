@@ -54,6 +54,25 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 - [ ] Tap **Leave** in the run HUD: it asks first ("Keep riding" / "Back to the lodge"). Leaving puts you in the
       lodge with no Ornaments for that run. Check the 5 HUD buttons still fit on a portrait phone.
 
+### Enemy models and animation (new Dec 2, ~10 minutes)
+
+Enemies are built from welded parts on a stock R6 rig and animate from generated clips (no uploads). See
+`docs/preview/enemies.png` and `docs/preview/clips.png` for what they should look like.
+
+- [ ] `/spawn elfzombie 4`: they shamble (limp, arms reaching) toward you, rake with a claw when close, flash white
+      and flinch when you hit them, and slump to their knees when they die. Nothing slides or T-poses.
+- [ ] `/spawn nutcracker 2`: they march; a musket shot raises the gun for half a second first.
+- [ ] Ride at speed with an enemy aboard a car: it should stand idle, not run in place.
+- [ ] `/boss snowman`: a roar on arrival; the ground slam's fists land when the red ring explodes.
+- [ ] `/boss krampus`: horns, tongue, chains and switches show; at half health he roars, the gold weak point on
+      his back is visible and shootable (nothing in the way); his chain sweep spin lands with the red ring; when
+      stunned he slumps.
+- [ ] `/boss king`: the sabre comes down as the volley lands; the brass wind-up key on his back takes extra
+      damage from weak-point gear.
+- [ ] `/leg 5` and the other legs: each biome tints the light differently (caves darker and teal, Sugarplum pink);
+      `/night` is cold blue and still readable.
+- [ ] Performance: `/spawn elfzombie 20` near the train on the phone emulator; watch the frame rate.
+
 ### Phone pass
 
 Repeat the lodge, boarding, driving, grabbing and the revive screen on the emulated phone: touch panel,

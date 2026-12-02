@@ -26,3 +26,6 @@ sourcemap.json
 globalTypes.d.luau
 .DS_Store
 __pycache__/
+
+# Offline preview renderer dependency (cd tools/preview && npm install three@0.160.0)
+tools/preview/node_modules/

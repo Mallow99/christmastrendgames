@@ -79,6 +79,8 @@ Added Dec 2, 2026 from a friend's Roblox toolkit (see `docs/MODELING.md`). They 
 |---|---|---|
 | `tools/anim/r6min.py` | Minimal R6 clip pipeline: stock rig, named-angle poses, eases, leads, 60 fps bake, pop/feet audit, KeyframeSequence `.rbxmx` export. `python3 tools/anim/r6min.py <out_dir>` writes a demo jab and prints `audit: clean`. | Agents |
 | `tools/anim/measure_r6.py`, `measure_table.py` | Measure any R6 `.rbxmx` clip: world-space angles, speeds, leads, arm/leg twinning. Use them to compare against the targets in `docs/MODELING.md` §4. | Agents |
+| `tools/anim/express_clips.py` | Authors and audits the 33 North Pole Express NPC clips and writes `src/shared/Anim/NpcClips.luau` (`--check` fails if it is stale). See `docs/MODELING.md` §7. | Agents |
+| `tools/preview/` | Offline previews without Studio: `dump_models.luau` (Lune builds the real models), `compose.py` (poses them, optionally with a clip), `render.mjs` (three.js in headless Chromium writes a PNG contact sheet). Needs `cd tools/preview && npm install three@0.160.0` once. | Agents |
 | `tools/rbx/rbxl.py`, `rbxlx.py` | Read binary (`.rbxl/.rbxm`) and XML (`.rbxlx/.rbxmx`) places and models offline. Lune cannot read binary models. Treat files you study as someone else's work: learn from them, don't ship their assets. | Agents |
 | `tools/upload/upload_assets.py` | Bulk upload animations, sounds, images and meshes through Open Cloud; writes `asset_ids.json` and resumes safely. Never creates passes or products. | **Owner only**, with their own key in `ROBLOX_API_KEY` |
 

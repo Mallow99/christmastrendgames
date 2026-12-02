@@ -110,9 +110,9 @@ All of these land in the same few frames; clarity beats spectacle.
 | Favorite prompt after the first reward | Missing | No `PromptSetFavorite` in `src/` |
 | Invite prompt plus friend boost | Missing | No `PromptGameInvite` / `CanSendGameInviteAsync` |
 | Music/SFX settings and SoundGroups | Missing | No `SoundGroup` or settings code in `src/` |
-| Per-biome lighting presets | Missing | One global Lighting in `default.project.json`; see `docs/MODELING.md` §3 |
-| Custom animations | Missing | No `AnimationId`; enemies are procedural. Rig decision first: `docs/MODELING.md` §1 |
-| Hitstop / hit flash on combat | Missing | No hitstop code; `Highlight` is used only outside combat |
+| Per-biome lighting presets | **Done (Dec 2)** | `Config/BiomeLighting.luau`, blended in `TrainEffectsClient`; night is cold blue and brighter |
+| Custom animations | **Done for NPCs (Dec 2)** | Stock R6 rig, 33 generated clips played by the client `NpcAnimator`; `docs/MODELING.md` §7 |
+| Hitstop / hit flash on combat | **Done for enemies (Dec 2)** | `AnimSignal.Hit` → white flash, 60 ms hitstop, flinch (`NpcAnimator`) |
 | Emit counts scaled by graphics quality | Missing | `:Emit(` in `TrainController` and `SeasonalLobby`, no quality check |
 | `CollisionFidelity` on decor | Not set anywhere | Parts only for now; required once meshes land |
 | Session-locked saves, BindToClose, idempotent receipts | Done | `ProfileStore`, `DataService`, `MonetizationService` |
