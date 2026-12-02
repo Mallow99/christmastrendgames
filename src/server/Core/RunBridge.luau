@@ -9,6 +9,7 @@ local DataService = require("./DataService")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local LoreJournal = require("./LoreJournal")
+local LanternSkinVisuals = require("./LanternSkinVisuals")
 local TrainLiveryVisuals = require("./TrainLiveryVisuals")
 local RunSettlement = require("./RunSettlement")
 
@@ -180,18 +181,27 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 	end
 	activeRunId = id
 	registered[id] = HttpService:GenerateGUID(false)
-	for _, player in players do
+	local starterFuelAdded = false
+	for index, player in players do
 		local profile = DataService.Get(player)
-		if run.players[player] and profile and profile.StarterPackBought then
-			run.train:AddFuel(Config.WelcomeStartingFuel)
-			break
+		if not run.players[player] or not profile then
+			continue
 		end
-	end
-	-- The leader's saved livery supplies the crew locomotive. Pass ownership never changes with paint.
-	local leader = players[1]
-	local profile = leader and run.players[leader] and DataService.Get(leader)
-	if profile and profile.OwnedTrainLiveries[profile.SelectedTrainLivery] then
-		TrainLiveryVisuals.Apply(run.train:GetLocomotive(), profile.SelectedTrainLivery)
+		if profile.StarterPackBought and not starterFuelAdded then
+			run.train:AddFuel(Config.WelcomeStartingFuel)
+			starterFuelAdded = true
+		end
+		local selected = profile.SelectedTrainLivery
+		local livery = Config.TrainLiveries[selected]
+		if livery and profile.OwnedTrainLiveries and profile.OwnedTrainLiveries[selected] then
+			-- Only the leader's paint is used for the shared locomotive. Lantern skins are personal.
+			if index == 1 then
+				TrainLiveryVisuals.Apply(run.train:GetLocomotive(), selected)
+			end
+			if livery.LanternModel then
+				LanternSkinVisuals.Watch(player, id, livery.LanternModel)
+			end
+		end
 	end
 	return true
 end

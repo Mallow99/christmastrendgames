@@ -14,6 +14,7 @@ local Fixtures = require("../src/shared/Config/Fixtures")
 local Recipes = require("../src/shared/Config/Recipes")
 local Decor = require("../src/shared/Config/Decor")
 local Tuning = require("../src/shared/Config/Tuning")
+local Commerce = require("../src/shared/Contracts/MonetizationConfig")
 
 local Vector3 = roblox.Vector3
 local EPS = 1e-3
@@ -293,6 +294,31 @@ for _, fixture in Fixtures.Ladder do
 end
 checkShopLayer("Decor", Decor.Holiday, false, DECOR_BOX)
 
+local aurora = Commerce.TrainLiveries[Commerce.AuroraLineId]
+local locomotive =
+	common("Cosmetics", assert(aurora.PreviewModel, "Aurora requires a locomotive preview"), false)
+local lantern = common("Cosmetics", assert(aurora.LanternModel, "Aurora requires a lantern model"), false)
+if locomotive then
+	local lo, hi = bounds(locomotive, pivotOf(locomotive):Inverse())
+	local size = hi - lo
+	if size.X > 12 or size.Y > 16 or size.Z > 32 then
+		fail("Aurora locomotive exceeds the preview envelope")
+	end
+end
+if lantern then
+	local pivot = pivotOf(lantern)
+	local lo, hi = bounds(lantern, pivot:Inverse())
+	local size = hi - lo
+	if pivot.Position.Magnitude > EPS or size.X > 1.25 or size.Y > 2 or size.Z > 1.25 then
+		fail("Aurora lantern exceeds the grip pivot or envelope")
+	end
+	for _, part in lantern:GetDescendants() do
+		if part:IsA("BasePart") and (part.CanTouch or part.CanQuery) then
+			fail(`Aurora lantern {part.Name} must not touch or query`)
+		end
+	end
+end
+
 if report then
 	print(`Placeholders still to replace ({#placeholders}):`)
 	table.sort(placeholders)
@@ -307,5 +333,5 @@ if #failures > 0 then
 	process.exit(1)
 end
 print(
-	`Asset contracts passed for every configured gift, parcel, customer, fixture and decor layer ({#placeholders} placeholders)`
+	`Asset contracts passed for configured gifts, parcels, customers, fixtures, decor and cosmetics ({#placeholders} placeholders)`
 )
