@@ -733,6 +733,24 @@ function Engine.newGame()
 	return game
 end
 
+method("GetBoundingBox", function(self)
+	-- Axis-aligned approximation (enough for presentation code under test).
+	local lo, hi
+	for _, d in self:GetDescendants() do
+		if isA(d.__class, "BasePart") then
+			local cf = d.__props.CFrame or CFrame.new()
+			local half = (d.__props.Size or Vector3.new(4, 1, 2)) / 2
+			local a, b = cf.Position - half, cf.Position + half
+			lo = if lo then Vector3.new(math.min(lo.X, a.X), math.min(lo.Y, a.Y), math.min(lo.Z, a.Z)) else a
+			hi = if hi then Vector3.new(math.max(hi.X, b.X), math.max(hi.Y, b.Y), math.max(hi.Z, b.Z)) else b
+		end
+	end
+	if not lo then
+		return CFrame.new(), Vector3.zero
+	end
+	return CFrame.new((lo + hi) / 2), hi - lo
+end, "Model")
+
 method("GetService", function(self, name)
 	local s = self.__services[name]
 	assert(s, "service " .. tostring(name) .. " not mocked")

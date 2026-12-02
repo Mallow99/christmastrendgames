@@ -231,6 +231,14 @@ local function fireOnce(tool: Tool)
 	if remote then
 		remote:FireServer({ origin = aimOrigin, direction = unit, weaponId = weaponId })
 	end
+	if kind == "Melee" then
+		-- The default Animate script plays its built-in sword slash (R6 and R15) when a "toolanim" value appears
+		-- in the equipped tool; it removes the value itself. Our own character's animation replicates.
+		local cue = Instance.new("StringValue")
+		cue.Name = "toolanim"
+		cue.Value = "Slash"
+		cue.Parent = tool
+	end
 	local hit = origin + unit * 4
 	if kind == "Hitscan" then
 		local range = tool:GetAttribute("Range")

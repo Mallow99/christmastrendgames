@@ -18,6 +18,11 @@ local NpcAnimSets = require(Anim:WaitForChild("NpcAnimSets"))
 
 local NpcAnimator = {}
 
+-- Giants (bosses at RigScale >= 3) shake the ground: listeners hear each footstep and each heavy hit.
+-- (model, world position on the ground, strength 0..1)
+NpcAnimator.StompListeners = {} :: { (Model, Vector3, number) -> () }
+local GIANT_SCALE = 3
+
 local JOINT_NAMES = { "RootJoint", "Neck", "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" }
 local FULL_RATE_DISTANCE = 90
 local MAX_DISTANCE = 170
@@ -67,6 +72,7 @@ type State = {
 	floor: BasePart?,
 	floorCheckAt: number,
 	skip: number,
+	giant: boolean,
 }
 
 local decodedCache: { [string]: Decoded | false } = {}
@@ -276,6 +282,12 @@ local function chooseLoco(
 	return decode(set.Idle), 1
 end
 
+local function stomp(model: Model, position: Vector3, strength: number)
+	for _, listener in NpcAnimator.StompListeners do
+		task.spawn(listener, model, position, strength)
+	end
+end
+
 local function step(model: Model, state: State, dt: number, now: number, serverNow: number)
 	local root = model.PrimaryPart
 	if not root then
@@ -349,7 +361,23 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 	local frozen = now < state.frozenUntil
 	local advance = if frozen then 0 else dt
 	if loco then
+		local before = loco.t
 		loco.t += advance * loco.speed
+		-- Footfalls: the gait's right foot lands at phase 0.25, the left at 0.75.
+		if state.giant and state.moving and loco.clip.stride then
+			local length = loco.clip.length
+			local p0, p1 = (before / length) % 1, (loco.t / length) % 1
+			for _, contact in { 0.25, 0.75 } do
+				local crossed = if p1 >= p0
+					then p0 < contact and p1 >= contact
+					else p0 < contact or p1 >= contact
+				if crossed then
+					local side = if contact < 0.5 then 1 else -1
+					local foot = root.CFrame * CFrame.new(side * 0.5 * state.scale, -3 * state.scale, 0)
+					stomp(model, foot.Position, math.min(1, state.scale / 4) * 0.35)
+				end
+			end
+		end
 	end
 	local from = state.fadeFrom
 	if from then
@@ -362,7 +390,13 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 	end
 	local action = state.action
 	if action then
+		local before = action.t
 		action.t += advance * action.speed
+		local hit = action.clip.hit
+		if state.giant and hit and before < hit and action.t >= hit and action.clip.name ~= "Flinch" then
+			local ground = root.CFrame * CFrame.new(0, -3 * state.scale, -2 * state.scale)
+			stomp(model, ground.Position, 0.8)
+		end
 		if action.stretchUntil and action.t >= action.stretchUntil then
 			action.speed = 1
 			action.stretchUntil = nil
@@ -403,13 +437,10 @@ local function step(model: Model, state: State, dt: number, now: number, serverN
 	end
 end
 
--- Animates every NPC model in `folder` near the camera. Call once per rendered frame.
-function NpcAnimator.Step(folder: Instance?, dt: number, cameraPosition: Vector3, serverNow: number)
-	if not folder then
-		return
-	end
+-- Animates the given NPC models near the camera. Call once per rendered frame.
+function NpcAnimator.StepModels(models: { any }, dt: number, cameraPosition: Vector3, serverNow: number)
 	local now = os.clock()
-	for _, model in folder:GetChildren() do
+	for _, model in models do
 		if not model:IsA("Model") then
 			continue
 		end
@@ -442,6 +473,9 @@ function NpcAnimator.Step(folder: Instance?, dt: number, cameraPosition: Vector3
 				floor = nil,
 				floorCheckAt = 0,
 				skip = 0,
+				giant = model:GetAttribute("IsBoss") == true
+					and type(scale) == "number"
+					and scale >= GIANT_SCALE,
 			}
 			states[model] = state
 		end
@@ -457,6 +491,13 @@ function NpcAnimator.Step(folder: Instance?, dt: number, cameraPosition: Vector3
 		else
 			step(model, s, dt, now, serverNow)
 		end
+	end
+end
+
+-- Animates every NPC model in `folder` near the camera. Call once per rendered frame.
+function NpcAnimator.Step(folder: Instance?, dt: number, cameraPosition: Vector3, serverNow: number)
+	if folder then
+		NpcAnimator.StepModels(folder:GetChildren(), dt, cameraPosition, serverNow)
 	end
 end
 

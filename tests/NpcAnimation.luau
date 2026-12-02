@@ -11,6 +11,7 @@ local ROOT = string.gsub(require("@lune/process").cwd, "/$", "")
 
 local game = Engine.newGame()
 Engine.game = game
+local workspace = game:GetService("Workspace")
 local SSS = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 Engine.mount(ROOT .. "/src/server", SSS)
@@ -175,7 +176,8 @@ end
 do
 	local krampus = models.Krampus
 	local torso = krampus:FindFirstChild("Torso")
-	local weak = torso.CFrame * CFrame.new(0, 0.3, torso.Size.Z / 2 + 0.4)
+	local offset = EnemyModels.KrampusWeakPoint(torso, krampus:GetAttribute("RigScale"))
+	local weak = torso.CFrame * offset
 	local blockers = {}
 	for _, angle in { 0, 25, -25 } do
 		local from = (weak * CFrame.Angles(0, math.rad(angle), 0) * CFrame.new(0, 0, 10)).Position
@@ -361,6 +363,82 @@ for _ = 1, 30 do
 end
 check(passenger:GetAttribute("AnimSet") == "Passenger", "passenger: plain rigs use the Passenger set")
 check(angle(shoulder.Transform) > 100, "passenger: Waving raises the right arm")
+
+---------------------------------------------------------------- the lobby
+do
+	-- The lobby's own loops (train arrivals, seasonal effects) never run here: give its modules an inert `task`.
+	local inertTask = {
+		spawn = function() end,
+		defer = function() end,
+		delay = function() end,
+		wait = function()
+			return 0
+		end,
+	}
+	local originalEnv = Engine.makeEnv
+	function Engine.makeEnv(scriptInstance)
+		local environment = originalEnv(scriptInstance)
+		if scriptInstance == SSS.Core.LobbyBuilder or scriptInstance == SSS.Core.SeasonalLobby then
+			environment.task = inertTask
+		end
+		return environment
+	end
+	local LobbyBuilder = Engine.require(SSS.Core.LobbyBuilder)
+	local ok, err = pcall(LobbyBuilder.Build)
+	check(ok, "lobby: LobbyBuilder.Build runs (" .. tostring(err) .. ")")
+	local town = workspace:FindFirstChild("Midnight Dream Town")
+	local elf = town and town:FindFirstChild("Classes Elf")
+	local conductor = town and town:FindFirstChild("Train Shop Conductor")
+	check(
+		elf and elf:GetAttribute("LobbyNpc") and elf:GetAttribute("AnimSet") == "LobbyElf",
+		"lobby: the Elf is an animated rig"
+	)
+	check(
+		conductor and conductor:GetAttribute("AnimSet") == "LobbyConductor",
+		"lobby: the Conductor is an animated rig"
+	)
+	local function hasPrompt(model, name)
+		for _, d in model:GetDescendants() do
+			if d.Name == name and d.ClassName == "ProximityPrompt" then
+				return true
+			end
+		end
+		return false
+	end
+	check(elf and hasPrompt(elf, "ExpressClasses"), "lobby: the Elf keeps its Crew Classes prompt")
+	check(
+		conductor and hasPrompt(conductor, "ExpressTrainShop"),
+		"lobby: the Conductor keeps its Train Shop prompt"
+	)
+
+	-- A local player walks up to the Elf: it waves (right arm up); the lawn snowman rocks.
+	local Players = game:GetService("Players")
+	local player = Engine.Mock.new("Player", "Kid")
+	local character = Engine.Mock.new("Model", "Kid")
+	local kidRoot = Engine.Mock.new("Part", "HumanoidRootPart")
+	kidRoot.CFrame = elf:GetPivot() * CFrame.new(0, 0, -6)
+	kidRoot.Parent = character
+	character.Parent = workspace
+	player.__props.Character = character
+	Players.LocalPlayer = player
+	workspace.CurrentCamera.CFrame = CFrame.new(elf:GetPivot().Position + Vector3.new(0, 6, 20))
+	local LobbyAnim = Engine.require(clientRoot.Gameplay.LobbyAnimClient)
+	local snowman = town:FindFirstChild("Lobby Snowman", true)
+	local before = snowman and snowman:GetPivot()
+	for _ = 1, 45 do
+		Engine.clock += dt
+		LobbyAnim._Step(dt)
+	end
+	check(elf:GetAttribute("Waving") == true, "lobby: the Elf notices a player walking up")
+	local elfShoulder = elf:FindFirstChild("Torso"):FindFirstChild("Right Shoulder")
+	check(angle(elfShoulder.Transform) > 100, "lobby: the Elf waves")
+	local watchArm = conductor:FindFirstChild("Torso"):FindFirstChild("Neck")
+	check(finite(watchArm.Transform), "lobby: the Conductor animates (finite)")
+	check(
+		snowman ~= nil and not sameCFrame(snowman:GetPivot(), before, 1e-3),
+		"lobby: the lawn snowman rocks"
+	)
+end
 
 for _, w in Engine.warnings do
 	print("WARN  " .. w)

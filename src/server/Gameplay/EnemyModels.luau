@@ -1301,17 +1301,59 @@ function COSTUMES.NutcrackerKing(c: Ctx)
 	end
 end
 
+-- A block running from `a` to `b` (body-part space, rig units): limbs bent in ways the rigid R6 parts can't.
+local function segment(
+	ctx: Ctx,
+	on: string,
+	name: string,
+	a: Vector3,
+	b: Vector3,
+	width: number,
+	depth: number,
+	color: Color3,
+	material: Enum.Material?,
+	opts: PieceOpts?
+): BasePart
+	local dir = b - a
+	local up = if math.abs(dir.Unit.X) > 0.9 then Vector3.yAxis else Vector3.xAxis
+	local mid = (a + b) / 2
+	return piece(
+		ctx,
+		on,
+		name,
+		Vector3.new(width, depth, dir.Magnitude),
+		CFrame.lookAt(mid, b, up),
+		color,
+		material,
+		opts
+	)
+end
+
+-- The Abominable Snowman is built like a gorilla: a towering shoulder hump, short legs, and long ice-crusted
+-- arms he walks on (his clips are KnuckleWalk and GorillaIdle).
 function COSTUMES.AbominableSnowman(c: Ctx)
 	local fur = Palette.Snow
+	local shade = Color3.fromRGB(214, 224, 238)
 	local face = Color3.fromRGB(70, 100, 150)
 	local ice = Color3.fromRGB(150, 210, 255)
-	piece(c, "Torso", "Fur", Vector3.new(2.7, 2.5, 1.6), CFrame.new(0, 0.1, 0.05), fur, Enum.Material.Snow)
+	-- Chest, belly and the great hump.
+	piece(c, "Torso", "Fur", Vector3.new(2.8, 2.5, 1.7), CFrame.new(0, 0.05, 0.05), fur, Enum.Material.Snow)
+	piece(
+		c,
+		"Torso",
+		"Belly",
+		Vector3.new(1.7, 1.5, 0.3),
+		CFrame.new(0, -0.3, -0.78),
+		shade,
+		Enum.Material.Snow,
+		{ query = false }
+	)
 	piece(
 		c,
 		"Torso",
 		"Hump",
-		Vector3.new(2.6, 1.6, 1.6),
-		CFrame.new(0, 1.0, 0.35),
+		Vector3.new(2.7, 2.5, 2.7),
+		CFrame.new(0, 0.55, 0.85),
 		fur,
 		Enum.Material.Snow,
 		{ shape = BALL }
@@ -1321,54 +1363,83 @@ function COSTUMES.AbominableSnowman(c: Ctx)
 			c,
 			"Torso",
 			"ShoulderFur",
-			Vector3.new(1.6, 1.6, 1.6),
-			CFrame.new(side * 1.3, 0.95, 0.05),
+			Vector3.new(1.7, 1.7, 1.7),
+			CFrame.new(side * 1.4, 0.8, 0.15),
 			fur,
 			Enum.Material.Snow,
 			{ shape = BALL }
 		)
 	end
-	-- Ice crystals along the spine.
-	for i, h in { 1.3, 1.7, 1.4, 1.0 } do
+	-- Ice crystals along the hump and spine.
+	for i, h in { 1.6, 2.1, 1.8, 1.3, 1.0 } do
 		piece(
 			c,
 			"Torso",
 			"Crystal",
-			Vector3.new(0.45, h, 0.45),
-			CFrame.new(((i % 2) - 0.5) * 0.5, 1.45 - i * 0.55, 0.9)
-				* CFrame.Angles(math.rad(-30), 0, math.rad(((i % 2) - 0.5) * 30)),
+			Vector3.new(0.5, h, 0.5),
+			CFrame.new(((i % 2) - 0.5) * 0.7, 1.75 - i * 0.5, 1.5 + math.min(i, 3) * 0.1)
+				* CFrame.Angles(math.rad(-25 - i * 6), 0, math.rad(((i % 2) - 0.5) * 34)),
 			ice,
 			Enum.Material.Ice,
 			{ transparency = 0.1, query = false }
 		)
 	end
-	-- Gorilla arms: wide forearms and ice-crusted fists.
+	-- Long gorilla arms: the fists reach the ground well below the hips.
 	for _, arm in { "Left Arm", "Right Arm" } do
-		piece(c, arm, "UpperFur", Vector3.new(1.3, 1.1, 1.3), CFrame.new(0, 0.45, 0), fur, Enum.Material.Snow)
-		piece(
-			c,
-			arm,
-			"Forearm",
-			Vector3.new(1.55, 1.2, 1.55),
-			CFrame.new(0, -0.5, 0),
-			fur,
-			Enum.Material.Snow
-		)
-		piece(c, arm, "Fist", Vector3.new(1.6, 1.3, 1.6), CFrame.new(0, -1.25, 0), ice, Enum.Material.Ice)
+		piece(c, arm, "UpperFur", Vector3.new(1.4, 1.2, 1.4), CFrame.new(0, 0.45, 0), fur, Enum.Material.Snow)
+		piece(c, arm, "Forearm", Vector3.new(1.7, 1.7, 1.7), CFrame.new(0, -0.8, 0), fur, Enum.Material.Snow)
+		piece(c, arm, "Fist", Vector3.new(1.75, 1.0, 1.75), CFrame.new(0, -1.9, 0), ice, Enum.Material.Ice)
+		for i = -1, 2 do
+			piece(
+				c,
+				arm,
+				"Knuckle",
+				Vector3.new(0.45, 0.45, 0.45),
+				CFrame.new(-0.5 + i * 0.4, -2.3, -0.55),
+				ice,
+				Enum.Material.Ice,
+				{ shape = BALL, query = false, shadow = false }
+			)
+		end
+		for i = -1, 1 do
+			piece(
+				c,
+				arm,
+				"Icicle",
+				Vector3.new(0.22, 0.75 - math.abs(i) * 0.2, 0.22),
+				CFrame.new(i * 0.5, -1.0, 0.85),
+				ice,
+				Enum.Material.Ice,
+				{ transparency = 0.1, query = false, shadow = false }
+			)
+		end
 	end
+	-- Short, stocky legs and broad feet.
 	for _, leg in { "Left Leg", "Right Leg" } do
-		piece(c, leg, "LegFur", Vector3.new(1.35, 1.8, 1.35), CFrame.new(0, 0.15, 0), fur, Enum.Material.Snow)
+		piece(c, leg, "LegFur", Vector3.new(1.5, 1.7, 1.5), CFrame.new(0, 0.2, 0), fur, Enum.Material.Snow)
 		piece(
 			c,
 			leg,
 			"Foot",
-			Vector3.new(1.4, 0.45, 1.9),
+			Vector3.new(1.5, 0.45, 2.0),
 			CFrame.new(0, -0.8, -0.32),
 			face,
 			Enum.Material.Slate
 		)
+		for i = -1, 1 do
+			piece(
+				c,
+				leg,
+				"Toe",
+				Vector3.new(0.4, 0.35, 0.4),
+				CFrame.new(i * 0.48, -0.82, -1.3),
+				face,
+				Enum.Material.Slate,
+				{ shape = BALL, query = false, shadow = false }
+			)
+		end
 	end
-	-- Face: a dark blue mask, heavy brow, tusks, a shaggy crown.
+	-- Face: a dark blue mask, heavy brow, tusks, an icicle beard, a shaggy crown, frosty breath.
 	piece(
 		c,
 		"Head",
@@ -1396,7 +1467,7 @@ function COSTUMES.AbominableSnowman(c: Ctx)
 			c,
 			"Head",
 			"Tusk",
-			CFrame.new(side * 0.32, -0.38, -0.66) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(0, 0, 0),
+			CFrame.new(side * 0.32, -0.38, -0.66) * CFrame.Angles(0, 0, math.rad(90)),
 			3,
 			0.22,
 			0.09,
@@ -1406,23 +1477,53 @@ function COSTUMES.AbominableSnowman(c: Ctx)
 			Color3.fromRGB(230, 225, 210)
 		)
 	end
+	for i = -1, 1 do
+		piece(
+			c,
+			"Head",
+			"Beard",
+			Vector3.new(0.2, 0.55 - math.abs(i) * 0.15, 0.2),
+			CFrame.new(i * 0.3, -0.75, -0.5),
+			ice,
+			Enum.Material.Ice,
+			{ transparency = 0.1, query = false, shadow = false }
+		)
+	end
 	piece(
 		c,
 		"Head",
 		"Mane",
-		Vector3.new(1.7, 1.2, 1.7),
-		CFrame.new(0, 0.4, 0.2),
+		Vector3.new(1.7, 1.1, 1.6),
+		CFrame.new(0, 0.45, 0.3),
 		fur,
 		Enum.Material.Snow,
 		{ shape = BALL }
 	)
+	local breath = Instance.new("ParticleEmitter")
+	breath.Name = "FrostBreath"
+	breath.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	breath.Color = ColorSequence.new(Color3.fromRGB(225, 240, 255))
+	breath.Transparency = NumberSequence.new(0.45, 1)
+	breath.Size = NumberSequence.new(0.6 * c.s, 2.2 * c.s)
+	breath.Lifetime = NumberRange.new(0.8, 1.3)
+	breath.Rate = 3
+	breath.Speed = NumberRange.new(2, 4)
+	breath.EmissionDirection = Enum.NormalId.Front
+	breath.SpreadAngle = Vector2.new(15, 15)
+	breath.Parent = c.parts.Head
 end
+
+-- Krampus is hunched and goat-legged, with a burlap sack on his back for naughty children. The sack's glowing
+-- tie is his phase-2 weak point (EnemyModels.KrampusWeakPoint); the sack itself never blocks shots.
+local KRAMPUS_SACK_TIE = Vector3.new(0.3, 0.55, 1.6)
 
 function COSTUMES.Krampus(c: Ctx)
 	local fur = Color3.fromRGB(52, 38, 32)
+	local furLight = Color3.fromRGB(74, 54, 44)
 	local hide_ = c.look.skin :: Color3
 	local hornBase = Color3.fromRGB(46, 38, 34)
 	local hornTip = Color3.fromRGB(190, 176, 150)
+	local burlap = Color3.fromRGB(150, 112, 72)
 	-- Goat head: a long snout, lolling red tongue, fangs, swept-back ears.
 	piece(c, "Head", "Snout", Vector3.new(0.85, 0.6, 0.75), CFrame.new(0, -0.22, -0.72), hide_)
 	piece(
@@ -1480,6 +1581,16 @@ function COSTUMES.Krampus(c: Ctx)
 			{ query = false }
 		)
 	end
+	piece(
+		c,
+		"Head",
+		"Beard",
+		Vector3.new(0.6, 0.7, 0.35),
+		CFrame.new(0, -0.75, -0.6) * CFrame.Angles(math.rad(-15), 0, 0),
+		fur,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
 	brow(c, fur, 22)
 	-- Long goat horns sweeping up and back.
 	for _, side in { -1, 1 } do
@@ -1490,17 +1601,27 @@ function COSTUMES.Krampus(c: Ctx)
 			CFrame.new(side * 0.42, 0.45, 0.05)
 				* CFrame.Angles(0, 0, math.rad(90 - side * 22))
 				* CFrame.Angles(0, math.rad(-35), 0),
-			7,
-			0.42,
-			0.22,
+			8,
+			0.56,
+			0.25,
 			0.75,
-			CFrame.Angles(0, math.rad(-17), side * math.rad(-4)),
+			CFrame.Angles(0, math.rad(-16), side * math.rad(-4)),
 			hornBase,
 			hornTip,
 			Enum.Material.Slate
 		)
 	end
-	-- Shaggy fur: a mantle over the shoulders (clear of the weak point on his back), shaggy arms and goat legs.
+	-- The hunch: a fur hump behind the neck and a shaggy mantle; tufts down the chest.
+	piece(
+		c,
+		"Torso",
+		"Hump",
+		Vector3.new(2.3, 2.3, 2.3),
+		CFrame.new(0, 0.95, 0.35),
+		fur,
+		Enum.Material.Fabric,
+		{ shape = BALL }
+	)
 	piece(
 		c,
 		"Torso",
@@ -1517,13 +1638,33 @@ function COSTUMES.Krampus(c: Ctx)
 			"Tuft",
 			Vector3.new(0.6, 0.7, 0.5),
 			CFrame.new(i * 0.55, 0.45, -0.6) * CFrame.Angles(math.rad(10), 0, math.rad(i * 6)),
-			fur,
+			if i % 2 == 0 then fur else furLight,
 			Enum.Material.Fabric,
 			{ query = false }
 		)
 	end
+	piece(
+		c,
+		"Torso",
+		"Belly",
+		Vector3.new(1.6, 1.0, 0.25),
+		CFrame.new(0, -0.45, -0.55),
+		furLight,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
 	for _, arm in { "Left Arm", "Right Arm" } do
 		piece(c, arm, "Shag", Vector3.new(1.3, 1.5, 1.3), CFrame.new(0, 0.3, 0), fur, Enum.Material.Fabric)
+		piece(
+			c,
+			arm,
+			"Cuff",
+			Vector3.new(1.2, 0.4, 1.2),
+			CFrame.new(0, -0.55, 0),
+			furLight,
+			Enum.Material.Fabric,
+			{ query = false }
+		)
 		for i = -1, 1 do
 			piece(
 				c,
@@ -1537,22 +1678,41 @@ function COSTUMES.Krampus(c: Ctx)
 			)
 		end
 	end
+	-- Goat legs: the straight R6 leg is hidden behind a bent one (thigh forward, shin back, cannon down, hoof).
 	for _, leg in { "Left Leg", "Right Leg" } do
+		local part = c.parts[leg]
+		part.Transparency = 1
+		local hip, knee = Vector3.new(0, 1.0, 0.05), Vector3.new(0, 0.1, -0.5)
+		local hock, fetlock = Vector3.new(0, -0.5, 0.38), Vector3.new(0, -0.82, 0.05)
+		segment(c, leg, "Thigh", hip, knee, 1.3, 1.25, fur, Enum.Material.Fabric)
+		segment(c, leg, "Shin", knee, hock, 0.85, 0.85, fur, Enum.Material.Fabric)
+		segment(c, leg, "Cannon", hock, fetlock, 0.5, 0.5, hide_, nil)
 		piece(
 			c,
 			leg,
-			"Haunch",
-			Vector3.new(1.35, 1.3, 1.45),
-			CFrame.new(0, 0.3, 0.08),
+			"Hock",
+			Vector3.new(0.9, 0.9, 0.9),
+			CFrame.new(hock),
+			furLight,
+			Enum.Material.Fabric,
+			{ shape = BALL, query = false }
+		)
+		piece(
+			c,
+			leg,
+			"Knee",
+			Vector3.new(1.0, 1.0, 1.0),
+			CFrame.new(knee),
 			fur,
-			Enum.Material.Fabric
+			Enum.Material.Fabric,
+			{ shape = BALL, query = false }
 		)
 		piece(
 			c,
 			leg,
 			"Hoof",
-			Vector3.new(1.05, 0.45, 1.2),
-			CFrame.new(0, -0.8, -0.1),
+			Vector3.new(0.8, 0.32, 0.85),
+			CFrame.new(0, -0.86, -0.05),
 			Palette.Black,
 			Enum.Material.Slate
 		)
@@ -1560,18 +1720,27 @@ function COSTUMES.Krampus(c: Ctx)
 			c,
 			leg,
 			"Cleft",
-			Vector3.new(0.08, 0.46, 0.5),
-			CFrame.new(0, -0.8, -0.5),
+			Vector3.new(0.07, 0.33, 0.4),
+			CFrame.new(0, -0.86, -0.3),
 			Color3.fromRGB(60, 60, 60),
 			nil,
 			{ query = false, shadow = false }
 		)
 	end
+	piece(
+		c,
+		"Torso",
+		"Tail",
+		Vector3.new(0.4, 0.6, 0.3),
+		CFrame.new(0, -0.9, 0.55) * CFrame.Angles(math.rad(30), 0, 0),
+		furLight,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
 	-- Chains across the chest and trailing from the left wrist; bells on the belt.
 	local iron = Color3.fromRGB(80, 80, 86)
-	chain(c, "Torso", Vector3.new(-1.0, 0.9, -0.58), Vector3.new(0.9, -0.8, -0.58), 9, iron)
-	chain(c, "Torso", Vector3.new(1.0, 0.9, -0.6), Vector3.new(-0.9, -0.8, -0.6), 9, iron)
-	chain(c, "Left Arm", Vector3.new(0, -0.6, 0), Vector3.new(0.1, -2.6, -0.3), 7, iron)
+	chain(c, "Torso", Vector3.new(-1.0, 0.9, -0.58), Vector3.new(0.9, -0.8, -0.58), 7, iron)
+	chain(c, "Left Arm", Vector3.new(0, -0.6, 0), Vector3.new(0.1, -2.6, -0.3), 5, iron)
 	belt(c, Color3.fromRGB(70, 44, 30), nil)
 	for i = -1, 1 do
 		piece(
@@ -1583,6 +1752,109 @@ function COSTUMES.Krampus(c: Ctx)
 			Palette.Gold,
 			Enum.Material.Metal,
 			{ shape = BALL, query = false, shadow = false }
+		)
+	end
+	-- The sack: slung over the right shoulder on a rope strap, bulging, patched, with a pair of small boots
+	-- kicking out of the top. Not queryable, so it never shields the tie (the weak point).
+	local sackOpts: PieceOpts = { query = false }
+	piece(
+		c,
+		"Torso",
+		"Sack",
+		Vector3.new(2.2, 2.2, 2.2),
+		CFrame.new(0.3, -0.55, 1.5),
+		burlap,
+		Enum.Material.Fabric,
+		{ shape = BALL, query = false }
+	)
+	piece(
+		c,
+		"Torso",
+		"SackBulge",
+		Vector3.new(1.4, 1.4, 1.4),
+		CFrame.new(-0.35, -0.95, 1.55),
+		burlap,
+		Enum.Material.Fabric,
+		{ shape = BALL, query = false }
+	)
+	piece(
+		c,
+		"Torso",
+		"SackNeck",
+		Vector3.new(0.7, 0.85, 0.85),
+		CFrame.new(KRAMPUS_SACK_TIE - Vector3.new(0, 0.2, 0.05)) * UPRIGHT,
+		burlap,
+		Enum.Material.Fabric,
+		{ shape = CYL, query = false }
+	)
+	piece(
+		c,
+		"Torso",
+		"SackPatch",
+		Vector3.new(0.55, 0.5, 0.08),
+		CFrame.new(0.65, -0.4, 2.48) * CFrame.Angles(0, math.rad(15), math.rad(8)),
+		Color3.fromRGB(120, 84, 52),
+		Enum.Material.Fabric,
+		sackOpts
+	)
+	piece(
+		c,
+		"Torso",
+		"SackTie",
+		Vector3.new(0.18, 0.95, 0.95),
+		CFrame.new(KRAMPUS_SACK_TIE) * UPRIGHT,
+		Palette.Red,
+		Enum.Material.Fabric,
+		{ shape = CYL, query = false }
+	)
+	segment(
+		c,
+		"Torso",
+		"Strap",
+		KRAMPUS_SACK_TIE + Vector3.new(0.2, 0.1, -0.2),
+		Vector3.new(0.8, 1.05, 0.1),
+		0.25,
+		0.12,
+		Color3.fromRGB(160, 130, 90),
+		Enum.Material.Fabric,
+		sackOpts
+	)
+	segment(
+		c,
+		"Torso",
+		"Strap",
+		Vector3.new(0.8, 1.05, -0.1),
+		Vector3.new(-0.75, -0.75, -0.57),
+		0.25,
+		0.08,
+		Color3.fromRGB(160, 130, 90),
+		Enum.Material.Fabric,
+		sackOpts
+	)
+	for i, side in { -1, 1 } do
+		local base = KRAMPUS_SACK_TIE + Vector3.new(side * 0.15, 0.3, 0)
+		local tip = base + Vector3.new(side * 0.25, 0.65, 0.15 + i * 0.1)
+		segment(
+			c,
+			"Torso",
+			"KidLeg",
+			base,
+			tip,
+			0.26,
+			0.26,
+			Color3.fromRGB(40, 60, 140),
+			Enum.Material.Fabric,
+			sackOpts
+		)
+		piece(
+			c,
+			"Torso",
+			"KidBoot",
+			Vector3.new(0.32, 0.3, 0.45),
+			CFrame.new(tip) * CFrame.Angles(math.rad(-20), 0, side * math.rad(15)),
+			Palette.Red,
+			nil,
+			sackOpts
 		)
 	end
 	-- A bundle of birch switches in the right hand, tied with red ribbon.
@@ -1612,7 +1884,309 @@ function COSTUMES.Krampus(c: Ctx)
 	)
 end
 
+-- Lobby characters (Core/LobbyBuilder). Same rig and rules; the lobby client animates them.
+function COSTUMES.LobbyElf(c: Ctx)
+	local skin = c.look.skin :: Color3
+	local red = Color3.fromRGB(206, 39, 52)
+	local gold = Color3.fromRGB(239, 191, 101)
+	ears(c, skin, 0.5, 32)
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Head",
+			"Cheek",
+			Vector3.new(0.24, 0.24, 0.05),
+			CFrame.new(side * 0.42, -0.1, -0.6),
+			Color3.fromRGB(240, 134, 138),
+			nil,
+			{ shape = BALL, query = false, shadow = false }
+		)
+	end
+	mouth(c, 0.36, -0.3, red)
+	-- Tunic: a scalloped collar, a broad belt with a gold buckle, a skirt hem.
+	for i = -2, 2 do
+		piece(
+			c,
+			"Torso",
+			"Collar",
+			Vector3.new(0.42, 0.3, 0.3),
+			CFrame.new(i * 0.42, 0.92, -0.42) * CFrame.Angles(0, 0, math.rad(45)),
+			red,
+			Enum.Material.Fabric,
+			{ query = false, shadow = false }
+		)
+	end
+	belt(c, Color3.fromRGB(40, 30, 26), gold)
+	piece(
+		c,
+		"Torso",
+		"Hem",
+		Vector3.new(2.15, 0.45, 1.15),
+		CFrame.new(0, -1.05, 0),
+		c.look.shirt,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
+	-- Striped stockings and curly shoes.
+	for _, leg in { "Left Leg", "Right Leg" } do
+		for k = 0, 2 do
+			piece(
+				c,
+				leg,
+				"Stripe",
+				Vector3.new(1.03, 0.16, 1.03),
+				CFrame.new(0, 0.3 - k * 0.38, 0),
+				Color3.fromRGB(250, 250, 250),
+				Enum.Material.Fabric,
+				{ query = false, shadow = false }
+			)
+		end
+		piece(
+			c,
+			leg,
+			"Shoe",
+			Vector3.new(1.06, 0.35, 1.35),
+			CFrame.new(0, -0.83, -0.17),
+			red,
+			Enum.Material.Fabric
+		)
+		curl(
+			c,
+			leg,
+			"ShoeCurl",
+			CFrame.new(0, -0.8, -0.8) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, math.rad(20)),
+			3,
+			0.24,
+			0.12,
+			0.3,
+			CFrame.Angles(0, 0, math.rad(45)),
+			red,
+			gold,
+			Enum.Material.Fabric
+		)
+	end
+	-- The Quartermaster's class ledger in the left hand, a quill in the right.
+	piece(
+		c,
+		"Left Arm",
+		"Ledger",
+		Vector3.new(0.9, 1.2, 0.25),
+		CFrame.new(0.1, -1.25, -0.35) * CFrame.Angles(math.rad(-20), 0, 0),
+		Color3.fromRGB(120, 40, 36),
+		Enum.Material.Fabric,
+		{ query = false }
+	)
+	piece(
+		c,
+		"Left Arm",
+		"LedgerPages",
+		Vector3.new(0.8, 1.1, 0.27),
+		CFrame.new(0.15, -1.25, -0.35) * CFrame.Angles(math.rad(-20), 0, 0),
+		Color3.fromRGB(250, 240, 220),
+		nil,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Right Arm",
+		"Quill",
+		Vector3.new(0.08, 0.9, 0.08),
+		CFrame.new(0, -1.25, -0.2) * CFrame.Angles(math.rad(-30), 0, 0),
+		Color3.fromRGB(250, 250, 250),
+		nil,
+		{ query = false, shadow = false }
+	)
+end
+
+function COSTUMES.LobbyConductor(c: Ctx)
+	local navy = Color3.fromRGB(28, 44, 72)
+	local gold = Color3.fromRGB(239, 191, 101)
+	-- Peaked cap with a gold badge, a big white moustache, rosy nose.
+	piece(
+		c,
+		"Head",
+		"CapCrown",
+		Vector3.new(0.7, 1.4, 1.4),
+		CFrame.new(0, 0.78, 0) * UPRIGHT,
+		navy,
+		Enum.Material.Fabric,
+		{ shape = CYL }
+	)
+	piece(
+		c,
+		"Head",
+		"CapBand",
+		Vector3.new(0.22, 1.43, 1.43),
+		CFrame.new(0, 0.55, 0) * UPRIGHT,
+		Color3.fromRGB(20, 20, 26),
+		Enum.Material.Fabric,
+		{ shape = CYL, query = false }
+	)
+	piece(
+		c,
+		"Head",
+		"CapBrim",
+		Vector3.new(1.1, 0.1, 0.55),
+		CFrame.new(0, 0.45, -0.75) * CFrame.Angles(math.rad(-12), 0, 0),
+		Color3.fromRGB(20, 20, 26),
+		nil,
+		{ query = false }
+	)
+	piece(
+		c,
+		"Head",
+		"CapBadge",
+		Vector3.new(0.34, 0.26, 0.06),
+		CFrame.new(0, 0.82, -0.72),
+		gold,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Head",
+		"Moustache",
+		Vector3.new(1.1, 0.22, 0.2),
+		CFrame.new(0, -0.18, -0.62),
+		Palette.White,
+		Enum.Material.Fabric,
+		{ query = false, shadow = false }
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Head",
+			"MoustacheCurl",
+			Vector3.new(0.3, 0.3, 0.2),
+			CFrame.new(side * 0.6, -0.1, -0.6),
+			Palette.White,
+			Enum.Material.Fabric,
+			{ shape = BALL, query = false, shadow = false }
+		)
+		piece(
+			c,
+			"Head",
+			"Sideburn",
+			Vector3.new(0.16, 0.6, 0.5),
+			CFrame.new(side * 0.62, -0.05, 0.05),
+			Color3.fromRGB(230, 230, 230),
+			Enum.Material.Fabric,
+			{ query = false, shadow = false }
+		)
+	end
+	piece(
+		c,
+		"Head",
+		"Nose",
+		Vector3.new(0.28, 0.24, 0.2),
+		CFrame.new(0, 0, -0.66),
+		Color3.fromRGB(236, 150, 140),
+		nil,
+		{ shape = BALL, query = false, shadow = false }
+	)
+	-- Double-breasted coat with gold buttons, a coat skirt, a pocket-watch chain.
+	for _, x in { -0.42, 0.42 } do
+		for k = 0, 2 do
+			piece(
+				c,
+				"Torso",
+				"Button",
+				Vector3.new(0.18, 0.18, 0.18),
+				CFrame.new(x, 0.55 - k * 0.5, -0.52),
+				gold,
+				Enum.Material.Metal,
+				{ shape = BALL, query = false, shadow = false }
+			)
+		end
+	end
+	piece(
+		c,
+		"Torso",
+		"CoatSkirt",
+		Vector3.new(2.15, 0.9, 1.2),
+		CFrame.new(0, -1.3, 0.02),
+		c.look.shirt,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
+	segment(
+		c,
+		"Torso",
+		"WatchChain",
+		Vector3.new(-0.6, -0.2, -0.54),
+		Vector3.new(0.3, -0.45, -0.54),
+		0.06,
+		0.06,
+		gold,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+	sleeves(c, Vector3.new(1.1, 0.25, 1.1), -0.5, gold, Enum.Material.Metal)
+	boots(c, Color3.fromRGB(20, 20, 26), 0.6)
+	-- The lantern hangs from his left hand.
+	piece(
+		c,
+		"Left Arm",
+		"LanternHandle",
+		Vector3.new(0.08, 0.45, 0.08),
+		CFrame.new(0, -1.25, 0),
+		gold,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Left Arm",
+		"LanternFrame",
+		Vector3.new(0.62, 0.15, 0.62),
+		CFrame.new(0, -1.5, 0),
+		Color3.fromRGB(40, 40, 46),
+		Enum.Material.Metal,
+		{ query = false }
+	)
+	piece(
+		c,
+		"Left Arm",
+		"LanternGlow",
+		Vector3.new(0.5, 0.65, 0.5),
+		CFrame.new(0, -1.9, 0),
+		Color3.fromRGB(255, 210, 120),
+		Enum.Material.Neon,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Left Arm",
+		"LanternBase",
+		Vector3.new(0.62, 0.15, 0.62),
+		CFrame.new(0, -2.3, 0),
+		Color3.fromRGB(40, 40, 46),
+		Enum.Material.Metal,
+		{ query = false }
+	)
+end
+
 ------------------------------------------------------------------------------------------------------------
+
+-- Where Krampus' phase-2 weak point sits, relative to his Torso, and its diameter: the glowing tie of the sack on
+-- his back, scaled with his body. BossMechanics creates it; tests/NpcAnimation checks nothing queryable covers it.
+function EnemyModels.KrampusWeakPoint(_torso: BasePart, scale: number): (CFrame, number)
+	return CFrame.new(KRAMPUS_SACK_TIE * scale), 0.8 * scale
+end
+
+-- Dresses an NpcBuilder rig in the costume named `kind` (an enemy kind, "LobbyElf" or "LobbyConductor").
+function EnemyModels.Costume(model: Model, kind: string, look: { [string]: any }, scale: number)
+	local costume = COSTUMES[kind]
+	if not costume then
+		return
+	end
+	local parts: { [string]: BasePart } = {}
+	for _, name in { "HumanoidRootPart", "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+		parts[name] = model:FindFirstChild(name) :: BasePart
+	end
+	costume({ model = model, s = scale, parts = parts, look = look })
+	model:SetAttribute("Costume", kind)
+end
 
 -- Builds the enemy body for `kind` standing on `feet`. Gameplay fields (health, speed, name) come from options.
 function EnemyModels.Build(
@@ -1642,17 +2216,7 @@ function EnemyModels.Build(
 	}, feet)
 	NpcBuilder.SetEyes(model, look.eyeColor, true)
 	model:SetAttribute("AnimSet", kind)
-	local costume = COSTUMES[kind]
-	if costume then
-		local parts: { [string]: BasePart } = {}
-		for _, name in
-			{ "HumanoidRootPart", "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
-		do
-			parts[name] = model:FindFirstChild(name) :: BasePart
-		end
-		costume({ model = model, s = scale, parts = parts, look = look })
-		model:SetAttribute("Costume", kind)
-	end
+	EnemyModels.Costume(model, kind, look, scale)
 
 	-- Kind extras that are not just shape: the Nutcracker's musket, Frost Walker frost, the boss glow.
 	if kind == "Nutcracker" then

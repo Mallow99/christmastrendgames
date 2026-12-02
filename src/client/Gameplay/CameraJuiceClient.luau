@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local NpcAnimator = require(script.Parent.NpcAnimator)
 local TrainEffectsClient = require(script.Parent.TrainEffectsClient)
 local WeaponClient = require(script.Parent.WeaponClient)
 
@@ -145,6 +146,11 @@ local function onDamage(payload: { [string]: any })
 		end
 	end
 	shake = math.max(shake, strength * 0.3)
+end
+
+-- A brief rattle from outside (giant footsteps, impacts); strength 0..1 before distance falloff.
+function CameraJuiceClient.Shake(strength: number)
+	shake = math.max(shake, strength)
 end
 
 local function onFired(weaponId: string, _kind: string, _origin: Vector3, _hit: Vector3)
@@ -312,6 +318,10 @@ function CameraJuiceClient.Start()
 			shake = math.max(shake, math.clamp(1 - distance / 80, 0, 1) * 0.6)
 		end
 	end
+	table.insert(NpcAnimator.StompListeners, function(_model: Model, position: Vector3, strength: number)
+		local distance = (position - workspace.CurrentCamera.CFrame.Position).Magnitude
+		shake = math.max(shake, strength * 0.5 * math.clamp(1 - distance / 140, 0, 1))
+	end)
 	RunService.RenderStepped:Connect(step)
 	RunService:BindToRenderStep("ExpressCameraKick", Enum.RenderPriority.Camera.Value + 1, applyCameraKick)
 end

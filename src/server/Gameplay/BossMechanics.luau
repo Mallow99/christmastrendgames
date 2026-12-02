@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AnimSignal = require(ReplicatedStorage.Anim.AnimSignal)
 local BuildUtil = require(script.Parent.BuildUtil)
 local CrewService = require(script.Parent.CrewService)
+local EnemyModels = require(script.Parent.EnemyModels)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
@@ -99,12 +100,15 @@ function BossMechanics._onSpawned(self: BossMechanics, key: string, model: Model
 	if key == "Krampus" then
 		local torso = model:FindFirstChild("Torso")
 		if torso and torso:IsA("BasePart") then
+			local scale = model:GetAttribute("RigScale")
+			local offset, size =
+				EnemyModels.KrampusWeakPoint(torso, if type(scale) == "number" then scale else 2.4)
 			local weakPoint = BuildUtil.Child(
 				torso,
 				model,
 				"WeakPoint",
-				Vector3.new(1.6, 1.6, 1.6),
-				CFrame.new(0, 0.3, torso.Size.Z / 2 + 0.4),
+				Vector3.one * size,
+				offset,
 				Palette.Gold,
 				Enum.Material.Neon,
 				{ Shape = Enum.PartType.Ball, CanCollide = false, Transparency = 1, CanQuery = false }
@@ -257,7 +261,7 @@ function BossMechanics._stepSnowman(self: BossMechanics, state: BossState, now: 
 			})
 			RunUtil.Fx(run, {
 				kind = "Boulder",
-				from = root.Position + Vector3.new(0, 6, 0),
+				from = root.Position + Vector3.new(0, 2.5 * enemy.def.Scale, 0), -- from the giant's raised hands
 				to = landing,
 				duration = SnowmanConfig.BoulderTelegraph,
 			})
@@ -419,7 +423,7 @@ function BossMechanics._stepNutcrackerKing(self: BossMechanics, state: BossState
 		local center = sum / #crew
 		RunUtil.Fx(run, {
 			kind = "Boulder",
-			from = root.Position + Vector3.new(0, 6, 0),
+			from = root.Position + Vector3.new(0, 2.5 * enemy.def.Scale, 0), -- from the giant's raised hands
 			to = Vector3.new(center.X, 0, center.Z),
 			duration = KingConfig.CannonTelegraph,
 		})

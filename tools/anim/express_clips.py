@@ -70,6 +70,31 @@ def lifted(Ppose, legs=LEGS):
 	return T
 
 
+def lifted_pose(Ppose, legs=LEGS):
+	"""Like lifted(), but returns the adjusted pose dict too (so later solves see the grounded torso)."""
+	T = pose(Ppose)
+	delta = ground(T, legs)
+	torso = dict(Ppose.get("Torso", {}))
+	pos = dict(torso.get("pos", {}))
+	pos["up"] = pos.get("up", 0) - delta
+	torso["pos"] = pos
+	return {**Ppose, "Torso": torso}
+
+
+def plant_arm(Ppose, arm, lift=0.0, reach=2.45):
+	"""Solve the arm's raise so its knuckles (reach studs down the arm) touch the floor, plus `lift`.
+	Knuckle-walkers' long arms are costume (the Snowman's fists sit 2.45 rig units down the arm)."""
+	best, best_err = None, 1e9
+	for raise_ in range(-40, 150):
+		trial = {**Ppose, arm: {**Ppose[arm], "raise": raise_}}
+		W = R.fk(pose(trial))
+		tip = (W[arm] @ np.array([0, -reach, 0, 1.0]))[:3]
+		err = abs(tip[1] - (-R.ROOT_H + lift))
+		if tip[2] < W["Torso"][2, 3] + 0.5 and err < best_err:  # in front of the hips, not behind
+			best, best_err = raise_, err
+	return {**Ppose, arm: {**Ppose[arm], "raise": best if best is not None else 60}}
+
+
 # ---- clip containers ----------------------------------------------------------------------------------------------
 CLIPS = {}
 
@@ -293,10 +318,10 @@ def build_locomotion():
 		gait(
 			30,
 			0,
-			20,
+			30,
 			9,
 			roll=5,
-			head_nod=-16,
+			head_nod=-28,
 			arms=lambda phi, s: (
 				{"raise": 34 - 14 * s, "spread": 14, "swing": 8},
 				{"raise": 40 + 14 * s, "spread": 18, "swing": 4},
@@ -306,6 +331,29 @@ def build_locomotion():
 		stride=stride_for(30),
 		free_legs=True,
 	)
+	# The Abominable Snowman walks on his knuckles: stubby legs, a deep lean, long arms planting in turn
+	# (diagonal pairs, like a gorilla), the body rocking over whichever fist is down.
+	def knuckle(phi):
+		s_ = math.sin(2 * math.pi * phi)
+		c2 = math.cos(4 * math.pi * phi)
+		base = P(
+			Torso={"lean": 46 + 2 * (1 + c2) / 2, "twist": -6 * s_, "tilt": 7 * s_},
+			Head={"nod": -40, "turn": 4 * s_, "tilt": -4 * s_},
+			RArm={"spread": 16, "swing": 4},
+			LArm={"spread": 16, "swing": 4},
+			RLeg={"raise": 22 * s_, "spread": 6},
+			LLeg={"raise": -22 * s_, "spread": 6},
+		)
+		base = lifted_pose(base)
+		# The left fist swings forward (lifted) while the right leg strides, and vice versa.
+		base = plant_arm(base, "Left Arm", lift=0.55 * max(0.0, math.cos(2 * math.pi * phi)))
+		base = plant_arm(base, "Right Arm", lift=0.55 * max(0.0, -math.cos(2 * math.pi * phi)))
+		return base
+
+	frames = [pose(knuckle(f / 40)) for f in range(40)]
+	frames.append(frames[0])
+	register("KnuckleWalk", frames, 30, True, 1, stride=stride_for(22) * 1.1)
+
 	# Small fast things scurry: deep lean, arms swept back.
 	loop(
 		"Scurry",
@@ -374,6 +422,62 @@ def build_idles():
 			LLeg=leg(rise=-4, spread=8),
 		),
 	)
+	def gorilla(phi):
+		b = breath(phi)
+		base = P(
+			Torso={"lean": 44 + 2 * b, "tilt": 2 * math.sin(2 * math.pi * phi + 0.5), "pos": {"up": 0.04 * b}},
+			Head={"nod": -38 - 2 * b, "turn": 16 * math.sin(2 * math.pi * phi), "tilt": 4 * b},
+			RArm={"spread": 18, "swing": 4},
+			LArm={"spread": 18, "swing": 4},
+			RLeg={"raise": 8, "spread": 8},
+			LLeg={"raise": -6, "spread": 8},
+		)
+		base = lifted_pose(base)
+		base = plant_arm(base, "Left Arm")
+		return plant_arm(base, "Right Arm")
+
+	frames = [pose(gorilla(f / 36)) for f in range(36)]
+	frames.append(frames[0])
+	register("GorillaIdle", frames, 15, True, 0)
+
+	# Lobby: the Elf Quartermaster bobs on its toes, reading the ledger and scribbling with the quill.
+	loop(
+		"ElfIdle",
+		48,
+		30,
+		lambda phi: P(
+			Torso={"lean": 2, "tilt": 4 * breath(phi), "pos": {"up": 0.07 * abs(math.sin(2 * math.pi * phi))}},
+			Head={"nod": 10 + 3 * abs(math.sin(2 * math.pi * phi)), "tilt": -8 * breath(phi), "turn": -8},
+			LArm={"raise": 62, "swing": 30, "spread": 4},
+			RArm={"raise": 48 + 10 * math.sin(8 * math.pi * phi), "swing": 22 + 6 * math.sin(4 * math.pi * phi)},
+			RLeg={"raise": 2, "spread": 4},
+			LLeg={"raise": -2, "spread": 4},
+		),
+		free_legs=True,
+	)
+
+	# Lobby: the Chief Conductor sways his lantern and, now and then, checks his pocket watch.
+	def watch(phi):
+		return 0.5 - 0.5 * math.cos(2 * math.pi * min(1.0, max(0.0, (phi - 0.45) / 0.35)))
+
+	loop(
+		"ConductorIdle",
+		120,
+		30,
+		lambda phi: P(
+			Torso={"lean": -2 + 2 * watch(phi), "pos": {"up": 0.02 * breath(phi * 3)}},
+			Head={"nod": -2 + 20 * watch(phi), "turn": 12 * math.sin(2 * math.pi * phi) * (1 - watch(phi))},
+			LArm={"raise": 22 + 5 * math.sin(4 * math.pi * phi), "spread": 6},
+			RArm={
+				"raise": 12 + 62 * watch(phi),
+				"spread": 26 * (1 - watch(phi)),
+				"swing": -18 * (1 - watch(phi)) + 38 * watch(phi),
+			},
+			RLeg=leg(spread=4),
+			LLeg=leg(spread=4),
+		),
+	)
+
 	loop(
 		"SoldierIdle",
 		60,
@@ -418,8 +522,8 @@ def build_idles():
 		48,
 		30,
 		lambda phi: P(
-			Torso={"lean": 20 + 3 * breath(phi), "twist": 4 * math.sin(2 * math.pi * phi + 1), "pos": {"up": -0.2 + 0.05 * breath(phi)}},
-			Head={"nod": -16 - 4 * breath(phi), "turn": 10 * math.sin(2 * math.pi * phi), "tilt": 6 * breath(phi)},
+			Torso={"lean": 30 + 3 * breath(phi), "twist": 4 * math.sin(2 * math.pi * phi + 1), "pos": {"up": -0.3 + 0.05 * breath(phi)}},
+			Head={"nod": -28 - 4 * breath(phi), "turn": 10 * math.sin(2 * math.pi * phi), "tilt": 6 * breath(phi)},
 			RArm={"raise": 30 + 10 * max(0.0, math.sin(4 * math.pi * phi)), "spread": 14, "swing": 8},
 			LArm={"raise": 38 + 4 * breath(phi), "spread": 18},
 			RLeg=leg(rise=8, spread=8),
@@ -773,7 +877,7 @@ def build_actions():
 		(54, P(Torso={"twist": 360, "lean": 10}, Head={"turn": 0}, **wide, **stance), "recover"),
 		(72, merge(GUARD, P(Torso={"twist": 360}, **stance)), "linear"),
 	]
-	action("Sweep", spin, markers={"hit": 36}, strike=(20, 54))
+	action("Sweep", spin, markers={"hit": 36}, strike=(14, 54))
 
 	# Roar: crouch, then rear up with arms flung wide (boss entrances, phase changes, enrage).
 	crouch = merge(

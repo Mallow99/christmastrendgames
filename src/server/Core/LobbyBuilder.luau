@@ -16,6 +16,8 @@ export type QueuePad = {
 
 local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
 local SeasonalLobby = require("./SeasonalLobby")
+local EnemyModels = require(script.Parent.Parent.Gameplay.EnemyModels)
+local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 
 local LobbyBuilder = {}
@@ -1146,170 +1148,83 @@ local function buildSnowfall(town: Model)
 	snowEmitter.Parent = emitterPart
 end
 
+-- Lobby NPCs are NpcBuilder rigs dressed by EnemyModels.Costume, so the lobby client animates them with the same
+-- clips as the run (NpcAnimSets "LobbyElf" / "LobbyConductor"); they wave when a player walks up.
+local function lobbyNpc(
+	town: Model,
+	name: string,
+	base: Vector3,
+	costume: string,
+	look: { [string]: any },
+	scale: number
+): (Model, BasePart, BasePart)
+	-- Face +Z, toward the Shop Walk (rigs face -Z by default).
+	local feet = CFrame.new(base + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, math.pi, 0)
+	local npc = NpcBuilder.Build({
+		name = name,
+		scale = scale,
+		skin = look.skin,
+		shirt = look.shirt,
+		pants = look.pants,
+		hat = look.hat,
+		hatColor = look.hatColor,
+		scarf = look.scarf,
+		eyeColor = look.eyeColor,
+		material = Enum.Material.SmoothPlastic,
+		humanoid = false,
+	}, feet)
+	EnemyModels.Costume(npc, costume, look, scale)
+	npc:SetAttribute("AnimSet", costume)
+	npc:SetAttribute("LobbyNpc", true)
+	npc:SetAttribute("Placeholder", true)
+	for _, descendant in npc:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CanTouch = false
+		end
+	end
+	npc.Parent = town
+	return npc, npc:FindFirstChild("Torso") :: BasePart, npc:FindFirstChild("Head") :: BasePart
+end
+
+local function nameTag(head: BasePart, name: string, text: string)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = name
+	billboard.Size = UDim2.fromOffset(210, 58)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.MaxDistance = 55
+	billboard.Parent = head
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.fromScale(1, 1)
+	tag.BackgroundColor3 = Color3.fromRGB(17, 30, 40)
+	tag.BackgroundTransparency = 0.2
+	tag.Font = Enum.Font.GothamBold
+	tag.TextColor3 = gold
+	tag.TextScaled = true
+	tag.Text = text
+	tag.Parent = billboard
+	local tagCorner = Instance.new("UICorner")
+	tagCorner.CornerRadius = UDim.new(0, 8)
+	tagCorner.Parent = tag
+end
+
 local function buildClassesElf(town: Model)
 	-- Stands right beside the Crew Classes entrance facing the Shop Walk so players see the Elf immediately.
-	local elf = model(town, "Classes Elf")
 	local base = Vector3.new(-31.2, 0.12, 10.2)
-	local skin = Color3.fromRGB(248, 206, 178)
-	local cheek = Color3.fromRGB(240, 134, 138)
 	local elfGreen = Color3.fromRGB(32, 132, 72)
+	local elf, torso, head = lobbyNpc(town, "Classes Elf", base, "LobbyElf", {
+		skin = Color3.fromRGB(248, 206, 178),
+		shirt = elfGreen,
+		pants = elfGreen,
+		hat = "ElfHat",
+		hatColor = hollyRed,
+		scarf = nil,
+		eyeColor = Color3.fromRGB(31, 35, 55),
+	}, 0.95)
 
 	-- Festive display mat
 	local mat = festiveProp(elf, "Elf Mat", Vector3.new(3.8, 0.12, 3.8), base, hollyRed, Enum.Material.Fabric)
 	mat.Shape = Enum.PartType.Cylinder
 	mat.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
-
-	-- Boots & legs
-	for _, side in { -1, 1 } do
-		festiveProp(
-			elf,
-			"Elf Boot",
-			Vector3.new(0.76, 0.65, 1.15),
-			base + Vector3.new(side * 0.44, 0.38, 0.12),
-			darkWood,
-			Enum.Material.Leather
-		)
-		festiveProp(
-			elf,
-			"Elf Leg",
-			Vector3.new(0.68, 1.35, 0.68),
-			base + Vector3.new(side * 0.44, 1.32, 0),
-			if side == -1 then hollyRed else cream,
-			Enum.Material.Fabric
-		)
-	end
-
-	-- Green tunic torso + red collar + gold belt & buckle
-	local torso = festiveProp(
-		elf,
-		"Elf Torso",
-		Vector3.new(1.75, 1.95, 1.05),
-		base + Vector3.new(0, 2.95, 0),
-		elfGreen,
-		Enum.Material.Fabric
-	)
-	festiveProp(
-		elf,
-		"Elf Collar",
-		Vector3.new(1.9, 0.34, 1.18),
-		base + Vector3.new(0, 3.82, 0),
-		hollyRed,
-		Enum.Material.Fabric
-	)
-	festiveProp(
-		elf,
-		"Elf Belt",
-		Vector3.new(1.84, 0.32, 1.14),
-		base + Vector3.new(0, 2.38, 0),
-		iron,
-		Enum.Material.Leather
-	)
-	festiveProp(
-		elf,
-		"Elf Buckle",
-		Vector3.new(0.56, 0.44, 0.18),
-		base + Vector3.new(0, 2.38, 0.56),
-		gold,
-		Enum.Material.Metal
-	)
-
-	-- Arms (right arm holds a golden Class Ledger)
-	festiveProp(
-		elf,
-		"Elf Left Arm",
-		Vector3.new(0.58, 1.75, 0.58),
-		base + Vector3.new(-1.18, 2.95, 0),
-		elfGreen,
-		Enum.Material.Fabric
-	)
-	festiveProp(elf, "Elf Left Hand", Vector3.one * 0.52, base + Vector3.new(-1.18, 2.02, 0), skin).Shape =
-		Enum.PartType.Ball
-	local rightArm = festiveProp(
-		elf,
-		"Elf Right Arm",
-		Vector3.new(0.58, 1.65, 0.58),
-		base + Vector3.new(1.18, 3.05, 0.35),
-		elfGreen,
-		Enum.Material.Fabric
-	)
-	rightArm.CFrame *= CFrame.Angles(math.rad(-42), 0, 0)
-	festiveProp(elf, "Elf Right Hand", Vector3.one * 0.52, base + Vector3.new(1.18, 2.48, 0.92), skin).Shape =
-		Enum.PartType.Ball
-	local ledger = festiveProp(
-		elf,
-		"Class Ledger",
-		Vector3.new(0.95, 1.15, 0.14),
-		base + Vector3.new(1.18, 2.68, 1.15),
-		gold,
-		Enum.Material.Metal
-	)
-	ledger.CFrame *= CFrame.Angles(math.rad(-25), 0, 0)
-
-	-- Head, face, and pointed elf ears
-	local head =
-		festiveProp(elf, "Elf Head", Vector3.new(1.32, 1.32, 1.32), base + Vector3.new(0, 4.62, 0), skin)
-	head.Shape = Enum.PartType.Ball
-	for _, side in { -1, 1 } do
-		local ear = festiveProp(
-			elf,
-			"Elf Ear",
-			Vector3.new(0.56, 0.26, 0.24),
-			base + Vector3.new(side * 0.78, 4.66, 0),
-			skin
-		)
-		ear.CFrame *= CFrame.Angles(0, 0, side * math.rad(22))
-		local eye =
-			festiveProp(elf, "Elf Eye", Vector3.one * 0.17, base + Vector3.new(side * 0.24, 4.74, 0.58), iron)
-		eye.Shape = Enum.PartType.Ball
-		local blush = festiveProp(
-			elf,
-			"Elf Cheek",
-			Vector3.new(0.22, 0.14, 0.12),
-			base + Vector3.new(side * 0.36, 4.54, 0.56),
-			cheek
-		)
-		blush.Shape = Enum.PartType.Ball
-	end
-	festiveProp(elf, "Elf Smile", Vector3.new(0.38, 0.1, 0.1), base + Vector3.new(0, 4.4, 0.6), hollyRed)
-
-	-- Pointed Elf Hat with white fur trim and jingle bell
-	festiveProp(
-		elf,
-		"Elf Hat Trim",
-		Vector3.new(1.56, 0.34, 1.56),
-		base + Vector3.new(0, 5.18, 0),
-		snow,
-		Enum.Material.Fabric
-	).Shape =
-		Enum.PartType.Ball
-	local hatLower = festiveProp(
-		elf,
-		"Elf Hat Base",
-		Vector3.new(1.22, 0.95, 1.22),
-		base + Vector3.new(0.06, 5.65, -0.05),
-		elfGreen,
-		Enum.Material.Fabric
-	)
-	hatLower.CFrame *= CFrame.Angles(math.rad(-8), 0, math.rad(-10))
-	local hatTip = festiveProp(
-		elf,
-		"Elf Hat Tip",
-		Vector3.new(0.68, 0.95, 0.68),
-		base + Vector3.new(0.32, 6.22, -0.22),
-		hollyRed,
-		Enum.Material.Fabric
-	)
-	hatTip.CFrame *= CFrame.Angles(math.rad(-26), 0, math.rad(-26))
-	local bell = festiveProp(
-		elf,
-		"Elf Hat Bell",
-		Vector3.one * 0.36,
-		base + Vector3.new(0.56, 6.56, -0.45),
-		gold,
-		Enum.Material.Neon
-	)
-	bell.Shape = Enum.PartType.Ball
-	bell.CastShadow = false
 
 	-- Warm spotlight + overhead nameplate + interaction prompt
 	local light = Instance.new("PointLight")
@@ -1317,195 +1232,35 @@ local function buildClassesElf(town: Model)
 	light.Brightness = 1.4
 	light.Range = 14
 	light.Parent = torso
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "ElfTag"
-	billboard.Size = UDim2.fromOffset(210, 58)
-	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
-	billboard.MaxDistance = 55
-	billboard.Parent = head
-	local tag = Instance.new("TextLabel")
-	tag.Size = UDim2.fromScale(1, 1)
-	tag.BackgroundColor3 = Color3.fromRGB(17, 30, 40)
-	tag.BackgroundTransparency = 0.2
-	tag.Font = Enum.Font.GothamBold
-	tag.TextColor3 = gold
-	tag.TextScaled = true
-	tag.Text = "ELF QUARTERMASTER\nCrew Classes"
-	tag.Parent = billboard
-	local tagCorner = Instance.new("UICorner")
-	tagCorner.CornerRadius = UDim.new(0, 8)
-	tagCorner.Parent = tag
+	nameTag(head, "ElfTag", "ELF QUARTERMASTER\nCrew Classes")
 	prompt(torso, "ExpressClasses", "Talk to Elf", "Crew Classes")
 end
 
 local function buildTrainConductor(town: Model)
 	-- Mirrors the Elf Quartermaster on the Train Shop side facing the Shop Walk.
-	local npc = model(town, "Train Shop Conductor")
 	local base = Vector3.new(31.2, 0.12, 10.2)
-	local skin = Color3.fromRGB(242, 198, 170)
 	local navy = Color3.fromRGB(28, 44, 72)
+	local npc, torso, head = lobbyNpc(town, "Train Shop Conductor", base, "LobbyConductor", {
+		skin = Color3.fromRGB(242, 198, 170),
+		shirt = burgundy,
+		pants = navy,
+		hat = "None",
+		scarf = hollyRed,
+		eyeColor = Color3.fromRGB(31, 35, 55),
+	}, 1.05)
 
 	local mat =
 		festiveProp(npc, "Conductor Mat", Vector3.new(3.8, 0.12, 3.8), base, navy, Enum.Material.Fabric)
 	mat.Shape = Enum.PartType.Cylinder
 	mat.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
 
-	for _, side in { -1, 1 } do
-		festiveProp(
-			npc,
-			"Conductor Boot",
-			Vector3.new(0.8, 0.68, 1.18),
-			base + Vector3.new(side * 0.46, 0.38, 0.12),
-			iron,
-			Enum.Material.Leather
-		)
-		festiveProp(
-			npc,
-			"Conductor Leg",
-			Vector3.new(0.72, 1.4, 0.72),
-			base + Vector3.new(side * 0.46, 1.38, 0),
-			navy,
-			Enum.Material.Fabric
-		)
-	end
-
-	local torso = festiveProp(
-		npc,
-		"Conductor Coat",
-		Vector3.new(1.85, 2.05, 1.1),
-		base + Vector3.new(0, 3.05, 0),
-		burgundy,
-		Enum.Material.Fabric
-	)
-	for _, rowY in { 2.65, 3.15, 3.6 } do
-		for _, side in { -1, 1 } do
-			festiveProp(
-				npc,
-				"Brass Button",
-				Vector3.one * 0.18,
-				base + Vector3.new(side * 0.34, rowY, 0.56),
-				gold,
-				Enum.Material.Metal
-			).Shape =
-				Enum.PartType.Ball
-		end
-	end
-	festiveProp(
-		npc,
-		"Conductor Scarf",
-		Vector3.new(1.96, 0.34, 1.2),
-		base + Vector3.new(0, 3.95, 0),
-		gold,
-		Enum.Material.Fabric
-	)
-
-	-- Arms (left arm holds a glowing brass lantern)
-	festiveProp(
-		npc,
-		"Conductor Right Arm",
-		Vector3.new(0.6, 1.8, 0.6),
-		base + Vector3.new(1.24, 3.02, 0),
-		burgundy,
-		Enum.Material.Fabric
-	)
-	festiveProp(npc, "Conductor Right Hand", Vector3.one * 0.54, base + Vector3.new(1.24, 2.08, 0), skin).Shape =
-		Enum.PartType.Ball
-	local leftArm = festiveProp(
-		npc,
-		"Conductor Left Arm",
-		Vector3.new(0.6, 1.65, 0.6),
-		base + Vector3.new(-1.24, 3.1, 0.35),
-		burgundy,
-		Enum.Material.Fabric
-	)
-	leftArm.CFrame *= CFrame.Angles(math.rad(-40), 0, 0)
-	festiveProp(npc, "Conductor Left Hand", Vector3.one * 0.54, base + Vector3.new(-1.24, 2.55, 0.9), skin).Shape =
-		Enum.PartType.Ball
-	local lantern = festiveProp(
-		npc,
-		"Conductor Lantern",
-		Vector3.new(0.62, 0.88, 0.62),
-		base + Vector3.new(-1.24, 2.0, 1.02),
-		gold,
-		Enum.Material.Neon
-	)
-	lantern.CastShadow = false
-
-	-- Head, mustache, and peaked Conductor Cap
-	local head = festiveProp(
-		npc,
-		"Conductor Head",
-		Vector3.new(1.34, 1.34, 1.34),
-		base + Vector3.new(0, 4.74, 0),
-		skin
-	)
-	head.Shape = Enum.PartType.Ball
-	for _, side in { -1, 1 } do
-		festiveProp(
-			npc,
-			"Conductor Eye",
-			Vector3.one * 0.17,
-			base + Vector3.new(side * 0.24, 4.86, 0.58),
-			iron
-		).Shape =
-			Enum.PartType.Ball
-	end
-	festiveProp(
-		npc,
-		"Conductor Mustache",
-		Vector3.new(0.76, 0.22, 0.24),
-		base + Vector3.new(0, 4.54, 0.62),
-		snow,
-		Enum.Material.Fabric
-	)
-	festiveProp(
-		npc,
-		"Conductor Cap Brim",
-		Vector3.new(1.52, 0.16, 1.85),
-		base + Vector3.new(0, 5.26, 0.22),
-		iron,
-		Enum.Material.Leather
-	)
-	festiveProp(
-		npc,
-		"Conductor Cap Crown",
-		Vector3.new(1.48, 0.72, 1.48),
-		base + Vector3.new(0, 5.66, 0),
-		navy,
-		Enum.Material.Fabric
-	)
-	festiveProp(
-		npc,
-		"Conductor Cap Badge",
-		Vector3.new(0.42, 0.34, 0.14),
-		base + Vector3.new(0, 5.62, 0.74),
-		gold,
-		Enum.Material.Metal
-	)
-
+	local lantern = npc:FindFirstChild("LanternGlow")
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 214, 146)
 	light.Brightness = 1.4
 	light.Range = 14
-	light.Parent = lantern
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "ConductorTag"
-	billboard.Size = UDim2.fromOffset(210, 58)
-	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
-	billboard.MaxDistance = 55
-	billboard.Parent = head
-	local tag = Instance.new("TextLabel")
-	tag.Size = UDim2.fromScale(1, 1)
-	tag.BackgroundColor3 = Color3.fromRGB(17, 30, 40)
-	tag.BackgroundTransparency = 0.2
-	tag.Font = Enum.Font.GothamBold
-	tag.TextColor3 = gold
-	tag.TextScaled = true
-	tag.Text = "CHIEF CONDUCTOR\nTrain Shop"
-	tag.Parent = billboard
-	local tagCorner = Instance.new("UICorner")
-	tagCorner.CornerRadius = UDim.new(0, 8)
-	tagCorner.Parent = tag
+	light.Parent = if lantern then lantern else torso
+	nameTag(head, "ConductorTag", "CHIEF CONDUCTOR\nTrain Shop")
 	prompt(torso, "ExpressTrainShop", "Talk to Conductor", "Train Shop")
 end
 
@@ -1730,10 +1485,12 @@ local function buildBaseLobbyExtras(town: Model)
 		)
 	end
 
-	-- Friendly Snowman near the north-west lawn
+	-- Friendly Snowman near the north-west lawn (the lobby client rocks it gently: Wobble degrees)
 	local sm = Vector3.new(-17, 0, -16)
+	local lawnSnowman = model(extras, "Lobby Snowman")
+	lawnSnowman:SetAttribute("Wobble", 3)
 	festiveProp(
-		extras,
+		lawnSnowman,
 		"Snowman Base",
 		Vector3.one * 3.1,
 		sm + Vector3.new(0, 1.4, 0),
@@ -1742,7 +1499,7 @@ local function buildBaseLobbyExtras(town: Model)
 	).Shape =
 		Enum.PartType.Ball
 	festiveProp(
-		extras,
+		lawnSnowman,
 		"Snowman Mid",
 		Vector3.one * 2.3,
 		sm + Vector3.new(0, 3.4, 0),
@@ -1751,7 +1508,7 @@ local function buildBaseLobbyExtras(town: Model)
 	).Shape =
 		Enum.PartType.Ball
 	festiveProp(
-		extras,
+		lawnSnowman,
 		"Snowman Head",
 		Vector3.one * 1.6,
 		sm + Vector3.new(0, 4.9, 0),
@@ -1760,7 +1517,7 @@ local function buildBaseLobbyExtras(town: Model)
 	).Shape =
 		Enum.PartType.Ball
 	festiveProp(
-		extras,
+		lawnSnowman,
 		"Snowman Scarf",
 		Vector3.new(1.8, 0.38, 1.8),
 		sm + Vector3.new(0, 4.2, 0),
@@ -1768,7 +1525,7 @@ local function buildBaseLobbyExtras(town: Model)
 		Enum.Material.Fabric
 	)
 	festiveProp(
-		extras,
+		lawnSnowman,
 		"Snowman Hat",
 		Vector3.new(1.3, 1.2, 1.3),
 		sm + Vector3.new(0, 6.0, 0),
@@ -1776,7 +1533,7 @@ local function buildBaseLobbyExtras(town: Model)
 		Enum.Material.Fabric
 	)
 	festiveProp(
-		extras,
+		lawnSnowman,
 		"Snowman Nose",
 		Vector3.new(0.26, 0.26, 0.85),
 		sm + Vector3.new(0, 4.9, 0.9),

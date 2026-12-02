@@ -21,6 +21,8 @@ local Default: AnimSet = { Idle = "Idle", Move = "Walk", Attack = "Claw", Land =
 
 local Sets: { [string]: AnimSet } = {
 	Default = Default,
+	LobbyElf = { Idle = "ElfIdle", Move = "Walk", Attack = "Claw", Wave = "Wave", Cheer = "Cheer" },
+	LobbyConductor = { Idle = "ConductorIdle", Move = "Walk", Attack = "Claw", Wave = "Wave" },
 	Passenger = { Idle = "Idle", Move = "Walk", Attack = "Claw", Wave = "Wave", Cheer = "Cheer" },
 	ElfZombie = { Idle = "ZombieIdle", Move = "Shamble", Attack = "Claw", Land = "Land" },
 	MimicHorror = { Idle = "ZombieIdle", Move = "Run", Attack = "Claw", Land = "Land" },
@@ -40,8 +42,8 @@ local Sets: { [string]: AnimSet } = {
 		Roar = "Roar",
 	},
 	AbominableSnowman = {
-		Idle = "BruteIdle",
-		Move = "Lumber",
+		Idle = "GorillaIdle",
+		Move = "KnuckleWalk",
 		Attack = "Smash",
 		Lob = "Throw",
 		Special = "Slam",

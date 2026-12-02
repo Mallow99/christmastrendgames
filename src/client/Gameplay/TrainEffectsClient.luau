@@ -705,6 +705,10 @@ function TrainEffectsClient.Start()
 	task.spawn(function()
 		ClientRun.GetFxRemote().OnClientEvent:Connect(onFx)
 	end)
+	-- Giant footsteps and heavy hits kick up a puff of snow.
+	table.insert(NpcAnimator.StompListeners, function(_model: Model, position: Vector3, strength: number)
+		burst(position, Color3.fromRGB(236, 242, 250), 6 + strength * 10, 0.5 + strength * 0.4)
+	end)
 	RunService.RenderStepped:Connect(step)
 end
 
