@@ -2,7 +2,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
@@ -86,9 +85,10 @@ function RunSettlement.Finish(
 	if profile and profile.ProcessedRuns[receiptId] then
 		return true
 	end
-	local distance = math.min(result.distanceKm, GameConfig.RouteDistanceKm)
+	local distance = result.distanceKm
 	local kids = math.floor(result.kidsRescued)
 	local payout = 0
+	local starterOffer = false
 	local accepted = DataService.EditEarned(player, function(data)
 		payout = math.floor(
 			result.ornamentsEarned
@@ -97,9 +97,23 @@ function RunSettlement.Finish(
 				+ 1e-9
 		)
 		data.ProcessedRuns[receiptId] = true
+		data.RunsCompleted += 1
+		starterOffer = data.RunsCompleted == 1 and not data.StarterPackBought
 		data.Ornaments += payout
 		data.Stats.kidsRescued += kids
 		data.Stats.farthestKm = math.max(distance, data.Stats.farthestKm)
+		if result.mimicsExposed and finite(result.mimicsExposed) then
+			data.Stats.mimicsExposed += math.floor(result.mimicsExposed)
+		end
+		if result.vaultsOpened and finite(result.vaultsOpened) then
+			data.Stats.vaultsOpened += math.floor(result.vaultsOpened)
+		end
+		if result.nutcrackerDefeated then
+			data.Stats.nutcrackerWins += 1
+		end
+		if result.victory and result.difficulty == "Nightmare" and distance >= 60 then
+			data.Stats.nightmare60Wins += 1
+		end
 		if result.victory then
 			data.Stats.sanctuaryWins += 1
 		end
@@ -116,7 +130,15 @@ function RunSettlement.Finish(
 	Remotes.Get().ShopAction:FireClient(player, {
 		kind = "RunResult",
 		rewardRecorded = accepted,
+		starterOffer = accepted and starterOffer,
 		result = {
+			durationSec = result.durationSec,
+			routeSeed = result.routeSeed,
+			routeVisited = result.routeVisited,
+			bossesDefeated = result.bossesDefeated,
+			presentsDelivered = result.presentsDelivered,
+			classId = result.classId,
+			difficulty = result.difficulty,
 			victory = result.victory,
 			distanceKm = distance,
 			kidsRescued = kids,

@@ -82,6 +82,13 @@ function MonetizationService.Start()
 	local pendingReceipts: { [Player]: { [string]: string } } = {}
 	local pendingPasses: { [Player]: { [string]: boolean } } = {}
 
+	local function closePrompt(player: Player, kind: "Product" | "Pass", id: number)
+		local active = prompts[player]
+		if active and active.kind == kind and active.id == id then
+			prompts[player] = nil
+		end
+	end
+
 	local function finishReceiptNotice(player: Player, purchaseId: string)
 		local pending = pendingReceipts[player]
 		local key = pending and pending[purchaseId]
@@ -89,6 +96,9 @@ function MonetizationService.Start()
 			pending[purchaseId] = nil
 			if next(pending) == nil then
 				pendingReceipts[player] = nil
+			end
+			if key == "WelcomePack" or key == "CalendarCatchup" then
+				closePrompt(player, "Product", Config.DevProducts[key].Id)
 			end
 			if player.Parent == Players then
 				remote:FireClient(player, { kind = "ProductGranted", key = key })
@@ -130,7 +140,14 @@ function MonetizationService.Start()
 		end
 		if not current.ProcessedReceipts[purchaseId] then
 			local edited = DataService.Edit(player, function(data)
+				if key == "WelcomePack" then
+					-- A late paid repeat receipt still receives the supplies. The fuel perk is permanent and never stacks.
+					data.StarterPackBought = true
+				elseif key == "CalendarCatchup" or key == "AdventEarly" then
+					data.CalendarTickets += 1
+				end
 				data.Ornaments += product.Ornaments or 0
+				data.DonatedRobux += product.DonationRobux or 0
 				data.ReviveTokens += product.Revives or 0
 				data.ExtraCarCredits += product.Cars or 0
 				if product.GiftPass then
@@ -204,13 +221,6 @@ function MonetizationService.Start()
 		end
 	end)
 
-	local function closePrompt(player: Player, kind: "Product" | "Pass", id: number)
-		local active = prompts[player]
-		if active and active.kind == kind and active.id == id then
-			prompts[player] = nil
-		end
-	end
-
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, purchased)
 		closePrompt(player, "Pass", id)
 		local key = passIds[id]
@@ -229,10 +239,14 @@ function MonetizationService.Start()
 			pending[key] = true
 		end
 	end)
-	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, id)
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, id, purchased)
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
-			-- Closing a product prompt does not establish purchase success. Only ProcessReceipt grants products.
+			local key = productIds[id]
+			-- Keep a contextual offer pending while Roblox delivers a successful purchase receipt.
+			if purchased and (key == "WelcomePack" or key == "CalendarCatchup") then
+				return
+			end
 			closePrompt(player, "Product", id)
 		end
 	end)
@@ -272,12 +286,40 @@ function MonetizationService.Start()
 			reply(player, "The shop needs a writable save.")
 			return
 		end
-		if pass then
-			local current = DataService.Get(player)
-			if current and PassEntitlement.Has(current, key, pass) then
-				reply(player, "You already own this item.")
+		local profile = DataService.Get(player)
+		if not profile then
+			return
+		end
+		if key == "StarterPack" then
+			reply(player, "This earlier starter offer has ended.")
+			return
+		elseif key == "WelcomePack" then
+			if
+				profile.StarterPackBought
+				or profile.RunsCompleted < 1
+				or player:GetAttribute("ExpressRunId") ~= nil
+			then
+				reply(player, "The Starter Pack is available once at the lodge after a completed run.")
 				return
 			end
+		elseif key == "AdventEarly" then
+			reply(player, "Use the holiday calendar for missed dates.")
+			return
+		elseif key == "CalendarCatchup" then
+			local epochNow = os.time()
+			if
+				epochNow >= Config.Calendar.CatchupSalesEnd
+				or profile.CalendarTickets > 0
+				or not Config.Calendar.HasMissedDay(profile.CalendarClaims, epochNow)
+				or player:GetAttribute("ExpressRunId") ~= nil
+			then
+				reply(player, "A ticket is available when you have an unopened past date at the lodge.")
+				return
+			end
+		end
+		if pass and PassEntitlement.Has(profile, key, pass) then
+			reply(player, "You already own this item.")
+			return
 		end
 		if offer.Id == 0 and isStudio then
 			if product then
@@ -364,7 +406,24 @@ function MonetizationService.Start()
 		if type(key) ~= "string" or #key > 48 then
 			return
 		end
-		if action == "SendGift" then
+		if action == "EquipTrainLivery" then
+			if player:GetAttribute("ExpressRunId") ~= nil or not Config.TrainLiveries[key] then
+				return
+			end
+			local ok, message = DataService.Edit(player, function(data)
+				if not data.OwnedTrainLiveries[key] then
+					return false, "Unlock this livery in the holiday calendar."
+				end
+				data.SelectedTrainLivery = key
+				return true
+			end)
+			reply(
+				player,
+				if ok
+					then Config.TrainLiveries[key].Name .. " equipped."
+					else message or "Livery unavailable."
+			)
+		elseif action == "SendGift" then
 			local _, message = GiftService.Send(player, key, request.recipient)
 			reply(player, message or "Gift sending is unavailable.")
 		elseif action == "RedeemCode" then
@@ -391,16 +450,23 @@ function MonetizationService.Start()
 					if action == "EquipClass" then
 						return false, "Unlock this class before equipping it."
 					end
-					if data.Ornaments < class.Ornaments then
+					local price = class.Ornaments
+					if price == nil then
+						return false, "Complete this class’s milestone to unlock it."
+					end
+					if data.Ornaments < price then
 						return false, "You need more Ornaments."
 					end
-					data.Ornaments -= class.Ornaments
+					data.Ornaments -= price
 					data.OwnedClasses[key] = true
 				end
 				data.SelectedClass = key
 				return true
 			end)
-			reply(player, if ok then class.Name .. " equipped." else reason or "Class selection failed.")
+			reply(
+				player,
+				if ok then class.DisplayName .. " equipped." else reason or "Class selection failed."
+			)
 		end
 	end)
 

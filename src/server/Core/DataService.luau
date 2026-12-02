@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
-local DailyRewardConfig = require(ReplicatedStorage.Contracts.DailyRewardConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local ProfileSchema = require("./ProfileSchema")
@@ -89,7 +88,6 @@ function DataService.Publish(player: Player)
 		player:SetAttribute("ExpressSelectedClass", data.SelectedClass)
 		player:SetAttribute("ExpressTitle", data.Title)
 	end
-	local today = DailyRewardConfig.Day(os.time())
 	local pendingGifts = 0
 	if data then
 		for _ in data.GiftOutbox do
@@ -99,16 +97,22 @@ function DataService.Publish(player: Player)
 	Remotes.Get().PlayerDataSync:FireClient(player, {
 		status = if writable then "Ready" elseif state.status == "Loading" then "Loading" else "ReadOnly",
 		ornaments = if data then data.Ornaments else 0,
+		donatedRobux = if data then data.DonatedRobux else 0,
 		reviveTokens = if data then data.ReviveTokens else 0,
 		extraCarCredits = if data then data.ExtraCarCredits else 0,
 		ownedClasses = if data then data.OwnedClasses else { Traveler = true },
 		selectedClass = if data then data.SelectedClass else "Traveler",
 		entitlements = if data then data.Entitlements else {},
-		dailyDay = if data then DailyRewardConfig.Next(data.Daily.lastDay, data.Daily.streak, today) else 1,
-		dailyClaimed = if data then data.Daily.lastDay >= today else false,
+		calendarClaims = if data then data.CalendarClaims else {},
+		calendarTickets = if data then data.CalendarTickets else 0,
+		ownedTrainLiveries = if data then data.OwnedTrainLiveries else { Classic = true },
+		selectedTrainLivery = if data then data.SelectedTrainLivery else "Classic",
+		starterPackBought = if data then data.StarterPackBought else false,
+		runsCompleted = if data then data.RunsCompleted else 0,
 		onboardingSeen = if data then data.OnboardingSeen else false,
 		questDay = if data then data.QuestDay else -1,
 		quests = if data then data.Quests else {},
+		discoveredNotes = if data then data.DiscoveredNotes else {},
 		milestones = if data then data.Milestones else {},
 		stats = if data then data.Stats else nil,
 		title = if data then data.Title else "",
@@ -332,8 +336,15 @@ function DataService.Start()
 				overwritten[key] = nil
 				profile.Data.Version = -1 -- Preserve the recovery marker across future joins.
 			end
-			if profile.Data.Version == 1 or (profile.Data.Version == nil and next(profile.Data) == nil) then
+			if
+				profile.Data.Version == ProfileSchema.Version
+				or profile.Data.Version == 1
+				or profile.Data.Version == 2
+				or profile.Data.Version == 3
+				or (profile.Data.Version == nil and next(profile.Data) == nil)
+			then
 				profile:Reconcile()
+				ProfileSchema.Migrate(profile.Data)
 			end
 			if ProfileSchema.Validate(profile.Data) then
 				ProfileSchema.RecoverCredits(profile.Data)
@@ -341,7 +352,7 @@ function DataService.Start()
 				state.profile = profile
 				state.status = "Ready"
 				profile.OnAfterSave:Connect(function(snapshot)
-					saved:Fire(player.UserId, snapshot.Stats, player)
+					saved:Fire(player.UserId, snapshot.Stats, player, snapshot.DonatedRobux)
 				end)
 				profile.OnSessionEnd:Connect(function()
 					if states[player] == state then

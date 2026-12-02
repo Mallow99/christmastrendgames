@@ -17,6 +17,7 @@ end
 
 type Job = { thread: thread, due: number, args: { [number]: any, n: number } }
 local now = 0
+local unixOrigin = 1796083200
 local jobs: { Job } = {}
 local fakeTask = {}
 
@@ -207,6 +208,7 @@ local function readOnly(active: boolean)
 end
 
 local decisions = { PurchaseGranted = "granted", NotProcessedYet = "pending" }
+local runReports: { any } = {}
 local purchaseNotices: { { player: any, payload: any } } = {}
 local prompts: { { player: any, id: number } } = {}
 local queriedPasses: { [number]: number } = {}
@@ -228,6 +230,10 @@ local marketplace: any = {
 	end,
 }
 local remotes = {
+	DailyRewardAction = {
+		OnServerEvent = signal(),
+		FireClient = function() end,
+	},
 	PlayerDataSync = {
 		FireClient = function(_: any, player: any, payload: any)
 			player.snapshot = copy(payload)
@@ -238,6 +244,8 @@ local remotes = {
 		FireClient = function(_: any, player: any, payload: any)
 			if payload.kind == "ProductGranted" then
 				table.insert(purchaseNotices, { player = player, payload = payload })
+			elseif payload.kind == "RunResult" then
+				table.insert(runReports, copy(payload))
 			end
 		end,
 	},
@@ -249,6 +257,7 @@ local modules: { [string]: any } = {
 	DailyRewardConfig = require("../../../shared/Contracts/DailyRewardConfig"),
 	HolidayConfig = require("../../../shared/Contracts/HolidayConfig"),
 	QuestConfig = require("../../../shared/Contracts/QuestConfig"),
+	LoreConfig = require("../../../shared/Contracts/LoreConfig"),
 	MonetizationConfig = copy(require("../../../shared/Contracts/MonetizationConfig")),
 	Remotes = {
 		Get = function()
@@ -258,9 +267,21 @@ local modules: { [string]: any } = {
 	Types = {},
 	ProfileStore = profileStore,
 }
+modules.MonetizationConfig.CreatorCodes.TEST_CREATOR = { ornaments = 20 }
+modules.PromoCodesConfig = luau.load(fs.readFile("src/shared/Contracts/PromoCodesConfig.luau"), {
+	injectGlobals = true,
+	environment = {
+		require = function(path: string)
+			return modules[string.sub(path, 3)]
+		end,
+	},
+})()
 modules.MonetizationConfig.DevProducts.Revive.Id = 101
 modules.MonetizationConfig.DevProducts.OrnamentsSmall.Id = 102
 modules.MonetizationConfig.DevProducts.GiftConductor.Id = 103
+modules.MonetizationConfig.DevProducts.AdventEarly.Id = 104
+modules.MonetizationConfig.DevProducts.WelcomePack.Id = 105
+modules.MonetizationConfig.DevProducts.CalendarCatchup.Id = 106
 modules.MonetizationConfig.Gamepasses.Conductor.Id = 501
 modules.MonetizationConfig.Gamepasses.ArmoredCaboose.Id = 502
 
@@ -318,7 +339,7 @@ local function loadModule(name: string): any
 				return now
 			end,
 			time = function()
-				return 1796083200 + math.floor(now)
+				return unixOrigin + math.floor(now)
 			end,
 		},
 		Instance = {
@@ -347,8 +368,11 @@ loadModule("ProfileSchema")
 local data = loadModule("DataService")
 loadModule("PassEntitlement")
 loadModule("RateLimiter")
+loadModule("AdventProgress")
+local calendar = loadModule("DailyRewardService")
 loadModule("CodeService")
 loadModule("QuestService")
+local journal = loadModule("LoreJournal")
 local gifts = loadModule("GiftService")
 modules["./GroupBonusService"] = {
 	Refresh = function()
@@ -362,6 +386,7 @@ modules["./RunBridge"] = {}
 local settlement = loadModule("RunSettlement")
 local shop = loadModule("MonetizationService")
 shop.Start()
+calendar.Start()
 gifts.Start()
 data.Start()
 local buyer = enter(7, "Buyer")
@@ -404,7 +429,7 @@ local function attempt(payload: any, result: string)
 		assert(marketplace.ProcessReceipt(payload) == result, payload.PurchaseId)
 	end)
 end
-local count = 48
+local count = 55
 savesAvailable = false
 for index = 1, count do
 	local payload = receipt(102, "pack-" .. tostring(index))
@@ -508,9 +533,280 @@ advance(12)
 assert(mail.User_9 and #mail.User_9 == 1, "a stalled incoming acknowledgment must not block outgoing gifts")
 advance(30)
 assert(next(saved.User_7.GiftOutbox) == nil, "the delayed acknowledgment must still settle")
+local legacy = copy(store.template)
+legacy.Version = 1
+legacy.DiscoveredNotes = nil
+legacy.Stats = { kidsRescued = 2, farthestKm = 4, sanctuaryWins = 0, nightsSurvived = 1 }
+saved.User_10 = legacy
+local reader = enter(10, "Reader")
+advance(4)
+assert(
+	data.Get(reader).Version == 4 and data.Get(reader).Stats.kidsRescued == 2,
+	"v1 profiles migrate with progress intact"
+)
+reader:SetAttribute("ExpressRunId", "lore-run")
+assert(
+	not journal.Discover(reader, "wrong-run", "LastDispatch"),
+	"note discovery should reject a stale run id"
+)
+assert(
+	not journal.Discover(reader, "lore-run", "UnknownNote"),
+	"note discovery should reject unregistered notes"
+)
+for _, note in modules.LoreConfig.Notes do
+	assert(journal.Discover(reader, "lore-run", note.Id), "valid note should be discovered")
+end
+assert(
+	journal.Discover(reader, "lore-run", "LastDispatch"),
+	"duplicate discovery should succeed idempotently"
+)
+assert(
+	reader.snapshot.discoveredNotes.LastDispatch and reader.snapshot.milestones.LoreCollector,
+	"codex and Lore Collector should sync to the client"
+)
+advance(6)
+assert(
+	saved.User_10.DiscoveredNotes.LastDispatch and saved.User_10.Stats.notesFound == 12,
+	"note collection is durable and idempotent"
+)
+assert(settlement.Finish(reader, "lore-run", "nightmare-finish", {
+	victory = true,
+	distanceKm = 60,
+	kidsRescued = 11,
+	presentsDelivered = 14,
+	ornamentsEarned = 200,
+	durationSec = 7123,
+	routeSeed = 698,
+	routeVisited = { { name = "Icefang Ridge", variant = "Frosted Caverns" } },
+	bossesDefeated = { "Nutcracker King", "Krampus" },
+	classId = "KrampusHunter",
+	difficulty = "Nightmare",
+	mimicsExposed = 5,
+	vaultsOpened = 1,
+	nutcrackerDefeated = true,
+}))
+advance(6)
+local report = runReports[#runReports].result
+assert(
+	report.distanceKm == 60 and report.durationSec == 7123 and report.routeSeed == 698,
+	"settlement should retain report timing, seed, and full route distance"
+)
+assert(
+	report.routeVisited[1].variant == "Frosted Caverns" and #report.bossesDefeated == 2,
+	"settlement should retain route variants and bosses"
+)
+assert(
+	report.classId == "KrampusHunter" and report.presentsDelivered == 14 and report.ornamentsEarned == 200,
+	"settlement should retain the class, counters, and payout"
+)
+assert(
+	saved.User_10.Milestones.MimicDetective
+		and saved.User_10.Milestones.VaultBreaker
+		and saved.User_10.Milestones.NutcrackerSlayer
+		and saved.User_10.OwnedClasses.RudolphsNavigator,
+	"verified run milestones and their Mythic class should unlock"
+)
+
+local migrated = copy(store.template)
+migrated.Version = 2
+migrated.Ornaments = 40
+migrated.ProcessedRuns = { oldRun = true }
+migrated.CalendarClaims = nil
+migrated.CalendarTickets = nil
+migrated.RunsCompleted = nil
+migrated.Daily = { lastDay = 1, streak = 7 }
+saved.User_11 = migrated
+local scout = enter(11, "Scout")
+advance(1)
+assert(
+	scout.snapshot.runsCompleted == 1
+		and next(scout.snapshot.calendarClaims) == nil
+		and scout.snapshot.ornaments == 40,
+	"v2 saves retain run history and prior rewards while receiving a fresh Advent track"
+)
+
+local prior = copy(store.template)
+prior.Version = 3
+prior.CalendarClaims = nil
+prior.CalendarTickets = nil
+prior.Advent = { claimed = 6, availableAt = 0, earlyUnlocks = 2 }
+prior.OwnedTrainLiveries.Snowplow = true
+saved.User_13 = prior
+local priorPlayer = enter(13, "PreviousCalendar")
+advance(1)
+assert(
+	priorPlayer.snapshot.calendarTickets == 2 and priorPlayer.snapshot.ownedTrainLiveries.Snowplow,
+	"v3 saves preserve earned paint and convert paid legacy credits to date-specific tickets"
+)
+
+local rookie = enter(12, "Rookie")
+advance(1)
+local function shopAction(key: string, action: string?)
+	remotes.ShopAction.OnServerEvent:Fire(rookie, { action = action or "BuyProduct", key = key })
+	advance(3)
+end
+local function claim(date: string, ticket: boolean?)
+	remotes.DailyRewardAction.OnServerEvent:Fire(
+		rookie,
+		{ action = if ticket then "UseTicket" else "Claim", date = date }
+	)
+	advance(1)
+end
+local calendarConfig = modules.MonetizationConfig.Calendar
+local function setCalendarTime(epoch: number)
+	unixOrigin = epoch - math.floor(now)
+end
+local codeBalance = rookie.snapshot.ornaments
+shopAction(" test_creator ", "RedeemCode")
+shopAction("TEST_CREATOR", "RedeemCode")
+assert(
+	rookie.snapshot.ornaments == codeBalance + 20 and next(rookie.snapshot.calendarClaims) == nil,
+	"creator codes still use the shared one-redemption path"
+)
+assert(
+	modules.PromoCodesConfig.ById.TEST_CREATOR == nil
+		and not table.find(modules.PromoCodesConfig.Order, "TEST_CREATOR"),
+	"creator codes are omitted from the public board"
+)
+local promptCount = #prompts
+shopAction("WelcomePack")
+shopAction("AdventEarly")
+shopAction("CalendarCatchup")
+claim("2026-12-14")
+assert(
+	#prompts == promptCount and next(rookie.snapshot.calendarClaims) == nil,
+	"future dates stay locked, and tickets cannot be purchased without a missed date"
+)
+
+setCalendarTime(calendarConfig.ChristmasStartsAt)
+claim("2026-12-14")
+claim("2026-12-14")
+claim("2026-12-15")
+assert(
+	rookie.snapshot.calendarClaims["2026-12-14"] and rookie.snapshot.ornaments == codeBalance + 20 + 15,
+	"the first date unlocks at Central midnight and awards its contents once"
+)
+assert(saved.User_12.CalendarClaims["2026-12-14"], "the free claim requests a durable checkpoint")
+
+setCalendarTime(calendarConfig.ByDate["2026-12-17"].StartsAt)
+claim("2026-12-15")
+assert(not rookie.snapshot.calendarClaims["2026-12-15"], "a missed date requires a ticket")
+claim("2026-12-17")
+assert(rookie.snapshot.calendarClaims["2026-12-17"], "today opens freely even when earlier days were missed")
+shopAction("CalendarCatchup")
+assert(#prompts == promptCount + 1 and prompts[#prompts].id == 106, "missed dates are eligible for tickets")
+marketplace.PromptProductPurchaseFinished:Fire(12, 106, true)
+shopAction("CalendarCatchup")
+assert(#prompts == promptCount + 1, "a pending paid prompt cannot be repeated")
+local ticketReceipt = { PlayerId = 12, ProductId = 106, PurchaseId = "paid-missed-date" }
+local beforeTicket = copy(rookie.snapshot)
+savesAvailable = false
+attempt(ticketReceipt, decisions.NotProcessedYet)
+advance(9)
+assert(
+	data.Get(rookie).CalendarTickets == 1 and saved.User_12.CalendarTickets == 0,
+	"a pending purchase waits for the ticket to be durable before acknowledgment"
+)
+savesAvailable = true
+attempt(ticketReceipt, decisions.PurchaseGranted)
+advance(4)
+attempt(ticketReceipt, decisions.PurchaseGranted)
+advance(1)
+assert(
+	rookie.snapshot.calendarTickets == 1
+		and rookie.snapshot.ornaments == beforeTicket.ornaments
+		and rookie.snapshot.reviveTokens == beforeTicket.reviveTokens,
+	"checkout grants only the ticket"
+)
+claim("2026-12-17", true)
+claim("2026-12-18", true)
+assert(rookie.snapshot.calendarTickets == 1, "a ticket cannot be used on an opened or future date")
+claim("2026-12-15", true)
+claim("2026-12-15", true)
+assert(
+	rookie.snapshot.calendarClaims["2026-12-15"]
+		and not rookie.snapshot.calendarClaims["2026-12-16"]
+		and rookie.snapshot.calendarTickets == 0
+		and rookie.snapshot.ornaments == beforeTicket.ornaments
+		and rookie.snapshot.reviveTokens == beforeTicket.reviveTokens + 1,
+	"the ticket grants only the chosen day's items"
+)
+
+setCalendarTime(calendarConfig.ByDate["2026-12-20"].StartsAt)
+claim("2026-12-20")
+assert(rookie.snapshot.ownedClasses.ToyPacker, "the Christmas milestone grants the class")
+setCalendarTime(calendarConfig.ByDate["2026-12-25"].StartsAt)
+claim("2026-12-25")
+shopAction("GoldenPolar", "EquipTrainLivery")
+assert(rookie.snapshot.selectedTrainLivery == "GoldenPolar", "the Christmas prize is selectable")
+setCalendarTime(calendarConfig.Midnight)
+claim("2027-01-01")
+shopAction("Midnight2027", "EquipTrainLivery")
+assert(rookie.snapshot.selectedTrainLivery == "Midnight2027", "New Year's Day grants its own livery")
+
+setCalendarTime(calendarConfig.CatchupSalesEnd)
+shopAction("CalendarCatchup")
+assert(#prompts == promptCount + 1, "new sales close after Jan 7 Central")
+local ornaments = rookie.snapshot.ornaments
+attempt({ PlayerId = 12, ProductId = 106, PurchaseId = "late-ticket" }, decisions.PurchaseGranted)
+advance(4)
+assert(
+	rookie.snapshot.calendarTickets == 1 and rookie.snapshot.ornaments == ornaments,
+	"a paid receipt arriving after sales close retains its ticket"
+)
+claim("2026-12-16", true)
+assert(
+	rookie.snapshot.calendarClaims["2026-12-16"] and rookie.snapshot.ornaments == ornaments + 20,
+	"owned tickets stay redeemable for missed dates after sales close"
+)
+
+rookie:SetAttribute("ExpressRunId", "first-wipe")
+assert(
+	settlement.Finish(rookie, "first-wipe", "first-wipe-receipt", result),
+	"a wipe counts as a completed run"
+)
+assert(
+	runReports[#runReports].starterOffer == true,
+	"starter offer appears on the first saved results payload"
+)
+local reportCount = #runReports
+assert(
+	settlement.Finish(rookie, "first-wipe", "first-wipe-receipt", result),
+	"duplicate settlement is idempotent"
+)
+assert(#runReports == reportCount and rookie.snapshot.runsCompleted == 1, "a replay produces no second offer")
+shopAction("WelcomePack")
+assert(prompts[#prompts].id == 106, "welcome pack prompts only at the lodge")
+rookie:SetAttribute("ExpressRunId", nil)
+shopAction("WelcomePack")
+assert(prompts[#prompts].id == 105, "welcome pack is available after the first run")
+local welcomeReceipt = { PlayerId = 12, ProductId = 105, PurchaseId = "welcome-pack" }
+attempt(welcomeReceipt, decisions.PurchaseGranted)
+advance(4)
+local balanceAfterWelcome = rookie.snapshot.ornaments
+attempt(welcomeReceipt, decisions.PurchaseGranted)
+advance(4)
+promptCount = #prompts
+shopAction("WelcomePack")
+assert(
+	rookie.snapshot.starterPackBought
+		and #prompts == promptCount
+		and rookie.snapshot.ornaments == balanceAfterWelcome,
+	"welcome pack is durable and cannot be prompted again"
+)
+leave(rookie)
+rookie = enter(12, "Rookie")
+advance(1)
+assert(
+	rookie.snapshot.calendarClaims["2027-01-01"]
+		and rookie.snapshot.starterPackBought
+		and rookie.snapshot.selectedTrainLivery == "Midnight2027",
+	"Dated claims, paint, and the starter entitlement survive rejoin"
+)
+
 print(
 	string.format(
-		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, and run checkpoints",
-		count * 5 + 3
+		"Commerce stress passed: %d receipt attempts, prompt gating, pass recovery, offline gifts, run checkpoints, profile migration, lore, dated holiday rewards, and starter offer persistence",
+		count * 5 + 8
 	)
 )

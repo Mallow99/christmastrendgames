@@ -1,6 +1,15 @@
 --!strict
 
-export type Metric = "kidsRescued" | "farthestKm" | "nightsSurvived" | "sanctuaryWins"
+export type Metric =
+	"kidsRescued"
+	| "farthestKm"
+	| "nightsSurvived"
+	| "sanctuaryWins"
+	| "mimicsExposed"
+	| "vaultsOpened"
+	| "nutcrackerWins"
+	| "nightmare60Wins"
+	| "notesFound"
 export type Quest = { id: string, metric: Metric, target: number, text: string, ornaments: number }
 export type Milestone = {
 	id: string,
@@ -69,6 +78,62 @@ local milestones: { Milestone } = {
 		text = "Rescue 100 kids",
 		ornaments = 100,
 		title = "North Pole Hero",
+	},
+	{
+		id = "MimicDetective",
+		metric = "mimicsExposed",
+		target = 5,
+		text = "Expose 5 Mimics",
+		ornaments = 35,
+		title = "Mimic Detective",
+	},
+	{
+		id = "VaultBreaker",
+		metric = "vaultsOpened",
+		target = 1,
+		text = "Open Santa’s Lost Vault",
+		ornaments = 50,
+		title = "Vault Breaker",
+	},
+	{
+		id = "Reach40",
+		metric = "farthestKm",
+		target = 40,
+		text = "Travel 40 km",
+		ornaments = 60,
+		title = "Frost Seal Runner",
+	},
+	{
+		id = "NutcrackerSlayer",
+		metric = "nutcrackerWins",
+		target = 1,
+		text = "Defeat the Nutcracker King",
+		ornaments = 80,
+		title = "Nutcracker Slayer",
+	},
+	{
+		id = "LoreCollector",
+		metric = "notesFound",
+		target = 12,
+		text = "Discover all 12 field notes",
+		ornaments = 60,
+		title = "Lore Collector",
+	},
+	{
+		id = "MasterElf",
+		metric = "sanctuaryWins",
+		target = 10,
+		text = "Win 10 Sanctuary runs",
+		ornaments = 120,
+		title = "Master Elf",
+	},
+	{
+		id = "NightmareSurvivor",
+		metric = "nightmare60Wins",
+		target = 1,
+		text = "Win a 60 km Nightmare run",
+		ornaments = 150,
+		title = "60 km Nightmare Survivor",
 	},
 }
 

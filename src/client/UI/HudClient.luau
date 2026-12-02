@@ -7,11 +7,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
+local Summary = require("./RunSummaryUiClient")
 local Ui = require("./Ui")
 
 local HudClient = {}
 
-function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
+function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal: () -> ())
 	local events = Remotes.Get()
 	local panel = Ui.Frame(screen.Gui, "RunDashboard", UDim2.new(0.94, 0, 0, 131))
 	panel.AnchorPoint = Vector2.new(0.5, 0)
@@ -55,11 +56,13 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 
 	local lower = Ui.Row(panel, "PassengersAndCash", 44)
 	local capacity = Ui.Label(lower, "", 44, 13)
-	capacity.Size = UDim2.new(0.31, -5, 1, 0)
+	capacity.Size = UDim2.new(0.23, -5, 1, 0)
 	local bucks = Ui.Label(lower, "", 44, 13, Ui.Color.Gold)
-	bucks.Size = UDim2.new(0.26, -5, 1, 0)
+	bucks.Size = UDim2.new(0.25, -5, 1, 0)
 	local buy = Ui.Button(lower, "Buy Extra Car", openTrainShop)
-	buy.Size = UDim2.new(0.43, -6, 1, 0)
+	buy.Size = UDim2.new(0.32, -6, 1, 0)
+	local journal = Ui.Button(lower, "Journal", openJournal)
+	journal.Size = UDim2.new(0.20, -5, 1, 0)
 
 	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.88, 0, 0, 58))
 	local subtitleText = Ui.Label(subtitle, "", 58, 14, Ui.Color.Gold)
@@ -156,7 +159,11 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 
 	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
 		panel.Visible = true
-		route.Text = string.format("%.1f / %g km", update.distanceKm, GameConfig.RouteDistanceKm)
+		route.Text = string.format(
+			"%.1f / %g km",
+			update.distanceKm,
+			update.routeDistanceKm or GameConfig.RouteDistanceKm
+		)
 		speed.Text = string.format("Speed %d", math.round(update.speed))
 		local seconds = math.max(0, math.ceil(update.timeRemaining))
 		time.Text = string.format(
@@ -187,26 +194,8 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> ())
 		if payload.kind ~= "RunResult" then
 			return
 		end
-		local result: Types.RunEnded = payload.result
 		clearRunHud()
-		screen.Open(
-			"Results",
-			if result.victory then "Sanctuary reached" else "End of the line",
-			function(body)
-				Ui.Label(body, string.format("%.1f km traveled", result.distanceKm), 32, 18)
-				Ui.Label(body, string.format("%d kids rescued", result.kidsRescued), 32, 18)
-				Ui.Label(
-					body,
-					if payload.rewardRecorded
-						then string.format("%d Ornaments earned", result.ornamentsEarned)
-						else "Run rewards could not be saved.",
-					32,
-					18,
-					Ui.Color.Gold
-				)
-				Ui.Button(body, "Close report", screen.Close, true)
-			end
-		)
+		Summary.Render(screen, payload.result, payload.rewardRecorded == true, payload.starterOffer == true)
 	end)
 
 	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()

@@ -4,12 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HolidayConfig = require(ReplicatedStorage.Contracts.HolidayConfig)
 local DataService = require("./DataService")
 
-type Reward = { ornaments: number?, reviveTokens: number?, holidayOnly: boolean? }
-local codes: { [string]: Reward } = {
-	NORTHPOLE = { ornaments = 20 },
-	SANTA2026 = { reviveTokens = 1, holidayOnly = true },
-	RESCUE = { ornaments = 15 },
-}
+local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
 
 local CodeService = {}
 
@@ -18,8 +13,8 @@ function CodeService.Redeem(player: Player, entered: string): (boolean, string?)
 		return false, "That code is unavailable."
 	end
 	local code = string.upper(string.match(entered, "^%s*(.-)%s*$") or "")
-	local reward = codes[code]
-	if not reward or (reward.holidayOnly and not HolidayConfig.IsOpen(os.time())) then
+	local reward = PromoCodes.RewardFor(code)
+	if not reward or not PromoCodes.IsActive(code, os.time()) then
 		return false, "That code is unavailable."
 	end
 	local description = if reward.reviveTokens

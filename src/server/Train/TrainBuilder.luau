@@ -716,6 +716,92 @@ local function buildArmoredFlatbed(cf: CFrame): Model
 	return model
 end
 
+local function buildSpecialCar(carType: string, cf: CFrame): Model
+	local color = if carType == "CoalTender"
+		then Palette.Iron
+		elseif carType == "WorkshopCar" then Palette.Wood
+		else Palette.Steel
+	local model, root = chassis(carType, cf, color)
+	local length = ExpressConfig.Cars[carType].Length
+	model:SetAttribute("Placeholder", true)
+	wheels(root, model, { -6, 6 }, 1.2)
+	gangways(root, model, length)
+	if carType == "CoalTender" then
+		local hopper = Child(
+			root,
+			model,
+			"TenderHopper",
+			Vector3.new(6, 3, 7),
+			CFrame.new(0, FLOOR + 1.5, 3),
+			Palette.Iron,
+			Enum.Material.DiamondPlate
+		)
+		BuildUtil.Sign(hopper, "RESERVE COAL", Enum.NormalId.Front, Palette.Gold)
+	elseif carType == "WorkshopCar" then
+		Child(
+			root,
+			model,
+			"Workbench",
+			Vector3.new(2.4, 2.6, 12),
+			CFrame.new(-3.2, FLOOR + 1.3, 0),
+			Palette.Wood,
+			Enum.Material.Wood
+		)
+		for index = 1, 3 do
+			Child(
+				root,
+				model,
+				"Recipe" .. index,
+				Vector3.new(1.25, 0.24, 1.25),
+				CFrame.new(-3, FLOOR + 2.75, (index - 2) * 4),
+				Palette.Gold,
+				Enum.Material.Neon,
+				{ CanCollide = false }
+			)
+		end
+	else
+		roof(root, model, -length / 2, length / 2, Palette.White)
+		bench(root, model, -2.6, -4, 6)
+		interiorLamp(root, model, -4)
+		attachmentAt(root, "QuarantineSeat", CFrame.new(0, FLOOR, 4.5))
+		for _, side in { -1, 1 } do
+			for index = 0, 5 do
+				local offset = -2.5 + index
+				local bar = Vector3.new(0.16, 6, 0.16)
+				Child(
+					root,
+					model,
+					"CageBar",
+					bar,
+					CFrame.new(side * 2.75, FLOOR + 3, 4.5 + offset),
+					Palette.Iron,
+					Enum.Material.Metal
+				)
+				Child(
+					root,
+					model,
+					"CageBar",
+					bar,
+					CFrame.new(offset, FLOOR + 3, 4.5 + side * 2.75),
+					Palette.Iron,
+					Enum.Material.Metal
+				)
+			end
+		end
+		local panel = Child(
+			root,
+			model,
+			"QuarantinePanel",
+			Vector3.new(2.7, 1.3, 0.4),
+			CFrame.new(0, FLOOR + 2.6, 1.55),
+			Palette.Green,
+			Enum.Material.Metal
+		)
+		BuildUtil.Sign(panel, "QUARANTINE", Enum.NormalId.Front, Palette.White)
+	end
+	return model
+end
+
 local builders: { [string]: (CFrame) -> Model } = {
 	Locomotive = buildLocomotive,
 	Caboose = buildCaboose,
@@ -726,8 +812,8 @@ local builders: { [string]: (CFrame) -> Model } = {
 
 function TrainBuilder.Build(carType: string, cf: CFrame, parent: Instance?): Model
 	local builder = builders[carType]
-	assert(builder, `[TrainBuilder] unknown car type {carType}`)
-	local model = builder(cf)
+	assert(builder or ExpressConfig.Cars[carType], `[TrainBuilder] unknown car type {carType}`)
+	local model = if builder then builder(cf) else buildSpecialCar(carType, cf)
 	if parent then
 		model.Parent = parent
 	end

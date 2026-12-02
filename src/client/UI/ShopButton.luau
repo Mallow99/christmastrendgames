@@ -16,6 +16,13 @@ end)
 
 local ShopButton = {}
 
+function ShopButton.IsAvailable(action: "BuyProduct" | "BuyPass", key: string): boolean
+	local product = action == "BuyProduct"
+	local offer = if product then Config.DevProducts[key] else Config.Gamepasses[key]
+	local index = if product then productIds else passIds
+	return offer ~= nil and (index[offer.Id] == key or (offer.Id == 0 and RunService:IsStudio()))
+end
+
 function ShopButton.Create(
 	parent: Instance,
 	action: "BuyProduct" | "BuyPass",
@@ -25,8 +32,7 @@ function ShopButton.Create(
 ): TextButton
 	local product = action == "BuyProduct"
 	local offer = if product then Config.DevProducts[key] else Config.Gamepasses[key]
-	local index = if product then productIds else passIds
-	local configured = offer and (index[offer.Id] == key or (offer.Id == 0 and RunService:IsStudio()))
+	local configured = ShopButton.IsAvailable(action, key)
 	local ready = configured and ClientState.Get().status == "Ready"
 	local price = if configured then string.format("%d Robux", offer.Robux) else "Robux unavailable"
 	local text = if title then title .. " · " .. price else price

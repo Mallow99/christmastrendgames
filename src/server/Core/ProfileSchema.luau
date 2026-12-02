@@ -4,12 +4,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local MonetizationConfig = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
-local ProfileSchema = {}
+local ProfileSchema = { Version = 4 }
 
 function ProfileSchema.New(): Types.Profile
 	return {
-		Version = 1,
+		Version = ProfileSchema.Version,
 		Ornaments = 0,
+		DonatedRobux = 0,
 		ReviveTokens = 0,
 		ExtraCarCredits = 0,
 		PendingCreditUses = {},
@@ -17,12 +18,28 @@ function ProfileSchema.New(): Types.Profile
 		OwnedClasses = { Traveler = true },
 		Entitlements = {},
 		ProcessedReceipts = {},
-		Daily = { lastDay = -1, streak = 0 },
-		Stats = { kidsRescued = 0, farthestKm = 0, sanctuaryWins = 0, nightsSurvived = 0 },
+		CalendarClaims = {},
+		CalendarTickets = 0,
+		OwnedTrainLiveries = { Classic = true },
+		SelectedTrainLivery = "Classic",
+		StarterPackBought = false,
+		RunsCompleted = 0,
+		Stats = {
+			kidsRescued = 0,
+			farthestKm = 0,
+			sanctuaryWins = 0,
+			nightsSurvived = 0,
+			mimicsExposed = 0,
+			vaultsOpened = 0,
+			nutcrackerWins = 0,
+			nightmare60Wins = 0,
+			notesFound = 0,
+		},
 		ProcessedRuns = {},
 		OnboardingSeen = false,
 		QuestDay = -1,
 		Quests = {},
+		DiscoveredNotes = {},
 		Milestones = {},
 		Title = "",
 		RedeemedCodes = {},
@@ -54,8 +71,9 @@ end
 
 function ProfileSchema.Validate(data: Types.Profile): boolean
 	if
-		data.Version ~= 1
+		data.Version ~= ProfileSchema.Version
 		or not count(data.Ornaments)
+		or not count(data.DonatedRobux)
 		or not count(data.ReviveTokens)
 		or not count(data.ExtraCarCredits)
 	then
@@ -70,17 +88,26 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 	then
 		return false
 	end
-	local daily = data.Daily
 	local stats = data.Stats
 	if
-		type(daily) ~= "table"
-		or not count(daily.lastDay, -1)
-		or not count(daily.streak)
-		or daily.streak > 7
+		not map(data.CalendarClaims, boolean)
+		or not count(data.CalendarTickets)
+		or not count(data.RunsCompleted)
+		or not boolean(data.StarterPackBought)
+		or not map(data.OwnedTrainLiveries, boolean)
+		or data.OwnedTrainLiveries.Classic ~= true
+		or type(data.SelectedTrainLivery) ~= "string"
+		or not MonetizationConfig.TrainLiveries[data.SelectedTrainLivery]
+		or data.OwnedTrainLiveries[data.SelectedTrainLivery] ~= true
 		or type(stats) ~= "table"
 		or not count(stats.kidsRescued)
 		or not count(stats.sanctuaryWins)
 		or not count(stats.nightsSurvived)
+		or not count(stats.mimicsExposed)
+		or not count(stats.vaultsOpened)
+		or not count(stats.nutcrackerWins)
+		or not count(stats.nightmare60Wins)
+		or not count(stats.notesFound)
 		or type(stats.farthestKm) ~= "number"
 		or not (stats.farthestKm >= 0 and stats.farthestKm < math.huge)
 	then
@@ -111,8 +138,49 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 		and map(data.ProcessedReceipts, boolean)
 		and map(data.ProcessedRuns, boolean)
 		and map(data.Milestones, boolean)
+		and map(data.DiscoveredNotes, boolean)
 		and map(data.RedeemedCodes, boolean)
 		and map(data.ReceivedGifts, boolean)
+end
+
+function ProfileSchema.Migrate(data: Types.Profile)
+	if data.Version == 1 then
+		if data.DiscoveredNotes == nil then
+			data.DiscoveredNotes = {}
+		end
+		local stats = data.Stats
+		if type(stats) == "table" then
+			stats.mimicsExposed = stats.mimicsExposed or 0
+			stats.vaultsOpened = stats.vaultsOpened or 0
+			stats.nutcrackerWins = stats.nutcrackerWins or 0
+			stats.nightmare60Wins = stats.nightmare60Wins or 0
+			stats.notesFound = stats.notesFound or 0
+		end
+		data.Version = 2
+	end
+	if data.Version == 2 then
+		-- Existing streak rewards stay earned.
+		local completed = 0
+		if type(data.ProcessedRuns) == "table" then
+			for _, finished in data.ProcessedRuns do
+				if finished == true then
+					completed += 1
+				end
+			end
+		end
+		data.RunsCompleted = completed
+		local legacy = data :: any
+		legacy.Daily = nil
+		data.Version = 3
+	end
+	if data.Version == 3 then
+		local legacy = data :: any
+		if type(legacy.Advent) == "table" and count(legacy.Advent.earlyUnlocks) then
+			data.CalendarTickets += legacy.Advent.earlyUnlocks
+		end
+		legacy.Advent = nil
+		data.Version = ProfileSchema.Version
+	end
 end
 
 function ProfileSchema.RecoverCredits(data: Types.Profile)
@@ -128,13 +196,15 @@ function ProfileSchema.Copy(data: Types.Profile): Types.Profile
 	copy.OwnedClasses = table.clone(data.OwnedClasses)
 	copy.Entitlements = table.clone(data.Entitlements)
 	copy.ProcessedReceipts = table.clone(data.ProcessedReceipts)
-	copy.Daily = table.clone(data.Daily)
+	copy.CalendarClaims = table.clone(data.CalendarClaims)
+	copy.OwnedTrainLiveries = table.clone(data.OwnedTrainLiveries)
 	copy.Stats = table.clone(data.Stats)
 	copy.ProcessedRuns = table.clone(data.ProcessedRuns)
 	copy.Quests = {}
 	for id, progress in data.Quests do
 		copy.Quests[id] = table.clone(progress)
 	end
+	copy.DiscoveredNotes = table.clone(data.DiscoveredNotes)
 	copy.Milestones = table.clone(data.Milestones)
 	copy.RedeemedCodes = table.clone(data.RedeemedCodes)
 	copy.GiftCredits = table.clone(data.GiftCredits)

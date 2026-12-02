@@ -19,6 +19,7 @@
 local BuildUtil = require(script.Parent.BuildUtil)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
+local QuarantineService = require(script.Parent.QuarantineService)
 local NpcBuilder = require(script.Parent.NpcBuilder)
 local RunUtil = require(script.Parent.RunUtil)
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
@@ -119,6 +120,9 @@ type Passenger = {
 	car: Model?,
 	seatIndex: number?,
 	prompt: ProximityPrompt?,
+	quarantinePrompt: ProximityPrompt?,
+	returnCar: Model?,
+	returnSeat: number?,
 	nextBlink: number,
 	nextGlance: number,
 	homeCFrame: CFrame,
@@ -526,6 +530,33 @@ function PassengerRescueService._updateBreath(_self: PassengerRescueService, pas
 	end
 end
 
+function PassengerRescueService._refreshQuarantinePrompt(self: PassengerRescueService, passenger: Passenger)
+	local cage = QuarantineService.FindCage(self.run)
+	local permitted = passenger.state == "Aboard" and passenger.returnCar == nil and cage ~= nil
+	local prompt = passenger.quarantinePrompt
+	if permitted and not prompt then
+		local created = BuildUtil.Prompt(
+			passenger.root,
+			"Isolate in quarantine",
+			passenger.archetype.displayName,
+			0.65,
+			Enum.KeyCode.Q,
+			RescueConfig.PromptDistance
+		)
+		created.Name = "QuarantinePrompt"
+		created.GamepadKeyCode = Enum.KeyCode.ButtonX
+		created.UIOffset = Vector2.new(0, -80)
+		passenger.quarantinePrompt = created
+		prompt = created
+		created.Triggered:Connect(function(player)
+			self:Quarantine(player, passenger.npc)
+		end)
+	end
+	if prompt then
+		prompt.Enabled = permitted
+	end
+end
+
 function PassengerRescueService._setPrompt(self: PassengerRescueService, passenger: Passenger)
 	local prompt = passenger.prompt
 	if not prompt or not prompt.Parent then
@@ -563,7 +594,7 @@ function PassengerRescueService._setPrompt(self: PassengerRescueService, passeng
 		active.HoldDuration = 0.4
 		active.KeyboardKeyCode = Enum.KeyCode.E
 		active.Enabled = true
-	elseif passenger.state == "Aboard" then
+	elseif passenger.state == "Aboard" and not passenger.returnCar then
 		active.ActionText = "Kick Off Train"
 		active.HoldDuration = 1
 		active.KeyboardKeyCode = Enum.KeyCode.X
@@ -572,11 +603,12 @@ function PassengerRescueService._setPrompt(self: PassengerRescueService, passeng
 	else
 		active.Enabled = false
 	end
+	self:_refreshQuarantinePrompt(passenger)
 end
 
 function PassengerRescueService._refreshPrompts(self: PassengerRescueService)
 	for _, passenger in self.passengers do
-		if passenger.state == "Stranded" then
+		if passenger.state == "Stranded" or passenger.state == "Aboard" then
 			self:_setPrompt(passenger)
 		end
 	end
@@ -604,10 +636,12 @@ end
 function PassengerRescueService._findSeat(self: PassengerRescueService): (Model?, number?, Attachment?)
 	local taken: { [Model]: { [number]: boolean } } = {}
 	for _, passenger in self.passengers do
-		if passenger.state == "Aboard" and passenger.car and passenger.seatIndex then
-			local car = passenger.car :: Model
+		local occupiedCar = passenger.returnCar or passenger.car
+		local occupiedSeat = passenger.returnSeat or passenger.seatIndex
+		if passenger.state == "Aboard" and occupiedCar and occupiedSeat then
+			local car = occupiedCar
 			taken[car] = taken[car] or {}
-			taken[car][passenger.seatIndex :: number] = true
+			taken[car][occupiedSeat] = true
 		end
 	end
 	for _, car in self.run.train:GetCars() do
@@ -706,6 +740,11 @@ function PassengerRescueService._seat(
 end
 
 function PassengerRescueService._unseat(self: PassengerRescueService, passenger: Passenger)
+	if passenger.returnCar and passenger.car then
+		QuarantineService.Lock(passenger.car, false)
+	end
+	passenger.returnCar = nil
+	passenger.returnSeat = nil
 	local weld = passenger.root:FindFirstChild("SeatWeld")
 	if weld then
 		weld:Destroy()
@@ -717,10 +756,72 @@ function PassengerRescueService._unseat(self: PassengerRescueService, passenger:
 	self:_applyAboardEffects()
 end
 
+function PassengerRescueService.Quarantine(self: PassengerRescueService, player: Player, npc: Model): boolean
+	local run = self.run
+	local passenger = self.byModel[npc]
+	if
+		run.ended
+		or not passenger
+		or passenger.state ~= "Aboard"
+		or passenger.returnCar
+		or not passenger.car
+		or not passenger.seatIndex
+		or not RunUtil.IsUp(run, player)
+		or not playerNear(player, passenger.root.Position, RescueConfig.PromptDistance)
+	then
+		return false
+	end
+	if run.dayNight and run.dayNight:IsNight() then
+		RunUtil.ToastTo(player, "Run the quarantine test before nightfall.", "Warning")
+		return false
+	end
+	local cage, seat = QuarantineService.FindCage(run)
+	if not cage or not seat then
+		RunUtil.ToastTo(player, "An intact, empty quarantine cage is required.", "Warning")
+		return false
+	end
+	passenger.returnCar = passenger.car
+	passenger.returnSeat = passenger.seatIndex
+	QuarantineService.Lock(cage, true)
+	self:_seat(passenger, cage, 0, seat)
+	self:_refreshPrompts()
+	RunUtil.Toast(run, "Passenger isolated. The cage stays locked until nightfall.", "Warning")
+	return true
+end
+
+function PassengerRescueService._clearQuarantine(self: PassengerRescueService, passenger: Passenger)
+	local cage, returnCar, returnSeat = passenger.car, passenger.returnCar, passenger.returnSeat
+	if not cage or not returnCar or returnSeat == nil then
+		return
+	end
+	if passenger.isMimic then
+		local position = passenger.root.Position
+		self:_unseat(passenger)
+		passenger.state = "Mutated"
+		self.byModel[passenger.npc] = nil
+		passenger.npc:Destroy()
+		RunUtil.Fx(self.run, { kind = "Mutate", position = position })
+		QuarantineService.ContainMimic(self.run, cage, position)
+		return
+	end
+	local root = returnCar.PrimaryPart
+	local seat = root and root:FindFirstChild(`PassengerSeat{returnSeat}`)
+	self:_unseat(passenger)
+	if seat and seat:IsA("Attachment") then
+		self:_seat(passenger, returnCar, returnSeat, seat)
+	end
+	RunUtil.Toast(self.run, "Quarantine test clear. The passenger has been released.", "Good")
+end
+
 function PassengerRescueService.Kick(self: PassengerRescueService, player: Player, npc: Model): boolean
 	local run = self.run
 	local passenger = self.byModel[npc]
-	if not passenger or passenger.state ~= "Aboard" or not RunUtil.IsUp(run, player) then
+	if
+		not passenger
+		or passenger.state ~= "Aboard"
+		or passenger.returnCar
+		or not RunUtil.IsUp(run, player)
+	then
 		return false
 	end
 	if not playerNear(player, passenger.root.Position, RescueConfig.PromptDistance + 6) then
@@ -764,6 +865,7 @@ function PassengerRescueService._mutate(self: PassengerRescueService, passenger:
 	if passenger.state == "Mutated" or passenger.state == "Gone" then
 		return
 	end
+	run.folder:SetAttribute("MimicWarning", true)
 	local car = passenger.car
 	local position = passenger.root.Position
 	if passenger.state == "Aboard" then
@@ -822,7 +924,7 @@ end
 -- Enemies hitting a breached car hurt the passengers inside it.
 function PassengerRescueService.DamageCar(self: PassengerRescueService, car: Model, amount: number)
 	for _, passenger in self.passengers do
-		if passenger.state == "Aboard" and passenger.car == car then
+		if passenger.state == "Aboard" and passenger.car == car and not passenger.returnCar then
 			self:_damagePassenger(passenger, amount)
 			return -- one passenger per hit, so breaches are deadly but not instant wipes
 		end
@@ -863,7 +965,10 @@ function PassengerRescueService.DeliverAll(
 	local run = self.run
 	local delivered, bucks, ornaments, caught, staying = 0, 0, 0, 0, 0
 	for _, passenger in self.passengers do
-		if passenger.state == "Aboard" then
+		if passenger.returnCar and stationIndex == #ExpressConfig.SafeZones.Stations + 1 then
+			self:_clearQuarantine(passenger)
+		end
+		if passenger.state == "Aboard" and not passenger.returnCar then
 			if
 				not passenger.isMimic
 				and stationIndex
@@ -980,7 +1085,10 @@ end
 function PassengerRescueService._onNightfall(self: PassengerRescueService)
 	local mutated = 0
 	for _, passenger in table.clone(self.passengers) do
-		if passenger.state == "Aboard" and passenger.isMimic then
+		if passenger.returnCar then
+			self:_clearQuarantine(passenger)
+			mutated += 1
+		elseif passenger.state == "Aboard" and passenger.isMimic then
 			mutated += 1
 			self:_mutate(passenger, "Something aboard is MUTATING! A Mimic was hiding among the passengers!")
 		end
@@ -1069,6 +1177,24 @@ function PassengerRescueService._showTells(self: PassengerRescueService, passeng
 			task.delay(0.6, function()
 				if neck.Parent then
 					neck.C0 = original
+				end
+			end)
+		end
+	end
+end
+
+function PassengerRescueService.RevealMimics(self: PassengerRescueService, position: Vector3, radius: number)
+	for _, passenger in self.passengers do
+		if
+			passenger.isMimic
+			and (passenger.state == "Aboard" or passenger.state == "Stranded")
+			and (passenger.root.Position - position).Magnitude <= radius
+		then
+			local npc = passenger.npc
+			NpcBuilder.SetEyes(npc, Palette.Flare, true)
+			task.delay(1.3, function()
+				if npc.Parent then
+					NpcBuilder.SetEyes(npc, Palette.Black, false)
 				end
 			end)
 		end

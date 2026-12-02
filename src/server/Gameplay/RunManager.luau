@@ -9,11 +9,16 @@
 -- One Heartbeat per run steps the train every frame and the slower systems on their own cadence.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BossMechanics = require(script.Parent.BossMechanics)
 local BossService = require(script.Parent.BossService)
 local Cleaner = require(script.Parent.Cleaner)
+local BetaRunReport = require(script.Parent.BetaRunReport)
+local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
+local SurvivalTools = require(script.Parent.SurvivalTools)
+local LoreNoteService = require(script.Parent.LoreNoteService)
 local CombatService = require(script.Parent.CombatService)
 local ContractFallback = require(script.Parent._ContractFallback)
 local CrewService = require(script.Parent.CrewService)
@@ -127,6 +132,7 @@ local function safeStep(run: Run, name: string, callback: () -> ())
 end
 
 local function buildHud(run: Run): { [string]: any }
+	BetaRunReport.RecordVisit(run)
 	local train = run.train
 	local seats, onboard = 0, 0
 	if run.passengers then
@@ -147,6 +153,9 @@ local function buildHud(run: Run): { [string]: any }
 			run.safeZones:IsSafeZoneNearby(train:FrontZ(), ExpressConfig.Hud.SafeZoneNearbyDistance)
 	end
 	return {
+		routeDistanceKm = ExpressConfig.Track.FinishZ / 1000,
+		mimicsExposed = run.mimicsExposed,
+		vaultsOpened = BetaRunReport.VaultsOpened(run),
 		distanceKm = math.floor(math.clamp(train:FrontZ(), 0, ExpressConfig.Track.FinishZ) / 10) / 100,
 		fuelPct = math.floor(train:GetFuelPercent() + 0.5),
 		speed = math.floor(math.abs(train.speed) + 0.5),
@@ -291,7 +300,14 @@ local function stepRun(run: Run, dt: number)
 		run.train.classFuelMultiplier = CrewService.ClassFuelMultiplier(run)
 		run.train.classSpeedMultiplier = CrewService.ClassSpeedMultiplier(run)
 		CrewService.StepPerks(run, elapsed)
+		run.extraCars:Step(elapsed)
 		checkDefeat(run)
+	end)
+	every("Traps", 0.2, function()
+		SurvivalTools.StepTraps(run)
+	end)
+	every("WhiteoutExposure", Arsenal.WhiteoutInterval, function()
+		SurvivalTools.StepWhiteout(run)
 	end)
 	every("Hud", ExpressConfig.Hud.Interval, function()
 		sendHud(run)
@@ -366,6 +382,7 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 		ItemDragService.Fuel(player, nil)
 	end
 
+	LoreNoteService.Attach(run, opts.discoverNote)
 	run.world:Prewarm()
 end
 
@@ -656,14 +673,13 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 	run.ended = true
 	run.victory = victory
 	local distanceKm = math.floor(math.clamp(run.train:FrontZ(), 0, ExpressConfig.Track.FinishZ) / 10) / 100
-	local summary = {
-		victory = victory,
-		distanceKm = distanceKm,
-		kidsRescued = run.kidsRescued,
-		ornamentsEarned = run.ornaments,
-		presentsDelivered = run.presentsDelivered,
-		housesCompleted = run.housesCompleted,
-	}
+	local summary = BetaRunReport.Build(run)
+	summary.victory = victory
+	summary.distanceKm = distanceKm
+	summary.kidsRescued = run.kidsRescued
+	summary.ornamentsEarned = run.ornaments
+	summary.presentsDelivered = run.presentsDelivered
+	summary.housesCompleted = run.housesCompleted
 	local remote = ContractFallback.GetRemote("RunEnded")
 	local finish = run.hooks.finish
 	local playerList = {}
@@ -671,7 +687,9 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 		table.insert(playerList, player)
 		-- With Core's settlement hook, Core sends RunEnded (with modifiers applied) and returns the crew to the lodge.
 		if player.Parent == Players and not finish then
-			remote:FireClient(player, summary)
+			local personal = table.clone(summary)
+			personal.classId = run.players[player].className
+			remote:FireClient(player, personal)
 		end
 	end
 	local detail = table.clone(summary) :: { [string]: any }
@@ -801,6 +819,7 @@ function RunManager.Start(_self: any?)
 	started = true
 	local remotes = ContractFallback.GetRemotes()
 	ContractFallback.GetFxRemote()
+	ExtraCarManager.RegisterCars()
 	CombatService.Start()
 	ItemDragService.Start()
 	DebugCommands.EndRun = RunManager.EndRun

@@ -4,6 +4,8 @@
 --   WeaponId, Kind, Cooldown, Range, Damage, Ammo, Magazine, Reserve, Uses, Reloading, ExpressWeapon
 -- The server reads `ExpressConfig.Weapons` for authority; attributes are mirrored for the client presentation.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 
@@ -240,16 +242,55 @@ builders.PresentCannon = function(tool)
 	tool.Grip = CFrame.new(0, -0.2, 0.6)
 end
 
+local shapes: { [string]: { size: Vector3, color: Color3 } } = {
+	PeppermintRevolver = { size = Vector3.new(0.5, 0.7, 1.6), color = Palette.Red },
+	IcePickaxe = { size = Vector3.new(0.32, 0.32, 3), color = Palette.Ice },
+	FrostbiteCarbine = { size = Vector3.new(0.45, 0.5, 4.6), color = Palette.Ice },
+	FurnaceFlamer = { size = Vector3.new(1.1, 0.8, 2.6), color = Palette.Brass },
+	TinselGatling = { size = Vector3.new(1.2, 1, 4), color = Palette.Gold },
+	WarmthLantern = { size = Vector3.new(0.8, 1.4, 0.8), color = Palette.Gold },
+	TowRope = { size = Vector3.new(0.8, 0.5, 1.1), color = Palette.Wood },
+	Spyglass = { size = Vector3.new(0.46, 0.46, 2.1), color = Palette.Brass },
+	FrostMine = { size = Vector3.new(1.3, 0.28, 1.3), color = Palette.Ice },
+	HotCocoaThermos = { size = Vector3.new(0.65, 1.4, 0.65), color = Palette.Red },
+}
+for id, shape in shapes do
+	local size, color = shape.size, shape.color
+	builders[id] = function(tool)
+		tool:SetAttribute("Placeholder", true)
+		local handle = handlePart(tool, size, color, Enum.Material.Metal)
+		muzzle(handle, Vector3.new(0, 0, -size.Z / 2))
+		if id == "IcePickaxe" then
+			decor(tool, handle, "PickHead", Vector3.new(1.8, 0.3, 0.4), CFrame.new(0, 0, -1.4), Palette.Steel)
+		elseif id == "WarmthLantern" then
+			BuildUtil.PointLight(handle, Palette.Gold, 3, Arsenal.LanternLightRange)
+		elseif Arsenal.ById[id].Category == "Weapon" then
+			decor(
+				tool,
+				handle,
+				"Grip",
+				Vector3.new(0.38, 0.8, 0.4),
+				CFrame.new(0, -0.45, size.Z / 4),
+				Palette.Iron
+			)
+		end
+	end
+end
+
+function WeaponFactory.GetDefinition(weaponId: string): ExpressConfig.WeaponDef?
+	return Arsenal.ById[weaponId] or ExpressConfig.Weapons[weaponId]
+end
+
 function WeaponFactory.RegisterBuilder(weaponId: string, builder: (Tool) -> ())
 	builders[weaponId] = builder
 end
 
 function WeaponFactory.Has(weaponId: string): boolean
-	return builders[weaponId] ~= nil and ExpressConfig.Weapons[weaponId] ~= nil
+	return builders[weaponId] ~= nil and WeaponFactory.GetDefinition(weaponId) ~= nil
 end
 
 function WeaponFactory.Create(weaponId: string): Tool
-	local def = ExpressConfig.Weapons[weaponId]
+	local def = WeaponFactory.GetDefinition(weaponId)
 	local builder = builders[weaponId]
 	assert(def and builder, `[WeaponFactory] unknown weapon {weaponId}`)
 	local tool = Instance.new("Tool")

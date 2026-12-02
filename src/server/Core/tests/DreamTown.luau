@@ -62,7 +62,11 @@ local partyModule = server.Core.PartyService
 local originalEnv = Engine.makeEnv
 function Engine.makeEnv(scriptInstance: any)
 	local environment = originalEnv(scriptInstance)
-	if scriptInstance == builderModule or scriptInstance == partyModule then
+	if
+		scriptInstance == builderModule
+		or scriptInstance == partyModule
+		or scriptInstance == server.Core.SeasonalLobby
+	then
 		environment.task = taskMock
 	end
 	if scriptInstance == builderModule then
@@ -98,6 +102,17 @@ function Engine.makeEnv(scriptInstance: any)
 	end
 	return environment
 end
+
+local holidayTime: number? = nil
+local rockets = 0
+Engine.method("GetServerTimeNow", function()
+	return holidayTime or Engine.clock
+end, "Workspace")
+Engine.method("Emit", function(emitter: any, count: number)
+	if emitter.Name == "MidnightFirework" then
+		rockets += count
+	end
+end, "ParticleEmitter")
 
 Engine.method("IsFriendsWithAsync", function(player: any, leaderId: number)
 	return player.UserId == 3 and leaderId == 2
@@ -135,9 +150,21 @@ assert(
 )
 assert(town:FindFirstChild("Dream Skyline"), "the lobby needs its own skyline")
 
+local lighting = game:GetService("Lighting")
+local assets = Engine.require(shared.Contracts.AssetIds)
+assert(assets.LobbyMusic > 0, "lobby should have a configured Christmas music audio ID")
+assert(lighting:FindFirstChild("ExpressAtmosphere"), "lobby should configure an Atmosphere")
+assert(lighting:FindFirstChild("ExpressBloom"), "lobby should configure a BloomEffect")
+assert(town:FindFirstChild("Classes Elf"), "Crew Classes should have an Elf NPC")
+assert(town:FindFirstChild("Train Shop Conductor"), "Train Shop should have a Conductor NPC")
+assert(town:FindFirstChild("Donation Spot"), "lobby should have a Donation Spot")
+assert(lobby.DonationGoalLabel ~= nil, "lobby should expose the Donation Goals board label")
+assert(lobby.Pads and #lobby.Pads == 3, "Boarding Station should have 3 physical queue pads")
+
 local solids = {}
 local promptNames: { [string]: boolean } = {}
 local sceneryParts = 0
+local bulbs, wreaths, stars, gifts = 0, 0, 0, 0
 for _, descendant in town:GetDescendants() do
 	if descendant:IsA("BasePart") then
 		sceneryParts += 1
@@ -147,8 +174,37 @@ for _, descendant in town:GetDescendants() do
 	elseif descendant:IsA("ProximityPrompt") then
 		promptNames[descendant.Name] = true
 	end
+	if descendant.Name == "Christmas Bulb" then
+		bulbs += 1
+		assert(descendant.Position.Y > 6.5 and not descendant.CanQuery, "strings must clear the walkways")
+	elseif descendant.Name == "Christmas Wreath" then
+		wreaths += 1
+	elseif descendant.Name == "Tree Star" then
+		stars += 1
+	elseif descendant.Name == "Wrapped Gift" then
+		gifts += 1
+		assert(not descendant.CanCollide and not descendant.CanQuery, "gifts are decorative")
+	end
 end
-assert(sceneryParts < 600, "the town should stay within its decorative part budget")
+assert(sceneryParts < 1100, "the town should stay within its decorative part budget")
+assert(
+	bulbs >= 60 and wreaths == 3 and stars == 2 and gifts == 4,
+	"Christmas lights, wreaths, tree stars, and gifts should dress the town"
+)
+local ribbons = 0
+local tallestStripe = 0
+for _, descendant in town:GetDescendants() do
+	if descendant.Name == "Aurora Ribbon" then
+		ribbons += 1
+		assert(not descendant.CanCollide and not descendant.CanQuery, "the aurora should be decorative")
+	elseif descendant.Name == "Peppermint Stripe" then
+		tallestStripe = math.max(tallestStripe, descendant.Position.Y)
+	end
+end
+assert(
+	ribbons == 18 and tallestStripe > 21,
+	"the skyline should have aurora ribbons and stretched candy canes"
+)
 local client = fs.readFile("src/client/UI/MainUiBootstrap.client.luau")
 for name, action in
 	{
@@ -157,6 +213,11 @@ for name, action in
 		ExpressBoarding = "openLobby",
 		ExpressPlatform = "openLobby",
 		ExpressGuide = "openGuide",
+		ExpressDonations = "openDonations",
+		ExpressDaily = "openDaily",
+		ExpressQuests = "openQuests",
+		ExpressGifts = "openGifts",
+		ExpressHoliday = "openHoliday",
 	}
 do
 	assert(promptNames[name], "missing physical prompt " .. name)
@@ -313,10 +374,64 @@ assert(
 	"a full four-player crew should depart with its selected difficulty"
 )
 assert(gate.CanCollide and train:GetPivot() == parked, "station must be reusable after each departure")
+
+-- Physical Boarding Pad: step in, configure max players & Nightmare difficulty, and depart
+returnToLobby(solo)
+advance(0)
+local pad1 = lobby.Pads[1]
+solo.Character:FindFirstChild("HumanoidRootPart").Position = pad1.center + roblox.Vector3.new(0, 3, 0)
+advance(0.3)
+assert(
+	own(solo) and own(solo).padId == 1,
+	"stepping onto an empty Boarding Pad should host a crew on that pad"
+)
+assert(latest(solo, "PadEntered") and latest(solo, "PadEntered").padId == 1, "host should get PadEntered cue")
+send(solo, { action = "Configure", size = 1, difficulty = "Nightmare", friendsOnly = true })
+assert(
+	own(solo).size == 1 and own(solo).difficulty == "Nightmare" and own(solo).friendsOnly == true,
+	"leader should be able to configure square size, difficulty, and privacy live"
+)
+assert(string.find(pad1.label.Text, "Nightmare", 1, true), "pad overhead sign should show live difficulty")
+send(solo, { action = "Depart" })
+advance(5)
+assert(
+	#launches == 4 and launches[4].options.difficulty == "Nightmare",
+	"pad-hosted crew should depart with its configured difficulty"
+)
+
+local calendar = Engine.require(shared.Contracts.MonetizationConfig).Calendar
+local holidaySign = town:FindFirstChild("Holiday Calendar Board", true)
+assert(
+	holidaySign and holidaySign.Material == roblox.Enum.Material.Metal,
+	"holiday board uses a proper metal face"
+)
+local seasonFace = holidaySign:FindFirstChildOfClass("SurfaceGui")
+local seasonText = seasonFace:FindFirstChildOfClass("TextLabel")
+assert(
+	seasonFace:FindFirstChild("EnamelArtwork") and string.find(seasonText.Text, "CHRISTMAS ADVENT", 1, true),
+	"Advent board displays the patterned Christmas face"
+)
+holidayTime = calendar.NewYearStartsAt
+advance(1.1)
+assert(
+	string.find(seasonText.Text, "UNTIL 2027", 1, true) and rockets == 0,
+	"New Year signage starts at the scheduled countdown with fireworks idle"
+)
+holidayTime = calendar.Midnight
+advance(1.1)
+assert(
+	string.find(seasonText.Text, "HAPPY NEW YEAR", 1, true) and rockets > 0,
+	"the midnight boundary displays the New Year greeting and emits fireworks"
+)
+advance(10)
+local completedBursts = rockets
+advance(5)
+assert(rockets == completedBursts, "each lobby only runs the midnight fireworks once")
+
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
 print(
 	string.format(
-		"Dream-town smoke passed (%d parts): sightline, storefront routes, friend gate, departure, interruption, recovery, and return",
+		"Dream-town smoke passed (%d parts): lighting, Elf NPC, Donation Spot, queue pads, departure, Advent art, and midnight celebration",
 		sceneryParts
 	)
 )

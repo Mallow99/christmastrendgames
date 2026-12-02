@@ -6,6 +6,9 @@
 -- Also owns loadouts (CrewService hook) and the shop's tool grants (SafeZoneService hook).
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
+local SurvivalTools = require(script.Parent.SurvivalTools)
 
 local CrewService = require(script.Parent.CrewService)
 local ContractFallback = require(script.Parent._ContractFallback)
@@ -44,7 +47,11 @@ local function equippedTool(player: Player, weaponId: string): Tool?
 		return nil
 	end
 	for _, child in character:GetChildren() do
-		if child:IsA("Tool") and child:GetAttribute("WeaponId") == weaponId then
+		if
+			child:IsA("Tool")
+			and child:GetAttribute("ExpressWeapon")
+			and child:GetAttribute("WeaponId") == weaponId
+		then
 			return child
 		end
 	end
@@ -138,6 +145,18 @@ function CombatService.CastShot(
 		local model = run.enemies:FromPart(result.Instance)
 		if model then
 			local multiplier = if result.Instance.Name == "Head" then 1.5 else 1
+			local gear = Arsenal.ById[weaponId]
+			if
+				gear
+				and gear.WeakPoint
+				and (
+					result.Instance:GetAttribute("BossWeakPoint")
+					or result.Instance.Name == "WeakPoint"
+					or result.Instance.Name == "WindUpKey"
+				)
+			then
+				multiplier *= gear.WeakPoint
+			end
 			CombatService.DamageEnemy(
 				run,
 				player,
@@ -234,8 +253,10 @@ handlers.Melee = function(run, player, _tool, def, _origin, direction, weaponId)
 	local forward = if flat.Magnitude > 0.01 then flat.Unit else root.CFrame.LookVector
 	local halfArc = math.rad((def.Arc or 70) / 2)
 	local damage = def.Damage * damageMultiplier(run, player, "Melee")
+	local gear = Arsenal.ById[weaponId]
 	local hits = 0
-	for _, model in run.enemies:GetInRadius(root.Position, def.Range + 2) do
+	local reach = if gear then def.Range else def.Range + 2
+	for _, model in run.enemies:GetInRadius(root.Position, reach) do
 		local enemyRoot = model.PrimaryPart
 		if enemyRoot then
 			local offset = enemyRoot.Position - root.Position
@@ -244,6 +265,12 @@ handlers.Melee = function(run, player, _tool, def, _origin, direction, weaponId)
 				then math.acos(math.clamp(flatOffset.Unit:Dot(forward), -1, 1))
 				else 0
 			if angle <= halfArc then
+				if gear and gear.Stagger then
+					local enemy = run.enemies:GetEnemy(model)
+					if enemy and not enemy.isBoss then
+						enemy.stunnedUntil = math.max(enemy.stunnedUntil, os.clock() + gear.Stagger)
+					end
+				end
 				CombatService.DamageEnemy(run, player, model, damage, weaponId, enemyRoot.Position)
 				hits += 1
 				if hits >= 3 then
@@ -255,7 +282,20 @@ handlers.Melee = function(run, player, _tool, def, _origin, direction, weaponId)
 	fxOthers(run, player, { kind = "Swing", player = player, weaponId = weaponId })
 	-- Shovels also clear blockades (track hazards listen for this).
 	if run.hazards and run.hazards.OnShovel then
-		run.hazards:OnShovel(player, root.Position + forward * 4)
+		local center = root.Position + forward * 4
+		if gear and gear.BlockadeMultiplier then
+			run.hazards:DamageBlockades(
+				center,
+				ExpressConfig.Hazards.ShovelReach,
+				ExpressConfig.Weapons.SnowShovel.Damage
+					* damageMultiplier(run, player, "Melee")
+					* gear.BlockadeMultiplier,
+				player,
+				true
+			)
+		else
+			run.hazards:OnShovel(player, center)
+		end
 	end
 end
 
@@ -271,6 +311,71 @@ handlers.Hitscan = function(run, player, tool, def, origin, direction, weaponId)
 		table.insert(hitPoints, CombatService.CastShot(run, player, origin, dir, def.Range, damage, weaponId))
 	end
 	fxOthers(run, player, { kind = "Shots", from = origin, points = hitPoints, weaponId = weaponId })
+end
+
+handlers.Flame = function(run, player, _tool, def, origin, direction, weaponId)
+	local gear = Arsenal.ById[weaponId]
+	local cost = gear.FuelCost or 0
+	if not run.train or run.train.fuel < cost then
+		RunUtil.ToastTo(player, "The furnace needs fuel to fire the flamer.", "Warning")
+		return
+	end
+	run.train.fuel -= cost
+	run.folder:SetAttribute("Fuel", run.train.fuel)
+	local cosine = math.cos(math.rad((def.Arc or 60) / 2))
+	local damage = def.Damage * damageMultiplier(run, player, "Ranged")
+	local params = CombatService.HitParams(run)
+	local points = {}
+	if run.enemies then
+		for _, model in run.enemies:GetInRadius(origin, def.Range) do
+			local target = model.PrimaryPart
+			if target then
+				local offset = target.Position - origin
+				if offset.Magnitude > 0.01 and offset.Unit:Dot(direction) >= cosine then
+					local hit = workspace:Raycast(origin, offset, params)
+					if hit and hit.Instance:IsDescendantOf(model) then
+						local enemy = run.enemies:GetEnemy(model)
+						local icy = enemy
+							and (
+								string.find(enemy.kind, "Frost")
+								or string.find(enemy.kind, "Ice")
+								or enemy.kind == "AbominableSnowman"
+								or enemy.kind == "BlizzardWraith"
+							)
+						CombatService.DamageEnemy(
+							run,
+							player,
+							model,
+							damage * (if icy then gear.IceMultiplier or 1 else 1),
+							weaponId,
+							hit.Position,
+							hit.Instance
+						)
+					end
+				end
+			end
+		end
+	end
+	for index = -1, 1 do
+		local aim = CFrame.lookAt(Vector3.zero, direction) * CFrame.Angles(0, index * math.rad(20), 0)
+		local hit = workspace:Raycast(origin, aim.LookVector * def.Range, params)
+		table.insert(points, if hit then hit.Position else origin + aim.LookVector * def.Range)
+		if run.hazards and hit and hit.Instance:GetAttribute("BlockadeHealth") then
+			run.hazards:DamageBlockades(
+				hit.Position,
+				2,
+				damage * (gear.BlockadeMultiplier or 1),
+				player,
+				true
+			)
+			break
+		end
+	end
+	RunUtil.Fx(run, { kind = "Shots", from = origin, points = points, weaponId = weaponId })
+end
+
+handlers.Utility = function(run, player, tool, _def, origin, direction, weaponId)
+	SurvivalTools.Use(run, player, tool, origin, direction, weaponId)
 end
 
 handlers.Deployable = function(run, player, tool, def, origin, direction, _weaponId)
@@ -386,14 +491,14 @@ local function onWeaponFire(player: Player, payload: any)
 		return
 	end
 	local dir = direction :: Vector3
-	if dir.Magnitude < 0.01 then
+	if dir.Magnitude < 0.01 or dir.Magnitude == math.huge then
 		return
 	end
 	local run = RunUtil.GetRunForPlayer(player)
 	if not run or not RunUtil.IsUp(run, player) then
 		return
 	end
-	local def = ExpressConfig.Weapons[weaponId]
+	local def = WeaponFactory.GetDefinition(weaponId)
 	if not def then
 		return
 	end
@@ -407,18 +512,21 @@ local function onWeaponFire(player: Player, payload: any)
 		fired = {}
 		lastFire[player] = fired
 	end
-	if now - (fired[weaponId] or -math.huge) < def.Cooldown * 0.8 then
+	local gear = Arsenal.ById[weaponId]
+	if now - (fired[weaponId] or -math.huge) < def.Cooldown * (if gear then 1 else 0.8) then
 		return
 	end
 	fired[weaponId] = now
 	-- Clamp the reported origin to the character so it cannot shoot from across the map.
 	local character = player.Character :: Model
 	local head = character:FindFirstChild("Head")
-	local anchor = if head and head:IsA("BasePart")
-		then head.Position
-		else (RunUtil.GetRoot(player) :: BasePart).Position
+	local root = RunUtil.GetRoot(player)
+	if not root then
+		return
+	end
+	local anchor = if head and head:IsA("BasePart") then head.Position else root.Position
 	local claimed = origin :: Vector3
-	local safeOrigin = if (claimed - anchor).Magnitude <= CombatConfig.MaxOriginOffset
+	local safeOrigin = if not gear and (claimed - anchor).Magnitude <= CombatConfig.MaxOriginOffset
 		then claimed
 		else anchor
 	local handler = handlers[def.Kind]
@@ -431,27 +539,27 @@ function CombatService.GiveTool(run: RunUtil.Run, player: Player, weaponId: stri
 	if RunUtil.GetRunForPlayer(player) ~= run or not WeaponFactory.Has(weaponId) then
 		return false
 	end
+	local def = WeaponFactory.GetDefinition(weaponId)
 	local backpack = player:FindFirstChildOfClass("Backpack")
-	if not backpack then
+	if not backpack or not def then
 		return false
 	end
 	for _, tool in playerTools(player) do
 		if tool:GetAttribute("WeaponId") == weaponId then
 			local uses = tool:GetAttribute("Uses")
 			if type(uses) == "number" then
-				tool:SetAttribute("Uses", uses + (ExpressConfig.Weapons[weaponId].Uses or 1))
+				tool:SetAttribute("Uses", uses + (def.Uses or 1))
 				return true
 			end
 			local reserve = tool:GetAttribute("Reserve")
 			if type(reserve) == "number" then
-				tool:SetAttribute("Reserve", reserve + (ExpressConfig.Weapons[weaponId].Magazine or 0) * 2)
+				tool:SetAttribute("Reserve", reserve + (def.Magazine or 0) * 2)
 				return true
 			end
 			return false -- already owned
 		end
 	end
 	local tool = WeaponFactory.Create(weaponId)
-	local def = ExpressConfig.Weapons[weaponId]
 	if def.Magazine then
 		-- No reload button in the shared contract: swapping back to a weapon tops up its magazine.
 		tool.Equipped:Connect(function()
@@ -507,7 +615,21 @@ function CombatService.Start()
 	started = true
 	CrewService.Hooks.GiveLoadout = CombatService.GiveLoadout
 	CrewService.Hooks.RemoveLoadout = CombatService.RemoveLoadout
-	SafeZoneService.Hooks.GiveTool = CombatService.GiveTool
+	SafeZoneService.Hooks.GiveTool = function(run, player, id)
+		local gear = Arsenal.ById[id]
+		if gear and run.train:FrontZ() < ExpressConfig.Track.FinishZ * gear.UnlockFraction - 250 then
+			RunUtil.ToastTo(player, "This gear is stocked farther along the route.", "Warning")
+			return false
+		end
+		return CombatService.GiveTool(run, player, id)
+	end
+	for _, id in Arsenal.Order do
+		local def = Arsenal.ById[id]
+		table.insert(
+			SafeZoneService.ShopEntries,
+			{ key = id, label = def.DisplayName, kind = "Tool", cost = def.Cost }
+		)
+	end
 	table.insert(connections, ContractFallback.GetRemote("WeaponFire").OnServerEvent:Connect(onWeaponFire))
 	table.insert(
 		connections,
@@ -518,6 +640,11 @@ function CombatService.Start()
 end
 
 function CombatService.Stop()
+	for index = #SafeZoneService.ShopEntries, 1, -1 do
+		if Arsenal.ById[SafeZoneService.ShopEntries[index].key] then
+			table.remove(SafeZoneService.ShopEntries, index)
+		end
+	end
 	for _, connection in connections do
 		connection:Disconnect()
 	end

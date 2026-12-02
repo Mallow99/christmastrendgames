@@ -16,17 +16,26 @@ type Party = {
 	friendsOnly: boolean,
 	difficulty: Types.Difficulty,
 	phase: "Lobby" | "Arrival",
+	padId: number?,
+	countdownEndsAt: number?,
 }
 
 type PlayerOptions = { classId: string, startingCar: boolean, armoredCaboose: boolean }
 type GetOptions = (Player) -> PlayerOptions?
 local PartyService = {}
 
+local PAD_OPEN_COLOR = Color3.fromRGB(123, 211, 232)
+local PAD_WAIT_COLOR = Color3.fromRGB(255, 208, 129)
+local PAD_READY_COLOR = Color3.fromRGB(94, 219, 144)
+local PAD_DEPART_COLOR = Color3.fromRGB(240, 108, 96)
+
 function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	local remote = Remotes.Get().PartyAction
 	local allow = RateLimiter.New(6, 3)
 	local parties: { [number]: Party } = {}
 	local membership: { [Player]: Party } = {}
+	local padParties: { [number]: Party } = {}
+	local padNoticeAt: { [Player]: number } = {}
 	local nextId = 0
 	local arriving = false
 
@@ -60,7 +69,55 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		return nil
 	end
 
+	local function refreshPads()
+		if not lobby.Pads then
+			return
+		end
+		for _, pad in lobby.Pads do
+			local party = padParties[pad.id]
+			local color = PAD_OPEN_COLOR
+			local text = string.format("BOARDING PAD %d\nStep in to host a crew", pad.id)
+			if party and party.members[1] then
+				local info = GameConfig.DifficultyInfo[party.difficulty]
+				local mult = if info then string.format("%.1fx", info.RewardMultiplier) else "1.0x"
+				local lock = if party.friendsOnly then " · Friends" else ""
+				local remaining = if party.countdownEndsAt
+					then math.max(1, math.ceil(party.countdownEndsAt - os.clock()))
+					else nil
+				local status = if party.phase == "Arrival"
+					then "Train arriving!"
+					elseif departureBlocker(party) == nil then (if remaining
+						then string.format("Departing in %ds...", remaining)
+						else "Ready to depart!")
+					else "Waiting for crew..."
+				text = string.format(
+					"PAD %d · %s\n%d / %d Players · %s (%s)%s\n%s",
+					pad.id,
+					party.members[1].DisplayName,
+					#party.members,
+					party.size,
+					party.difficulty,
+					mult,
+					lock,
+					status
+				)
+				if party.phase == "Arrival" then
+					color = PAD_DEPART_COLOR
+				elseif departureBlocker(party) == nil then
+					color = PAD_READY_COLOR
+				else
+					color = PAD_WAIT_COLOR
+				end
+			end
+			pad.label.Text = text
+			for _, strip in pad.trim do
+				strip.Color = color
+			end
+		end
+	end
+
 	local function sendList(target: Player?)
+		refreshPads()
 		local views: { Types.PartyView } = {}
 		for _, party in parties do
 			local leader = party.members[1]
@@ -79,6 +136,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 					difficulty = party.difficulty,
 					phase = party.phase,
 					departureBlocker = if party.phase == "Lobby" then departureBlocker(party) else nil,
+					padId = party.padId,
 				})
 			end
 		end
@@ -120,8 +178,76 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		end
 		if #party.members == 0 then
 			parties[party.id] = nil
+			if party.padId and padParties[party.padId] == party then
+				padParties[party.padId] = nil
+			end
 		end
 		sendList(nil)
+	end
+
+	local function createParty(
+		player: Player,
+		size: number,
+		difficulty: Types.Difficulty,
+		friendsOnly: boolean,
+		padId: number?
+	): Party
+		nextId += 1
+		local created: Party = {
+			id = nextId,
+			members = { player },
+			size = size,
+			friendsOnly = friendsOnly,
+			difficulty = difficulty,
+			phase = "Lobby",
+			padId = padId,
+		}
+		parties[nextId] = created
+		membership[player] = created
+		if padId then
+			padParties[padId] = created
+		end
+		sendList(nil)
+		return created
+	end
+
+	local function joinParty(player: Player, target: Party, quietOnReject: boolean?): boolean
+		if target.phase ~= "Lobby" or #target.members >= target.size then
+			if not quietOnReject then
+				message(player, "This crew no longer has an open seat.")
+			end
+			return false
+		end
+		local leader = target.members[1]
+		if not leader then
+			return false
+		end
+		if target.friendsOnly then
+			local ok, friend = pcall(function()
+				return player:IsFriendsWithAsync(leader.UserId)
+			end)
+			if not ok or not friend then
+				if not quietOnReject then
+					message(player, "This crew is open to the leader's friends.")
+				end
+				return false
+			end
+		end
+		if
+			player.Parent ~= Players
+			or player:GetAttribute("ExpressRunId") ~= nil
+			or membership[player]
+			or parties[target.id] ~= target
+			or target.phase ~= "Lobby"
+			or target.members[1] ~= leader
+			or #target.members >= target.size
+		then
+			return false
+		end
+		table.insert(target.members, player)
+		membership[player] = target
+		sendList(nil)
+		return true
 	end
 
 	local blockerMessages: { [string]: string } = {
@@ -142,6 +268,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 
 		arriving = true
 		party.phase = "Arrival"
+		party.countdownEndsAt = nil
 		sendList(nil)
 		for _, member in party.members do
 			remote:FireClient(member, { kind = "Arrival", seconds = GameConfig.ArrivalSeconds })
@@ -170,6 +297,9 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 
 			if ok and started == true then
 				parties[party.id] = nil
+				if party.padId and padParties[party.padId] == party then
+					padParties[party.padId] = nil
+				end
 				for _, member in members do
 					membership[member] = nil
 				end
@@ -212,18 +342,40 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			then
 				return
 			end
-			nextId += 1
-			local created: Party = {
-				id = nextId,
-				members = { player },
-				size = size,
-				friendsOnly = request.friendsOnly,
-				difficulty = difficulty,
-				phase = "Lobby",
-			}
-			parties[nextId] = created
-			membership[player] = created
-			sendList(nil)
+			createParty(player, size, difficulty, request.friendsOnly, nil)
+		elseif
+			request.action == "Configure"
+			and party
+			and party.phase == "Lobby"
+			and party.members[1] == player
+		then
+			local changed = false
+			if table.find(GameConfig.PartySizes, request.size) then
+				if request.size < #party.members then
+					message(
+						player,
+						string.format("Cannot set max players below current crew (%d).", #party.members)
+					)
+				elseif party.size ~= request.size then
+					party.size = request.size
+					changed = true
+				end
+			end
+			if
+				table.find(GameConfig.Difficulties, request.difficulty)
+				and party.difficulty ~= request.difficulty
+			then
+				party.difficulty = request.difficulty
+				changed = true
+			end
+			if type(request.friendsOnly) == "boolean" and party.friendsOnly ~= request.friendsOnly then
+				party.friendsOnly = request.friendsOnly
+				changed = true
+			end
+			if changed then
+				party.countdownEndsAt = nil
+				sendList(nil)
+			end
 		elseif
 			request.action == "Join"
 			and not party
@@ -231,34 +383,11 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 			and request.id % 1 == 0
 		then
 			local target = parties[request.id]
-			if not target or target.phase ~= "Lobby" or #target.members >= target.size then
+			if not target then
 				message(player, "This crew no longer has an open seat.")
 				return
 			end
-			local leader = target.members[1]
-			if target.friendsOnly then
-				local ok, friend = pcall(function()
-					return player:IsFriendsWithAsync(leader.UserId)
-				end)
-				if not ok or not friend then
-					message(player, "This crew is open to the leader's friends.")
-					return
-				end
-			end
-			if
-				player.Parent ~= Players
-				or player:GetAttribute("ExpressRunId") ~= nil
-				or membership[player]
-				or parties[target.id] ~= target
-				or target.phase ~= "Lobby"
-				or target.members[1] ~= leader
-				or #target.members >= target.size
-			then
-				return
-			end
-			table.insert(target.members, player)
-			membership[player] = target
-			sendList(nil)
+			joinParty(player, target, false)
 		elseif request.action == "Leave" and party and party.phase == "Lobby" then
 			leave(player)
 		elseif request.action == "Depart" and party then
@@ -266,7 +395,115 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		end
 	end)
 
-	Players.PlayerRemoving:Connect(leave)
+	Players.PlayerRemoving:Connect(function(player)
+		padNoticeAt[player] = nil
+		leave(player)
+	end)
+
+	local function playerPosition(player: Player): Vector3?
+		local character = player.Character
+		if not character then
+			return nil
+		end
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			return root.Position
+		end
+		return nil
+	end
+
+	local function insidePad(position: Vector3, pad: LobbyBuilder.QueuePad, margin: number): boolean
+		local dx = math.abs(position.X - pad.center.X)
+		local dz = math.abs(position.Z - pad.center.Z)
+		local dy = math.abs(position.Y - pad.center.Y)
+		return dx <= pad.halfSize + margin and dz <= pad.halfSize + margin and dy <= 10
+	end
+
+	local function notifyPad(player: Player, text: string)
+		local now = os.clock()
+		if now - (padNoticeAt[player] or -math.huge) >= 3 then
+			padNoticeAt[player] = now
+			message(player, text)
+		end
+	end
+
+	if lobby.Pads and #lobby.Pads > 0 then
+		refreshPads()
+		task.spawn(function()
+			while true do
+				task.wait(0.25)
+				for _, player in Players:GetPlayers() do
+					if player:GetAttribute("ExpressRunId") == nil then
+						local pos = playerPosition(player)
+						if pos then
+							local current = membership[player]
+							if current and current.padId and current.phase == "Lobby" then
+								local ownPad = lobby.Pads[current.padId]
+								if ownPad and not insidePad(pos, ownPad, 1.5) then
+									leave(player)
+								end
+							elseif not current then
+								for _, pad in lobby.Pads do
+									if insidePad(pos, pad, 0) then
+										local existing = padParties[pad.id]
+										if not existing then
+											createParty(player, 4, "Normal", false, pad.id)
+											remote:FireClient(player, { kind = "PadEntered", padId = pad.id })
+										elseif existing.phase == "Lobby" then
+											if #existing.members >= existing.size then
+												notifyPad(
+													player,
+													string.format(
+														"Pad %d is full (%d/%d).",
+														pad.id,
+														#existing.members,
+														existing.size
+													)
+												)
+											elseif not joinParty(player, existing, true) then
+												if existing.friendsOnly then
+													notifyPad(
+														player,
+														"This square is open to the leader's friends."
+													)
+												end
+											end
+										end
+										break
+									end
+								end
+							end
+						end
+					end
+				end
+				local padsDirty = false
+				local now = os.clock()
+				for _, pad in lobby.Pads do
+					local party = padParties[pad.id]
+					if party and party.phase == "Lobby" and departureBlocker(party) == nil then
+						if not party.countdownEndsAt then
+							party.countdownEndsAt = now + GameConfig.PadAutoDepartSeconds
+							padsDirty = true
+						elseif now >= party.countdownEndsAt then
+							party.countdownEndsAt = nil
+							local leader = party.members[1]
+							if leader then
+								depart(leader, party)
+							end
+						else
+							padsDirty = true
+						end
+					elseif party and party.countdownEndsAt then
+						party.countdownEndsAt = nil
+						padsDirty = true
+					end
+				end
+				if padsDirty then
+					refreshPads()
+				end
+			end
+		end)
+	end
 
 	local function returnToLobby(player: Player)
 		if player.Parent ~= Players then

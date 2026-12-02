@@ -3,12 +3,17 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
+local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClassShop = require("./ClassShopUiClient")
+local Codex = require("./CodexUiClient")
 local ClientState = require("./ClientState")
 local DailyReward = require("./DailyRewardUiClient")
+local Donations = require("./DonationUiClient")
 local Hud = require("./HudClient")
 local Gift = require("./GiftUiClient")
 local Holiday = require("./HolidayUiClient")
@@ -23,16 +28,65 @@ local Ui = require("./Ui")
 local player = Players.LocalPlayer
 local screen = Ui.Create()
 local openTrain = TrainShop.Start(screen)
-local cue = Hud.Start(screen, openTrain)
+local openJournal = Codex.Start(screen)
+local cue = Hud.Start(screen, openTrain, openJournal)
 local openLobby = Lobby.Start(screen, cue)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
+local openDonations = Donations.Start(screen)
 local openQuests = Quest.Start(screen)
 local openGifts = Gift.Start(screen)
 Revive.Start(screen)
 MobileControls.Start(screen)
 local openGuide = StoryBanner.Start(screen, cue)
-local openHoliday = Holiday.Start(screen)
+local openHoliday, openCodes = Holiday.Start(screen)
+
+local function openGroupPerk()
+	screen.Open("GroupPerk", "Roblox Group perk", function(body)
+		Ui.Label(
+			body,
+			string.format("+%g%% Ornaments on run rewards", SocialConfig.GroupOrnamentsBonus * 100),
+			38,
+			18,
+			Ui.Color.Gold
+		)
+		local hint = Ui.Label(
+			body,
+			if SocialConfig.GroupId > 0
+				then "Join the game’s Roblox Group from the experience page to claim the perk."
+				else "The Group perk will be available when the launch group is linked.",
+			0,
+			15
+		)
+		hint.AutomaticSize = Enum.AutomaticSize.Y
+	end)
+end
+
+local musicMuted = false
+local lobbyMusic: Sound? = nil
+if AssetIds.LobbyMusic > 0 then
+	local track = Instance.new("Sound")
+	track.Name = "ExpressLobbyMusic"
+	track.SoundId = "rbxassetid://" .. tostring(AssetIds.LobbyMusic)
+	track.Looped = true
+	track.Volume = 0.25
+	track.Parent = SoundService
+	lobbyMusic = track
+end
+
+local function updateLobbyMusic()
+	if not lobbyMusic then
+		return
+	end
+	local shouldPlay = not musicMuted and player:GetAttribute("ExpressRunId") == nil
+	if shouldPlay then
+		if not lobbyMusic.IsPlaying then
+			lobbyMusic:Play()
+		end
+	elseif lobbyMusic.IsPlaying then
+		lobbyMusic:Pause()
+	end
+end
 
 local destinations: { [string]: () -> () } = {
 	ExpressClasses = openClasses,
@@ -40,20 +94,37 @@ local destinations: { [string]: () -> () } = {
 	ExpressBoarding = openLobby,
 	ExpressPlatform = openLobby,
 	ExpressGuide = openGuide,
+	ExpressDonations = openDonations,
+	ExpressDaily = openDaily,
+	ExpressQuests = openQuests,
+	ExpressGifts = openGifts,
+	ExpressHoliday = openHoliday,
+	ExpressCodes = openCodes,
+	ExpressGroupPerk = openGroupPerk,
 }
 
 local function openTownMenu()
 	screen.Open("TownMenu", "Town menu", function(body)
 		for _, item in
 			{
-				{ name = "Daily rewards", open = openDaily },
+				{ name = "Holiday calendar", open = openDaily },
 				{ name = "Quests", open = openQuests },
+				{ name = "Field Journal", open = openJournal },
+				{ name = "Donations", open = openDonations },
 				{ name = "Gifts", open = openGifts },
 				{ name = "Holiday shop", open = openHoliday },
+				{ name = "Codes & Updates", open = openCodes },
 				{ name = "Travel guide", open = openGuide },
 			}
 		do
 			Ui.Button(body, item.name, item.open)
+		end
+		if lobbyMusic then
+			Ui.Button(body, if musicMuted then "Lobby music: Off" else "Lobby music: On", function()
+				musicMuted = not musicMuted
+				updateLobbyMusic()
+				openTownMenu()
+			end)
 		end
 	end)
 end
@@ -114,6 +185,7 @@ local function refresh()
 	dock.Size = UDim2.new(0.94, 0, 0, if compact then 60 else 90)
 	local inRun = player:GetAttribute("ExpressRunId") ~= nil
 	dock.Visible = not inRun and screen.Active() == nil
+	updateLobbyMusic()
 	saveBanner.Visible = ClientState.Get().status == "ReadOnly"
 	local aboveControls = inRun
 		and screen.Active() == nil

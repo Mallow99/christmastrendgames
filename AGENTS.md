@@ -14,7 +14,9 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**North Pole Express — Parallel Beta Finish-Line Sprint (Dec 1, 2026).** `integrate/express` combines the 20 km 4-leg route, 22 elf classes, present delivery/houses, core lobby/monetization/settlement, and full headless verification. **Parallel split:** **Claude** resumes its in-progress 60 km / 6-leg / variant-leg / themed-safe-zone / enemy / hired-hand / side-quest / rare-find / 2h pacing branch once usage resets (`docs/HANDOFF-CHATGPT-ROUTE.md`); meanwhile **ChatGPT** executes `docs/HANDOFF-CHATGPT-BETA.md` in non-overlapping files (merging lobby updates, syncing all 22 classes, unified story & collectible lore notes, 5 weapons + 5 survival tools, 3 new train cars, community/Discord hooks, and `scripts/export-wiki.luau`).
+**North Pole Express — Beta integration (Dec 1, 2026).** `feat/beta-content-and-lobby` completes Tasks 1–5 in `docs/HANDOFF-CHATGPT-BETA.md` on the 20 km integration base. It merges the Midnight Dream Town lobby updates and adds all 22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, and the Wiki exporter. Claude's 60 km route, world, enemies, and in-run quests are the parallel merge lane in `docs/HANDOFF-CHATGPT-ROUTE.md`.
+
+`feat/express-holiday-calendar` builds on `feat/express-advent-and-offers` with dated Christmas and New Year rewards, missed-date tickets, and seasonal art. The starter offer, gifting, and creator codes carry forward.
 
 ## Coordination board
 
@@ -143,4 +145,36 @@ Known bugs and decisions that still matter:
 Next task, file ownership, and done condition: Studio playtest of all four leg variants of one leg, the
   Nutcracker King, a vault, and phone readability of the tracker panel.
 Owner steps needed: Studio phone/co-op playtest; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
+
+Milestone and branch
+feat/express-holiday-calendar builds on feat/express-advent-and-offers at a5c96d0.
+Creator codes still redeem in-game rewards through the established code path.
+
+Holiday schedule
+Christmas Advent runs Dec 14–25, 2026. Midnight Express runs Dec 26, 2026–Jan 1, 2027.
+Each free reward opens at Central midnight for its date. Players can skip earlier dates
+and still claim the current reward. Dec 20 unlocks Toy Packer. Dec 25 awards Golden Polar
+Express. Jan 1 awards Midnight 2027, with a countdown and fireworks at midnight Central.
+
+Catch-up and saves
+CalendarCatchup is the single 49 Robux Missed Day Ticket product. The durable receipt
+grants one ticket. Spending it on an unclaimed past date grants only that date's reward.
+The shop sells tickets through Jan 7 Central. Owned tickets remain redeemable afterward.
+Profile v4 preserves saved rewards and converts legacy rolling-credit balances into tickets.
+
+Art and playback
+Find the enamel Holiday Calendar Board next to the town tree. Both tabs have original
+seasonal patterns. Equip a livery in Train Shop and lead a departure to preview the
+metal finish, tread plate, and patterned nameplates. New Year fireworks use built-in particles.
+
+Verification
+bash scripts/check.sh covers Selene, StyLua, Wally, strict Luau, Rojo, and 55 Lune suites.
+Commerce tests cover calendar boundaries, exact-date rewards, legacy migration and retries.
+Dream Town smoke covers the Christmas artwork, New Year countdown, and single midnight show.
+The gameplay bridge test checks that the texture finish and nameplates appear on the train.
+Claude's route, world, enemy, and train gameplay files stay in their branch.
+
+Owner steps
+Preview the board, liveries and event presentation in Studio using build/game.rbxl.
+Paste the approved CalendarCatchup product ID in MonetizationConfig for live sales.
 ```

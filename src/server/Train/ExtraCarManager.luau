@@ -3,6 +3,9 @@
 -- Coupling is instant and safe while moving: TrainController lays the new car out behind the last one on the
 -- same Heartbeat, so it never spawns detached from the train.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
+local SpecialCarService = require(script.Parent.SpecialCarService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 
@@ -11,6 +14,7 @@ ExtraCarManager.__index = ExtraCarManager
 
 type Fields = {
 	run: RunUtil.Run,
+	special: { [string]: Model },
 	purchased: { [string]: number },
 	lastPurchase: { [Player]: number },
 }
@@ -23,10 +27,19 @@ export type AttachOptions = {
 	silent: boolean?,
 }
 
+function ExtraCarManager.RegisterCars()
+	local definitions = table.clone(ExpressConfig.Cars)
+	for id, def in Cars.Special do
+		definitions[id] = def
+	end
+	ExpressConfig.Cars = table.freeze(definitions)
+end
+
 function ExtraCarManager.new(run: RunUtil.Run): ExtraCarManager
 	return setmetatable(
 		{
 			run = run,
+			special = {},
 			purchased = {},
 			lastPurchase = {},
 		} :: Fields,
@@ -39,7 +52,8 @@ function ExtraCarManager.CanAttach(
 	carTypeInput: any,
 	charge: boolean
 ): (boolean, string, string?)
-	local carType = ExpressConfig.ResolveCarType(carTypeInput or "PassengerCar")
+	local id = carTypeInput or "PassengerCar"
+	local carType = if type(id) == "string" and Cars.Special[id] then id else ExpressConfig.ResolveCarType(id)
 	if not carType then
 		return false, "Unknown car type.", nil
 	end
@@ -49,6 +63,9 @@ function ExtraCarManager.CanAttach(
 	end
 	if run.train:GetExtraCarCount() >= ExpressConfig.Train.MaxExtraCars then
 		return false, `The train is at its {ExpressConfig.Train.MaxExtraCars}-car limit.`, carType
+	end
+	if Cars.Special[carType] and self.special[carType] then
+		return false, "The train already has this specialty car.", carType
 	end
 	if charge then
 		local cost = ExpressConfig.Cars[carType].Cost
@@ -64,6 +81,9 @@ function ExtraCarManager.Attach(self: ExtraCarManager, carTypeInput: any, option
 	local charge = opts.charge == true
 	local player = opts.player
 	if player then
+		if not RunUtil.IsUp(self.run, player) then
+			return false
+		end
 		local now = os.clock()
 		if now - (self.lastPurchase[player] or -math.huge) < 1 then
 			return false -- double-tap guard
@@ -86,6 +106,13 @@ function ExtraCarManager.Attach(self: ExtraCarManager, carTypeInput: any, option
 	end
 	local car = self.run.train:AddCar(carType)
 	self.purchased[carType] = (self.purchased[carType] or 0) + 1
+	if Cars.Special[carType] then
+		self.special[carType] = car
+		SpecialCarService.Bind(self.run, car, carType)
+		if self.run.passengers then
+			self.run.passengers:OnCarsChanged()
+		end
+	end
 	if carType == "ArmoredFlatbed" and self.run.turrets then
 		local root = car.PrimaryPart
 		local mount = root and root:FindFirstChild("TurretMount")
@@ -103,6 +130,12 @@ function ExtraCarManager.Attach(self: ExtraCarManager, carTypeInput: any, option
 		)
 	end
 	return true
+end
+
+function ExtraCarManager.Step(self: ExtraCarManager, dt: number)
+	for id, car in self.special do
+		SpecialCarService.Step(self.run, car, id, dt)
+	end
 end
 
 function ExtraCarManager.Destroy(self: ExtraCarManager)

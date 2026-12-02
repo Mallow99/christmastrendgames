@@ -5,6 +5,10 @@ export type DragAction = { action: "Grab" | "Drop" | "Weld" | "Fuel", target: In
 export type WeaponFire = { origin: Vector3, direction: Vector3, weaponId: string }
 export type RescueAction = { action: "BoardPassenger" | "KickPassenger", npc: Model }
 export type RunHudUpdate = {
+	routeDistanceKm: number?,
+	presentsDelivered: number?,
+	mimicsExposed: number?,
+	vaultsOpened: number?,
 	distanceKm: number,
 	fuelPct: number,
 	speed: number,
@@ -16,13 +20,24 @@ export type RunHudUpdate = {
 	safeZoneNearby: boolean,
 }
 export type PlayerDowned = { reviveWindowSec: number, canRevive: boolean }
+export type RouteVisit = { name: string, variant: string? }
 export type RunEnded = {
+	durationSec: number?,
+	routeSeed: number?,
+	routeVisited: { RouteVisit }?,
+	bossesDefeated: { string }?,
+	presentsDelivered: number?,
+	classId: string?,
+	difficulty: string?,
+	mimicsExposed: number?,
+	vaultsOpened: number?,
+	nutcrackerDefeated: boolean?,
 	victory: boolean,
 	distanceKm: number,
 	kidsRescued: number,
 	ornamentsEarned: number,
 }
-export type Difficulty = "Normal" | "Hard"
+export type Difficulty = "Easy" | "Normal" | "Hard" | "Nightmare"
 export type RunOptions = {
 	difficulty: Difficulty,
 	classes: { [number]: string },
@@ -40,19 +55,25 @@ export type PartyView = {
 	difficulty: Difficulty,
 	phase: "Lobby" | "Arrival",
 	departureBlocker: DepartureBlocker?,
+	padId: number?,
 }
-export type DailyProgress = { lastDay: number, streak: number }
 export type QuestProgress = { value: number, claimed: boolean }
 export type LifetimeStats = {
 	kidsRescued: number,
 	farthestKm: number,
 	sanctuaryWins: number,
 	nightsSurvived: number,
+	mimicsExposed: number,
+	vaultsOpened: number,
+	nutcrackerWins: number,
+	nightmare60Wins: number,
+	notesFound: number,
 }
 export type Credit = "ReviveTokens" | "ExtraCarCredits"
 export type Profile = {
 	Version: number,
 	Ornaments: number,
+	DonatedRobux: number,
 	ReviveTokens: number,
 	ExtraCarCredits: number,
 	PendingCreditUses: { [string]: Credit },
@@ -60,12 +81,18 @@ export type Profile = {
 	OwnedClasses: { [string]: boolean },
 	Entitlements: { [string]: boolean },
 	ProcessedReceipts: { [string]: boolean },
-	Daily: DailyProgress,
+	CalendarClaims: { [string]: boolean },
+	CalendarTickets: number,
+	OwnedTrainLiveries: { [string]: boolean },
+	SelectedTrainLivery: string,
+	StarterPackBought: boolean,
+	RunsCompleted: number,
 	Stats: LifetimeStats,
 	ProcessedRuns: { [string]: boolean },
 	OnboardingSeen: boolean,
 	QuestDay: number,
 	Quests: { [string]: QuestProgress },
+	DiscoveredNotes: { [string]: boolean },
 	Milestones: { [string]: boolean },
 	Title: string,
 	RedeemedCodes: { [string]: boolean },

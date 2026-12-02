@@ -4,6 +4,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Config = require(ReplicatedStorage.Contracts.SocialConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local DataService = require("./DataService")
@@ -13,10 +14,11 @@ type Board = {
 	sign: TextLabel,
 	title: string,
 	store: OrderedDataStore?,
-	value: (Types.LifetimeStats) -> number,
+	value: (Types.LifetimeStats, number) -> number,
 	display: (number) -> string,
 	pending: { [number]: number },
 	written: { [number]: number },
+	onRendered: (({ Row }) -> ())?,
 }
 type Row = { key: string, value: number }
 
@@ -83,6 +85,9 @@ local function render(board: Board)
 		table.insert(lines, "No scores yet")
 	end
 	board.sign.Text = table.concat(lines, "\n")
+	if board.onRendered then
+		board.onRendered(rows)
+	end
 end
 
 local function flush(board: Board, limit: number)
@@ -119,13 +124,35 @@ local function flush(board: Board, limit: number)
 	end
 end
 
+local function formatDonationGoals(totalRobux: number): string
+	local nextGoal = GameConfig.DonationGoals[#GameConfig.DonationGoals]
+	for _, goal in GameConfig.DonationGoals do
+		if totalRobux < goal.Target then
+			nextGoal = goal
+			break
+		end
+	end
+	local lines = {
+		"DONATION GOALS",
+		string.format("Raised: %d / %d R$", totalRobux, nextGoal.Target),
+		string.format("Next: %s", nextGoal.Title),
+		"",
+	}
+	for _, goal in GameConfig.DonationGoals do
+		local mark = if totalRobux >= goal.Target then "✓" else "○"
+		table.insert(lines, string.format("%s %d R$ · %s", mark, goal.Target, goal.Title))
+	end
+	return table.concat(lines, "\n")
+end
+
 function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 	local function create(
 		key: string,
 		title: string,
 		x: number,
-		value: (Types.LifetimeStats) -> number,
-		display: ((number) -> string)?
+		value: (Types.LifetimeStats, number) -> number,
+		display: ((number) -> string)?,
+		onRendered: (({ Row }) -> ())?
 	): Board
 		return {
 			sign = LobbyBuilder.Board(
@@ -144,8 +171,18 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 			end,
 			pending = {},
 			written = {},
+			onRendered = onRendered,
 		}
 	end
+
+	local function updateGoals(rows: { Row })
+		local total = 0
+		for _, row in rows do
+			total += row.value
+		end
+		lobby.DonationGoalLabel.Text = formatDonationGoals(total)
+	end
+	lobby.DonationGoalLabel.Text = formatDonationGoals(0)
 
 	local boards = {
 		create("RescueLeaders", "Most Kids Rescued", -49, function(stats)
@@ -159,11 +196,17 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 		create("SanctuaryLeaders", "Most Sanctuary Wins", -30, function(stats)
 			return stats.sanctuaryWins
 		end),
+		create("TopDonors", "Top Donors", 45.5, function(_stats, donatedRobux)
+			return donatedRobux
+		end, function(robux)
+			return string.format("%d R$", robux)
+		end, updateGoals),
 	}
 
-	local function queue(userId: number, stats: Types.LifetimeStats)
+	local function queue(userId: number, stats: Types.LifetimeStats, _player: Player?, donatedRobux: number?)
+		local donated = donatedRobux or 0
 		for _, board in boards do
-			local value = board.value(stats)
+			local value = board.value(stats, donated)
 			if value > math.max(board.pending[userId] or 0, board.written[userId] or 0) then
 				board.pending[userId] = value
 			end
@@ -172,7 +215,7 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 	DataService.Loaded:Connect(function(player: Player)
 		local data = DataService.Get(player)
 		if data then
-			queue(player.UserId, data.Stats)
+			queue(player.UserId, data.Stats, player, data.DonatedRobux)
 		end
 	end)
 	DataService.Saved:Connect(queue)

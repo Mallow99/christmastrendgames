@@ -1,5 +1,6 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Classes = require(ReplicatedStorage.Contracts.ClassConfig)
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
@@ -16,7 +17,7 @@ local choices = {
 }
 for _, id in Classes.Order do
 	if Config.Gamepasses[id] then
-		table.insert(choices, { id = id, name = Classes.ById[id].Name })
+		table.insert(choices, { id = id, name = Classes.ById[id].DisplayName })
 	end
 end
 
@@ -24,6 +25,7 @@ function GiftUiClient.Start(screen: Ui.Screen)
 	local shop = Remotes.Get().ShopAction
 	local selected = choices[1]
 	local draft = ""
+	local picking = false
 	local function open()
 		screen.Open("Gifts", "Send a train gift", function(body)
 			local data = ClientState.Get()
@@ -53,6 +55,42 @@ function GiftUiClient.Start(screen: Ui.Screen)
 				)
 			end
 			if data.status == "Ready" then
+				Ui.Button(
+					body,
+					if picking then "Hide players in this server" else "Choose a player in this server",
+					function()
+						picking = not picking
+						open()
+					end
+				)
+				if picking then
+					local roster = Players:GetPlayers()
+					table.sort(roster, function(a, b)
+						return string.lower(a.Name) < string.lower(b.Name)
+					end)
+					if #roster <= 1 then
+						Ui.Label(
+							body,
+							"You can still send a gift by Roblox username.",
+							36,
+							14,
+							Ui.Color.Muted
+						)
+					end
+					for _, player in roster do
+						if player ~= Players.LocalPlayer then
+							Ui.Button(
+								body,
+								string.format("%s (@%s)", player.DisplayName, player.Name),
+								function()
+									draft = player.Name
+									picking = false
+									open()
+								end
+							)
+						end
+					end
+				end
 				local input = Instance.new("TextBox")
 				input.Name = "GiftRecipient"
 				input.Size = UDim2.new(1, 0, 0, 44)

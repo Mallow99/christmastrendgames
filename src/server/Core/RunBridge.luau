@@ -4,27 +4,33 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
+local DataService = require("./DataService")
 local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
+local LoreJournal = require("./LoreJournal")
+local TrainLiveryVisuals = require("./TrainLiveryVisuals")
 local RunSettlement = require("./RunSettlement")
 
 type Run = {
 	id: string,
 	players: { [Player]: { state: string, reviveDeadline: number } },
+	train: {
+		AddFuel: (self: any, amount: number) -> number,
+		GetLocomotive: (self: any) -> Model,
+	},
 }
 type GameplayOptions = {
 	difficulty: Types.Difficulty,
 	classes: { [number]: string },
 	startingPassengerCars: number,
 	armoredCaboose: boolean,
+	discoverNote: (Player, string, string) -> boolean,
 	recordNight: (Player, number) -> boolean,
 }
-type EndDetail = {
+type EndDetail = Types.RunEnded & {
 	players: { Player },
-	victory: boolean,
-	distanceKm: number,
-	kidsRescued: number,
-	ornamentsEarned: number,
+	stats: { [number]: { className: string } }?,
 }
 type Manager = {
 	Start: () -> (),
@@ -78,7 +84,12 @@ local function retireRun(current: Manager, runId: string, detail: EndDetail, lob
 	task.defer(function()
 		for _, player in detail.players do
 			if player.Parent == Players and player:GetAttribute("ExpressRunId") == runId then
-				RunSettlement.Finish(player, runId, receiptId, detail)
+				local result = table.clone(detail) :: Types.RunEnded
+				local stats = detail.stats and detail.stats[player.UserId]
+				if stats then
+					result.classId = stats.className
+				end
+				RunSettlement.Finish(player, runId, receiptId, result)
 				current.RemovePlayer(player)
 				lobbyReturn(player)
 			end
@@ -144,6 +155,7 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 		classes = options.classes,
 		startingPassengerCars = options.startingPassengerCars,
 		armoredCaboose = options.armoredCaboose,
+		discoverNote = LoreJournal.Discover,
 		recordNight = function(player, nightNumber)
 			local id = activeRunId
 			local run = current.GetRunForPlayer(player)
@@ -161,12 +173,26 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 		end
 		return false, "The train could not depart. Please retry."
 	end
-	if not current.GetRun(id) then
+	local run = current.GetRun(id)
+	if not run then
 		warn("[North Pole Express] RunManager returned an unregistered run: " .. id)
 		return false, "The train could not depart. Please retry."
 	end
 	activeRunId = id
 	registered[id] = HttpService:GenerateGUID(false)
+	for _, player in players do
+		local profile = DataService.Get(player)
+		if run.players[player] and profile and profile.StarterPackBought then
+			run.train:AddFuel(Config.WelcomeStartingFuel)
+			break
+		end
+	end
+	-- The leader's saved livery supplies the crew locomotive. Pass ownership never changes with paint.
+	local leader = players[1]
+	local profile = leader and run.players[leader] and DataService.Get(leader)
+	if profile and profile.OwnedTrainLiveries[profile.SelectedTrainLivery] then
+		TrainLiveryVisuals.Apply(run.train:GetLocomotive(), profile.SelectedTrainLivery)
+	end
 	return true
 end
 
