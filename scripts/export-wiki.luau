@@ -13,10 +13,25 @@ local Holiday = require("../src/shared/Contracts/HolidayConfig")
 local Commerce = require("../src/shared/Contracts/MonetizationConfig")
 local Codes = require("../src/shared/Contracts/PromoCodesConfig")
 
+local configEnvironment =
+	{ Color3 = Roblox.Color3, Enum = Roblox.Enum, Vector2 = Roblox.Vector2, Vector3 = Roblox.Vector3 }
+local routePath = "src/server/Gameplay/RouteConfig.luau"
+local Route = luau.load(fs.readFile(routePath), { debugName = routePath, environment = configEnvironment })()
+-- ExpressConfig requires script.Parent.RouteConfig; hand it the route data loaded above.
+local routeModule = {}
 local configPath = "src/server/Gameplay/ExpressConfig.luau"
 local Express = luau.load(fs.readFile(configPath), {
 	debugName = configPath,
-	environment = { Color3 = Roblox.Color3, Enum = Roblox.Enum, Vector3 = Roblox.Vector3 },
+	environment = {
+		Color3 = Roblox.Color3,
+		Enum = Roblox.Enum,
+		Vector3 = Roblox.Vector3,
+		script = { Parent = { RouteConfig = routeModule } },
+		require = function(target: any): any
+			assert(target == routeModule, "export-wiki only resolves ExpressConfig's RouteConfig")
+			return Route
+		end,
+	},
 })()
 local lines: { string } = {}
 
@@ -71,76 +86,85 @@ for _, id in Classes.Order do
 end
 
 column("Route legs and biome variants")
-for _, leg in Express.Route.Legs do
+for index, leg in Express.Route.Spine do
+	local variantNames: { string } = {}
+	for _, key in leg.Variants do
+		table.insert(variantNames, Express.Variants[key].Name)
+	end
 	card(
-		leg.Name,
+		string.format("Leg %d · %s", index, humanize(leg.Key)),
 		leg.Key,
 		string.format(
-			"%g–%g km · %s. %s",
+			"%g–%g km · %s%s.",
 			leg.StartZ / 1000,
 			leg.EndZ / 1000,
-			humanize(leg.Biome),
-			leg.Blurb
+			if #leg.Variants > 1 then "rolls one of " else "",
+			table.concat(variantNames, ", ")
 		)
 	)
-	for _, variant in leg.Variants or {} do
-		if type(variant) == "table" then
-			card(
-				variant.DisplayName or variant.Name or variant.Key,
-				variant.Key or variant.Biome,
-				(variant.Blurb or variant.Description or "Rolled route variant.")
-					.. " "
-					.. (variant.StationName or "")
-			)
-		end
-	end
+end
+for _, id in keys(Express.Variants) do
+	local variant = Express.Variants[id]
+	card(
+		variant.Name,
+		id,
+		string.format(
+			"%s Biome · %s.%s",
+			variant.Blurb,
+			humanize(variant.Biome),
+			if variant.Station then " Ends at " .. variant.Station.Name .. "." else ""
+		)
+	)
 end
 for _, id in keys(Express.Biomes) do
 	local biome = Express.Biomes[id]
-	card(
-		biome.DisplayName or humanize(id),
-		id,
-		string.format(
-			"×%g whiteout chance · %d–%d rocks per chunk.",
-			biome.WhiteoutMultiplier or 1,
-			(biome.Rocks or {})[1] or 0,
-			(biome.Rocks or {})[2] or 0
-		)
-	)
+	card(humanize(id), id, string.format("×%g whiteout chance.", biome.WhiteoutMultiplier or 1))
 end
 
 column("Places, safe zones and rare finds")
-for _, station in Express.SafeZones.Stations do
-	card(
-		station.Name,
-		"Safe Zone",
-		string.format("At %g km. Dock to deliver passengers, restock and repair.", station.Z / 1000)
-	)
-end
 card(
 	Express.SafeZones.SanctuaryName,
 	"Sanctuary",
 	string.format("Finish at %g km.", Express.Track.FinishZ / 1000)
 )
-local places: { [string]: boolean } = {}
-for _, entries in Express.Route.Rolls do
-	for _, entry in entries do
-		if entry.Kind ~= "Quiet" then
-			places[entry.Kind] = true
-		end
+for _, id in keys(Express.Places) do
+	local def = Express.Places[id]
+	local loot = def.Loot or Express.LootTables[id]
+	local text = (if def.Tier then def.Tier .. " rare find · " else "") .. humanize(def.Category)
+	if loot then
+		text ..= " · possible loot: " .. table.concat(keys(loot), ", ")
 	end
+	card(def.DisplayName, id, text .. ".")
 end
-for _, id in Express.Poi.Kinds do
-	places[id] = true
-end
-for _, id in keys(places) do
-	local loot = Express.LootTables[id]
+
+column("Hired hands and side quests")
+for _, id in keys(Express.Hands) do
+	local def = Express.Hands[id]
 	card(
-		humanize(id),
+		def.DisplayName,
 		id,
-		if loot
-			then "Possible loot · " .. table.concat(keys(loot), ", ") .. "."
-			else "Found in rolled route slots."
+		string.format(
+			"%s %s · %d Jingle Bucks · %s. %s",
+			def.Tier,
+			string.lower(def.Role),
+			def.Cost,
+			def.WhereFound,
+			def.Description
+		)
+	)
+end
+for _, id in keys(Express.SideQuests.Types) do
+	local def = Express.SideQuests.Types[id]
+	card(
+		def.Title,
+		id,
+		string.format(
+			"%s · %s · %d Jingle Bucks, %d Ornaments.",
+			def.Tier,
+			def.WhereFound,
+			def.Bucks,
+			def.Ornaments
+		)
 	)
 end
 card(
