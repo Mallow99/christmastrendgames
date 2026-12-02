@@ -2,6 +2,7 @@
 Updated: 2026-12-02 CT · **Active game: North Pole Express on `main`** (consolidated by `claude`, branch `claude/game-consolidation-playtest-sbe3h0`)
 
 ## 0. Current (Dec 2) — read this first
+- Playtest candidate on `base/express-playtest-polish` adds lodge invites, a collapsible side menu and boarding fixes. See `docs/PLAYTEST.md` on the branch for device checks.
 - `main` = Claude's 60 km route lane + ChatGPT's beta/holiday-calendar lane. No open parallel lanes; no file leases.
 - `bash scripts/check.sh`: exit 0 (strict Luau 0 errors, Rojo build, all Lune suites incl. `ExpressPlaytest`, `DreamTown`, `CommerceStress`).
 - Owner's first Studio pass and friends run: `docs/PLAYTEST.md`. Handoff: `AGENTS.md` → Latest handoff.

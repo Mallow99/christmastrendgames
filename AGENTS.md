@@ -124,26 +124,9 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
-```text
-Milestone and task: Consolidation + headless kid playtest (Claude, Dec 2). main = integrate/express (60 km route,
-  hands, quests, rare finds) + feat/express-holiday-calendar (ChatGPT beta lane, Advent/New Year calendar).
-Branch / commit and active Studio test version: main (from claude/game-consolidation-playtest-sbe3h0).
-  No Studio session has run yet. Old shop game: archive/old-game.
-Changes made and files touched: merge (AGENTS.md conflict only); scripts/export-wiki.luau reads the 60 km route
-  (docs/WIKI-DATA.md regenerated); PartyService + GameConfig.PadOpenSeatSeconds: pads depart with whoever is aboard
-  (15 s with open seats, 8 s when full) instead of waiting for every seat; tests/ExpressPlaytest.luau; check.sh also
-  runs src/server/Core/tests; docs/PLAYTEST.md rewritten for Express.
-How to see the change in a fresh play session: step on a Boarding Pad and wait; you leave alone after 15 s.
-Checks run with expected and observed results: bash scripts/check.sh exit 0 (Selene, StyLua, strict Luau 0 errors,
-  Rojo, all Lune suites incl. ExpressPlaytest 49 checks, DreamTown, CommerceStress). ExpressRun's Snowman slam
-  check flaked once under load (passed 3/3 alone).
-Follow-up (same day): run HUD "Leave" button with a confirm (PartyAction LeaveRun -> RunBridge.LeaveRun; leaving
-  forfeits the run's rewards, the crew rides on); crews now stay aboard GameConfig.RunEndSettleSeconds (3 s) after a
-  win or loss before the lodge takes them back. ExpressPlaytest is 56 checks.
-Known bugs and decisions that still matter: audio and marketplace IDs are placeholders; riding at FULL speed is
-  untested (CarryMode fallback exists); owner is reworking enemy/character models with outside advice (keep art
-  behind the asset contracts); ExpressRun Snowman slam and ExpressRouteSystems Scout Wren checks can flake under load.
-Next task, file ownership, and done condition: owner's Studio pass (docs/PLAYTEST.md); fix what it surfaces.
-Owner steps needed: Studio solo/phone pass; publish a separate private test experience and add friends with Play
-  permission for the afternoon run; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
-```
+- **Milestone** — December 3 North Pole Express friends playtest candidate.
+- **Branch and build** — `base/express-playtest-polish`, gameplay `c51303f`, UI `cf89dd2`. Rojo builds `build/game.rbxl`. Studio and private-device play remain owner checks.
+- **Changes** — PartyService distinguishes pad entry from menu boarding. The lodge side menu can collapse, and it and the Boarding panel open Roblox friend invites. The phone HUD reserves touch targets for Journal and Leave.
+- **Fresh session** — Try Hide and Show menu, invite a friend before boarding, and join the same crew. Check leaving a pad crew while still on the pad and joining a pad crew from elsewhere in the lodge.
+- **Verification** — `tests/ExpressPlaytest.luau` passes all 60 checks, including four new boarding regressions.
+- **Handoff** — The owner checks a real invite on two eligible accounts with access to the private test experience, phone controls and full-speed train riding. See `docs/PLAYTEST.md`. Claude owns model and design work. Audio and marketplace IDs are still placeholders.

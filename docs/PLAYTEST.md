@@ -1,6 +1,6 @@
 # North Pole Express — Studio playtest
 
-For the owner's first Studio session (Dec 2, lunch) and the friends run that afternoon. Nothing here touches
+For the solo Studio pass and the December 3 friends playtest. Nothing here touches
 the live game or your Roblox account. **Nothing has run in Studio yet**, so expect some red text in Output:
 the most useful thing to bring back is that text (copy it, or screenshot the Output window).
 
@@ -31,6 +31,7 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 ### Lodge (Midnight Dream Town)
 
 - [ ] You spawn inside the Warming Lodge, facing the station. The 3-step welcome card appears once.
+- [ ] Tap **Hide** on the lodge side menu, then **Show menu**. Boarding, invitations and both shops are reachable again.
 - [ ] Crew Classes (Elf) is on the left, Train Shop (Conductor) on the right; both prompts open their panels.
 - [ ] Daily reward, Quests, Holiday & Codes, Gift Postbox, Donation Spot and the How-to-Play board all open.
 - [ ] Step on **Boarding Pad 1** and **don't touch anything**. The panel opens; the pad sign counts down from
@@ -75,6 +76,8 @@ checking boarding together, separate lanes, and revives, but it's you on every w
 
 What to watch with friends:
 
+- [ ] In the published test copy, use **Invite friends** and accept on a second device with play access. Meet in the lodge and join the same crew. In Studio or on an ineligible account, check the fallback notice.
+- [ ] Join a pad crew from the Boarding menu across the lodge and stay in it. On a pad, tap **Leave crew**, wait, then step off and back on to rejoin.
 - [ ] Two friends on one pad leave together; a friend arriving mid-countdown still makes it.
 - [ ] Two crews at once each get their own train and never see each other's world.
 - [ ] Revive each other; let one bleed out — they spectate until the next Safe Zone, or tap Leave.
@@ -88,7 +91,7 @@ What to watch with friends:
 10-year-old would: spawning, button-mashing, solo and duo pads, separate lanes, garbage on every client
 remote, wandering off the train, bleeding out, the Leave button, quitting mid-run, defeat, victory,
 re-boarding and rejoining.
-56 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
+60 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
 that's what this checklist is for.
 
 Still open: audio IDs are zero (silent) and marketplace IDs are placeholders. Two older gameplay checks are
