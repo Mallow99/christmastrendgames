@@ -17,7 +17,7 @@ local waitingMessages: { [Types.DepartureBlocker]: string } = {
 	Platform = "Another crew is boarding. Wait for the platform to clear.",
 }
 
-function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
+function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inviteFriends: () -> ())
 	local events = Remotes.Get()
 	local remote = events.PartyAction
 	local player = Players.LocalPlayer
@@ -114,6 +114,7 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 				16,
 				Ui.Color.Gold
 			)
+			Ui.Button(body, "Invite friends to the lodge", inviteFriends)
 			if SocialConfig.GroupId > 0 then
 				if player:GetAttribute("ExpressFrostGroup") == true then
 					Ui.Label(body, "Frost Aura · Group earnings bonus active", 28, 14, Ui.Color.Ice)
@@ -162,7 +163,14 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 						Ui.Label(body, "Your train is arriving at Track 01.", 48, 16, Ui.Color.Gold)
 					else
 						if party.leaderId == player.UserId then
-							Ui.Label(body, "Max players in your square", 24, 14)
+							Ui.Label(
+								body,
+								if party.padId
+									then "Maximum crew on this pad"
+									else "Seats to fill before departure",
+								24,
+								14
+							)
 							local sizeRow = Ui.Row(body, "LiveCrewSize", 44)
 							for _, value in GameConfig.PartySizes do
 								local allowed = value >= #party.memberNames

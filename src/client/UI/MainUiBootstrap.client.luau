@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
-local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+local SocialService = game:GetService("SocialService")
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClassShop = require("./ClassShopUiClient")
@@ -30,7 +30,32 @@ local screen = Ui.Create()
 local openTrain = TrainShop.Start(screen)
 local openJournal = Codex.Start(screen)
 local cue = Hud.Start(screen, openTrain, openJournal)
-local openLobby = Lobby.Start(screen, cue)
+local checkingInvite = false
+local function inviteFriends()
+	if checkingInvite then
+		return
+	end
+	checkingInvite = true
+	local ok, eligible = pcall(function()
+		return SocialService:CanSendGameInviteAsync(player)
+	end)
+	if player:GetAttribute("ExpressRunId") == nil then
+		if ok and eligible then
+			local opened = pcall(function()
+				SocialService:PromptGameInvite(player)
+			end)
+			if not opened then
+				screen.Notice("The invite window couldn't open. Try again from the lodge.")
+			end
+		else
+			screen.Notice(
+				"Invites are unavailable here. Friends with play access can join from the experience page."
+			)
+		end
+	end
+	checkingInvite = false
+end
+local openLobby = Lobby.Start(screen, cue, inviteFriends)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
 local openDonations = Donations.Start(screen)
@@ -129,33 +154,42 @@ local function openTownMenu()
 	end)
 end
 
-local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.new(0.94, 0, 0, 90))
-dock.AnchorPoint = Vector2.new(0.5, 0)
-dock.Position = UDim2.new(0.5, 0, 0, 8)
+local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.fromOffset(196, 156))
+dock.AnchorPoint = Vector2.new(1, 0)
+dock.Position = UDim2.new(1, -8, 0, 8)
 dock.BackgroundColor3 = Ui.Color.Night
 dock.BackgroundTransparency = 0.15
 Ui.Trim(dock, 12)
-Ui.Pad(dock, 8)
-Ui.Stack(dock, nil, 4)
-local bounds = Instance.new("UISizeConstraint")
-bounds.MaxSize = Vector2.new(490, 90)
-bounds.Parent = dock
-local title = Ui.Label(dock, GameConfig.Title, 26, 17, Ui.Color.Gold)
-title.Font = Enum.Font.GothamBlack
-title.LayoutOrder = 0
-title.TextXAlignment = Enum.TextXAlignment.Center
-local nav = Ui.Row(dock, "Navigation", 44)
-nav.LayoutOrder = 1
-for _, item in
-	{
-		{ name = "Boarding", open = openLobby },
-		{ name = "Classes", open = openClasses },
-		{ name = "Train Shop", open = openTrain },
-		{ name = "Menu", open = openTownMenu },
-	}
-do
-	Ui.Split(Ui.Button(nav, item.name, item.open, item.name == "Boarding"), 4)
-end
+Ui.Pad(dock, 6)
+Ui.Stack(dock, nil, 6)
+
+local collapsed = false
+local actions = Ui.Frame(dock, "Actions", UDim2.fromOffset(184, 94))
+Ui.Stack(actions, nil, 6)
+local boardRow = Ui.Row(actions, "Crew", 44)
+Ui.Split(Ui.Button(boardRow, "Boarding", openLobby, true), 2)
+Ui.Split(Ui.Button(boardRow, "Invite friends", inviteFriends), 2)
+local shopRow = Ui.Row(actions, "Shops", 44)
+Ui.Split(Ui.Button(shopRow, "Classes", openClasses), 2)
+Ui.Split(Ui.Button(shopRow, "Train shop", openTrain), 2)
+local menuRow = Ui.Row(dock, "Navigation", 44)
+menuRow.LayoutOrder = 1
+local menu = Ui.Button(menuRow, "Town menu", openTownMenu)
+Ui.Split(menu, 2)
+local toggle: TextButton
+toggle = Ui.Button(menuRow, "Hide", function()
+	collapsed = not collapsed
+	actions.Visible = not collapsed
+	menu.Visible = not collapsed
+	toggle.Text = if collapsed then "Show menu" else "Hide"
+	dock.Size = if collapsed then UDim2.fromOffset(100, 56) else UDim2.fromOffset(196, 156)
+	if collapsed then
+		toggle.Size = UDim2.fromScale(1, 1)
+	else
+		Ui.Split(toggle, 2)
+	end
+end)
+Ui.Split(toggle, 2)
 
 local saveBanner = Ui.Label(
 	screen.Gui,
@@ -180,9 +214,6 @@ bannerBounds.Parent = saveBanner
 
 local function refresh()
 	local viewport = screen.Gui.AbsoluteSize
-	local compact = viewport.Y < 370
-	title.Visible = not compact
-	dock.Size = UDim2.new(0.94, 0, 0, if compact then 60 else 90)
 	local inRun = player:GetAttribute("ExpressRunId") ~= nil
 	dock.Visible = not inRun and screen.Active() == nil
 	updateLobbyMusic()

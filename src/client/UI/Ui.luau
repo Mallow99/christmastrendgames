@@ -348,7 +348,9 @@ function Ui.Create()
 			local aboveTouchControls = active == nil
 				and player:GetAttribute("ExpressRunId") ~= nil
 				and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-			toast.Position = UDim2.new(0.5, 0, 1, if aboveTouchControls then -114 else -8)
+			local portrait = gui.AbsoluteSize.Y > gui.AbsoluteSize.X
+			toast.Position =
+				UDim2.new(0.5, 0, 1, if aboveTouchControls then (if portrait then -168 else -115) else -8)
 			toast.Text = message
 			toast.Visible = true
 			task.delay(4, function()
