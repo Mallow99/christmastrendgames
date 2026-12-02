@@ -1,151 +1,95 @@
-# First Studio playtest checklist
+# North Pole Express — Studio playtest
 
-For the owner's first run on the PC (and every run after a big change). About 20 minutes. Nothing here touches the live game or your Roblox account. The client side has never run before this, so **expect some errors**: the most useful thing you can bring back is the red text from Studio's Output window.
+For the owner's first Studio session (Dec 2, lunch) and the friends run that afternoon. Nothing here touches
+the live game or your Roblox account. **Nothing has run in Studio yet**, so expect some red text in Output:
+the most useful thing to bring back is that text (copy it, or screenshot the Output window).
 
-## 1. Get the latest build (5 minutes)
+The retired Gift Wrap Rush checklist is on `archive/old-game`.
 
-In a terminal in the repo folder:
+## 0. Get the build (5–15 minutes)
+
+**Fastest (no tools):** open `build/game.rbxl` from the chat, or build it yourself below. Studio → File → Open.
+
+**To fix things live (needs the toolchain once):** in Git Bash in the repo folder:
 
 ```bash
 git pull
-```
-
-```bash
 bash scripts/setup-agent-env.sh
+bash scripts/check.sh        # ends with no errors; writes build/game.rbxl
 ```
 
-```bash
-bash scripts/check.sh
-```
+Then either open `build/game.rbxl`, or run `rojo serve` and press **Connect** in the Rojo Studio plugin so code
+edits sync straight into Studio.
 
-`check.sh` should end without errors. It builds `build/game.rbxl`. Open that file in Studio.
+Studio settings that matter: **Test → Device** = a landscape phone for the phone pass, and **Test → Clients
+and Servers** (2 players) for anything co-op. Chat debug commands (`/help`) only work in Studio.
 
-In Studio: **Test → Device** and pick a landscape phone (for example iPhone 14 landscape), then press **Play** (F5).
+## 1. Solo pass (you, ~45 minutes)
 
-## 2. The walkable shop, day 1 (Nov 29)
+Play it as a new kid first, no debug commands, for 10 minutes. Then use the commands to reach the rest.
 
-The game now runs the walkable shop from `docs/BIBLE.md`, not the counter. Day 1 is the street, your shop, walking, walk-up prompts, crates and shelves, and the wrapping wall. Customers (Dec 1) are checked below. Prompts show as **E** on a keyboard and as a tap button on a phone.
+### Lodge (Midnight Dream Town)
 
-- [ ] You spawn on the sidewalk outside a shop with a **GIFT SHOP** sign. It's dusk and the street lamps are on.
-- [ ] You can walk, jump and turn the camera normally. On a keyboard, Shift lock works.
-- [ ] Walk to the road. You should see the other plots along your side, and across the road the town square tree, **KRINGLE SUPPLY CO.**, **HOLLY LANE BANK** and the **BAKERY**. Follow the path behind the square to the warehouse yard and find your plot's three **FOR SALE** lots.
-- [ ] Walk in. Two shelves on the left wall are full of small Boxed Toys and Cookie Tins, resting on the boards (not floating or sunk in). The other four shelves are empty.
-- [ ] Go through the door at the back into the backroom. Two labelled crates stand there: **Boxed Toy ×8** and **Cookie Tin ×8**.
-- [ ] Use **Carry** on the toy crate. It appears in front of you with its label, and you can walk with it.
-- [ ] While you carry it, the crates' Carry prompts are gone, every shelf shows **Stock shelf**, and the crate pile shows **Put crate back**.
-- [ ] Stock the toy shelf. A toast says **This shelf is full** (it opened full).
-- [ ] Stock the cookie shelf. A toast says **This shelf holds something else**.
-- [ ] Stock an empty shelf. A toast says **That gift already has its own shelf**. Expected for now: empty shelves take new lines once you can buy them.
-- [ ] **Put crate back**: your hands are empty and the crate is back in the pile.
-- [ ] On the wrapping walls (**WRAPPING PAPER** left of the back door, **RIBBONS** right of the back door), **Grab** a paper and a ribbon. Each shows up in your hotbar ("Cranberry paper", "Gold ribbon"), coloured, and hovering shows **8 wraps left**. You can hold several, and the top-left HUD reads **Bucks**.
-- [ ] Reset your character (Esc → Reset Character) while carrying a crate and holding rolls. You come back outside after about 3 seconds, still carrying the crate and still holding the rolls.
-- [ ] Phone check: **Test → Device**, a landscape phone. The thumbstick moves you and prompts are tap buttons.
-- [ ] Two players: **Test → Clients and Servers**, 2 players, **Start**. Each gets their own shop on the street. In the other player's shop you see no prompts.
+- [ ] You spawn inside the Warming Lodge, facing the station. The 3-step welcome card appears once.
+- [ ] Crew Classes (Elf) is on the left, Train Shop (Conductor) on the right; both prompts open their panels.
+- [ ] Daily reward, Quests, Holiday & Codes, Gift Postbox, Donation Spot and the How-to-Play board all open.
+- [ ] Step on **Boarding Pad 1** and **don't touch anything**. The panel opens; the pad sign counts down from
+      15 s; the train pulls in (5 s) and you leave alone. *(Changed today: pads used to wait forever for 4 players.)*
+- [ ] Step on a pad, open the panel, pick **1 (Solo)**: the countdown drops to 8 s. Step off: the crew is gone.
 
-Anything off with sizes (doors too narrow, shelves too tall, the street too long) is just numbers in `tools/greybox/`. Say what felt wrong and it gets regenerated.
+### First run (Normal)
 
-### Customers (Dec 1)
+- [ ] You appear on the train with the HUD (distance `x / 60 km`, fuel, clock, seats). The dispatch card can be skipped.
+- [ ] **Riding is the biggest unknown.** Throttle to FULL (E in the cab or the touch panel) and walk the whole
+      train. If you slide off, stop, set `ExpressConfig.Train.CarryMode = "ClientDelta"`, and retry.
+- [ ] Fuel: `/loot coal 2`, grab it (hold click / tap), carry it to the furnace, drop it: fuel rises.
+- [ ] Passengers: `/kids 3`, stop beside them, board (E). One may be a Mimic — kick it (hold X).
+- [ ] `/station`: dock at a Safe Zone, sell, buy a car, take a side quest, look at the hiring board.
+- [ ] Combat: `/spawn elfzombie 4`, use the shovel. `/down` yourself and let the 15 s revive window run out.
+- [ ] Night and weather: `/night`, `/whiteout 20`.
+- [ ] Bosses: `/boss snowman`, `/boss king`, `/boss krampus` (`/god` if you only want to watch).
+- [ ] Route: `/route` lists what this run rolled; `/leg 3`, `/km 58`, then finish at the Sanctuary.
+- [ ] Victory returns you to the lodge with a result panel and Ornaments.
+- [ ] Lose a run (`/lose`): you're back in the lodge and can board again straight away.
 
-Start from a fresh Play. A green banner at the top walks you through the first sale.
+### Phone pass
 
-- [ ] Right away, a customer walks from the door to the toy shelf, looks for a few seconds and takes a toy (one disappears from the shelf). The banner says a customer is shopping.
-- [ ] They walk down the middle aisle to the wrap counter, put the toy on it, and a bubble over them shows **Cranberry paper** and **Gold ribbon**, with a patience bar under it.
-- [ ] The banner says to grab those from the wrapping wall. Grab them.
-- [ ] Equip the paper from the hotbar, then click or tap near the counter (or use the counter's **Wrap** prompt). The toy turns into a cranberry parcel and the paper chip shows a ✓.
-- [ ] Equip the ribbon and use it. The bow turns gold, **+22 ★★★★★** pops over the customer, your Bucks go up, the banner goes away, and the customer walks out with the parcel and off down the sidewalk.
-- [ ] Use a wrong roll on a customer: their bubble shakes, a toast says what they asked for, and the roll's wraps don't go down.
-- [ ] The sign over the sidewalk outside your door shows **★ 4.0** and moves with reviews.
-- [ ] More customers come in about every 16 seconds. When several want wrapping, they line up behind the counter spot and step forward as each one leaves.
-- [ ] Leave one waiting about a minute: the bar goes red, then they walk out, a toast says so, and the rating dips.
-- [ ] Let a shelf run empty: the next customer who wants that gift walks out, and a toast says the shelf was empty.
-- [ ] Now and then a customer glows gold: they pay three times the price.
-- [ ] Each bubble says who the customer is (Kid, Grandparent, Couple). Kids mostly want toys, grandparents cookies. After adding teddies, more couples come in. Grandparents wait longer than kids.
-- [ ] On Nov 28 a toast says **Black Friday!** and customers come twice as often for the day. On Dec 24 the **Christmas Eve rush** is busier still.
+Repeat the lodge, boarding, driving, grabbing and the revive screen on the emulated phone: touch panel,
+tap-to-grab, prompts, text readability, nothing overlapping the route tracker or the boss bar.
 
-Known greybox gaps (no need to report): customers bob along rather than truly walk (no leg animation), pass through each other and the player, and hold gifts floating in front of them.
+## 2. Friends run (afternoon)
 
-### The computer and deliveries (Dec 2)
+**Studio-only multi-player:** Test → Clients and Servers with 2–4 players runs real co-op on your PC. Good for
+checking boarding together, separate lanes, and revives, but it's you on every window.
 
-- [ ] In the backroom, use **Order stock** at the computer. A **Supplier** screen opens: each gift and supply with how many you have and an **Order · price** button, and "Nothing on the truck".
-- [ ] Order a Boxed Toy crate. Your Bucks drop by the price, a toast says the truck's on its way, and the screen shows it on the truck. With too few Bucks, a toast says what it costs and nothing is charged.
-- [ ] About 20 seconds later a toast says **Delivery!** and a labelled crate waits at the loading door (the back wall, right side). **Carry** it in like any crate: stock a shelf with it or put it back in the pile.
-- [ ] Order paper: when it arrives it goes straight onto the backroom stock (the screen's "have" count goes up), with no crate to carry.
-- [ ] Order something, then stop Play before it arrives. Next Play, it's waiting at the loading door.
-- [ ] Hire a **stocker** at the computer (150 Bucks): every few seconds the emptiest shelf refills from the backroom by itself.
-- [ ] Hire a **wrapper** (250 Bucks): a customer left at the counter for about 20 seconds, or waiting second in line that long while you wrap, gets wrapped and pays without you, with a 4-star review. It uses paper and ribbon from the backroom.
-- [ ] Buy **Second Wrap Station** (300 Bucks) under **SHOP UPGRADES** at the computer: a green cutting mat appears on the right side of the counter, two customers can stand side-by-side (`WrapSpot` and `WrapSpot2`) for simultaneous solo/co-op wrapping, and a hired wrapper works faster (12 s) at Station 2.
-- [ ] Buy **Cozy fireplace**, **Toy train** and **Window lights** with the computer's upgrades. Check both windows and confirm that the door and touch prompts stay clear. Buy **Gold roll trim** while holding a roll. Its ends turn gold and the paper still matches the customer's requested color.
-- [ ] Hired staff stand in the shop with a name tag: the stocker by the crate pile, the wrapper behind the counter. (They stand still for now.)
+**Real friends on their own devices** need a published copy. Owner steps (agents never publish):
 
-### The run: loan, Payment Day, bankruptcy (Dec 3)
+1. Studio → File → **Publish to Roblox As…** → create a **new, separate experience** (e.g. "NPE Test"). Never
+   publish over a live experience. Leave it **Private**.
+2. Studio → **Collaborate** → add each friend with **Play** permission. Roblox's docs say Play access for a
+   user-owned game can go to any user (Edit only to friends). Not yet confirmed: whether Play-only testers
+   need an age check. If they can't get in, the documented fallback is a Community with a Tester role.
+3. Friends join from the experience page. Start with 2 of you on one pad, then two crews on two pads at once.
 
-**Shortcuts (Studio only).** In Play mode, switch the view to **Client** (the "Current: Server/Client" toggle at the top), open **View → Command Bar**, and paste one line at a time:
+What to watch with friends:
 
-```lua
-game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "PaymentDay" })
-```
+- [ ] Two friends on one pad leave together; a friend arriving mid-countdown still makes it.
+- [ ] Two crews at once each get their own train and never see each other's world.
+- [ ] Revive each other; let one bleed out — they spectate until the next Safe Zone.
+- [ ] Someone leaves mid-run: the rest carry on; if nobody's left standing the run ends and everyone's home.
+- [ ] Frame rate and train smoothness for the friend who isn't hosting.
 
-```lua
-game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "AddBucks", Amount = 2000 })
-```
+## 3. What the headless playtest already covers
 
-The other commands are `SkipDays` (with `Amount` days, 7 if left out), `FillStock` (every shelf full, plus crates and supplies in the back) and `ResetShop` (back to a brand-new player at the start screen). A toast confirms each one. They do nothing outside Studio.
+`tests/ExpressPlaytest.luau` (in `check.sh`) drives the real lodge, RunBridge and RunManager as a new
+10-year-old would: spawning, button-mashing, solo and duo pads, separate lanes, garbage on every client
+remote, wandering off the train, bleeding out, quitting mid-run, defeat, victory, re-boarding and rejoining.
+49 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
+that's what this checklist is for.
 
-- [ ] A fresh Play opens on the **Gift Wrap Rush** start screen (**Start Solo** or **Start with a Partner**). No customers come and no date shows until you start.
-- [ ] **Start Solo**: shows the Holly Lane Bank opening loan letter (500 Bucks, due Dec 26) with **Open My Shop** and **Skip Intro** buttons, then glides the camera over the snowy street down to your front door (skippable with **Skip ›**). Bucks go up by 500, a toast says what to pay back (550), and the top-right badge shows the date and what's owed ("Nov 1 · owe 550 by Payment Day"). Customers start coming.
-- [ ] The date moves through November into December. In the last three weeks the badge turns red.
-- [ ] Payment Day with enough Bucks: customers head out, a **Payment Day!** panel shows what you paid and kept and what next year owes. **Open next season** starts year 2 on Nov 1.
-- [ ] Payment Day without enough Bucks (spend them on crates first): **Bankrupt**. The panel shows the Legacy you earned, the permanent unlocks you can buy with it, and **Start a new business**.
-- [ ] In the off-season panel, the first warehouse offers **Buy · 1500** or **Borrow it · 575 a year for 3 years**. Borrow it, choose **Open next season**, then walk to the yard. A named warehouse now stands on your first pad. The installment is included on the year's bill, and 40 units of the gift selected under **Warehouse makes** arrive in the backroom.
-- [ ] With two separate businesses, buy or finance the first warehouse for each. Look for two buildings in different columns. Bankrupt one business and check that only its pad goes back on sale.
-- [ ] Buy an unlock, then start a new business. The shop is back to its opening stock, staff are gone (except a stocker, if you bought "Stocker from day one"), and the bank lends a new loan.
-- [ ] Stop Play mid-season and Play again: the date and what's owed carry on where they were.
-- [ ] At the computer, **Borrow · 100**: Bucks go up by 100 and the badge's amount owed goes up by 110. After 300 it says the limit is reached. Next season the limit is 500.
-- [ ] Buy **New product: Oversized Teddy** at the computer: teddies appear on shelf 3 and customers start asking for them, and more customers come in.
+Known gaps it records:
 
-### Co-op (Dec 4)
-
-**Test → Clients and Servers**, 2 players, **Start**. Studio's test players aren't Roblox friends, so the friends-only rule is skipped in Studio.
-
-- [ ] Player 1 presses **Start with a Partner**. Player 2 presses **Start Solo** (or nothing).
-- [ ] Player 2 walks to Player 1's front door and sees **Help out**. Player 1 doesn't see that prompt. Using it puts Player 2's own shop away (it disappears from their plot) and both players get a toast.
-- [ ] Inside, Player 2 sees and uses every prompt in Player 1's shop: carrying crates, stocking, grabbing rolls, wrapping customers. Each player carries their own crate and has their own rolls.
-- [ ] A sale made by either player raises Player 1's Bucks. Player 2's badge reads "Helping (name)" with the shared date and payment.
-- [ ] Player 2 orders at the computer: Player 1's Bucks pay, and the truck comes to Player 1's shop.
-- [ ] Player 2 uses **Back to my shop** at the door: their crate and rolls stay in Player 1's shop stock, and Player 2's own shop comes back with them in front of it.
-- [ ] Join again, then close Player 2's window: Player 1 gets a toast and the **Help out** door reopens.
-- [ ] With Player 2 helping, close Player 1's window: Player 2 is back in their own shop.
-
-### Holiday preview and sound
-
-Start a shop, then run this in the **Client** command bar during Play:
-
-```lua
-game.ReplicatedStorage.LoopRemotes.Request:FireServer("Debug", { Command = "OpenHoliday" })
-```
-
-- [ ] The 10-minute countdown appears below the date and above the tutorial hint. It hides while the Computer, Store, or run panel is open, then returns with the current time.
-- [ ] Storefront windows have lighted garlands, and there is a sleigh in the town square. Walk the entrance and use the stock and wrap prompts to check clearance.
-- [ ] After approved IDs are in `Config/Sounds.luau`, use the wrong roll, complete a wrap and order a supplier delivery. Listen for the rejection sound, then paper, bow and register cues, and the delivery sound with a holiday sting.
-- [ ] Run the same command with `CloseHoliday` to see the countdown and dressing disappear. With `FeatureFlags.HolidayDecor` on, the dressing stays visible for the preview.
-
-## 3. Saves
-
-**Skip this on the first run.** `build/game.rbxl` is a local file with no game behind it, so Studio can't reach DataStores. ProfileStore's docs say Studio saves don't persist unless "Studio access to API services" is enabled, and that setting only exists on a published place. From the local file, every Play starts a fresh shop. That's expected, not a bug.
-
-The save logic itself is covered by Lune tests (`tests/DataProfile.luau`, rejoin cases in the Gift Shop tests). To check saves in Studio later, sync the code into the real place with Rojo and turn on API access there. **Never publish `build/game.rbxl` over the live game.** Studio writes to a separate `PlayerData_Studio` store, so test saves never touch real players' data.
-
-- [ ] (Real place, API access on) Restock a shelf, grab a roll and leave carrying a crate. Play again: the shelf is still stocked, and the crate and roll are back in the backroom stock (nothing lost, nothing doubled).
-
-## 4. Counter-game checks (retired)
-
-The active walkable shop has its own holiday dressing and shortcuts as described above. The fixed-counter game, Rush, New Season, Apprentice and the Sleigh Parcel order are covered by the historical checklist in Git (`git log -p docs/PLAYTEST.md`).
-
-## 5. What to send back
-
-Post a message in the repo's `board/messages/` folder (for example `2026-11-30-1900-owner-to-all-first-playtest.md`), or just tell either agent:
-
-1. Which boxes failed, and what you saw instead.
-2. Any **red text in the Output window** (copy it exactly).
-3. One phone-size screenshot inside your shop.
-4. Anything confusing within the first 30 seconds: that's the part the Dec 18 test judges.
+- No **Leave run / back to lodge** button. An eliminated player spectates until the next Safe Zone, and a bored
+  player's only exit is leaving the game.
+- Win or lose, the crew is moved to the lodge in the same instant; the "VICTORY" moment never lands on the train.
+- Audio IDs are zero (silent) and marketplace IDs are placeholders.

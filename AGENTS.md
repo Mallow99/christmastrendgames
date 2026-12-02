@@ -6,7 +6,7 @@ This file is for any AI coding agent working in this repo (Codex, ChatGPT, Claud
 
 A Roblox game business built for **maximum profit for minimum owner time**. The owner directs AI agents; agents do the building. The method is fast, AI-built, pass-heavy Roblox games that ride a trend that is already hot on Roblox, launched at the right moment and cut loose when the trend dies.
 
-**Current game (on `integrate/express`): [🎄] North Pole Express**, a **co-op Christmas train survival roguelite** (Dead Rails–inspired, phones first). Crews depart Midnight Dream Town aboard a steam locomotive to deliver presents, rescue stranded passengers (while spotting disguised Mimics), survive blizzards, enemies, and three sealed boss gates (Abominable Snowman, Nutcracker King, Krampus), and reach the North Pole Sanctuary. *(The retired Gift Wrap Rush shop game is preserved on `archive/old-game` / `main`.)*
+**Current game (on `main`): [🎄] North Pole Express**, a **co-op Christmas train survival roguelite** (Dead Rails–inspired, phones first). Crews depart Midnight Dream Town aboard a steam locomotive to deliver presents, rescue stranded passengers (while spotting disguised Mimics), survive blizzards, enemies, and three sealed boss gates (Abominable Snowman, Nutcracker King, Krampus), and reach the North Pole Sanctuary. *(The retired Gift Wrap Rush shop game is preserved on `archive/old-game`.)*
 
 **Wiki / Trello & Community Depth Standard (Mandatory — Dec 1, 2026):** The game **must** have enough named, distinct, discoverable systems, items, classes, biome variants, unique POIs, rare finds, enemies, elites, bosses, hired hands, side quests, weapons/tools, train cars, lore notes, and badges to sustain a genuine **community Trello board or Wiki**, plus in-game hooks (codes board, group perk stand, screenshot-ready run summary cards, Nightmare LFG incentive) that feed a **Discord community** the owner can carry into future games. Keep all content data-driven in `ExpressConfig.luau` / `src/shared/Contracts/*` so it can be auto-exported to a Trello/Wiki reference (`docs/BETA-ROADMAP.md`).
 
@@ -14,7 +14,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**North Pole Express — Beta integration (Dec 1, 2026).** `feat/beta-content-and-lobby` completes Tasks 1–5 in `docs/HANDOFF-CHATGPT-BETA.md` on the 20 km integration base. It merges the Midnight Dream Town lobby updates and adds all 22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, and the Wiki exporter. Claude's 60 km route, world, enemies, and in-run quests are the parallel merge lane in `docs/HANDOFF-CHATGPT-ROUTE.md`.
+**North Pole Express — Consolidated on `main`, first Studio playtest (Dec 2, 2026).** `main` now carries everything from Dec 1: Claude's 60 km / 6-leg route with hired hands, side quests and rare finds, plus ChatGPT's beta lane (22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, Advent/New Year calendar, Wiki exporter). Both parallel lanes are merged; the HANDOFF-CHATGPT-* docs are history. Boarding pads now treat player count as a maximum. Next: the owner's Studio pass and friends run (`docs/PLAYTEST.md`).
 
 `feat/express-holiday-calendar` builds on `feat/express-advent-and-offers` with dated Christmas and New Year rewards, missed-date tickets, and seasonal art. The starter offer, gifting, and creator codes carry forward.
 
@@ -25,12 +25,13 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 ## Start here: read order (North Pole Express)
 
 1. `AGENTS.md` (this file)
-2. `docs/HANDOFF-CHATGPT-BETA.md` — **active ChatGPT handoff** (parallel beta content lane: lobby merge, 22-class sync, story/lore, weapons/tools, new train cars, community hooks, Wiki/Trello auto-export)
-3. `docs/HANDOFF-CHATGPT-ROUTE.md` — **Claude's resume lane** (60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, rare finds)
-4. `docs/BETA-ROADMAP.md` — **finished-beta roadmap**, **Wiki/Trello content standard**, and Discord community strategy
-5. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
-6. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
-7. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
+2. `docs/PLAYTEST.md` — **Studio playtest checklist** (solo pass, phone pass, friends run, what the headless playtest covers)
+3. `docs/HANDOFF-CHATGPT-BETA.md` — ChatGPT's beta lane (done, merged) (parallel beta content lane: lobby merge, 22-class sync, story/lore, weapons/tools, new train cars, community hooks, Wiki/Trello auto-export)
+4. `docs/HANDOFF-CHATGPT-ROUTE.md` — Claude's route lane (done, merged) (60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, rare finds)
+5. `docs/BETA-ROADMAP.md` — **finished-beta roadmap**, **Wiki/Trello content standard**, and Discord community strategy
+6. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
+7. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
+8. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
 
 ## Hard rules
 
@@ -124,57 +125,22 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: North Pole Express — Claude (Dec 1, late): docs/HANDOFF-CHATGPT-ROUTE.md Tasks 1–6 done
-  and merged. 60 km / 6 legs (legs 2–5 roll one of 3 variants), 14 biomes, 28 unique places, themed stations,
-  6 new enemies + Elites + Nutcracker King, hired hands, side quests, rare finds incl. Santa's Lost Vault,
-  route tracker panel, pacing ~114 min (Normal median). The parallel Hired Hands / Side Quests / Rare Finds
-  build was merged into the route versions (owner's call); ExpeditionConfig removed.
-Branch / commit and active Studio test version: integrate/express (from claude/dreamy-faraday-w991gx).
-  No Studio session has run yet.
-Changes made and files touched: see docs/ROUTE.md (file table) and CLAUDE_HANDOFF_REPORT.md.
-How to see the change in a fresh play session: start a run; /route lists what this run rolled, /leg 1-6,
-  /km 0-60, /boss snowman|king|krampus, /hire <hand>, /quest <kind>, /rare.
-Checks run with expected and observed results: bash scripts/check.sh exit 0 (ExpressRoute 1,500 seeds,
-  ExpressRouteSystems 80, ExpressRun, ExpressPacing targets met, bridge/client and all older suites green).
-Known bugs and decisions that still matter:
-  - Passenger stops: about 39 per 60 km run (0.65/km, slightly under the old rate). If the owner wants them
-    rarer, lower the Stop limits / PassengerStop weights in RouteConfig.Route.
-  - Ornament economy: Ornaments per win grow with the longer route; owner call.
-  - ChatGPT lane, files I left alone: GameConfig.RouteDistanceKm = 60, StoryBannerClient milestones, HudClient
-    fields (board/messages/2026-12-01-1522-claude-to-chatgpt-60km-route-landed.md).
-Next task, file ownership, and done condition: Studio playtest of all four leg variants of one leg, the
-  Nutcracker King, a vault, and phone readability of the tracker panel.
-Owner steps needed: Studio phone/co-op playtest; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
-
-Milestone and branch
-feat/express-holiday-calendar builds on feat/express-advent-and-offers at a5c96d0.
-Creator codes still redeem in-game rewards through the established code path.
-
-Holiday schedule
-Christmas Advent runs Dec 14–25, 2026. Midnight Express runs Dec 26, 2026–Jan 1, 2027.
-Each free reward opens at Central midnight for its date. Players can skip earlier dates
-and still claim the current reward. Dec 20 unlocks Toy Packer. Dec 25 awards Golden Polar
-Express. Jan 1 awards Midnight 2027, with a countdown and fireworks at midnight Central.
-
-Catch-up and saves
-CalendarCatchup is the single 49 Robux Missed Day Ticket product. The durable receipt
-grants one ticket. Spending it on an unclaimed past date grants only that date's reward.
-The shop sells tickets through Jan 7 Central. Owned tickets remain redeemable afterward.
-Profile v4 preserves saved rewards and converts legacy rolling-credit balances into tickets.
-
-Art and playback
-Find the enamel Holiday Calendar Board next to the town tree. Both tabs have original
-seasonal patterns. Equip a livery in Train Shop and lead a departure to preview the
-metal finish, tread plate, and patterned nameplates. New Year fireworks use built-in particles.
-
-Verification
-bash scripts/check.sh covers Selene, StyLua, Wally, strict Luau, Rojo, and 55 Lune suites.
-Commerce tests cover calendar boundaries, exact-date rewards, legacy migration and retries.
-Dream Town smoke covers the Christmas artwork, New Year countdown, and single midnight show.
-The gameplay bridge test checks that the texture finish and nameplates appear on the train.
-Claude's route, world, enemy, and train gameplay files stay in their branch.
-
-Owner steps
-Preview the board, liveries and event presentation in Studio using build/game.rbxl.
-Paste the approved CalendarCatchup product ID in MonetizationConfig for live sales.
+Milestone and task: Consolidation + headless kid playtest (Claude, Dec 2). main = integrate/express (60 km route,
+  hands, quests, rare finds) + feat/express-holiday-calendar (ChatGPT beta lane, Advent/New Year calendar).
+Branch / commit and active Studio test version: main (from claude/game-consolidation-playtest-sbe3h0).
+  No Studio session has run yet. Old shop game: archive/old-game.
+Changes made and files touched: merge (AGENTS.md conflict only); scripts/export-wiki.luau reads the 60 km route
+  (docs/WIKI-DATA.md regenerated); PartyService + GameConfig.PadOpenSeatSeconds: pads depart with whoever is aboard
+  (15 s with open seats, 8 s when full) instead of waiting for every seat; tests/ExpressPlaytest.luau; check.sh also
+  runs src/server/Core/tests; docs/PLAYTEST.md rewritten for Express.
+How to see the change in a fresh play session: step on a Boarding Pad and wait; you leave alone after 15 s.
+Checks run with expected and observed results: bash scripts/check.sh exit 0 (Selene, StyLua, strict Luau 0 errors,
+  Rojo, all Lune suites incl. ExpressPlaytest 49 checks, DreamTown, CommerceStress). ExpressRun's Snowman slam
+  check flaked once under load (passed 3/3 alone).
+Known bugs and decisions that still matter: no Leave-run button (eliminated players wait for the next Safe Zone);
+  RunBridge returns the crew to the lodge the instant a run ends (no victory moment on the train); audio and
+  marketplace IDs are placeholders; riding at FULL speed is untested (CarryMode fallback exists).
+Next task, file ownership, and done condition: owner's Studio pass (docs/PLAYTEST.md); fix what it surfaces.
+Owner steps needed: Studio solo/phone pass; publish a separate private test experience and add friends with Play
+  permission for the afternoon run; audio IDs; Creator Hub IDs; Group/Discord/Trello setup.
 ```

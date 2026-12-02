@@ -1,5 +1,12 @@
 # Live Project State & Relay Queue
-Updated: 2026-11-30 15:39 CT · Verified beta build on `main`: `6e77072` · Beta prep on `claude/bold-faraday-ws80dm` (`d7d6729`, merge pending owner OK)
+Updated: 2026-12-02 CT · **Active game: North Pole Express on `main`** (consolidated by `claude`, branch `claude/game-consolidation-playtest-sbe3h0`)
+
+## 0. Current (Dec 2) — read this first
+- `main` = Claude's 60 km route lane + ChatGPT's beta/holiday-calendar lane. No open parallel lanes; no file leases.
+- `bash scripts/check.sh`: exit 0 (strict Luau 0 errors, Rojo build, all Lune suites incl. `ExpressPlaytest`, `DreamTown`, `CommerceStress`).
+- Owner's first Studio pass and friends run: `docs/PLAYTEST.md`. Handoff: `AGENTS.md` → Latest handoff.
+- Everything below this section describes the retired Gift Wrap Rush (Nov 30) and is history.
+
 
 ## 1. Canonical spec & active game
 - **Winning spec:** `docs/BIBLE.md` — **walkable Christmas shop roguelite** on Holly Lane (physical shelves, crates, wrapping wall tools, walking customers, backroom computer, loans, Payment Day, bankruptcy + Legacy, co-op partner, warehouses, dual wrap stations).
