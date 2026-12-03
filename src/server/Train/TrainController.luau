@@ -594,7 +594,10 @@ function TrainController._updateVisuals(self: TrainController)
 	if mouth and mouth:IsA("BasePart") then
 		local glow = mouth:FindFirstChild("Glow")
 		if glow and glow:IsA("PointLight") then
-			glow.Brightness = 0.4 + 2.2 * (self.fuel / FuelConfig.Max)
+			local base = 0.4 + 2.2 * (self.fuel / FuelConfig.Max)
+			glow.Brightness = if self.fuel > 0
+				then math.max(0.2, base + math.sin(os.clock() * 14) * 0.25)
+				else 0.2
 		end
 		mouth.Color = if self.fuel > 0 then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(60, 30, 20)
 	end
@@ -613,9 +616,22 @@ function TrainController._updateVisuals(self: TrainController)
 	if self.run.dayNight then
 		local isNight = self.run.dayNight:IsNight()
 		local rem = math.max(0, math.ceil(self.run.dayNight:GetTimeRemaining()))
+		local eventTag = ""
+		if isNight and self.run.dayNight.GetNightEvent then
+			local ev = self.run.dayNight:GetNightEvent()
+			if type(ev) == "string" and ev ~= "" and ev ~= "None" then
+				eventTag = if ev == "CracklingStorm" then " · STORM" else " · EVENT"
+			end
+		end
 		setGauge(
 			"TimeGauge",
-			string.format("%s %d:%02d", if isNight then "NIGHT" else "DAY", math.floor(rem / 60), rem % 60)
+			string.format(
+				"%s %d:%02d%s",
+				if isNight then "NIGHT" else "DAY",
+				math.floor(rem / 60),
+				rem % 60,
+				eventTag
+			)
 		)
 	end
 end

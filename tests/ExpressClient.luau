@@ -641,6 +641,37 @@ WeaponClient.PlayToss(sackTool)
 frames(10)
 sackTool:Destroy()
 
+-- Sprint 7 RouteTrackerClient live Night Event & Final Siege readout checks.
+local RouteTrackerClient = Engine.require(gameplay.RouteTrackerClient)
+run:SetAttribute("NightEvent", "CracklingStorm")
+check(
+	string.find(RouteTrackerClient.Compose(run), "Crackling Storm", 1, true) ~= nil,
+	"RouteTrackerClient displays active NightEvent"
+)
+run:SetAttribute("SiegeActive", true)
+run:SetAttribute("SiegeProgress", 0.42)
+run:SetAttribute("SiegeWave", 2)
+run:SetAttribute("SiegePaused", true)
+local siegeText = RouteTrackerClient.Compose(run)
+check(
+	string.find(siegeText, "DRAWBRIDGE SIEGE", 1, true) ~= nil
+		and string.find(siegeText, "42%", 1, true) ~= nil
+		and string.find(siegeText, "RETURN TO CRANK!", 1, true) ~= nil,
+	"RouteTrackerClient displays Siege wave, progress, and paused warning"
+)
+run:SetAttribute("SiegeActive", false)
+run:SetAttribute("SiegeOpened", true)
+check(
+	string.find(RouteTrackerClient.Compose(run), "DRAWBRIDGE OPEN!", 1, true) ~= nil,
+	"RouteTrackerClient displays Drawbridge open banner"
+)
+run:SetAttribute("NightEvent", nil)
+run:SetAttribute("SiegeActive", nil)
+run:SetAttribute("SiegeProgress", nil)
+run:SetAttribute("SiegeWave", nil)
+run:SetAttribute("SiegePaused", nil)
+run:SetAttribute("SiegeOpened", nil)
+
 print(("\n%d client checks passed. %d warnings."):format(passed, #Engine.warnings))
 for _, w in Engine.warnings do
 	print("  warn: " .. w)

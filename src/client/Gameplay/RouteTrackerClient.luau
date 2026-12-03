@@ -23,6 +23,12 @@ local frame: Frame? = nil
 local collapsed = false
 
 local LEG_COUNT = 6
+local NIGHT_EVENT_LABELS: { [string]: string } = {
+	SilentBlizzard = "Silent Blizzard",
+	BlueFrostMoon = "Blue Frost Moon",
+	CrimsonAurora = "Crimson Aurora",
+	CracklingStorm = "Crackling Storm",
+}
 
 local function make(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
@@ -106,6 +112,30 @@ function RouteTrackerClient.Compose(folder: Instance): string
 	local legName = folder:GetAttribute("RouteLegName")
 	if type(leg) == "number" then
 		table.insert(lines, `<b>Leg {leg}/{LEG_COUNT}</b> · {escape(tostring(legName or ""))}`)
+	end
+	local nightEvent = folder:GetAttribute("NightEvent")
+	if type(nightEvent) == "string" and nightEvent ~= "" and nightEvent ~= "None" then
+		local eventLabel = NIGHT_EVENT_LABELS[nightEvent] or nightEvent
+		local color = if nightEvent == "CracklingStorm" then "#F0BE3C" else "#7DD3FC"
+		table.insert(lines, `<font color="{color}"><b>NIGHT EVENT:</b> {escape(eventLabel)}</font>`)
+	end
+	if folder:GetAttribute("SiegeActive") == true then
+		local progress = folder:GetAttribute("SiegeProgress")
+		local wave = folder:GetAttribute("SiegeWave")
+		local paused = folder:GetAttribute("SiegePaused") == true
+		local pct = math.round(math.clamp(if type(progress) == "number" then progress else 0, 0, 1) * 100)
+		local waveNum = if type(wave) == "number" then wave else 1
+		table.insert(
+			lines,
+			`<font color="#F87171"><b>DRAWBRIDGE SIEGE</b> · Wave {waveNum} · {pct}%{if paused
+				then " — RETURN TO CRANK!"
+				else " (HOLD!)"}</font>`
+		)
+	elseif folder:GetAttribute("SiegeOpened") == true then
+		table.insert(
+			lines,
+			`<font color="#86EFAC"><b>DRAWBRIDGE OPEN!</b> Drive across to the Sanctuary!</font>`
+		)
 	end
 	local timer = folder:GetAttribute("VaultTimer")
 	if type(timer) == "number" then
