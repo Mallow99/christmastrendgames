@@ -234,6 +234,43 @@ local function burst(position: Vector3, color: Color3, size: number, duration: n
 	Debris:AddItem(ball, duration + 0.1)
 end
 
+local function animateHeal(origin: Vector3, userId: number, cocoa: boolean)
+	local player = Players:GetPlayerByUserId(userId)
+	local character = player and player.Character
+	local head = character and character:FindFirstChild("Head")
+	local camera = workspace.CurrentCamera
+	if
+		not head
+		or not head:IsA("BasePart")
+		or not camera
+		or (head.Position - camera.CFrame.Position).Magnitude > 70
+	then
+		return
+	end
+	local facing = if player == localPlayer then camera.CFrame else head.CFrame
+	local target = CFrame.new(head.Position)
+		* facing.Rotation
+		* CFrame.new(0.32, if cocoa then -0.43 else -0.85, -0.8)
+	local from = if (origin - target.Position).Magnitude < 4 then origin else target.Position - Vector3.yAxis
+	local color = if cocoa then Color3.fromRGB(194, 108, 66) else Color3.fromRGB(245, 240, 224)
+	local shape = if cocoa then Enum.PartType.Cylinder else Enum.PartType.Block
+	local size = if cocoa then Vector3.new(0.55, 0.45, 0.45) else Vector3.new(0.7, 0.23, 0.55)
+	local prop = effectPart("HealUse", size, CFrame.new(from), color, shape)
+	prop.Material = Enum.Material.SmoothPlastic
+	local pose = if cocoa
+		then target * CFrame.Angles(0, 0, math.rad(68))
+		else target * CFrame.Angles(0, 0, -0.35)
+	TweenService
+		:Create(prop, TweenInfo.new(0.32, Enum.EasingStyle.Quad), { CFrame = pose, Transparency = 0.05 })
+		:Play()
+	task.delay(0.34, function()
+		if prop.Parent then
+			TweenService:Create(prop, TweenInfo.new(0.17), { Transparency = 1 }):Play()
+		end
+	end)
+	Debris:AddItem(prop, 0.53)
+end
+
 local function telegraph(position: Vector3, radius: number, duration: number, color: Color3)
 	local ring = effectPart(
 		"ExpressTelegraph",
@@ -406,6 +443,11 @@ local function onFx(payload: any)
 	elseif kind == "Burn" and position then
 		burst(position, Color3.fromRGB(255, 140, 40), 5, 0.4)
 	elseif kind == "Heal" and position then
+		if
+			type(payload.userId) == "number" and (payload.itemId == "Bandage" or payload.itemId == "HotCocoa")
+		then
+			animateHeal(position, payload.userId, payload.itemId == "HotCocoa")
+		end
 		burst(position, Color3.fromRGB(120, 255, 140), 5, 0.5)
 	elseif kind == "Weld" and position then
 		burst(position, Color3.fromRGB(120, 200, 255), 3, 0.3)

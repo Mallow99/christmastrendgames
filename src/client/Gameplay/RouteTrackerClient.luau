@@ -2,6 +2,7 @@
 -- Route tracker: a small collapsible panel on the left edge showing where the crew is on the 60 km route and
 -- what they are working on. Reads the run folder attributes published by the server:
 --   RouteLeg, RouteLegName      (WorldStreamer)
+--   TownAheadName, TownAheadMetres (RunManager)
 --   SideQuests                  (SideQuestService, one quest per line)
 --   HiredHands                  (HiredHandService, comma-separated)
 --   VaultTimer, VaultPaused     (RareFindService, while a vault alarm runs)
@@ -112,6 +113,12 @@ function RouteTrackerClient.Compose(folder: Instance): string
 	local legName = folder:GetAttribute("RouteLegName")
 	if type(leg) == "number" then
 		table.insert(lines, `<b>Leg {leg}/{LEG_COUNT}</b> · {escape(tostring(legName or ""))}`)
+	end
+	local town = folder:GetAttribute("TownAheadName")
+	local metres = folder:GetAttribute("TownAheadMetres")
+	if type(town) == "string" and type(metres) == "number" then
+		local detail = if metres <= 50 then "Trackside" else string.format("%d m ahead", metres)
+		table.insert(lines, `<b>{escape(town)}</b> · {detail}`)
 	end
 	local nightEvent = folder:GetAttribute("NightEvent")
 	if type(nightEvent) == "string" and nightEvent ~= "" and nightEvent ~= "None" then

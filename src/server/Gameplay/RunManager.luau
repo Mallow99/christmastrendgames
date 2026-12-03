@@ -178,7 +178,30 @@ local function buildHud(run: Run): { [string]: any }
 	}
 end
 
+local function updateTownTracker(run: Run)
+	local towns = (run :: any).towns :: TownService.TownService?
+	local name: string? = nil
+	local metres: number? = nil
+	if towns then
+		local front = run.train:FrontZ()
+		for _, town in towns:GetTowns() do
+			local offset = town.site.z - front
+			if
+				offset >= -math.abs(TownService.Footprint.zMin)
+				and offset <= ExpressConfig.Track.FeatureSpawnAhead
+			then
+				name = town.site.name
+				metres = math.max(0, math.round(offset / 25) * 25)
+				break
+			end
+		end
+	end
+	run.folder:SetAttribute("TownAheadName", name)
+	run.folder:SetAttribute("TownAheadMetres", metres)
+end
+
 local function sendHud(run: Run)
+	updateTownTracker(run)
 	local payload = buildHud(run)
 	local remote = ContractFallback.GetRemote("RunHudUpdate")
 	for player in run.players do

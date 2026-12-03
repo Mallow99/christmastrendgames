@@ -103,6 +103,9 @@ end, "RemoteEvent")
 
 -- Local player, character, mouse.
 local player = Engine.newPlayer(game, 201, "Local")
+method("GetPlayerByUserId", function(_, userId)
+	return if userId == player.UserId then player else nil
+end, "Players")
 game:GetService("Players").LocalPlayer = player
 local playerGui = new("PlayerGui", "PlayerGui")
 playerGui.Parent = player
@@ -269,6 +272,27 @@ check(
 local juice = playerGui:FindFirstChild("ExpressJuice")
 check(juice and juice.Flakes:GetChildren()[1].BackgroundTransparency < 1, "blizzard flakes visible on screen")
 check(lighting.FogEnd < 1000, "whiteout pulls the fog in")
+
+local human = player.Character.Humanoid
+player:SetAttribute("TrailWalkSpeed", 20)
+player:SetAttribute("CarrySpeedFactor", 0.8)
+player:SetAttribute("CatchUpBoost", true)
+frames(2)
+check(math.abs(human.WalkSpeed - 21.6) < 0.01, "cargo, cocoa and tailwind combine in movement")
+player:SetAttribute("Frosted", true)
+frames(2)
+check(math.abs(human.WalkSpeed - 9.6) < 0.01, "frost suppresses tailwind while preserving cargo weight")
+player:SetAttribute("TrailWalkSpeed", nil)
+player:SetAttribute("CarrySpeedFactor", nil)
+player:SetAttribute("CatchUpBoost", nil)
+player:SetAttribute("Frosted", nil)
+fx.OnClientEvent:Fire({
+	kind = "Heal",
+	position = player.Character.PrimaryPart.Position,
+	itemId = "HotCocoa",
+	userId = player.UserId,
+})
+check(camera:FindFirstChild("HealUse") ~= nil, "cocoa use animates toward the player")
 
 -- Every Fx kind the server can send.
 local kinds = {
@@ -651,6 +675,20 @@ sackTool:Destroy()
 
 -- Sprint 7 RouteTrackerClient live Night Event & Final Siege readout checks.
 local RouteTrackerClient = Engine.require(gameplay.RouteTrackerClient)
+run:SetAttribute("TownAheadName", "Frostbite")
+run:SetAttribute("TownAheadMetres", 475)
+local townText = RouteTrackerClient.Compose(run)
+check(
+	string.find(townText, "Frostbite", 1, true) and string.find(townText, "475 m ahead", 1, true),
+	"route tracker shows an approaching town"
+)
+run:SetAttribute("TownAheadMetres", 25)
+check(
+	string.find(RouteTrackerClient.Compose(run), "Trackside", 1, true),
+	"route tracker marks the town entrance"
+)
+run:SetAttribute("TownAheadName", nil)
+run:SetAttribute("TownAheadMetres", nil)
 run:SetAttribute("NightEvent", "CracklingStorm")
 check(
 	string.find(RouteTrackerClient.Compose(run), "Crackling Storm", 1, true) ~= nil,
