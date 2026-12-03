@@ -18,6 +18,7 @@ local CrewService = {}
 CrewService.Hooks = {
 	GiveLoadout = nil :: ((RunUtil.Run, Player) -> ())?,
 	RemoveLoadout = nil :: ((Player) -> ())?,
+	EmptySack = nil :: ((RunUtil.Run, Player) -> ())?,
 	ReleaseHeld = nil :: ((Player) -> ())?,
 }
 
@@ -220,6 +221,12 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 	if release then
 		release(player)
 	end
+	if CrewService.Hooks.EmptySack then
+		CrewService.Hooks.EmptySack(run, player)
+	end
+	for slot in ExpressConfig.Armor do
+		player:SetAttribute(slot, nil)
+	end
 	removeRevivePrompt(player)
 	setCharacterState(player, false)
 	pendingRespawn[player] = nil
@@ -287,6 +294,13 @@ function CrewService.DamagePlayer(
 		return false
 	end
 	lastHitAt[player] = now
+	local absorb = 0
+	for slot, fraction in ExpressConfig.Armor do
+		if player:GetAttribute(slot) then
+			absorb += fraction
+		end
+	end
+	amount *= 1 - absorb
 	RunUtil.FxTo(player, { kind = "Damage", from = sourcePosition, amount = amount })
 	if amount >= humanoid.Health then
 		CrewService.Down(run, player)
@@ -420,6 +434,12 @@ function CrewService.Eliminate(run: RunUtil.Run, player: Player, reason: string)
 		return
 	end
 	state.state = "Eliminated"
+	if CrewService.Hooks.EmptySack then
+		CrewService.Hooks.EmptySack(run, player)
+	end
+	for slot in ExpressConfig.Armor do
+		player:SetAttribute(slot, nil)
+	end
 	state.eliminatedAt = os.clock()
 	state.downedToken += 1
 	removeRevivePrompt(player)

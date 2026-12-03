@@ -586,22 +586,64 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 	if not def then
 		return
 	end
-	if def.Heal then
-		local prompt = BuildUtil.Prompt(item, "Use Medkit", def.DisplayName, 0.5, Enum.KeyCode.F, 8)
+	if type(itemId) ~= "string" then
+		return
+	end
+	local armor = ExpressConfig.Armor[itemId]
+	if def.Heal or armor or itemId == "CandyBond" or itemId == "BanditRifle" then
+		local action = if armor
+			then "Wear"
+			elseif itemId == "CandyBond" then "Redeem"
+			elseif itemId == "BanditRifle" then "Equip"
+			elseif itemId == "HotCocoa" then "Drink"
+			else "Use"
+		local prompt = BuildUtil.Prompt(item, action, def.DisplayName, 0.5, Enum.KeyCode.F, 8)
 		prompt.Name = "UsePrompt"
 		prompt.Triggered:Connect(function(player: Player)
+			local root = RunUtil.GetRoot(player)
 			if
-				RunUtil.GetRunForPlayer(player) == run
-				and RunUtil.IsUp(run, player)
-				and item:GetAttribute("HeldBy") == 0
+				run.ended
+				or not isRunItem(run, item)
+				or not root
+				or (root.Position - item.Position).Magnitude > 10
+				or not RunUtil.IsUp(run, player)
+				or item:GetAttribute("HeldBy") ~= 0
 			then
-				if CrewService.Heal(run, player, def.Heal :: number) then
-					RunUtil.Fx(run, { kind = "Heal", position = item.Position })
-					item:Destroy()
-				else
-					RunUtil.ToastTo(player, "You're already at full health.", "Info")
-				end
+				return
 			end
+			if armor then
+				if player:GetAttribute(itemId) then
+					RunUtil.ToastTo(player, "You're already wearing one.", "Info")
+					return
+				end
+				player:SetAttribute(itemId, true)
+				RunUtil.ToastTo(
+					player,
+					string.format("%s equipped · %d%% protection", def.DisplayName, math.round(100 * armor)),
+					"Good"
+				)
+			elseif itemId == "CandyBond" then
+				run.folder:SetAttribute("CandyBonds", (run.folder:GetAttribute("CandyBonds") or 0) + 1)
+				RunUtil.AddOrnaments(run, ExpressConfig.Trail.BondOrnaments)
+				RunUtil.Toast(
+					run,
+					`Candy Bond redeemed · +{ExpressConfig.Trail.BondOrnaments} Ornaments`,
+					"Good"
+				)
+			elseif itemId == "BanditRifle" then
+				if not CombatService.GiveTool(run, player, "CandyCaneRifle") then
+					return
+				end
+			elseif CrewService.Heal(run, player, def.Heal :: number) then
+				RunUtil.Fx(
+					run,
+					{ kind = "Heal", position = item.Position, itemId = itemId, userId = player.UserId }
+				)
+			else
+				RunUtil.ToastTo(player, "You're already at full health.", "Info")
+				return
+			end
+			item:Destroy()
 		end)
 	elseif def.Deliver then
 		-- Any present can be unwrapped for a random prize, giving up its delivery money (PresentService.Unwrap).

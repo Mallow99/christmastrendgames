@@ -1460,4 +1460,72 @@ function ExpressConfig.ResolveCarType(name: any): string?
 	return nil
 end
 
+-- Dec 3 gameplay additions extend the original frozen catalogs.
+ExpressConfig.TrailSupplies = table.freeze({
+	Bandage = { DisplayName = "Bandage Roll", Fuel = 0, Sell = 6, Heal = 25, Size = Vector3.new(1, 0.7, 1) },
+	HotCocoa = { DisplayName = "Hot Cocoa", Fuel = 0, Sell = 8, Heal = 35, Size = Vector3.new(1, 1.2, 1) },
+	KnitHelmet = { DisplayName = "Knit Helmet", Fuel = 0, Sell = 24, Size = Vector3.new(1.5, 1, 1.5) },
+	PaddedCoat = { DisplayName = "Padded Coat", Fuel = 0, Sell = 45, Size = Vector3.new(2, 1, 1.5) },
+	CandyBond = { DisplayName = "Candy Bond", Fuel = 0, Sell = 0, Size = Vector3.new(1.6, 0.2, 1) },
+	BanditRifle = {
+		DisplayName = "Dropped Candy Cane Rifle",
+		Fuel = 0,
+		Sell = 55,
+		Size = Vector3.new(3, 0.5, 0.6),
+	},
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	for id, def in ExpressConfig.TrailSupplies do
+		items[id] = table.freeze(def)
+	end
+	ExpressConfig.Items = table.freeze(items)
+end
+ExpressConfig.Outfitter =
+	table.freeze({ Bandage = 18, HotCocoa = 26, KnitHelmet = 90, PaddedCoat = 160 }) :: { [string]: number }
+ExpressConfig.Armor = table.freeze({ KnitHelmet = 0.12, PaddedCoat = 0.23 }) :: { [string]: number }
+ExpressConfig.CargoWeight = table.freeze({
+	GoldIngot = 12,
+	CoalCrate = 10,
+	GiftCrate = 6,
+	SteelShutter = 8,
+	RepairPlanks = 4,
+	Coal = 4,
+}) :: { [string]: number }
+ExpressConfig.Trail = table.freeze({
+	BondOrnaments = 12,
+	WeightPenalty = 0.025,
+	MinimumWalkFactor = 0.55,
+	MountSpeed = 68,
+	MountModel = "ReindeerModel",
+	BanditChance = 0.24,
+	RifleDropChance = 0.22,
+	BountyStart = 1800,
+	BountySpacing = 8000,
+	BountyNames = table.freeze({ "Peppermint Jack", "Black-Ice Belle", "The Tinsel Kid" }),
+	FortifyLimit = 8,
+	PlankHealth = 55,
+	SteelHealth = 100,
+})
+do
+	local enemies = table.clone(ExpressConfig.Enemies)
+	local bandit = table.clone(enemies.Nutcracker)
+	bandit.DisplayName = "Midnight Bandit"
+	bandit.RangedRange = 95
+	bandit.Look = table.freeze({
+		skin = Color3.fromRGB(179, 128, 90),
+		shirt = Color3.fromRGB(85, 45, 42),
+		pants = Color3.fromRGB(48, 52, 66),
+		hat = "None",
+		scarf = Color3.fromRGB(142, 23, 37),
+		eyeColor = Color3.fromRGB(255, 202, 115),
+	})
+	enemies.NightBandit = table.freeze(bandit)
+	local outlaw = table.clone(bandit)
+	outlaw.DisplayName = "Wanted Outlaw"
+	outlaw.Bounty = 90
+	enemies.BountyOutlaw = table.freeze(outlaw)
+	ExpressConfig.Enemies = table.freeze(enemies)
+end
+
 return ExpressConfig

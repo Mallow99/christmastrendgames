@@ -687,6 +687,12 @@ function CombatService.Start()
 		end
 		return CombatService.GiveTool(run, player, id)
 	end
+	for id, price in ExpressConfig.Outfitter do
+		table.insert(
+			SafeZoneService.ShopEntries,
+			{ key = id, label = ExpressConfig.Items[id].DisplayName, kind = "Item", cost = price }
+		)
+	end
 	for _, id in Arsenal.Order do
 		local def = Arsenal.ById[id]
 		table.insert(
@@ -705,7 +711,8 @@ end
 
 function CombatService.Stop()
 	for index = #SafeZoneService.ShopEntries, 1, -1 do
-		if Arsenal.ById[SafeZoneService.ShopEntries[index].key] then
+		local key = SafeZoneService.ShopEntries[index].key
+		if Arsenal.ById[key] or ExpressConfig.Outfitter[key] then
 			table.remove(SafeZoneService.ShopEntries, index)
 		end
 	end
