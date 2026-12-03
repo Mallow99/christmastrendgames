@@ -407,9 +407,21 @@ function TrainController.GetNearestCar(self: TrainController, position: Vector3)
 	return best, bestDistance
 end
 
-function TrainController.DamageCar(self: TrainController, car: Model, amount: number): boolean
+function TrainController.DamageCar(
+	self: TrainController,
+	car: Model,
+	amount: number,
+	impact: Vector3?
+): (boolean, number)
 	if amount ~= amount or amount <= 0 then
-		return false
+		return false, 0
+	end
+	local barricades = (self.run :: any).barricades
+	if impact and barricades then
+		amount = barricades:AbsorbHit(car, impact, amount)
+		if amount <= 0 then
+			return false, 0
+		end
 	end
 	local shutters = (car:GetAttribute("Shutters") :: number?) or 0
 	if shutters > 0 then
@@ -423,7 +435,7 @@ function TrainController.DamageCar(self: TrainController, car: Model, amount: nu
 		local name = ExpressConfig.Cars[car:GetAttribute("CarType") :: string].DisplayName
 		RunUtil.Toast(self.run, `The {name} has been BREACHED! Passengers inside are exposed!`, "Danger")
 	end
-	return newHealth <= 0
+	return newHealth <= 0, amount
 end
 
 function TrainController.HealCar(_self: TrainController, car: Model, amount: number)

@@ -31,7 +31,7 @@ type Fields = {
 local BarricadeService = {}
 BarricadeService.__index = BarricadeService
 
-BarricadeService.Defs = table.freeze({
+local defs: { [string]: BarricadeDef } = {
 	BarbedWire = table.freeze({
 		hp = 70,
 		radius = 3.8,
@@ -51,7 +51,8 @@ BarricadeService.Defs = table.freeze({
 		hp = 60,
 		radius = 3.0,
 	}),
-}) :: { [string]: BarricadeDef }
+}
+BarricadeService.Defs = table.freeze(defs)
 
 export type BarricadeService = typeof(setmetatable({} :: Fields, BarricadeService))
 
@@ -74,26 +75,41 @@ function BarricadeService.Register(self: BarricadeService, part: BasePart, car: 
 	end
 	local existing = self.byPart[part]
 	if existing then
+		if existing.kind ~= kind then
+			return false
+		end
 		existing.car = car
-		existing.hp = def.hp
-		existing.maxHp = def.hp
-		part:SetAttribute("BarricadeHP", def.hp)
-		part:SetAttribute("BarricadeMaxHP", def.hp)
 		return true
+	end
+	local remaining = part:GetAttribute("BarricadeHP")
+	local hp = if type(remaining) == "number" then math.clamp(remaining, 0, def.hp) else def.hp
+	if hp <= 0 then
+		return false
 	end
 	local entry: BarricadeEntry = {
 		part = part,
 		car = car,
 		kind = kind,
-		hp = def.hp,
+		hp = hp,
 		maxHp = def.hp,
 	}
 	part:SetAttribute("BarricadeKind", kind)
-	part:SetAttribute("BarricadeHP", def.hp)
+	part:SetAttribute("BarricadeHP", hp)
 	part:SetAttribute("BarricadeMaxHP", def.hp)
 	table.insert(self.entries, entry)
 	self.byPart[part] = entry
 	return true
+end
+
+function BarricadeService.Unregister(self: BarricadeService, part: BasePart)
+	local entry = self.byPart[part]
+	if entry then
+		self.byPart[part] = nil
+		local index = table.find(self.entries, entry)
+		if index then
+			table.remove(self.entries, index)
+		end
+	end
 end
 
 function BarricadeService.Count(self: BarricadeService): number
@@ -125,13 +141,7 @@ function BarricadeService.DamageBarricade(self: BarricadeService, part: BasePart
 	part:SetAttribute("BarricadeHP", entry.hp)
 	if entry.hp <= 0 then
 		local pos = part.Position
-		self.byPart[part] = nil
-		for index, item in self.entries do
-			if item == entry then
-				table.remove(self.entries, index)
-				break
-			end
-		end
+		self:Unregister(part)
 		if part.Parent then
 			part:Destroy()
 		end
@@ -140,6 +150,31 @@ function BarricadeService.DamageBarricade(self: BarricadeService, part: BasePart
 		return true
 	end
 	return false
+end
+
+-- A nearby piece of cover takes the first part of a directed hit. Surplus damage reaches the hull.
+function BarricadeService.AbsorbHit(
+	self: BarricadeService,
+	car: Model,
+	position: Vector3,
+	amount: number
+): number
+	local nearest: BarricadeEntry? = nil
+	local nearestDistance = math.huge
+	for _, entry in self.entries do
+		if entry.car == car and entry.part.Parent and entry.hp > 0 and entry.kind ~= "BarbedWire" then
+			local distance = RunUtil.DistanceToBox(position, entry.part.CFrame, entry.part.Size)
+			if distance <= defs[entry.kind].radius and distance < nearestDistance then
+				nearest, nearestDistance = entry, distance
+			end
+		end
+	end
+	if not nearest then
+		return amount
+	end
+	local stopped = math.min(amount, nearest.hp)
+	self:DamageBarricade(nearest.part, stopped)
+	return amount - stopped
 end
 
 function BarricadeService.Step(self: BarricadeService, dt: number)

@@ -24,6 +24,55 @@ local panel = factory.Spawn(run, "RepairPlanks", wall.CFrame * roblox.CFrame.new
 p.Character:PivotTo(panel.CFrame)
 assert(drag.Weld(p, panel) and caboose:FindFirstChild("Fortification"), "planks select the car at a coupler")
 
+local patch = caboose:FindFirstChild("Fortification")
+local hp = patch:GetAttribute("BarricadeHP")
+local hull = caboose:GetAttribute("Health")
+local maxHull = caboose:GetAttribute("MaxHealth")
+assert(hp > 30 and hull == maxHull, "wall placement creates separate cover health")
+run.train:DamageCar(caboose, 30, patch.Position)
+assert(
+	patch:GetAttribute("BarricadeHP") == hp - 30 and caboose:GetAttribute("Health") == hull,
+	"nearby cover absorbs incoming fire"
+)
+local farImpact = patch.Position + roblox.Vector3.new(0, 0, 15)
+run.train:DamageCar(caboose, 20, farImpact)
+assert(
+	caboose:GetAttribute("Health") == hull - 20 and patch:GetAttribute("BarricadeHP") == hp - 30,
+	"armor protects the side it covers"
+)
+local hit = patch.Position
+run.train:DamageCar(caboose, hp - 30 + 10, hit)
+assert(
+	patch.Parent == nil
+		and caboose:GetAttribute("Health") == hull - 30
+		and caboose:GetAttribute("MaxHealth") == maxHull,
+	"the patch breaks and excess damage reaches the hull"
+)
+run.train:HealCar(caboose, 100)
+
+local roof = assert(caboose:FindFirstChild("Roof"))
+local steel = factory.Spawn(run, "SteelShutter", roof.CFrame * roblox.CFrame.new(0, roof.Size.Y / 2 + 0.5, 0))
+p.Character:PivotTo(steel.CFrame)
+assert(
+	drag.Weld(p, steel) and caboose.Fortification:GetAttribute("BarricadeKind") == "SheetMetal",
+	"steel fits the roof without claiming a window"
+)
+assert(
+	caboose.Fortification.CFrame.LookVector.Y > 0.9 and not caboose:GetAttribute("Shutters"),
+	"roof protection lies flat"
+)
+caboose.Fortification:Destroy()
+
+local wire = factory.Spawn(run, "BarbedWire", caboose.PrimaryPart.CFrame * roblox.CFrame.new(0, 2, 0))
+p.Character:PivotTo(wire.CFrame)
+assert(drag.Weld(p, wire), "barbed wire welds onto the deck")
+run.barricades:DamageBarricade(wire, 10)
+local wireHP = wire:GetAttribute("BarricadeHP")
+assert(drag.Grab(p, wire) and run.barricades:Count() == 0, "carried wire stops acting as a mounted trap")
+assert(drag.Weld(p) and wire:GetAttribute("BarricadeHP") == wireHP, "rewelding preserves wire wear")
+wire:Destroy()
+p.Character:PivotTo(panel.CFrame)
+
 local enemy = assert(run.enemies:Spawn("ElfZombie", roblox.CFrame.new(run.laneX + 25, 4, 400), {
 	forced = true,
 	elite = false,
@@ -102,4 +151,4 @@ assert(run.folder:GetAttribute("CrossingMetres") == 0, "crossing is active over 
 advanceTo(4900)
 assert(run.folder:GetAttribute("CrossingName") == nil, "crossing clears after the bridge")
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
-print("13 trail polish checks passed")
+print("22 trail polish checks passed")

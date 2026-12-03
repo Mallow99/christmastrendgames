@@ -809,10 +809,10 @@ function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, targetInfo: 
 			CrewService.DamagePlayer(run, player, enemy.damage, from, enemy.def.DisplayName)
 		elseif result and car and result.Instance:IsDescendantOf(car) then
 			local hit = enemy.damage * enemy.auraDamage
-			local breached = run.train:DamageCar(car, hit)
+			local breached, through = run.train:DamageCar(car, hit, hitPoint)
 			RunUtil.Fx(run, { kind = "CarHit", position = hitPoint })
 			if breached and run.passengers then
-				run.passengers:DamageCar(car, hit * CombatConfig.BreachPassengerDamageFraction)
+				run.passengers:DamageCar(car, through * CombatConfig.BreachPassengerDamageFraction)
 			end
 		end
 	end)
@@ -907,11 +907,11 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 			enemy.lastAttack = now
 			local car = target.car :: Model
 			local hit = enemy.damage * enemy.auraDamage * (enemy.def.CarDamage or 1)
-			local breached = run.train:DamageCar(car, hit)
+			local breached, through = run.train:DamageCar(car, hit, target.position)
 			RunUtil.Fx(run, { kind = "CarHit", position = target.position })
 			AnimSignal.PlayRole(enemy.model, "Attack")
 			if breached and run.passengers then
-				run.passengers:DamageCar(car, hit * CombatConfig.BreachPassengerDamageFraction)
+				run.passengers:DamageCar(car, through * CombatConfig.BreachPassengerDamageFraction)
 			end
 		end
 	end

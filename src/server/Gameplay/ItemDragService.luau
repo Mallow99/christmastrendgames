@@ -238,6 +238,10 @@ function ItemDragService.Grab(player: Player, item: any): boolean
 		return false
 	end
 	release(player)
+	local barricades = (run :: any).barricades
+	if barricades then
+		barricades:Unregister(part)
+	end
 	unweld(part)
 	part.Anchored = false
 	if ensureCollisionGroups() then
@@ -384,48 +388,78 @@ function ItemDragService.Fuel(player: Player, target: any?): boolean
 	return ItemDragService.Burn(run, item, if hold then player else nil)
 end
 
--- Fit the sheet to the nearest vertical face, including rotated walls and car ends.
-local function fortifyWall(run: RunUtil.Run, car: Model, item: BasePart, steel: boolean): boolean
+local function fortifySurface(
+	run: RunUtil.Run,
+	car: Model,
+	item: BasePart,
+	steel: boolean,
+	allowDeck: boolean
+): boolean
 	local chassis = car.PrimaryPart
-	if not chassis or (car:GetAttribute("Fortifications") or 0) >= ExpressConfig.Trail.FortifyLimit then
+	local barricades = (run :: any).barricades
+	if not chassis or not barricades then
+		return false
+	end
+	local count = 0
+	for _, child in car:GetChildren() do
+		if child.Name == "Fortification" then
+			count += 1
+		end
+	end
+	if count >= ExpressConfig.Trail.FortifyLimit then
 		return false
 	end
 	local nearest = 2.25
 	local mount: CFrame? = nil
-	for _, wall in car:GetDescendants() do
-		if
-			not wall:IsA("BasePart")
-			or not (
-				wall:GetAttribute("Fortifiable")
-				or string.find(wall.Name, "Wall")
-				or wall.Name == "Pillar"
-				or wall.Name == "Railing"
-				or wall.Name == "QuarantinePanel"
-			)
-		then
+	for _, surface in car:GetDescendants() do
+		if not surface:IsA("BasePart") then
 			continue
 		end
-		local point = wall.CFrame:PointToObjectSpace(item.Position)
-		local half = wall.Size / 2
+		local name = surface.Name
+		local wall = surface:GetAttribute("Fortifiable") == true
+			or string.find(name, "Wall") ~= nil
+			or name == "Pillar"
+			or name == "Railing"
+			or name == "DoorHeader"
+			or name == "QuarantinePanel"
+		local deck = allowDeck
+			and (
+				name == "Roof"
+				or name == "RoofSnow"
+				or name == "RoofWalk"
+				or name == "Floor"
+				or name == "Deck"
+				or surface == chassis
+			)
+		if not wall and not deck then
+			continue
+		end
+		local point = surface.CFrame:PointToObjectSpace(item.Position)
+		local half = surface.Size / 2
 		local sideFace = half.X < half.Z
-		local normal = if sideFace
-			then Vector3.xAxis * (if point.X < 0 then -1 else 1)
-			else Vector3.zAxis * (if point.Z < 0 then -1 else 1)
+		local normal: Vector3
+		if deck then
+			normal = Vector3.yAxis * (if point.Y < 0 then -1 else 1)
+		elseif sideFace then
+			normal = Vector3.xAxis * (if point.X < 0 then -1 else 1)
+		else
+			normal = Vector3.zAxis * (if point.Z < 0 then -1 else 1)
+		end
 		local face = Vector3.new(
-			if sideFace then normal.X * half.X else math.clamp(point.X, -half.X, half.X),
-			math.clamp(point.Y, -half.Y, half.Y),
-			if sideFace then math.clamp(point.Z, -half.Z, half.Z) else normal.Z * half.Z
+			if normal.X == 0 then math.clamp(point.X, -half.X, half.X) else normal.X * half.X,
+			if normal.Y == 0 then math.clamp(point.Y, -half.Y, half.Y) else normal.Y * half.Y,
+			if normal.Z == 0 then math.clamp(point.Z, -half.Z, half.Z) else normal.Z * half.Z
 		)
 		local distance = (face - point).Magnitude
 		if distance < nearest then
 			nearest = distance
-			mount = wall.CFrame * CFrame.lookAt(face + normal * 0.14, face + normal)
+			local up = if deck then Vector3.zAxis else Vector3.yAxis
+			mount = surface.CFrame * CFrame.lookAt(face + normal * 0.14, face + normal, up)
 		end
 	end
 	if not mount then
 		return false
 	end
-	local bonus = if steel then ExpressConfig.Trail.SteelHealth else ExpressConfig.Trail.PlankHealth
 	local patch = BuildUtil.Child(
 		chassis,
 		car,
@@ -436,12 +470,13 @@ local function fortifyWall(run: RunUtil.Run, car: Model, item: BasePart, steel: 
 		if steel then Enum.Material.DiamondPlate else Enum.Material.Wood,
 		{ CanCollide = false }
 	)
-	car:SetAttribute("Fortifications", ((car:GetAttribute("Fortifications") :: number?) or 0) + 1)
-	car:SetAttribute("MaxHealth", ((car:GetAttribute("MaxHealth") :: number?) or 0) + bonus)
-	run.train:HealCar(car, bonus)
+	if not barricades:Register(patch, car, if steel then "SheetMetal" else "Plank") then
+		patch:Destroy()
+		return false
+	end
 	item:Destroy()
 	RunUtil.Fx(run, { kind = "Weld", position = patch.Position })
-	RunUtil.Toast(run, `Car wall reinforced · +{bonus} max HP`, "Good")
+	RunUtil.Toast(run, `Fortification welded · {patch:GetAttribute("BarricadeHP")} cover HP`, "Good")
 	return true
 end
 
@@ -481,10 +516,19 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	local itemId = part:GetAttribute("ItemId")
 	local def = ExpressConfig.Items[if type(itemId) == "string" then itemId else ""]
 	if def and def.Repair then
-		if fortifyWall(run, car, part, false) then
+		if fortifySurface(run, car, part, false, false) then
 			return true
 		end
-		return ItemDragService._repairCar(run, player, part, car, def.Repair :: number)
+		local health = (car:GetAttribute("Health") :: number?) or 0
+		local maxHealth = (car:GetAttribute("MaxHealth") :: number?) or 0
+		if health < maxHealth then
+			return ItemDragService._repairCar(run, player, part, car, def.Repair :: number)
+		end
+		if fortifySurface(run, car, part, false, true) then
+			return true
+		end
+		RunUtil.ToastTo(player, "Hold the planks against a wall, roof, or deck to fortify it.", "Info")
+		return false
 	elseif def and def.Shutter then
 		return ItemDragService._fitShutter(run, player, part, car)
 	end
@@ -497,8 +541,6 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	if barricades and type(itemId) == "string" then
 		local barricadeKind = if itemId == "BarbedWire"
 			then "BarbedWire"
-			elseif itemId == "RepairPlanks" then "Plank"
-			elseif itemId == "SteelShutter" then "SheetMetal"
 			elseif itemId == "GiftCrate" then "Crate"
 			else nil
 		if barricadeKind then
@@ -555,11 +597,11 @@ function ItemDragService._fitShutter(run: RunUtil.Run, player: Player, item: Bas
 			end
 		end
 	end
-	if (not best or bestDistance > 2.25) and fortifyWall(run, car, item, true) then
+	if (not best or bestDistance > 2.25) and fortifySurface(run, car, item, true, true) then
 		return true
 	end
 	if not best then
-		RunUtil.ToastTo(player, "Hold the sheet against a car wall or an open window.", "Warning")
+		RunUtil.ToastTo(player, "Hold the sheet against a wall, roof, deck, or open window.", "Warning")
 		return false
 	end
 	local window = best :: BasePart
