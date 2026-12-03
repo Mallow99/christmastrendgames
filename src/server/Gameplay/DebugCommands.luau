@@ -20,7 +20,7 @@
 --   /reindeer  /rudolph    spawn a rideable mount beside you
 --   /armor  /bounty        equip full 3D armor set / spawn a wanted outlaw
 --   /storm  /siege         force CracklingStorm + rods / jump to the Frozen Drawbridge
---   /shelf  /vault         spawn a physical Outfitter shelf / 5-digit Toy Bank Vault
+--   /shelf  /vault /wreck  spawn Outfitter shelf / 5-digit Toy Bank Vault / derailment spur
 --
 -- Anywhere, editing saves (Core/DevProfileCommands; end with @name or @all to target others):
 --   /data  /kit  /ornaments [set] <n>  /tokens  /carcredits  /tickets  /class [lock] <id|all>
@@ -488,6 +488,16 @@ register("vault", function(run, player)
 	end
 	bankVaults:SpawnAt(root.Position + Vector3.new(0, 0, -24), "Studio Toy Bank")
 	return "Spawned 5-digit Toy Bank Vault ahead!"
+end)
+
+register("wreck", function(run, player)
+	local root = RunUtil.GetRoot(player)
+	local derailments = (run :: any).derailments
+	if not root or not derailments then
+		return "No character or derailment service."
+	end
+	derailments:SpawnAt(root.Position + Vector3.new(-18, 0, -24), "Studio Derailment Spur")
+	return "Spawned abandoned derailment spur nearby!"
 end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.

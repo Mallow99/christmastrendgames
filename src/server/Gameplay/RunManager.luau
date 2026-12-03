@@ -27,6 +27,7 @@ local CombatService = require(script.Parent.CombatService)
 local ContractFallback = require(script.Parent._ContractFallback)
 local CrewService = require(script.Parent.CrewService)
 local DebugCommands = require(script.Parent.DebugCommands)
+local DerailmentService = require(script.Parent.DerailmentService)
 local EnemyService = require(script.Parent.EnemyService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
@@ -284,6 +285,9 @@ local function stepRun(run: Run, dt: number)
 		if (run :: any).bankVaults then
 			(run :: any).bankVaults:Step()
 		end
+		if (run :: any).derailments then
+			(run :: any).derailments:Step()
+		end
 	end)
 	if (run :: any).reindeer then
 		safeStep(run, "Reindeer", function()
@@ -412,11 +416,14 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.cleaner:Add(reindeer)
 	local shopShelves = ShopShelfService.new(run)
 	local bankVaults = BankVaultService.new(run)
+	local derailments = DerailmentService.new(run)
 	local anyRun: any = run
 	anyRun.shopShelves = shopShelves
 	anyRun.bankVaults = bankVaults
+	anyRun.derailments = derailments
 	run.cleaner:Add(shopShelves)
 	run.cleaner:Add(bankVaults)
+	run.cleaner:Add(derailments)
 	local siege = FinalSiegeService.new(run, ExpressConfig.Track.FinishZ - 350, {
 		onOpened = function()
 			RunUtil.AddBucks(run, 300)

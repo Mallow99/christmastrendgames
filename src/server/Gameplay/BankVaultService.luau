@@ -92,6 +92,10 @@ function BankVaultService.new(run: RunUtil.Run): BankVaultService
 	)
 end
 
+function BankVaultService.GetPlannedSites(self: BankVaultService): { PlannedSite }
+	return self.sites
+end
+
 function BankVaultService.SetDigit(
 	self: BankVaultService,
 	model: Model,
@@ -218,7 +222,7 @@ function BankVaultService.SpawnAt(
 		"VaultRoof",
 		Vector3.new(19, 1.5, 19),
 		CFrame.new(center + Vector3.new(0, 11.25, 0)),
-		Palette.Crimson,
+		Palette.DeepRed,
 		Enum.Material.Slate
 	)
 	BuildUtil.Billboard(roof, `{name} · 5-DIGIT VAULT`, 2.5, Palette.Gold, 150)
@@ -277,11 +281,11 @@ function BankVaultService.SpawnAt(
 			`Dial{index}`,
 			Vector3.new(1.6, 2.1, 0.6),
 			CFrame.new(center + Vector3.new(xOffset, 5.8, -9.2)),
-			Palette.Night,
+			Palette.Black,
 			Enum.Material.SmoothPlastic
 		)
 		dial:SetAttribute("Digit", 0)
-		BuildUtil.Sign(dial, "0", Enum.NormalId.Front, Palette.Gold, Palette.Night)
+		BuildUtil.Sign(dial, "0", Enum.NormalId.Front, Palette.Gold, Palette.Black)
 		local cyclePrompt = BuildUtil.Prompt(dial, "Dial +1", `Digit {index}`, 0, Enum.KeyCode.E, 10)
 		cyclePrompt.Name = "CyclePrompt"
 		cyclePrompt.Triggered:Connect(function(player)
