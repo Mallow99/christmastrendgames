@@ -266,6 +266,308 @@ function DRESS.MailSack(root, size, _rng)
 	bit(root, "Stamp", Vector3.new(0.12, 0.14, 0.05), CFrame.new(0.15, size.Y * 0.65, 0.05), Palette.Red)
 end
 
+-- Dec 3 trail supplies (ChatGPT's ids) and defences (Gemini's ids). No rng draws, so loot rolls are unchanged.
+
+-- A Candy Bond: a cream certificate with a striped red/green border and a gold wax seal.
+function DRESS.CandyBond(root, size, _rng)
+	root.Color = Color3.fromRGB(246, 236, 210)
+	root.Material = Enum.Material.SmoothPlastic
+	for _, side in { -1, 1 } do
+		bit(
+			root,
+			"BondEdge",
+			Vector3.new(size.X + 0.04, size.Y + 0.02, 0.12),
+			CFrame.new(0, 0, side * (size.Z / 2 - 0.05)),
+			Palette.Red
+		)
+		bit(
+			root,
+			"BondEdge",
+			Vector3.new(0.12, size.Y + 0.02, size.Z + 0.04),
+			CFrame.new(side * (size.X / 2 - 0.05), 0, 0),
+			Palette.Green
+		)
+	end
+	bit(
+		root,
+		"BondSeal",
+		Vector3.new(0.38, 0.06, 0.38),
+		CFrame.new(size.X * 0.25, size.Y / 2 + 0.02, size.Z * 0.15),
+		Palette.Gold,
+		Enum.Material.Foil
+	)
+	bit(
+		root,
+		"BondText",
+		Vector3.new(size.X * 0.45, 0.02, 0.1),
+		CFrame.new(-size.X * 0.1, size.Y / 2 + 0.01, -size.Z * 0.15),
+		Palette.DarkWood
+	)
+	BuildUtil.PointLight(root, Palette.Gold, 0.8, 8)
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = Palette.Gold
+	sparkles.Parent = root
+end
+
+-- Knit Helmet: a striped beanie dome with a folded rim and a pom-pom.
+function DRESS.KnitHelmet(root, size, _rng)
+	root.Transparency = 1
+	bit(
+		root,
+		"Beanie",
+		Vector3.new(size.X * 0.95, size.Y * 0.75, size.Z * 0.95),
+		CFrame.new(0, size.Y * 0.05, 0),
+		Palette.Red,
+		Enum.Material.Fabric
+	)
+	bit(
+		root,
+		"BeanieStripe",
+		Vector3.new(size.X * 0.97, 0.18, size.Z * 0.97),
+		CFrame.new(0, size.Y * 0.18, 0),
+		Palette.White,
+		Enum.Material.Fabric
+	)
+	bit(
+		root,
+		"BeanieRim",
+		Vector3.new(size.X, 0.25, size.Z),
+		CFrame.new(0, -size.Y * 0.32, 0),
+		Palette.DeepRed,
+		Enum.Material.Fabric
+	)
+	bit(
+		root,
+		"PomPom",
+		Vector3.one * 0.45,
+		CFrame.new(0, size.Y * 0.5, 0),
+		Palette.White,
+		Enum.Material.Fabric,
+		BALL
+	)
+end
+
+-- Padded Coat: a folded quilted coat with stitched rows, toggles and a fur collar.
+function DRESS.PaddedCoat(root, size, _rng)
+	root.Color = Color3.fromRGB(46, 84, 140)
+	root.Material = Enum.Material.Fabric
+	for row = -1, 1 do
+		bit(
+			root,
+			"Quilt",
+			Vector3.new(size.X + 0.03, 0.06, 0.06),
+			CFrame.new(0, size.Y / 2 + 0.01, row * size.Z * 0.28),
+			Color3.fromRGB(30, 60, 104)
+		)
+	end
+	bit(
+		root,
+		"Collar",
+		Vector3.new(size.X * 0.7, 0.3, 0.4),
+		CFrame.new(0, size.Y / 2 + 0.1, size.Z / 2 - 0.2),
+		Color3.fromRGB(235, 228, 214),
+		Enum.Material.Fabric
+	)
+	for i = -1, 1 do
+		bit(
+			root,
+			"Toggle",
+			Vector3.new(0.12, 0.08, 0.3),
+			CFrame.new(size.X * 0.15, size.Y / 2 + 0.03, i * 0.35),
+			Palette.Gold,
+			Enum.Material.Metal
+		)
+	end
+end
+
+-- Bandage roll: white wound cylinder, a red cross band and a loose tail.
+function DRESS.Bandage(root, size, _rng)
+	root.Transparency = 1
+	bit(
+		root,
+		"Roll",
+		Vector3.new(size.X * 0.8, size.Y * 0.95, size.Y * 0.95),
+		CFrame.new(),
+		Palette.White,
+		Enum.Material.Fabric,
+		CYL
+	)
+	bit(
+		root,
+		"RollBand",
+		Vector3.new(0.18, size.Y, size.Y),
+		CFrame.new(),
+		Palette.Red,
+		Enum.Material.SmoothPlastic,
+		CYL
+	)
+	bit(
+		root,
+		"RollTail",
+		Vector3.new(size.X * 0.5, 0.05, 0.4),
+		CFrame.new(size.X * 0.2, -size.Y * 0.47, size.Z * 0.35),
+		Palette.White,
+		Enum.Material.Fabric
+	)
+end
+
+-- Hot Cocoa: a red mug with a handle, cocoa, marshmallows and a wisp of steam.
+function DRESS.HotCocoa(root, size, _rng)
+	root.Transparency = 1
+	bit(
+		root,
+		"Mug",
+		Vector3.new(size.Y * 0.85, size.X * 0.8, size.Z * 0.8),
+		CFrame.new(0, -size.Y * 0.05, 0) * UPRIGHT,
+		Palette.Red,
+		Enum.Material.SmoothPlastic,
+		CYL
+	)
+	bit(
+		root,
+		"MugHandle",
+		Vector3.new(0.2, 0.5, 0.35),
+		CFrame.new(size.X * 0.48, 0, 0),
+		Palette.Red,
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Cocoa",
+		Vector3.new(0.06, size.X * 0.68, size.Z * 0.68),
+		CFrame.new(0, size.Y * 0.36, 0) * UPRIGHT,
+		Palette.DarkWood,
+		Enum.Material.SmoothPlastic,
+		CYL
+	)
+	for i = -1, 1 do
+		bit(
+			root,
+			"Marshmallow",
+			Vector3.new(0.2, 0.15, 0.2),
+			CFrame.new(i * 0.18, size.Y * 0.42, i * 0.1),
+			Palette.White
+		)
+	end
+	local steam = Instance.new("ParticleEmitter")
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	steam.Transparency = NumberSequence.new(0.6, 1)
+	steam.Size = NumberSequence.new(0.2, 0.6)
+	steam.Lifetime = NumberRange.new(1, 1.6)
+	steam.Speed = NumberRange.new(1, 2)
+	steam.Rate = 3
+	steam.EmissionDirection = Enum.NormalId.Top
+	steam.Parent = root
+end
+
+-- Dropped bandit rifle: a candy-cane rifle lying on its side.
+function DRESS.BanditRifle(root, size, _rng)
+	root.Color = Palette.White
+	root.Material = Enum.Material.SmoothPlastic
+	for i = -2, 2 do
+		bit(
+			root,
+			"RifleStripe",
+			Vector3.new(0.24, size.Y + 0.04, size.Z + 0.04),
+			CFrame.new(i * size.X * 0.18, 0, 0),
+			Palette.Red
+		)
+	end
+	bit(
+		root,
+		"RifleStock",
+		Vector3.new(0.8, size.Y + 0.1, size.Z + 0.25),
+		CFrame.new(size.X / 2 - 0.3, 0, 0.1),
+		Palette.DarkWood,
+		Enum.Material.Wood
+	)
+	bit(
+		root,
+		"RifleMuzzle",
+		Vector3.new(0.2, size.Y * 0.6, size.Z * 0.6),
+		CFrame.new(-size.X / 2 - 0.05, 0, 0),
+		Palette.Iron,
+		Enum.Material.Metal
+	)
+end
+
+-- Lightning rod (Gemini's storm defence): a copper spike on a weighted base with a glass insulator.
+function DRESS.LightningRod(root, size, _rng)
+	root.Transparency = 1
+	root:SetAttribute("LightningRod", true)
+	bit(
+		root,
+		"RodBase",
+		Vector3.new(size.X * 0.9, 0.4, size.Z * 0.9),
+		CFrame.new(0, -size.Y / 2 + 0.2, 0),
+		Palette.Iron,
+		Enum.Material.Metal
+	)
+	bit(
+		root,
+		"RodShaft",
+		Vector3.new(0.18, size.Y * 0.95, 0.18),
+		CFrame.new(0, 0.1, 0),
+		Color3.fromRGB(190, 110, 60),
+		Enum.Material.Metal
+	)
+	bit(
+		root,
+		"RodInsulator",
+		Vector3.new(0.45, 0.35, 0.45),
+		CFrame.new(0, -size.Y * 0.2, 0),
+		Palette.Ice,
+		Enum.Material.Glass
+	)
+	bit(
+		root,
+		"RodTip",
+		Vector3.new(0.3, 0.3, 0.3),
+		CFrame.new(0, size.Y / 2 + 0.05, 0),
+		Color3.fromRGB(255, 220, 120),
+		Enum.Material.Neon,
+		BALL
+	)
+end
+
+-- Barbed wire coil (Gemini's barricade): a row of steel loops with spiky barbs on two posts.
+function DRESS.BarbedWire(root, size, _rng)
+	root.Transparency = 1
+	local loops = math.max(3, math.floor(size.X / 0.7))
+	for i = 0, loops - 1 do
+		local x = -size.X / 2 + (i + 0.5) * size.X / loops
+		bit(
+			root,
+			"WireLoop",
+			Vector3.new(0.08, size.Y * 0.85, size.Y * 0.85),
+			CFrame.new(x, 0, 0),
+			Palette.Steel,
+			Enum.Material.Metal,
+			CYL,
+			{ Transparency = 0.1 }
+		)
+		bit(
+			root,
+			"Barb",
+			Vector3.new(0.1, 0.35, 0.1),
+			CFrame.new(x, size.Y * 0.4, 0) * CFrame.Angles(0, 0, math.rad(45)),
+			Palette.Iron,
+			Enum.Material.Metal
+		)
+	end
+	for _, side in { -1, 1 } do
+		bit(
+			root,
+			"WirePost",
+			Vector3.new(0.25, size.Y, 0.25),
+			CFrame.new(side * size.X / 2, 0, 0),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
+end
+
 local function decorate(itemId: string, root: BasePart, rng: Random)
 	local size = root.Size
 	local dress = DRESS[itemId]

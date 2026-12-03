@@ -469,8 +469,21 @@ ExpressConfig.LootTables = table.freeze({
 		Medkit = 2,
 		AmmoBox = 2,
 		RepairPlanks = 2,
+		-- Dec 3 trail supplies (ChatGPT's items): heals, armor and the rare hidden Candy Bond.
+		Bandage = 2,
+		HotCocoa = 2,
+		KnitHelmet = 1,
+		CandyBond = 1,
 	}),
-	AbandonedToyShop = table.freeze({ GiftCrate = 5, GoldenGift = 1, AmmoBox = 2, Medkit = 1, Coal = 1 }),
+	AbandonedToyShop = table.freeze({
+		GiftCrate = 5,
+		GoldenGift = 1,
+		AmmoBox = 2,
+		Medkit = 1,
+		Coal = 1,
+		PaddedCoat = 1,
+		CandyBond = 1,
+	}),
 	FrozenDepot = table.freeze({
 		Coal = 6,
 		Firewood = 2,
@@ -478,10 +491,12 @@ ExpressConfig.LootTables = table.freeze({
 		GiftCrate = 1,
 		SteelShutter = 2,
 		RepairPlanks = 2,
+		Bandage = 1,
+		CandyBond = 1,
 	}),
 	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1, GiftCrate = 1 }),
-	SleighCrashSite = table.freeze({ GiftCrate = 3, AmmoBox = 2, Medkit = 2, SteelShutter = 1 }),
-	VaultHoard = table.freeze({ GoldenGift = 5, StarShard = 1, GiftCrate = 2 }),
+	SleighCrashSite = table.freeze({ GiftCrate = 3, AmmoBox = 2, Medkit = 2, SteelShutter = 1, HotCocoa = 1 }),
+	VaultHoard = table.freeze({ GoldenGift = 5, StarShard = 1, GiftCrate = 2, CandyBond = 2 }),
 	-- What an unwrapped present turns into (Presents.Unwrap).
 	PresentUnwrap = table.freeze({
 		Medkit = 3,

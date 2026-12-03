@@ -2619,6 +2619,198 @@ end
 
 local ACCENTS: { [string]: (Ctx) -> () } = {}
 
+------------------------------------------------------------------------------------------------------------
+-- Krampus' bandits (ChatGPT's Dec 3 NightBandit / BountyOutlaw). Wide-brim hat, bandana over the face, long coat
+-- tails, a bandolier of brass cartridges and a candy-cane rifle held in both hands. The outlaw adds a fur collar,
+-- a silver hat band, an eyepatch and holstered pistols so the bounty target reads at a glance.
+
+local function bandit(c: Ctx, hatColor: Color3, coat: Color3, bandana: Color3)
+	piece(
+		c,
+		"Head",
+		"HatBrim",
+		Vector3.new(2.0, 0.12, 1.9),
+		CFrame.new(0, 0.55, 0),
+		hatColor,
+		Enum.Material.Fabric
+	)
+	piece(
+		c,
+		"Head",
+		"HatCrown",
+		Vector3.new(1.15, 0.75, 1.1),
+		CFrame.new(0, 0.95, 0),
+		hatColor,
+		Enum.Material.Fabric
+	)
+	piece(
+		c,
+		"Head",
+		"HatDent",
+		Vector3.new(0.5, 0.12, 1.12),
+		CFrame.new(0, 1.33, 0),
+		hatColor:Lerp(Color3.new(0, 0, 0), 0.3),
+		Enum.Material.Fabric,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Head",
+		"Bandana",
+		Vector3.new(1.25, 0.48, 0.12),
+		CFrame.new(0, -0.24, -0.56),
+		bandana,
+		Enum.Material.Fabric,
+		{ query = false }
+	)
+	piece(
+		c,
+		"Head",
+		"BandanaTip",
+		Vector3.new(0.42, 0.42, 0.1),
+		CFrame.new(0, -0.52, -0.57) * CFrame.Angles(0, 0, math.rad(45)),
+		bandana,
+		Enum.Material.Fabric,
+		{ query = false, shadow = false }
+	)
+	-- Long coat tails behind and either side of the legs.
+	piece(
+		c,
+		"Torso",
+		"CoatTail",
+		Vector3.new(2.1, 1.7, 0.14),
+		CFrame.new(0, -1.55, 0.55),
+		coat,
+		Enum.Material.Fabric
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Torso",
+			"CoatFlap",
+			Vector3.new(0.14, 1.5, 1.0),
+			CFrame.new(side * 1.05, -1.45, 0.05),
+			coat,
+			Enum.Material.Fabric,
+			{ query = false }
+		)
+	end
+	crossBelt(c, Color3.fromRGB(70, 45, 28), false)
+	for i = -1, 1 do
+		piece(
+			c,
+			"Torso",
+			"Cartridge",
+			Vector3.new(0.14, 0.3, 0.1),
+			CFrame.new(i * 0.42, i * -0.33, -0.58) * CFrame.Angles(0, 0, math.rad(38)),
+			Palette.Brass,
+			Enum.Material.Metal,
+			{ query = false, shadow = false }
+		)
+	end
+	belt(c, Color3.fromRGB(50, 32, 22), Palette.Brass)
+	boots(c, Color3.fromRGB(40, 28, 22), 0.9, 0.2)
+	-- Candy-cane rifle held across the body from the right hand.
+	piece(
+		c,
+		"Right Arm",
+		"Rifle",
+		Vector3.new(0.24, 0.3, 3.0),
+		CFrame.new(0, -1.05, -1.15),
+		Palette.White,
+		Enum.Material.SmoothPlastic,
+		{ query = false }
+	)
+	for i = 0, 2 do
+		piece(
+			c,
+			"Right Arm",
+			"RifleStripe",
+			Vector3.new(0.27, 0.33, 0.22),
+			CFrame.new(0, -1.05, -0.4 - i * 0.6),
+			Palette.Red,
+			Enum.Material.SmoothPlastic,
+			{ query = false, shadow = false }
+		)
+	end
+	piece(
+		c,
+		"Right Arm",
+		"RifleStock",
+		Vector3.new(0.26, 0.55, 0.7),
+		CFrame.new(0, -1.2, 0.35),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		{ query = false }
+	)
+end
+
+function COSTUMES.NightBandit(c: Ctx)
+	local look = c.look
+	bandit(
+		c,
+		Color3.fromRGB(62, 44, 32),
+		(look.shirt :: Color3?) or Color3.fromRGB(85, 45, 42),
+		(look.scarf :: Color3?) or Color3.fromRGB(142, 23, 37)
+	)
+end
+
+function COSTUMES.BountyOutlaw(c: Ctx)
+	local look = c.look
+	bandit(c, Palette.Black, Color3.fromRGB(110, 18, 26), (look.scarf :: Color3?) or Palette.Black)
+	piece(
+		c,
+		"Head",
+		"HatBand",
+		Vector3.new(1.18, 0.16, 1.13),
+		CFrame.new(0, 0.66, 0),
+		Palette.Steel,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Head",
+		"Eyepatch",
+		Vector3.new(0.36, 0.3, 0.06),
+		CFrame.new(0.28, 0.12, -0.6),
+		Palette.Black,
+		Enum.Material.Fabric,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Torso",
+		"FurCollar",
+		Vector3.new(2.3, 0.45, 1.3),
+		CFrame.new(0, 0.95, 0),
+		Color3.fromRGB(235, 230, 220),
+		Enum.Material.Fabric
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Torso",
+			"Holster",
+			Vector3.new(0.3, 0.6, 0.45),
+			CFrame.new(side * 1.12, -1.05, -0.1),
+			Color3.fromRGB(50, 32, 22),
+			Enum.Material.Fabric,
+			{ query = false, shadow = false }
+		)
+		piece(
+			c,
+			"Torso",
+			"PistolGrip",
+			Vector3.new(0.18, 0.35, 0.22),
+			CFrame.new(side * 1.12, -0.6, -0.05),
+			Palette.Gold,
+			Enum.Material.Metal,
+			{ query = false, shadow = false }
+		)
+	end
+end
+
 function ACCENTS.ElfZombie(c: Ctx)
 	-- A rusty workshop shiv in the right hand (one part: the Wrapper variant sits close to the budget).
 	piece(
