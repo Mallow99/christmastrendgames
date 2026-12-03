@@ -27,6 +27,7 @@ local ITEM_COLORS: { [string]: Color3 } = {
 	HotCocoa = Palette.Crimson,
 	BarbedWire = Palette.Steel,
 	LightningRod = Palette.Gold,
+	AmmoBox = Palette.Gold,
 	KnitHelmet = Palette.Crimson,
 	PaddedCoat = Palette.Pine,
 	FrostChestplate = Palette.Ice,
@@ -47,6 +48,7 @@ local function stockForStation(stationIndex: number): { { id: string, price: num
 	return {
 		{ id = "Bandage", price = ExpressConfig.Outfitter.Bandage },
 		{ id = "HotCocoa", price = ExpressConfig.Outfitter.HotCocoa },
+		{ id = "AmmoBox", price = 45 },
 		{ id = "BarbedWire", price = ExpressConfig.StormDefenses.BarbedWireCost },
 		{ id = "LightningRod", price = ExpressConfig.StormDefenses.LightningRodCost },
 		{ id = armorId, price = armorPrice },
@@ -99,6 +101,53 @@ function ShopShelfService.Purchase(
 	return true
 end
 
+function ShopShelfService.TurnInBadges(
+	self: ShopShelfService,
+	player: Player,
+	boardPos: Vector3,
+	wantedName: string
+): number
+	local run = self.run
+	if run.ended or not RunUtil.IsUp(run, player) then
+		return 0
+	end
+	local def = ExpressConfig.Items.OutlawBadge
+	local baseSell = if def then def.Sell else 140
+	local unitBucks = RunUtil.Payout(run, math.round(baseSell * 1.5))
+	local unitOrns = RunUtil.Payout(run, 5)
+	local turnedIn, totalBucks, totalOrns = 0, 0, 0
+	for _, child in run.itemsFolder:GetChildren() do
+		if
+			child:IsA("BasePart")
+			and child:GetAttribute("ItemId") == "OutlawBadge"
+			and child:GetAttribute("HeldBy") == 0
+			and (child.Position - boardPos).Magnitude <= 22
+		then
+			turnedIn += 1
+			totalBucks += unitBucks
+			totalOrns += unitOrns
+			RunUtil.AddBucks(run, unitBucks)
+			RunUtil.AddOrnaments(run, unitOrns)
+			RunUtil.Fx(run, { kind = "Sold", position = child.Position, amount = unitBucks })
+			child:Destroy()
+		end
+	end
+	if turnedIn > 0 then
+		RunUtil.Toast(
+			run,
+			`{player.DisplayName} turned in {turnedIn} Bounty Badge(s) at the Sheriff Board! (+{totalBucks} JB, +{totalOrns} Ornaments)`,
+			"Good"
+		)
+	else
+		RunUtil.ToastTo(
+			player,
+			`WANTED: {wantedName} — bring their Outlaw Bounty Badge to any Sheriff Board for 1.5x JB + 5 Ornaments!`,
+			"Info"
+		)
+	end
+	return turnedIn
+end
+
 function ShopShelfService.EnsureStationShelf(
 	self: ShopShelfService,
 	stationIndex: number,
@@ -122,7 +171,7 @@ function ShopShelfService.EnsureStationShelf(
 	local counter = BuildUtil.Static(
 		model,
 		"ShelfCounter",
-		Vector3.new(4, 3.2, 16),
+		Vector3.new(4, 3.2, 19),
 		CFrame.new(center + Vector3.new(0, 1.6, 0)),
 		Palette.Wood,
 		Enum.Material.WoodPlanks
@@ -130,7 +179,7 @@ function ShopShelfService.EnsureStationShelf(
 	BuildUtil.Static(
 		model,
 		"ShelfUpper",
-		Vector3.new(1.6, 0.4, 15.6),
+		Vector3.new(1.6, 0.4, 18.6),
 		CFrame.new(center + Vector3.new(-0.8, 4.4, 0)),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
@@ -161,7 +210,7 @@ function ShopShelfService.EnsureStationShelf(
 	for index, entry in stock do
 		local def = ExpressConfig.Items[entry.id]
 		if def then
-			local offsetZ = (index - 3) * 2.9
+			local offsetZ = (index - 3.5) * 2.9
 			local itemSize = Vector3.new(
 				math.clamp(def.Size.X, 0.9, 1.8),
 				math.clamp(def.Size.Y, 0.6, 1.8),
@@ -187,6 +236,32 @@ function ShopShelfService.EnsureStationShelf(
 			end)
 		end
 	end
+
+	-- Sheriff Wanted Bounty Board beside the shelf for 1.5x OutlawBadge turn-ins.
+	local bountyNames = ExpressConfig.Trail.BountyNames
+	local wantedName = bountyNames[(math.max(1, stationIndex) - 1) % #bountyNames + 1]
+	local board = BuildUtil.Static(
+		model,
+		"SheriffBoard",
+		Vector3.new(0.8, 5.6, 4.4),
+		CFrame.new(center + Vector3.new(0, 2.8, -12.5)),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	BuildUtil.Sign(
+		board,
+		`WANTED\n{wantedName}\n1.5x BOUNTY`,
+		Enum.NormalId.Right,
+		Palette.Crimson,
+		Palette.Snow
+	)
+	BuildUtil.Billboard(board, `★ SHERIFF BOUNTY BOARD ★\nWANTED: {wantedName}`, 3.6, Palette.Gold, 95)
+	local turnInPrompt =
+		BuildUtil.Prompt(board, "Turn In Bounty Badges (1.5x)", "Sheriff Board", 0.5, Enum.KeyCode.F, 12)
+	turnInPrompt.Name = "TurnInPrompt"
+	turnInPrompt.Triggered:Connect(function(player)
+		self:TurnInBadges(player, board.Position, wantedName)
+	end)
 
 	model.PrimaryPart = counter
 	if stationIndex > 0 then

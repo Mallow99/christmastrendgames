@@ -45,6 +45,7 @@ end
 local ExpressConfig = Engine.require(SSS.Gameplay.ExpressConfig)
 local RunManager = Engine.require(SSS.Gameplay.RunManager)
 local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
+local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
 local DebugCommands = Engine.require(SSS.Gameplay.DebugCommands)
 
 RunManager.Start()
@@ -68,12 +69,19 @@ local shelf1 = shelvesFolder and shelvesFolder:FindFirstChild("ShopShelf_1")
 check(shelf1 ~= nil, "Station 1 docking auto-builds ShopShelf_1")
 
 local rodDisplay = shelf1:FindFirstChild("Display_LightningRod")
+local ammoDisplay = shelf1:FindFirstChild("Display_AmmoBox")
 local helmetDisplay = shelf1:FindFirstChild("Display_KnitHelmet")
+local sheriffBoard = shelf1:FindFirstChild("SheriffBoard")
 check(
 	rodDisplay ~= nil and rodDisplay:FindFirstChild("BuyPrompt") ~= nil,
 	"LightningRod displayed with BuyPrompt"
 )
+check(ammoDisplay ~= nil, "Gunsmith AmmoBox displayed on shelf")
 check(helmetDisplay ~= nil, "Station 1 shelf rotates armor slot to KnitHelmet")
+check(
+	sheriffBoard ~= nil and sheriffBoard:FindFirstChild("TurnInPrompt") ~= nil,
+	"SheriffBoard built with TurnInPrompt"
+)
 
 -- Try buying with 0 JB -> rejected cleanly.
 run.jingleBucks = 0
@@ -112,6 +120,23 @@ check(
 	shelf3 ~= nil and shelf3:FindFirstChild("Display_FrostChestplate") ~= nil,
 	"Station 3 shelf rotates to FrostChestplate"
 )
+
+-- SheriffBoard turn-in: 0 badges nearby -> no payout; with OutlawBadge -> 1.5x JB + 5 Ornaments.
+local jbBeforeEmpty = run.jingleBucks
+sheriffBoard.TurnInPrompt.Triggered:Fire(player)
+check(run.jingleBucks == jbBeforeEmpty, "SheriffBoard ignores empty turn-in cleanly")
+
+local badge = ItemFactory.Spawn(run, "OutlawBadge", sheriffBoard.CFrame)
+check(badge ~= nil, "spawned OutlawBadge near SheriffBoard")
+local jbBeforeTurnIn = run.jingleBucks
+local ornBeforeTurnIn = run.ornaments
+sheriffBoard.TurnInPrompt.Triggered:Fire(player)
+check(
+	run.jingleBucks == jbBeforeTurnIn + math.round(ExpressConfig.Items.OutlawBadge.Sell * 1.5),
+	"SheriffBoard pays 1.5x JB bonus on OutlawBadge turn-in"
+)
+check(run.ornaments == ornBeforeTurnIn + 5, "SheriffBoard awards +5 Ornaments on turn-in")
+check(badge.Parent == nil, "turned-in OutlawBadge consumed")
 
 -- /shelf dev command creates custom ad-hoc counter.
 Engine.method("IsStudio", function()
