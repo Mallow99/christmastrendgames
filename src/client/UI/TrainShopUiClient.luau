@@ -6,19 +6,98 @@ local Cars = require(ReplicatedStorage.Contracts.CarUpgradeConfig)
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local ClientState = require("./ClientState")
+local CosmeticPreview = require("./CosmeticPreview")
 local Ui = require("./Ui")
 local ShopButton = require("./ShopButton")
 local TrainShopUiClient = {}
 
 function TrainShopUiClient.Start(screen: Ui.Screen)
 	local events = Remotes.Get()
+	local showCosmetics = false
 	local function send(action: string, key: string?)
 		events.ShopAction:FireServer({ action = action, key = key })
 	end
 	local function open()
-		screen.Open("TrainShop", "Train upgrades", function(body)
+		local inRun = Players.LocalPlayer:GetAttribute("ExpressRunId") ~= nil
+		local cosmeticsOpen = showCosmetics and not inRun
+		local title = if cosmeticsOpen then "Train cosmetics" else "Train upgrades"
+		screen.Open("TrainShop", title, function(body)
 			local data = ClientState.Get()
-			local inRun = Players.LocalPlayer:GetAttribute("ExpressRunId") ~= nil
+			if not inRun then
+				local tabs = Ui.Row(body, "TrainShopTabs", 44)
+				for _, tab in { "Upgrades", "Paint & Gear" } do
+					local isCosmetics = tab == "Paint & Gear"
+					Ui.Split(
+						Ui.Button(tabs, tab, function()
+							if showCosmetics ~= isCosmetics then
+								showCosmetics = isCosmetics
+								body.CanvasPosition = Vector2.zero
+								open()
+							end
+						end, cosmeticsOpen == isCosmetics),
+						2
+					)
+				end
+			end
+			if cosmeticsOpen then
+				local id = Config.AuroraLineId
+				local aurora = Config.TrainLiveries[id]
+				Ui.Label(body, aurora.Name, 30, 22, Ui.Color.Gold)
+				Ui.Label(
+					body,
+					"Teal enamel, brass trim and a matching Warmth Lantern.",
+					42,
+					14,
+					Ui.Color.Muted
+				)
+				local previews = Ui.Row(body, "AuroraPreviews", 158)
+				if aurora.PreviewModel then
+					CosmeticPreview.Create(
+						previews,
+						aurora.PreviewModel,
+						"Locomotive",
+						Vector3.new(1.2, 0.58, 0.9)
+					)
+				end
+				if aurora.LanternModel then
+					CosmeticPreview.Create(
+						previews,
+						aurora.LanternModel,
+						"Warmth Lantern",
+						Vector3.new(1, 0.48, -0.92)
+					)
+				end
+				Ui.Label(
+					body,
+					"Paint appears when you lead. Lantern skin applies when you carry a Warmth Lantern.",
+					42,
+					14,
+					Ui.Color.Muted
+				)
+				if data.selectedTrainLivery == id then
+					Ui.Label(body, aurora.Name .. " equipped", 44, 15, Ui.Color.Ice)
+				elseif data.ownedTrainLiveries[id] then
+					Ui.Button(body, "Equip " .. aurora.Name, function()
+						send("EquipTrainLivery", id)
+					end, true, data.status == "Ready")
+				else
+					ShopButton.Create(body, "BuyPass", id, "Unlock " .. aurora.Name, true)
+				end
+				Ui.Label(body, "Locomotive liveries", 32, 18)
+				for _, liveryId in Config.TrainLiveryOrder do
+					local name = Config.TrainLiveries[liveryId].Name
+					if data.selectedTrainLivery == liveryId then
+						Ui.Label(body, name .. " equipped", 35, 15, Ui.Color.Ice)
+					elseif data.ownedTrainLiveries[liveryId] then
+						Ui.Button(body, "Equip " .. name, function()
+							send("EquipTrainLivery", liveryId)
+						end, false, data.status == "Ready")
+					else
+						Ui.Label(body, name .. " · Holiday reward", 35, 15, Ui.Color.Muted)
+					end
+				end
+				return
+			end
 			local passenger = Cars.PassengerCar
 			Ui.Label(
 				body,
@@ -76,28 +155,6 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 				Ui.Label(body, "Armored Caboose owned", 28, 14, Ui.Color.Ice)
 			else
 				ShopButton.Create(body, "BuyPass", "ArmoredCaboose", "Armored Caboose")
-			end
-			if not inRun then
-				Ui.Label(body, "Locomotive liveries", 32, 18)
-				Ui.Label(
-					body,
-					"Your livery appears when you lead a crew. Unlock more in the holiday calendar.",
-					38,
-					14,
-					Ui.Color.Muted
-				)
-				for _, id in Config.TrainLiveryOrder do
-					local name = Config.TrainLiveries[id].Name
-					if data.selectedTrainLivery == id then
-						Ui.Label(body, name .. " equipped", 35, 15, Ui.Color.Ice)
-					elseif data.ownedTrainLiveries[id] then
-						Ui.Button(body, "Equip " .. name, function()
-							send("EquipTrainLivery", id)
-						end, false, data.status == "Ready")
-					else
-						Ui.Label(body, name .. " · Holiday reward", 35, 15, Ui.Color.Muted)
-					end
-				end
 			end
 			Ui.Label(body, "Ornaments & supplies", 32, 18)
 			if

@@ -413,7 +413,7 @@ function MonetizationService.Start()
 			end
 			local ok, message = DataService.Edit(player, function(data)
 				if not data.OwnedTrainLiveries[key] then
-					return false, "Unlock this livery in the holiday calendar."
+					return false, "Unlock this livery before equipping it."
 				end
 				data.SelectedTrainLivery = key
 				return true

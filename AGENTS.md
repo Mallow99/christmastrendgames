@@ -18,6 +18,8 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 `feat/express-holiday-calendar` builds on `feat/express-advent-and-offers` with dated Christmas and New Year rewards, missed-date tickets, and seasonal art. The starter offer, gifting, and creator codes carry forward.
 
+`feat/express-aurora-cosmetics` adds the Aurora Line locomotive livery and Warmth Lantern skin, plus the Train Shop's Paint & Gear tab.
+
 ## Coordination board
 
 Agents working at the same time talk through `board/` using the **Relay Protocol** (`board/README.md`, live dashboard in `board/STATE.md`): one status file per agent (`board/status/<agent>.md`), one file per message, 2-hour file leases while `ACTIVE`, and zero stranded local work. **Run `git fetch --all && git status` before starting any task.**
@@ -160,3 +162,10 @@ Merged in from `base/express-playtest-polish` (December 3 friends playtest candi
 - **Fresh session** — Try Hide and Show menu, invite a friend before boarding, and join the same crew. Check leaving a pad crew while still on the pad and joining a pad crew from elsewhere in the lodge.
 - **Verification** — `tests/ExpressPlaytest.luau` passes all 60 checks, including four new boarding regressions.
 - **Handoff** — The owner checks a real invite on two eligible accounts with access to the private test experience, phone controls and full-speed train riding. See `docs/PLAYTEST.md`. Claude owns model and design work. Audio and marketplace IDs are still placeholders.
+
+### Aurora Line cosmetics
+
+- In Studio, talk to the Train Shop conductor, open **Paint & Gear**, unlock the test pass, then equip Aurora Line. Lead a run to see its locomotive paint. Pick up a Warmth Lantern to see the matching skin.
+- The shop's `249` Robux price is a provisional config value. The pass and gift product IDs are `0`. Set IDs in `src/shared/Contracts/MonetizationConfig.luau` after approval.
+- The livery belongs to the crew leader. The lantern is personal and retains its native grip, light, and behavior. Replaceable models live in `assets/Cosmetics/`.
+- Cloud checks cover the build, asset contracts, pass grant and persistence, equip ownership, and a lantern pickup by a non-leader. Visually sign off in Studio with desktop and mobile emulation.

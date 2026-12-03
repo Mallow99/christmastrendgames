@@ -4,8 +4,9 @@ Ordered backlog for **Gift Wrap Rush** — **active spec: `docs/BIBLE.md`** (wal
 
 Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud agents write the code and list the Studio steps), **Owner** = only the owner can do it, **Beta** = part of the minimum public 16+ beta.
 
-## North Pole Express playtest
+## North Pole Express
 
+- [x] **Aurora Line cosmetics.** (`287c25d`) Locomotive paint, personal Warmth Lantern skin, and 3D previews in Train Shop → Paint & Gear. Studio visual sign-off and Creator Hub IDs are pending.
 - [x] Fix leaving and joining pad crews, add lodge invites and a collapsible side menu, and check the phone HUD. Gameplay regressions are covered in `tests/ExpressPlaytest.luau` (`c51303f`, `cf89dd2`). Device checks are in `docs/PLAYTEST.md`.
 
 ## Agent lanes

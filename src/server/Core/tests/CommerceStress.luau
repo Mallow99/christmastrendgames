@@ -284,6 +284,7 @@ modules.MonetizationConfig.DevProducts.WelcomePack.Id = 105
 modules.MonetizationConfig.DevProducts.CalendarCatchup.Id = 106
 modules.MonetizationConfig.Gamepasses.Conductor.Id = 501
 modules.MonetizationConfig.Gamepasses.ArmoredCaboose.Id = 502
+modules.MonetizationConfig.Gamepasses.AuroraLine.Id = 503
 
 local contracts: { [string]: string } = {}
 for name in modules do
@@ -812,6 +813,23 @@ assert(
 		and rookie.snapshot.selectedTrainLivery == "Midnight2027",
 	"Dated claims, paint, and the starter entitlement survive rejoin"
 )
+
+shopAction("AuroraLine", "EquipTrainLivery")
+assert(rookie.snapshot.selectedTrainLivery == "Midnight2027", "unowned Aurora paint cannot be equipped")
+shopAction("AuroraLine", "BuyPass")
+assert(prompts[#prompts].id == 503, "Aurora uses the existing game pass checkout")
+marketplace.PromptGamePassPurchaseFinished:Fire(rookie, 503, true)
+advance(3)
+assert(
+	rookie.snapshot.entitlements.AuroraLine and rookie.snapshot.ownedTrainLiveries.AuroraLine,
+	"the confirmed pass unlocks the Aurora cosmetic set"
+)
+shopAction("AuroraLine", "EquipTrainLivery")
+assert(rookie.snapshot.selectedTrainLivery == "AuroraLine", "the purchased set can be equipped")
+leave(rookie)
+rookie = enter(12, "Rookie")
+advance(1)
+assert(rookie.snapshot.selectedTrainLivery == "AuroraLine", "the cosmetic selection survives rejoin")
 
 print(
 	string.format(

@@ -76,6 +76,21 @@ local CrewService = Engine.require(server.Gameplay.CrewService)
 local ExpressConfig = Engine.require(server.Gameplay.ExpressConfig)
 local Cars = Engine.require(RS.Contracts.CarUpgradeConfig)
 local Commerce = Engine.require(RS.Contracts.MonetizationConfig)
+local CombatService = Engine.require(server.Gameplay.CombatService)
+local cosmetics = Engine.Mock.new("Folder", "Cosmetics")
+local assets = Engine.Mock.new("Folder", "Assets")
+assets.Parent = RS
+cosmetics.Parent = assets
+local auroraId = Commerce.AuroraLineId
+local lanternTemplate = Engine.Mock.new("Model", Commerce.TrainLiveries[auroraId].LanternModel)
+function lanternTemplate.Clone()
+	local model = Engine.Mock.new("Model", lanternTemplate.Name)
+	local grip = Engine.Mock.new("Part", "TestGrip")
+	grip.Parent = model
+	model.PrimaryPart = grip
+	return model
+end
+lanternTemplate.Parent = cosmetics
 check(
 	ExpressConfig.Cars.PassengerCar.Cost == Cars.PassengerCar.JingleBucks,
 	"Core's Passenger Car price reaches gameplay"
@@ -88,7 +103,11 @@ profiles[p1] = {
 	SelectedTrainLivery = "GoldenPolar",
 	OwnedTrainLiveries = { GoldenPolar = true },
 }
-profiles[p2] = { StarterPackBought = true, SelectedTrainLivery = "Classic" }
+profiles[p2] = {
+	StarterPackBought = true,
+	SelectedTrainLivery = auroraId,
+	OwnedTrainLiveries = { [auroraId] = true },
+}
 local ok, reason = RunBridge.StartRun({ p1, p2 }, {
 	difficulty = "Hard",
 	classes = { [701] = "KrampusHunter", [702] = "ElfMedic" },
@@ -122,6 +141,25 @@ check(
 )
 
 frames(5)
+check(
+	CombatService.GiveTool(run, p1, "WarmthLantern") and CombatService.GiveTool(run, p2, "WarmthLantern"),
+	"crew can pick up a native Warmth Lantern"
+)
+frames(1)
+local classicLantern = p1.Backpack:FindFirstChild("Warmth Lantern")
+local auroraLantern = p2.Backpack:FindFirstChild("Warmth Lantern")
+local skin = auroraLantern and auroraLantern:FindFirstChild("LanternSkin")
+local weld = skin and skin.PrimaryPart:FindFirstChildOfClass("WeldConstraint")
+check(
+	weld
+		and weld.Part0 == auroraLantern.Handle
+		and auroraLantern.Handle.Transparency == 1
+		and auroraLantern.Handle:FindFirstChildOfClass("PointLight").Range == classicLantern.Handle:FindFirstChildOfClass(
+			"PointLight"
+		).Range
+		and not classicLantern:FindFirstChild("LanternSkin"),
+	"the non-leader's owned skin dresses only their lantern and preserves its light"
+)
 check(
 	run.players[p1].className == "KrampusHunter" and run.players[p2].className == "ElfMedic",
 	"Core class ids reach gameplay classes"
