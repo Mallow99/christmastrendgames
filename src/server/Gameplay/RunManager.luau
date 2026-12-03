@@ -723,7 +723,8 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 	summary.presentsDelivered = run.presentsDelivered
 	summary.housesCompleted = run.housesCompleted
 	summary.enemiesKilled = run.enemiesKilled
-	summary.candyBonds = (run :: any).candyBonds or 0
+	summary.candyBonds =
+		math.max((run :: any).candyBonds or 0, (run.folder:GetAttribute("CandyBonds") :: number?) or 0)
 	summary.bountiesCollected = (run :: any).bountiesCollected or 0
 	local remote = ContractFallback.GetRemote("RunEnded")
 	local finish = run.hooks.finish

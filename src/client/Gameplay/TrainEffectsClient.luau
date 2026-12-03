@@ -380,6 +380,12 @@ local function onFx(payload: any)
 		showHitmarker(payload.killed == true)
 		if position then
 			burst(position, Color3.fromRGB(255, 200, 90), 2.5, 0.22)
+			burst(
+				position + Vector3.new(0, 0.4, 0),
+				Color3.fromRGB(235, 246, 255),
+				if payload.killed then 4.2 else 2.4,
+				0.28
+			)
 		end
 		if position and type(payload.amount) == "number" then
 			popupText(

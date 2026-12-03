@@ -715,8 +715,10 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 			elseif itemId == "CandyBond" then "Redeem"
 			elseif itemId == "BanditRifle" then "Equip"
 			elseif itemId == "HotCocoa" then "Drink"
+			elseif itemId == "Bandage" then "Heal / Revive"
 			else "Use"
-		local prompt = BuildUtil.Prompt(item, action, def.DisplayName, 0.5, Enum.KeyCode.F, 8)
+		local holdDuration = if itemId == "Bandage" then 1.6 else 0.5
+		local prompt = BuildUtil.Prompt(item, action, def.DisplayName, holdDuration, Enum.KeyCode.F, 8)
 		prompt.Name = "UsePrompt"
 		prompt.Triggered:Connect(function(player: Player)
 			local root = RunUtil.GetRoot(player)
@@ -742,7 +744,9 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 					"Good"
 				)
 			elseif itemId == "CandyBond" then
-				run.folder:SetAttribute("CandyBonds", (run.folder:GetAttribute("CandyBonds") or 0) + 1)
+				local bonds = ((run.folder:GetAttribute("CandyBonds") :: number?) or 0) + 1
+				run.folder:SetAttribute("CandyBonds", bonds);
+				(run :: any).candyBonds = math.max((run :: any).candyBonds or 0, bonds)
 				RunUtil.AddOrnaments(run, ExpressConfig.Trail.BondOrnaments)
 				RunUtil.Toast(
 					run,
@@ -753,14 +757,59 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 				if not CombatService.GiveTool(run, player, "CandyCaneRifle") then
 					return
 				end
-			elseif CrewService.Heal(run, player, def.Heal :: number) then
-				RunUtil.Fx(
-					run,
-					{ kind = "Heal", position = item.Position, itemId = itemId, userId = player.UserId }
-				)
 			else
-				RunUtil.ToastTo(player, "You're already at full health.", "Info")
-				return
+				local revived = false
+				if itemId == "Bandage" then
+					local closestDowned: Player? = nil
+					local closestRoot: BasePart? = nil
+					local closestDist = 10
+					for other, otherState in run.players do
+						if other ~= player and otherState.state == "Downed" then
+							local otherRoot = RunUtil.GetRoot(other)
+							if otherRoot then
+								local dist = (otherRoot.Position - root.Position).Magnitude
+								if dist <= closestDist then
+									closestDist = dist
+									closestDowned = other
+									closestRoot = otherRoot
+								end
+							end
+						end
+					end
+					if closestDowned and CrewService.Revive(run, closestDowned, player) then
+						local fxPos = if closestRoot then closestRoot.Position else item.Position
+						RunUtil.Fx(
+							run,
+							{ kind = "Heal", position = fxPos, itemId = itemId, userId = player.UserId }
+						)
+						revived = true
+					end
+				end
+				if not revived then
+					local wasFrosted = itemId == "HotCocoa" and player:GetAttribute("Frosted") == true
+					if wasFrosted then
+						player:SetAttribute("Frosted", nil)
+					end
+					local healed = CrewService.Heal(run, player, def.Heal :: number)
+					if healed or wasFrosted then
+						if wasFrosted then
+							RunUtil.ToastTo(
+								player,
+								"Hot Cocoa warmed you up! (+35 HP, frost cleared)",
+								"Good"
+							)
+						end
+						RunUtil.Fx(run, {
+							kind = "Heal",
+							position = item.Position,
+							itemId = itemId,
+							userId = player.UserId,
+						})
+					else
+						RunUtil.ToastTo(player, "You're already at full health.", "Info")
+						return
+					end
+				end
 			end
 			item:Destroy()
 		end)

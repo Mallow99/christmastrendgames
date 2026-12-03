@@ -320,12 +320,19 @@ function EnemyService.FromPart(self: EnemyService, part: Instance?): Model?
 	return nil
 end
 
+local HEAVY_KNOCKBACK_WEAPONS: { [string]: boolean } = {
+	IcicleShotgun = true,
+	SnowShovel = true,
+	CandyCaneAxe = true,
+	CandyCaneBlade = true,
+}
+
 function EnemyService.Damage(
 	self: EnemyService,
 	model: Model,
 	amount: number,
 	attacker: Player?,
-	_weaponId: string?,
+	weaponId: string?,
 	hitPart: Instance?
 ): boolean
 	local enemy = self.enemies[model]
@@ -358,6 +365,25 @@ function EnemyService.Damage(
 	end
 	if not killed then
 		AnimSignal.Hit(model) -- clients flash, hitstop and flinch
+		if not enemy.isBoss then
+			self:Slow(model, 0.35, ExpressConfig.HitFeel.StaggerSeconds)
+			local attackerRoot = if attacker then RunUtil.GetRoot(attacker) else nil
+			if attackerRoot then
+				local offset = enemy.root.Position - attackerRoot.Position
+				local flat = Vector3.new(offset.X, 0, offset.Z)
+				if flat.Magnitude >= 0.01 then
+					local dir = flat.Unit
+					local impulse = if weaponId and HEAVY_KNOCKBACK_WEAPONS[weaponId]
+						then ExpressConfig.HitFeel.HeavyKnockbackImpulse
+						else ExpressConfig.HitFeel.KnockbackImpulse
+					pcall(function()
+						local mass = enemy.root.AssemblyMass
+						local effectiveMass = if type(mass) == "number" and mass > 0 then mass else 4
+						enemy.root:ApplyImpulse((dir + Vector3.new(0, 0.18, 0)) * impulse * effectiveMass)
+					end)
+				end
+			end
+		end
 	end
 	return killed
 end
@@ -525,6 +551,15 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 			)
 		then
 			dropLoot("Coal")
+		end
+		if
+			not enemy.isBoss
+			and (
+				run.train:GetFuelPercent() < 55
+				or run.rng:NextNumber() < ExpressConfig.HitFeel.CorpseDropChance
+			)
+		then
+			dropLoot("FrozenRemains")
 		end
 		local onKilled = self.OnEnemyKilled
 		if onKilled then

@@ -82,6 +82,55 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 	PixelStyle.Bezel(bucks, Ui.Color.Edge)
 	bucks.TextXAlignment = Enum.TextXAlignment.Center
 	bucks.Visible = false
+
+	local badges = Ui.Label(screen.Gui, "", 0, 12, Ui.Color.Ice)
+	badges.Name = "RunBadges"
+	badges.AnchorPoint = Vector2.new(0, 0)
+	badges.Position = UDim2.new(0, 14, 0.5, 22)
+	badges.Size = UDim2.fromOffset(152, 0)
+	badges.AutomaticSize = Enum.AutomaticSize.Y
+	badges.TextWrapped = true
+	badges.Font = Enum.Font.Arcade
+	badges.TextStrokeColor3 = Color3.new(0, 0, 0)
+	badges.TextStrokeTransparency = 1
+	badges.BackgroundColor3 = Ui.Color.Night
+	badges.BackgroundTransparency = 0
+	Ui.Outline(badges, Ui.Color.Edge)
+	badges.TextXAlignment = Enum.TextXAlignment.Center
+	badges.Visible = false
+
+	local function refreshBadges()
+		local localPlayer = Players.LocalPlayer
+		local rows: { string } = {}
+		local armorPct = (if localPlayer:GetAttribute("KnitHelmet") then 12 else 0)
+			+ (if localPlayer:GetAttribute("PaddedCoat") then 23 else 0)
+		if armorPct > 0 then
+			table.insert(rows, `ARMOR {armorPct}%`)
+		end
+		local runId = localPlayer:GetAttribute("ExpressRunId")
+		local runsFolder = workspace:FindFirstChild("ExpressRuns")
+		local runFolder = if type(runId) == "string" and runsFolder
+			then runsFolder:FindFirstChild(runId)
+			else nil
+		local bonds = if runFolder then runFolder:GetAttribute("CandyBonds") else nil
+		if type(bonds) == "number" and bonds > 0 then
+			table.insert(rows, `BONDS x{bonds}`)
+		end
+		local weight = localPlayer:GetAttribute("CargoWeight")
+		if type(weight) == "number" and weight >= 10 then
+			table.insert(rows, `HEAVY {weight} lb`)
+		end
+		local character = localPlayer.Character
+		local hum = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local seat = if hum then hum.SeatPart else nil
+		if seat and (seat.Name == "ReindeerSeat" or seat:GetAttribute("ReindeerMount") == true) then
+			table.insert(rows, "MOUNTED")
+		end
+		badges.Visible = panel.Visible and #rows > 0
+		if #rows > 0 then
+			badges.Text = table.concat(rows, "\n")
+		end
+	end
 	-- Leaving forfeits this run's Ornaments, so it asks first (kids tap everything).
 	local leave = Ui.Button(lower, "Leave", function()
 		screen.Open("LeaveRun", "Leave the train?", function(body)
@@ -246,11 +295,13 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 		local full = update.maxSeats > 0 and update.passengersOnboard >= update.maxSeats
 		buy.Text = if full then "Car +" else "Shop"
 		buy.BackgroundColor3 = if full then Ui.Color.Pine else Ui.Color.Panel
+		refreshBadges()
 	end)
 
 	local function clearRunHud()
 		panel.Visible = false
 		bucks.Visible = false
+		badges.Visible = false
 		subtitle.Visible = false
 		clearAlerts()
 	end
@@ -270,6 +321,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 			end
 			panel.Visible = false
 			bucks.Visible = false
+			badges.Visible = false
 			subtitle.Visible = false
 			clearAlerts()
 		end

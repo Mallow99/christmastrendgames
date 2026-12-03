@@ -1587,4 +1587,25 @@ ExpressConfig.StormDefenses = table.freeze({
 	RudolphOrnaments = 30,
 })
 
+ExpressConfig.CorpseFuel = table.freeze({
+	FrozenRemains = { DisplayName = "Frozen Remains", Fuel = 10, Sell = 0, Size = Vector3.new(2.2, 1.0, 1.4) },
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	for id, def in ExpressConfig.CorpseFuel do
+		items[id] = table.freeze(def)
+	end
+	ExpressConfig.Items = table.freeze(items)
+
+	local weights = table.clone(ExpressConfig.CargoWeight)
+	weights.FrozenRemains = 7
+	ExpressConfig.CargoWeight = table.freeze(weights)
+end
+ExpressConfig.HitFeel = table.freeze({
+	KnockbackImpulse = 34,
+	HeavyKnockbackImpulse = 58,
+	StaggerSeconds = 0.22,
+	CorpseDropChance = 0.65,
+})
+
 return ExpressConfig

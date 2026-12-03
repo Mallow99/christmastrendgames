@@ -222,3 +222,12 @@ rerun before treating them as real.
 
 **Before launch:** set `ExpressConfig.Debug.CreatorCommands = false` (it gives the owner these commands in any
 published copy) and keep `AllowedUserIds` empty.
+
+## 5. Dead Rails Polish & Finale Checklist (Dec 3)
+
+- [ ] **Sleigh / Train Feel**: pull throttle to full and stop at stations — verify cowcatcher snow puffs, speed-scaled chuff/sleigh bells, brake sparks + squeal at STOP, and the platform `SAFE ZONE` arrival bell/banner.
+- [ ] **Combat Juice**: shoot/swing at an Elf Zombie — verify muzzle/reload grip motion, golden sparks + snow puff, pop-up damage numbers, enemy knockback/flinch stagger, and `Frozen Remains` / `Coal` / `BanditRifle` drops.
+- [ ] **Emergency Corpse Fuel**: when fuel drops below half, grab/sack dropped `Frozen Remains` (`F`) and burn in the firebox (`G`) for +10% fuel.
+- [ ] **Bandages, Cocoa & Armor**: equip `KnitHelmet` / `PaddedCoat` (`ARMOR %` badge appears mid-left below `$JB`), use `HotCocoa` while `Frosted` to heal and thaw, and hold `F` (`1.6s`) on a `Bandage Roll` near a downed teammate to revive them.
+- [ ] **Candy Bonds & Mounts**: redeem `Candy Bond` (`BONDS xN` badge + Ornaments), mount a wild Reindeer or glowing Aurora Rudolph (`MOUNTED` badge), and corral Rudolph into a Safe Zone for a 450 JB + 30 Ornament bounty.
+- [ ] **Storms & Barricades**: weld `Barbed Wire Coil` / `Plank` / `Steel Shutter` anywhere on a car, weld a `Lightning Rod` near a snow turret during `CracklingStorm` to supercharge the turret, and survive the Frozen Drawbridge Final Siege (`GateCrank` at the Sanctuary approach).

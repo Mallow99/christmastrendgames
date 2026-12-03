@@ -241,7 +241,7 @@ The live configuration covers 60 km.
 
 ### Abandoned Toy Shop
 
-`AbandonedToyShop` · Loot · possible loot: AmmoBox, Coal, GiftCrate, GoldenGift, Medkit.
+`AbandonedToyShop` · Loot · possible loot: AmmoBox, CandyBond, Coal, GiftCrate, GoldenGift, Medkit, PaddedCoat.
 
 ### Aurora Shrine
 
@@ -297,7 +297,7 @@ The live configuration covers 60 km.
 
 ### Frozen Depot
 
-`FrozenDepot` · Loot · possible loot: AmmoBox, Coal, Firewood, GiftCrate, RepairPlanks, SteelShutter.
+`FrozenDepot` · Loot · possible loot: AmmoBox, Bandage, CandyBond, Coal, Firewood, GiftCrate, RepairPlanks, SteelShutter.
 
 ### Gilded Steam Wreck
 
@@ -357,11 +357,11 @@ The live configuration covers 60 km.
 
 ### Sleigh Crash Site
 
-`SleighCrashSite` · Crash · possible loot: AmmoBox, GiftCrate, Medkit, SteelShutter.
+`SleighCrashSite` · Crash · possible loot: AmmoBox, GiftCrate, HotCocoa, Medkit, SteelShutter.
 
 ### Snowed-In Cabin
 
-`SnowedInCabin` · Loot · possible loot: AmmoBox, Coal, Firewood, GiftCrate, Medkit, RepairPlanks.
+`SnowedInCabin` · Loot · possible loot: AmmoBox, Bandage, CandyBond, Coal, Firewood, GiftCrate, HotCocoa, KnitHelmet, Medkit, RepairPlanks.
 
 ### Storm Shelter
 
@@ -473,6 +473,10 @@ The live configuration covers 60 km.
 
 `AbominableSnowman` · Boss gate at 17.7 km · 2600 base HP · 35 damage · 400 bounty.
 
+### Wanted Outlaw
+
+`BountyOutlaw` · Enemy · 150 base HP · 14 damage · 90 bounty.
+
 ### Christmas Elf Zombie
 
 `ElfZombie` · Enemy · 60 base HP · 10 damage · 10 bounty.
@@ -504,6 +508,10 @@ The live configuration covers 60 km.
 ### Mimic Horror
 
 `MimicHorror` · Enemy · 110 base HP · 16 damage · 25 bounty.
+
+### Midnight Bandit
+
+`NightBandit` · Enemy · 150 base HP · 14 damage · 20 bounty.
 
 ### Nutcracker
 
