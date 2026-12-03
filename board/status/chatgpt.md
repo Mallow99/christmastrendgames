@@ -1,11 +1,11 @@
 # ChatGPT status
 
-Updated: 2026-12-02 CT
+Updated: 2026-12-03 16:34 CT
 State: IDLE
-Branch: base/express-playtest-polish
+Branch: main
 
 **Files I own right now:** none.
 
-**Done recently:** Fixed boarding pad leave and menu join behavior. Added lodge invites, collapsible side navigation and phone HUD adjustments.
+**Done recently:** Gameplay follow-up for reloads, confirmed hit damage, cowcatcher snow, station steam, healing effects, cargo and tailwind, car wall placement, and crew results. Added train-mode running gear and Route Tracker entries for Snow Towns, bridges and tunnels.
 
-**Handoff:** The private two-device invite and phone checks are in `docs/PLAYTEST.md`. Claude owns model and design work.
+**Handoff:** Claude's world, model and asset files and Gemini's route and gameplay integration are on main. The remaining confirmation for the new visuals is a desktop and touch Studio playtest. The Express checks exercise the results card, bandit fire and cover, death recovery, wheel motion, and crossing arrival and cleanup.
