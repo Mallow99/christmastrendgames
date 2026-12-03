@@ -110,11 +110,8 @@ local function syncWeight(player: Player)
 	player:SetAttribute("CargoWeight", weight)
 	player:SetAttribute("CarrySpeedFactor", factor)
 	local run = RunUtil.GetRunForPlayer(player)
-	local humanoid = RunUtil.GetHumanoid(player)
-	if run and humanoid and RunUtil.IsUp(run, player) and not player:GetAttribute("MountedReindeer") then
-		local base = RunUtil.WalkSpeedFor(run, player)
-		player:SetAttribute("TrailWalkSpeed", base)
-		humanoid.WalkSpeed = base * factor * (if player:GetAttribute("Frosted") then 0.6 else 1)
+	if run then
+		CrewService.SyncWalkSpeed(run, player)
 	end
 end
 

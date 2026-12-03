@@ -50,7 +50,7 @@ local ARMOR_VISUALS: { [string]: { anchor: string, parts: { ArmorPartSpec } } } 
 			{
 				size = Vector3.new(1.3, 0.65, 1.3),
 				offset = CFrame.new(0, 0.72, 0),
-				color = BuildUtil.Palette.Crimson,
+				color = BuildUtil.Palette.DeepRed,
 				material = Enum.Material.Fabric,
 			},
 			{
@@ -389,6 +389,8 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 	RunUtil.SetPlayerRun(player, nil)
 	if player.Parent then
 		player:SetAttribute("TrailWalkSpeed", nil)
+		player:SetAttribute("ExpressCocoaUntil", nil)
+		player:SetAttribute("CatchUpBoost", nil)
 		player:SetAttribute("CarrySpeedFactor", nil)
 		player:SetAttribute("ExpressClass", nil)
 		local character = player.Character
@@ -403,6 +405,22 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 			removeHook(player)
 		end
 	end
+end
+
+function CrewService.SyncWalkSpeed(run: RunUtil.Run, player: Player)
+	if not RunUtil.IsUp(run, player) or player:GetAttribute("MountedReindeer") then
+		return
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid then
+		return
+	end
+	local base = RunUtil.WalkSpeedFor(run, player)
+	local loadFactor = (player:GetAttribute("CarrySpeedFactor") :: number?) or 1
+	local frosted = player:GetAttribute("Frosted") == true
+	local weatherFactor = if frosted then 0.6 elseif player:GetAttribute("CatchUpBoost") then 1.35 else 1
+	player:SetAttribute("TrailWalkSpeed", base)
+	humanoid.WalkSpeed = base * loadFactor * weatherFactor
 end
 
 function CrewService.Heal(run: RunUtil.Run, player: Player, amount: number): boolean

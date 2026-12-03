@@ -335,6 +335,8 @@ local function step(dt: number)
 		end
 		local base = ((localPlayer:GetAttribute("TrailWalkSpeed") :: number?) or baseWalkSpeed :: number)
 			* ((localPlayer:GetAttribute("CarrySpeedFactor") :: number?) or 1)
+		local boosted = localPlayer:GetAttribute("CatchUpBoost") == true
+		local speed = base * (if frosted then 0.6 elseif boosted then 1.35 else 1)
 		local moveDir = humanoid.MoveDirection
 		local moving = (typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1)
 			and not drivingTrain(humanoid)
@@ -348,12 +350,12 @@ local function step(dt: number)
 			if stamina <= 0 then
 				exhausted = true
 			end
-			humanoid.WalkSpeed = base * SPRINT_MULTIPLIER
+			humanoid.WalkSpeed = speed * SPRINT_MULTIPLIER
 		else
 			if os.clock() - lastSprintAt >= REGEN_DELAY then
 				stamina = math.min(MAX_STAMINA, stamina + REGEN_RATE * dt)
 			end
-			humanoid.WalkSpeed = if frosted then base * 0.6 else base
+			humanoid.WalkSpeed = speed
 		end
 	else
 		sprinting = false

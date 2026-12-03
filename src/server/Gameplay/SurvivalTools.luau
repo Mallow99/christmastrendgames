@@ -130,15 +130,12 @@ function SurvivalTools.Use(
 		player:SetAttribute("ExpressCocoaUntil", untilTime)
 		player:SetAttribute("Frosted", nil)
 		player:SetAttribute("FrostToken", ((player:GetAttribute("FrostToken") :: number?) or 0) + 1)
-		local perks = state.perks
+		local _, perks = ExpressConfig.ResolveClass(state.className)
 		local warmPerks = table.clone(perks)
 		warmPerks.FrostImmune = true
 		warmPerks.WalkSpeed = perks.WalkSpeed * 1.25
 		state.perks = warmPerks
-		local humanoid = RunUtil.GetHumanoid(player)
-		if humanoid then
-			humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
-		end
+		CrewService.SyncWalkSpeed(run, player)
 		CrewService.Heal(run, player, gear.Heal or 0)
 		consume(tool)
 		task.spawn(function()
@@ -159,10 +156,7 @@ function SurvivalTools.Use(
 			if player:GetAttribute("ExpressCocoaUntil") == untilTime then
 				state.perks = select(2, ExpressConfig.ResolveClass(state.className))
 				player:SetAttribute("ExpressCocoaUntil", nil)
-				local current = RunUtil.GetHumanoid(player)
-				if current and RunUtil.IsUp(run, player) and not player:GetAttribute("Frosted") then
-					current.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
-				end
+				CrewService.SyncWalkSpeed(run, player)
 			end
 		end)
 		RunUtil.ToastTo(
