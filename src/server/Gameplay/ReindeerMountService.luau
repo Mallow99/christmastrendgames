@@ -21,11 +21,13 @@ type Mount = {
 	root: BasePart,
 	seat: VehicleSeat,
 	prompt: ProximityPrompt,
+	tetherPrompt: ProximityPrompt,
 	rudolph: boolean,
 	rider: Player?,
 	inputThrottle: number,
 	inputSteer: number,
 	delivered: boolean,
+	tethered: boolean,
 }
 
 type Fields = {
@@ -88,6 +90,7 @@ function ReindeerMountService.SpawnAt(self: ReindeerMountService, feet: CFrame, 
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "MountSeat"
+	seat:SetAttribute("ReindeerMount", true)
 	seat.Size = Vector3.new(1.5, 0.4, 1.4)
 	seat.MaxSpeed = ExpressConfig.Trail.MountSpeed
 	seat.Transparency = 1
@@ -107,6 +110,16 @@ function ReindeerMountService.SpawnAt(self: ReindeerMountService, feet: CFrame, 
 	)
 	prompt.Name = "MountPrompt"
 
+	local tetherPrompt = BuildUtil.Prompt(
+		root,
+		"Tether to Sleigh",
+		if isRudolph then "Rare Rudolph" else "Reindeer",
+		0.35,
+		Enum.KeyCode.G,
+		12
+	)
+	tetherPrompt.Name = "TetherPrompt"
+
 	if isRudolph then
 		BuildUtil.Billboard(
 			root,
@@ -118,17 +131,20 @@ function ReindeerMountService.SpawnAt(self: ReindeerMountService, feet: CFrame, 
 	end
 
 	model.Parent = self.folder
+	model:SetAttribute("Tethered", false)
 
 	local mount: Mount = {
 		model = model,
 		root = root,
 		seat = seat,
 		prompt = prompt,
+		tetherPrompt = tetherPrompt,
 		rudolph = isRudolph,
 		rider = nil,
 		inputThrottle = 0,
 		inputSteer = 0,
 		delivered = false,
+		tethered = false,
 	}
 
 	prompt.Triggered:Connect(function(player)
@@ -143,8 +159,42 @@ function ReindeerMountService.SpawnAt(self: ReindeerMountService, feet: CFrame, 
 		end
 	end)
 
+	tetherPrompt.Triggered:Connect(function(player)
+		if self.run.ended or not RunUtil.IsUp(self.run, player) or mount.delivered then
+			return
+		end
+		local nextState = not mount.tethered
+		self:SetTethered(model, nextState)
+		local display = if isRudolph then "Rudolph" else "Reindeer"
+		RunUtil.Toast(
+			self.run,
+			if nextState then `{display} tethered to the sleigh!` else `{display} untethered.`,
+			"Good"
+		)
+	end)
+
 	table.insert(self.mounts, mount)
 	return model
+end
+
+local function applyTetherState(mount: Mount, tethered: boolean)
+	mount.tethered = tethered
+	mount.model:SetAttribute("Tethered", tethered)
+	mount.tetherPrompt.ActionText = if tethered then "Untether" else "Tether to Sleigh"
+end
+
+function ReindeerMountService.SetTethered(
+	self: ReindeerMountService,
+	model: Model,
+	tethered: boolean
+): boolean
+	for _, mount in self.mounts do
+		if mount.model == model then
+			applyTetherState(mount, tethered)
+			return true
+		end
+	end
+	return false
 end
 
 local function syncOccupant(run: RunUtil.Run, mount: Mount)
@@ -163,6 +213,9 @@ local function syncOccupant(run: RunUtil.Run, mount: Mount)
 	mount.prompt.Enabled = newRider == nil
 	if newRider then
 		newRider:SetAttribute("MountedReindeer", true)
+		if mount.tethered then
+			applyTetherState(mount, false)
+		end
 	end
 end
 
@@ -252,6 +305,18 @@ function ReindeerMountService.Step(self: ReindeerMountService, dt: number)
 			local nextPos = rootCF.Position + flatForward * speed * dt
 			nextPos = Vector3.new(nextPos.X, GROUND_Y + HIP_HEIGHT, nextPos.Z)
 			mount.model:PivotTo(CFrame.lookAlong(nextPos, flatForward))
+		elseif mount.tethered and run.train then
+			local target = Vector3.new(run.laneX + 18, GROUND_Y + HIP_HEIGHT, run.train:RearZ() - 8)
+			local pos = mount.root.Position
+			local delta = Vector3.new(target.X - pos.X, 0, target.Z - pos.Z)
+			local dist = delta.Magnitude
+			if dist > 0.5 then
+				local stepDist = math.min(dist, ExpressConfig.Trail.MountSpeed * 1.15 * dt)
+				local dir = delta.Unit
+				local nextPos =
+					Vector3.new(pos.X + dir.X * stepDist, GROUND_Y + HIP_HEIGHT, pos.Z + dir.Z * stepDist)
+				mount.model:PivotTo(CFrame.lookAlong(nextPos, dir))
+			end
 		end
 
 		if mount.rudolph and run.safeZones and run.safeZones:IsSafe(mount.root.Position) then
@@ -259,7 +324,7 @@ function ReindeerMountService.Step(self: ReindeerMountService, dt: number)
 			continue
 		end
 
-		if not mount.rider and mount.root.Position.Z < rearCutoff then
+		if not mount.rider and not mount.tethered and mount.root.Position.Z < rearCutoff then
 			self:_remove(index)
 		end
 	end

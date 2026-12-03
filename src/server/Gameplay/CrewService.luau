@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 
+local BuildUtil = require(script.Parent.BuildUtil)
 local Cleaner = require(script.Parent.Cleaner)
 local ContractFallback = require(script.Parent._ContractFallback)
 local ExpressConfig = require(script.Parent.ExpressConfig)
@@ -27,6 +28,147 @@ local reviveProgress: { [Player]: { [Player]: ReviveProgress } } = {} -- downed 
 local pendingRespawn: { [Player]: CFrame } = {}
 local playerCleaners: { [Player]: Cleaner.Cleaner } = {}
 local lastHitAt: { [Player]: number } = {}
+
+type ArmorPartSpec = {
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	shape: Enum.PartType?,
+}
+
+local ARMOR_VISUALS: { [string]: { anchor: string, parts: { ArmorPartSpec } } } = {
+	KnitHelmet = {
+		anchor = "Head",
+		parts = {
+			{
+				size = Vector3.new(1.42, 0.36, 1.42),
+				offset = CFrame.new(0, 0.48, 0),
+				color = BuildUtil.Palette.Snow,
+				material = Enum.Material.Fabric,
+			},
+			{
+				size = Vector3.new(1.3, 0.65, 1.3),
+				offset = CFrame.new(0, 0.72, 0),
+				color = BuildUtil.Palette.Crimson,
+				material = Enum.Material.Fabric,
+			},
+			{
+				size = Vector3.new(0.45, 0.45, 0.45),
+				offset = CFrame.new(0, 1.15, 0),
+				color = BuildUtil.Palette.Snow,
+				material = Enum.Material.Fabric,
+				shape = Enum.PartType.Ball,
+			},
+		},
+	},
+	PaddedCoat = {
+		anchor = "Torso",
+		parts = {
+			{
+				size = Vector3.new(2.2, 2.05, 1.24),
+				offset = CFrame.new(0, -0.05, 0),
+				color = BuildUtil.Palette.Pine,
+				material = Enum.Material.Fabric,
+			},
+			{
+				size = Vector3.new(2.05, 0.35, 1.3),
+				offset = CFrame.new(0, 0.85, 0),
+				color = BuildUtil.Palette.Snow,
+				material = Enum.Material.Fabric,
+			},
+		},
+	},
+	FrostChestplate = {
+		anchor = "Torso",
+		parts = {
+			{
+				size = Vector3.new(2.3, 1.5, 1.34),
+				offset = CFrame.new(0, 0.15, 0),
+				color = BuildUtil.Palette.Ice,
+				material = Enum.Material.Metal,
+			},
+			{
+				size = Vector3.new(0.65, 0.55, 1.05),
+				offset = CFrame.new(-1.35, 0.72, 0),
+				color = BuildUtil.Palette.Steel,
+				material = Enum.Material.Metal,
+			},
+			{
+				size = Vector3.new(0.65, 0.55, 1.05),
+				offset = CFrame.new(1.35, 0.72, 0),
+				color = BuildUtil.Palette.Steel,
+				material = Enum.Material.Metal,
+			},
+		},
+	},
+}
+
+local function findArmorAnchor(character: Model, targetKind: string): BasePart?
+	if targetKind == "Head" then
+		local head = character:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			return head
+		end
+	else
+		for _, name in { "UpperTorso", "Torso", "HumanoidRootPart" } do
+			local candidate = character:FindFirstChild(name)
+			if candidate and candidate:IsA("BasePart") then
+				return candidate
+			end
+		end
+	end
+	local fallback = character:FindFirstChild("HumanoidRootPart")
+	return if fallback and fallback:IsA("BasePart") then fallback else nil
+end
+
+function CrewService.AttachArmorVisual(player: Player, slot: string)
+	local character = player.Character
+	local spec = ARMOR_VISUALS[slot]
+	if not character or not spec then
+		return
+	end
+	local modelName = "ExpressArmor_" .. slot
+	if character:FindFirstChild(modelName) then
+		return
+	end
+	local anchor = findArmorAnchor(character, spec.anchor)
+	if not anchor then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = modelName
+	for index, partSpec in spec.parts do
+		BuildUtil.Child(
+			anchor,
+			model,
+			`Piece{index}`,
+			partSpec.size,
+			partSpec.offset,
+			partSpec.color,
+			partSpec.material,
+			{
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Shape = partSpec.shape,
+			}
+		)
+	end
+	model.Parent = character
+end
+
+function CrewService.ClearArmorVisuals(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	for _, child in character:GetChildren() do
+		if string.sub(child.Name, 1, 13) == "ExpressArmor_" then
+			child:Destroy()
+		end
+	end
+end
 
 local function setCharacterState(player: Player, downed: boolean)
 	player:SetAttribute("Downed", if downed then true else nil)
@@ -138,6 +280,11 @@ function CrewService._setupCharacter(run: RunUtil.Run, player: Player, character
 			return
 		end
 		state.state = "Up"
+		for slot in ExpressConfig.Armor do
+			if player:GetAttribute(slot) then
+				CrewService.AttachArmorVisual(player, slot)
+			end
+		end
 		local hook = CrewService.Hooks.GiveLoadout
 		if hook then
 			hook(run, player)
@@ -225,6 +372,7 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 	if CrewService.Hooks.EmptySack then
 		CrewService.Hooks.EmptySack(run, player)
 	end
+	CrewService.ClearArmorVisuals(player)
 	for slot in ExpressConfig.Armor do
 		player:SetAttribute(slot, nil)
 	end
@@ -440,6 +588,7 @@ function CrewService.Eliminate(run: RunUtil.Run, player: Player, reason: string)
 	if CrewService.Hooks.EmptySack then
 		CrewService.Hooks.EmptySack(run, player)
 	end
+	CrewService.ClearArmorVisuals(player)
 	for slot in ExpressConfig.Armor do
 		player:SetAttribute(slot, nil)
 	end

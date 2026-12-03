@@ -760,6 +760,12 @@ function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, targetInfo: 
 		return
 	end
 	local muzzlePoint = enemy.root.Position + Vector3.new(0, 1.5 * enemy.def.Scale, 0)
+	if enemy.kind == "NightBandit" or enemy.kind == "BountyOutlaw" then
+		RunUtil.Fx(
+			run,
+			{ kind = "Tracer", from = muzzlePoint, to = targetInfo.position, weaponId = "Musket" }
+		)
+	end
 	RunUtil.Fx(
 		run,
 		{ kind = "Telegraph", position = muzzlePoint, radius = 1.5, duration = 0.5, color = "Red" }

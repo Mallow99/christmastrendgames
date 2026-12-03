@@ -739,6 +739,7 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 					return
 				end
 				player:SetAttribute(itemId, true)
+				CrewService.AttachArmorVisual(player, itemId)
 				RunUtil.ToastTo(
 					player,
 					string.format("%s equipped · %d%% protection", def.DisplayName, math.round(100 * armor)),

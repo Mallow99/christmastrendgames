@@ -1624,4 +1624,28 @@ do
 	ExpressConfig.Items = table.freeze(items)
 end
 
+ExpressConfig.ArmorExtra = table.freeze({
+	FrostChestplate = {
+		DisplayName = "Frost Chestplate",
+		Fuel = 0,
+		Sell = 68,
+		Size = Vector3.new(2, 1.4, 1.2),
+	},
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	for id, def in ExpressConfig.ArmorExtra do
+		items[id] = table.freeze(def)
+	end
+	ExpressConfig.Items = table.freeze(items)
+
+	local armor = table.clone(ExpressConfig.Armor)
+	armor.FrostChestplate = 0.20
+	ExpressConfig.Armor = table.freeze(armor) :: { [string]: number }
+
+	local outfitter = table.clone(ExpressConfig.Outfitter)
+	outfitter.FrostChestplate = 220
+	ExpressConfig.Outfitter = table.freeze(outfitter) :: { [string]: number }
+end
+
 return ExpressConfig

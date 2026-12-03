@@ -104,6 +104,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 		local rows: { string } = {}
 		local armorPct = (if localPlayer:GetAttribute("KnitHelmet") then 12 else 0)
 			+ (if localPlayer:GetAttribute("PaddedCoat") then 23 else 0)
+			+ (if localPlayer:GetAttribute("FrostChestplate") then 20 else 0)
 		if armorPct > 0 then
 			table.insert(rows, `ARMOR {armorPct}%`)
 		end
