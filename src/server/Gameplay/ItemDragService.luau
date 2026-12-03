@@ -35,7 +35,8 @@ type Hold = {
 }
 
 local holds: { [Player]: Hold } = {}
-local sacks: { [Player]: { string } } = {}
+type SackEntry = { itemId: string, coverHealth: number? }
+local sacks: { [Player]: { SackEntry } } = {}
 local actionBuckets: { [Player]: { tokens: number, at: number } } = {}
 local started = false
 local connections: { RBXScriptConnection } = {}
@@ -97,9 +98,9 @@ end
 
 local function syncWeight(player: Player)
 	local weight = 0
-	local cargo: { string } = sacks[player] or {}
-	for _, id in cargo do
-		weight += ExpressConfig.CargoWeight[id] or 1
+	local cargo: { SackEntry } = sacks[player] or {}
+	for _, entry in cargo do
+		weight += ExpressConfig.CargoWeight[entry.itemId] or 1
 	end
 	local hold = holds[player]
 	if hold then
@@ -120,8 +121,9 @@ local function syncSackTool(player: Player)
 	local count = if sack then #sack else 0
 	local counts: { [string]: number } = {}
 	local labels: { string } = {}
-	local contents: { string } = sack or {}
-	for _, id in contents do
+	local contents: { SackEntry } = sack or {}
+	for _, entry in contents do
+		local id = entry.itemId
 		counts[id] = (counts[id] or 0) + 1
 	end
 	for id, quantity in counts do
@@ -670,11 +672,20 @@ function ItemDragService.Store(player: Player, target: any?): boolean
 		release(player)
 	end
 	local label = itemName(part)
-	table.insert(sack, itemId)
+	local hp = part:GetAttribute("BarricadeHP")
+	table.insert(sack, { itemId = itemId, coverHealth = if type(hp) == "number" then hp else nil })
 	part:Destroy()
 	syncSackTool(player)
 	RunUtil.ToastTo(player, `Stored {label} ({#sack}/{SACK_CAPACITY})`, "Info")
 	return true
+end
+
+local function spawnSackItem(run: RunUtil.Run, entry: SackEntry, cf: CFrame): BasePart?
+	local item = ItemFactory.Spawn(run, entry.itemId, cf)
+	if item and entry.coverHealth then
+		item:SetAttribute("BarricadeHP", entry.coverHealth)
+	end
+	return item
 end
 
 function ItemDragService.Unstore(player: Player): boolean
@@ -688,10 +699,10 @@ function ItemDragService.Unstore(player: Player): boolean
 		RunUtil.ToastTo(player, "Your Sack is empty.", "Info")
 		return false
 	end
-	local itemId = sack[#sack]
+	local entry = sack[#sack]
 	local dropCF = root.CFrame * CFrame.new(0, 0.5, -4)
 	local car = run.train and run.train:GetCarAtPosition(dropCF.Position, DragConfig.WeldSearchPadding)
-	local spawned = ItemFactory.Spawn(run, itemId, dropCF)
+	local spawned = spawnSackItem(run, entry, dropCF)
 	if spawned then
 		table.remove(sack)
 		local fuel = spawned:GetAttribute("FuelValue")
@@ -960,10 +971,10 @@ function ItemDragService.Start()
 		end
 		local root = RunUtil.GetRoot(player)
 		local center = if root then root.CFrame else run.train:GetSpawnCFrames()[1]
-		for index, id in cargo do
+		for index, entry in cargo do
 			local angle = index * 2 * math.pi / #cargo
 			local offset = Vector3.new(math.cos(angle), 0.5, math.sin(angle)) * 2.5
-			local drop = ItemFactory.Spawn(run, id, center + offset)
+			local drop = spawnSackItem(run, entry, center + offset)
 			if drop then
 				drop.Anchored = false
 				drop.AssemblyLinearVelocity = offset * 2

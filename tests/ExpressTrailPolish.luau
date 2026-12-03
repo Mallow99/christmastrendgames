@@ -70,7 +70,10 @@ run.barricades:DamageBarricade(wire, 10)
 local wireHP = wire:GetAttribute("BarricadeHP")
 assert(drag.Grab(p, wire) and run.barricades:Count() == 0, "carried wire stops acting as a mounted trap")
 assert(drag.Weld(p) and wire:GetAttribute("BarricadeHP") == wireHP, "rewelding preserves wire wear")
-wire:Destroy()
+assert(drag.Store(p, wire) and drag.Unstore(p), "a worn trap can be packed and dropped")
+local packedWire = run.itemsFolder:FindFirstChild("BarbedWire")
+assert(packedWire and packedWire:GetAttribute("BarricadeHP") == wireHP, "packing preserves wire wear")
+packedWire:Destroy()
 p.Character:PivotTo(panel.CFrame)
 
 local enemy = assert(run.enemies:Spawn("ElfZombie", roblox.CFrame.new(run.laneX + 25, 4, 400), {
@@ -151,4 +154,4 @@ assert(run.folder:GetAttribute("CrossingMetres") == 0, "crossing is active over 
 advanceTo(4900)
 assert(run.folder:GetAttribute("CrossingName") == nil, "crossing clears after the bridge")
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
-print("22 trail polish checks passed")
+print("24 trail polish checks passed")
