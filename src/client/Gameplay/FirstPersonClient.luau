@@ -35,6 +35,8 @@ local staminaFill: Frame? = nil
 local legendFrame: Frame? = nil
 local legendLabel: TextLabel? = nil
 local sackLabel: TextLabel? = nil
+local starterLabel: TextLabel? = nil
+local starterDone = false
 local lastLegendText = ""
 
 local function modalOpen(): boolean
@@ -142,6 +144,25 @@ local function ensureGui()
 	sack.Visible = false
 	sack.Parent = screen
 
+	local starter = Instance.new("TextLabel")
+	starter.Name = "StarterObjective"
+	starter.AnchorPoint = Vector2.new(0, 0)
+	starter.Position = UDim2.fromOffset(12, 12)
+	starter.Size = UDim2.fromOffset(280, 0)
+	starter.AutomaticSize = Enum.AutomaticSize.Y
+	starter.BackgroundColor3 = pixelColor.Night
+	starter.BackgroundTransparency = 0
+	starter.TextWrapped = true
+	PixelStyle.Outline(starter, pixelColor.Gold)
+	starter.Font = Enum.Font.Arcade
+	starter.TextSize = 13
+	starter.TextColor3 = pixelColor.Gold
+	starter.TextStrokeTransparency = 1
+	starter.TextXAlignment = Enum.TextXAlignment.Left
+	starter.Text = ""
+	starter.Visible = false
+	starter.Parent = screen
+
 	local function refreshLayout()
 		local viewport = screen.AbsoluteSize
 		if typeof(viewport) ~= "Vector2" or viewport.X <= 0 then
@@ -158,8 +179,49 @@ local function ensureGui()
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshLayout)
 	screen.Parent = playerGui
 	refreshLayout()
-	gui, staminaBack, staminaFill, legendFrame, legendLabel, sackLabel =
-		screen, back, fill, legend, text, sack
+	gui, staminaBack, staminaFill, legendFrame, legendLabel, sackLabel, starterLabel =
+		screen, back, fill, legend, text, sack, starter
+end
+
+local function nounFor(attr: string, fallback: string): string
+	local folder = ClientRun.GetRunFolder()
+	local value = if folder then folder:GetAttribute(attr) else nil
+	return if type(value) == "string" and value ~= "" then value else fallback
+end
+
+local function updateStarterObjective(inRun: boolean)
+	if not starterLabel then
+		return
+	end
+	local folder = ClientRun.GetRunFolder()
+	if not inRun or not folder then
+		starterDone = false
+		starterLabel.Visible = false
+		return
+	end
+	local speed = folder:GetAttribute("TrainSpeed")
+	if type(speed) == "number" and math.abs(speed) > 15 then
+		starterDone = true
+	end
+	local viewport = if gui then gui.AbsoluteSize else nil
+	local compact = typeof(viewport) == "Vector2"
+		and not PixelStyle.Layout(viewport.X, viewport.Y, UserInputService.TouchEnabled).ShowLegend
+	if starterDone or modalOpen() or UserInputService.TouchEnabled or compact then
+		starterLabel.Visible = false
+		return
+	end
+	local vehicleNoun = nounFor("VehicleNoun", "Sleigh")
+	local fuelNoun = nounFor("FuelNoun", "Magic Stove")
+	local sackCount = (localPlayer:GetAttribute("SackCount") :: number?) or 0
+	local fuel = (folder:GetAttribute("Fuel") :: number?) or 0
+	if sackCount == 0 and fuel <= 55 then
+		starterLabel.Text = `GOAL: Pack fuel in Sack [F] or grab [LMB]`
+	elseif sackCount > 0 then
+		starterLabel.Text = `GOAL: Dump fuel in {fuelNoun} [F/G]`
+	else
+		starterLabel.Text = `GOAL: Sit & drive {vehicleNoun} [W] to depart!`
+	end
+	starterLabel.Visible = true
 end
 
 local function updateLegend(inRun: boolean, humanoid: Humanoid?)
@@ -174,13 +236,15 @@ local function updateLegend(inRun: boolean, humanoid: Humanoid?)
 	if not show then
 		return
 	end
+	local vehicleNoun = nounFor("VehicleNoun", "Sleigh")
+	local fuelNoun = nounFor("FuelNoun", "Magic Stove")
 	local text: string
 	if drivingTrain(humanoid) then
-		text = "[W/S] Throttle\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Alt] Unlock Mouse"
+		text = `[W/S] Drive {vehicleNoun}\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Alt] Unlock Mouse`
 	elseif holdingDraggable() then
-		text = "[Z] Weld to Train\n[F] Store in Sack\n[T] Throw\n[G] Burn in Furnace\n[LMB] Drop"
+		text = `[Z] Weld to {vehicleNoun}\n[F] Store in Sack\n[T] Throw\n[G] Burn in {fuelNoun}\n[LMB] Drop`
 	else
-		text = "[Shift] Sprint\n[LMB] Drag / Use\n[F] Store in Sack / Interact\n[Z] Weld to Train\n[G] Burn in Furnace\n[Alt] "
+		text = `[Shift] Sprint\n[LMB] Drag / Use\n[F] Store in Sack / Interact\n[Z] Weld to {vehicleNoun}\n[G] Burn in {fuelNoun}\n[Alt] `
 			.. (if unlockedByAlt then "Lock Camera" else "Unlock Mouse")
 	end
 	if text ~= lastLegendText then
@@ -216,9 +280,11 @@ local function step(dt: number)
 		if sackLabel then
 			sackLabel.Visible = false
 		end
+		updateStarterObjective(false)
 		updateLegend(false, nil)
 		return
 	end
+	updateStarterObjective(true)
 
 	if sackLabel then
 		local equipped = ClientRun.EquippedTool()

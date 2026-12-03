@@ -587,9 +587,16 @@ local function onFx(payload: any)
 		if position then
 			for index = 1, 6 do
 				local angle = index * math.pi / 3
-				local spark = effectPart("BrakeSpark", Vector3.new(0.28, 0.18, 0.55), CFrame.new(position), Color3.fromRGB(255, 170, 60))
+				local spark = effectPart(
+					"BrakeSpark",
+					Vector3.new(0.28, 0.18, 0.55),
+					CFrame.new(position),
+					Color3.fromRGB(255, 170, 60)
+				)
 				TweenService:Create(spark, TweenInfo.new(0.32), {
-					CFrame = CFrame.new(position + Vector3.new(math.cos(angle) * 5, 1.8, math.sin(angle) * 5)),
+					CFrame = CFrame.new(
+						position + Vector3.new(math.cos(angle) * 5, 1.8, math.sin(angle) * 5)
+					),
 					Transparency = 1,
 				}):Play()
 				Debris:AddItem(spark, 0.35)
@@ -1010,11 +1017,12 @@ local function updateMotionFeel(folder: Folder)
 					travelSoundId = desiredId
 				end
 			end
-			if travelSound then
+			local activeSound = travelSound
+			if activeSound then
 				pcall(function()
 					local factor = math.clamp(speed / 55, 0, 1)
-					(travelSound :: Sound).Volume = 0.08 + factor * 0.22
-					(travelSound :: Sound).PlaybackSpeed = 0.65 + factor * 0.9
+					activeSound.Volume = 0.08 + factor * 0.22
+					activeSound.PlaybackSpeed = 0.65 + factor * 0.9
 				end)
 			end
 		end

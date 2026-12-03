@@ -55,6 +55,10 @@ local run = RunUtil.GetRun(runId)
 check(run ~= nil, "run started")
 frames(5)
 
+if run.siege then
+	run.siege:Destroy()
+	run.siege = nil
+end
 local gateZ = 600
 local openedCallbackCount = 0
 local siege = FinalSiegeService.new(run, gateZ, {

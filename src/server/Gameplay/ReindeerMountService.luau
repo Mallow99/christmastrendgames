@@ -108,7 +108,13 @@ function ReindeerMountService.SpawnAt(self: ReindeerMountService, feet: CFrame, 
 	prompt.Name = "MountPrompt"
 
 	if isRudolph then
-		BuildUtil.Billboard(root, "★ RARE RUDOLPH ★\nDeliver to Safe Zone", 4.5, BuildUtil.Palette.Gold, 160)
+		BuildUtil.Billboard(
+			root,
+			"★ RARE RUDOLPH ★\nDeliver to Safe Zone",
+			4.5,
+			BuildUtil.Palette.Gold,
+			160
+		)
 	end
 
 	model.Parent = self.folder
@@ -137,27 +143,27 @@ function ReindeerMountService.SpawnAt(self: ReindeerMountService, feet: CFrame, 
 		end
 	end)
 
-	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		local occ = seat.Occupant
-		local newRider: Player? = nil
-		if occ and occ.Parent then
-			local plr = game:GetService("Players"):GetPlayerFromCharacter(occ.Parent)
-			if plr and self.run.players[plr] then
-				newRider = plr
-			end
-		end
-		if mount.rider and mount.rider ~= newRider then
-			mount.rider:SetAttribute("MountedReindeer", nil)
-		end
-		mount.rider = newRider
-		prompt.Enabled = newRider == nil
-		if newRider then
-			newRider:SetAttribute("MountedReindeer", true)
-		end
-	end)
-
 	table.insert(self.mounts, mount)
 	return model
+end
+
+local function syncOccupant(run: RunUtil.Run, mount: Mount)
+	local occ = mount.seat.Occupant
+	local newRider: Player? = nil
+	if occ and occ.Parent then
+		local plr = game:GetService("Players"):GetPlayerFromCharacter(occ.Parent)
+		if plr and run.players[plr] then
+			newRider = plr
+		end
+	end
+	if mount.rider and mount.rider ~= newRider then
+		mount.rider:SetAttribute("MountedReindeer", nil)
+	end
+	mount.rider = newRider
+	mount.prompt.Enabled = newRider == nil
+	if newRider then
+		newRider:SetAttribute("MountedReindeer", true)
+	end
 end
 
 function ReindeerMountService.SetInput(
@@ -188,11 +194,7 @@ function ReindeerMountService._cashRudolph(self: ReindeerMountService, index: nu
 	RunUtil.AddOrnaments(run, ornaments)
 	RunUtil.Fx(run, { kind = "Sold", position = mount.root.Position, amount = bucks })
 	RunUtil.Fx(run, { kind = "CarCoupled", position = mount.root.Position })
-	RunUtil.Toast(
-		run,
-		`RARE RUDOLPH DELIVERED! +{bucks} JB · +{ornaments} Ornaments!`,
-		"Good"
-	)
+	RunUtil.Toast(run, `RARE RUDOLPH DELIVERED! +{bucks} JB · +{ornaments} Ornaments!`, "Good")
 	self:_remove(index)
 end
 
@@ -227,9 +229,12 @@ function ReindeerMountService.Step(self: ReindeerMountService, dt: number)
 			continue
 		end
 
+		syncOccupant(run, mount)
 		local seat = mount.seat
-		local throttle = if mount.inputThrottle ~= 0 then mount.inputThrottle else seat.ThrottleFloat
-		local steer = if mount.inputSteer ~= 0 then mount.inputSteer else seat.SteerFloat
+		local seatThrottle = if type(seat.ThrottleFloat) == "number" then seat.ThrottleFloat else 0
+		local seatSteer = if type(seat.SteerFloat) == "number" then seat.SteerFloat else 0
+		local throttle = if mount.inputThrottle ~= 0 then mount.inputThrottle else seatThrottle
+		local steer = if mount.inputSteer ~= 0 then mount.inputSteer else seatSteer
 
 		if mount.rider or math.abs(throttle) > 0.05 or math.abs(steer) > 0.05 then
 			local speed = ExpressConfig.Trail.MountSpeed * throttle
