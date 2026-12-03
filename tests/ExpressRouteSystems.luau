@@ -213,6 +213,14 @@ end)
 withHands({ "ScoutWren", "StokerSam", "NurseNoelle", "EngineerIda" }, function(r, p)
 	check(#r.hands:GetHired() == 3, "Engineer Ida is turned away when the crew is full")
 	check(math.abs(RunUtil.Modifier(r, "FuelBurn") - 0.85) < 1e-6, "Stoker Sam: fuel burn modifier")
+	-- The rolled route can be quiet around 2.4 km. Approach an actual point of interest.
+	for _, placement in r.route.placements do
+		if placement.z > 300 and placement.category ~= "Quiet" and placement.category ~= "Stop" then
+			r.train.z = placement.z - 100
+			r.train:_layout(true)
+			break
+		end
+	end
 	local mark = fxMark()
 	for _ = 1, 4 do
 		r.hands:Step(1)
