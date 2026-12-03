@@ -46,6 +46,7 @@ local KEEP_VISIBLE: { [string]: boolean } = {
 -- swap axes, so Apply measures the clone and fits it back to this length; if it can't, it keeps the Parts.
 local AUTHORED_LENGTH: { [string]: number } = {
 	Locomotive = 36.3,
+	SantaSleigh = 41.96, -- sleigh + reindeer team (tools/blender/sleigh.py prints SLEIGH_LENGTH)
 	PassengerCar = 29.6,
 	Caboose = 21.8,
 }

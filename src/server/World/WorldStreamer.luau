@@ -20,6 +20,7 @@ local RouteGenerator = require(script.Parent.RouteGenerator)
 
 local Track = ExpressConfig.Track
 local Palette = BuildUtil.Palette
+local SLEIGH = ExpressConfig.Vehicle.Kind == "Sleigh"
 
 -- Right-of-way palette: high-contrast gravel and timber against the white SnowGround, bright rail heads.
 local TRACK = table.freeze({
@@ -384,7 +385,53 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	-- dark gravel shoulder (0 → 0.35), light ballast crown (0.35 → 0.7), two-tone sleepers (0.7 → 1.0),
 	-- iron rail foot (1.0 → 1.1) and a bright steel rail head whose top is exactly Track.RailTopY (1.3).
 	-- Every layer runs the full chunk length, so neighbouring chunks butt together with no gaps.
-	if zMin <= Track.EndZ + 20 then
+	if zMin <= Track.EndZ + 20 and SLEIGH then
+		-- Santa's sleigh runs on a packed sled trail instead: a firm blue-white lane, two glassy runner grooves
+		-- where the sleigh's runners ride (Track.RailGauge apart), snow banks on both edges, and a candy-striped
+		-- marker stake every 20 studs so the line still reads at speed and at night.
+		local trim = { CanCollide = false, CanQuery = false }
+		BuildUtil.Static(
+			folder,
+			"SledTrail",
+			Vector3.new(16, 0.3, L),
+			CFrame.new(laneX, 0.15, zMid),
+			Color3.fromRGB(214, 226, 240),
+			Enum.Material.Snow
+		)
+		for _, side in { -1, 1 } do
+			BuildUtil.Static(
+				folder,
+				"RunnerGroove",
+				Vector3.new(1, 0.06, L),
+				CFrame.new(laneX + side * Track.RailGauge / 2, 0.33, zMid),
+				Color3.fromRGB(150, 196, 230),
+				Enum.Material.Ice,
+				trim
+			)
+			BuildUtil.Static(
+				folder,
+				"TrailBank",
+				Vector3.new(2.2, 0.7, L),
+				CFrame.new(laneX + side * 9.1, 0.35, zMid),
+				Palette.Snow,
+				Enum.Material.Snow,
+				trim
+			)
+			for z = zMin + 10, zMin + L - 1, 20 do
+				for band = 0, 2 do
+					BuildUtil.Static(
+						folder,
+						"TrailStake",
+						Vector3.new(0.4, 0.8, 0.4),
+						CFrame.new(laneX + side * 10.4, 0.7 + band * 0.8, z),
+						if band % 2 == 0 then Palette.Red else Palette.White,
+						Enum.Material.SmoothPlastic,
+						trim
+					)
+				end
+			end
+		end
+	elseif zMin <= Track.EndZ + 20 then
 		local railLength = L
 		local railMid = zMid
 		local trim = { CanCollide = false, CanQuery = false }

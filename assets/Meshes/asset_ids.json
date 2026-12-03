@@ -3,5 +3,10 @@
   "type": "Model",
   "id": 135904323013716,
   "file": "Locomotive.fbx"
+ },
+ "SantaSleigh": {
+  "type": "Model",
+  "id": 109736986526301,
+  "file": "SantaSleigh.fbx"
  }
 }

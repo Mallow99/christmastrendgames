@@ -11,6 +11,7 @@ return table.freeze({
 	-- Server/Gameplay/MeshLoader swaps them in; every model carries a tiny "Pivot" part at its design origin.
 	Meshes = table.freeze({
 		Locomotive = 135904323013716, -- tools/blender/locomotive.py, uploaded Dec 3
+		SantaSleigh = 109736986526301, -- tools/blender/sleigh.py (sleigh + reindeer team), uploaded Dec 3
 		PassengerCar = 0,
 		Caboose = 0,
 	}) :: { [string]: number },

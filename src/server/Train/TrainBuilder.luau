@@ -16,6 +16,16 @@ local MeshLoader = require(script.Parent.Parent.Gameplay.MeshLoader)
 
 MeshLoader.Preload() -- background fetch of any uploaded car meshes (no-op while AssetIds.Meshes are 0)
 
+local SLEIGH = ExpressConfig.Vehicle.Kind == "Sleigh"
+
+-- The uploaded body for a car type in the current vehicle theme (the lead car becomes Santa's sleigh).
+local function meshKey(carType: string): string
+	if SLEIGH and carType == "Locomotive" then
+		return "SantaSleigh"
+	end
+	return if SLEIGH then "Sleigh_" .. carType else carType
+end
+
 local Palette = BuildUtil.Palette
 
 local TrainBuilder = {}
@@ -102,7 +112,64 @@ local function attachmentAt(root: BasePart, name: string, offset: CFrame)
 	return attachment
 end
 
+-- Sleigh mode: two long runners in the trail's grooves (Track.RailGauge apart) spanning the car's wheel stations,
+-- curling up at the front, held up to the floor by gold struts.
+local function runners(root: BasePart, model: Model, zs: { number }, radius: number)
+	local trim = { CanCollide = false, CanQuery = false, KeepX = true }
+	local railX = ExpressConfig.Track.RailGauge / 2
+	local zMin, zMax = math.huge, -math.huge
+	for _, z in zs do
+		zMin, zMax = math.min(zMin, z), math.max(zMax, z)
+	end
+	zMin -= radius * 1.4
+	zMax += radius * 1.4
+	local runnerY = -ExpressConfig.Train.RootHeight + 0.55 -- rides just on the packed trail
+	for _, side in { -1, 1 } do
+		local x = side * railX
+		Child(
+			root,
+			model,
+			"Runner",
+			Vector3.new(0.5, 0.35, zMax - zMin),
+			CFrame.new(x, runnerY, (zMin + zMax) / 2),
+			Palette.Black,
+			Enum.Material.Metal,
+			trim
+		)
+		-- Front curl: three short blocks stepping up and back.
+		for step = 1, 3 do
+			Child(
+				root,
+				model,
+				"RunnerCurl",
+				Vector3.new(0.5, 0.35, 1.2),
+				CFrame.new(x, runnerY + step * 0.55, zMax + 0.5 - (step - 1) * 0.35)
+					* CFrame.Angles(math.rad(-35 * step), 0, 0),
+				Palette.Black,
+				Enum.Material.Metal,
+				trim
+			)
+		end
+		for _, z in zs do
+			Child(
+				root,
+				model,
+				"RunnerStrut",
+				Vector3.new(0.3, -0.5 - runnerY, 0.3),
+				CFrame.new(x, (runnerY - 0.5) / 2, z),
+				Palette.Gold,
+				Enum.Material.Metal,
+				trim
+			)
+		end
+	end
+end
+
 local function wheels(root: BasePart, model: Model, zs: { number }, radius: number)
+	if SLEIGH then
+		runners(root, model, zs, radius)
+		return
+	end
 	-- Wheels sit on the rail heads (KeepX: the gauge does not stretch with the body).
 	local trim = { CanCollide = false, CanQuery = false, KeepX = true }
 	local railX = ExpressConfig.Track.RailGauge / 2
@@ -385,6 +452,14 @@ local function buildLocomotive(cf: CFrame): Model
 	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	smoke.Color = ColorSequence.new(Color3.fromRGB(90, 90, 96), Color3.fromRGB(200, 200, 210))
 	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 9) })
+	if SLEIGH then
+		-- Santa's sleigh trails gold magic dust instead of coal smoke.
+		smoke.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		smoke.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 255, 255))
+		smoke.LightEmission = 0.8
+		smoke.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0.2) })
+	end
 	smoke.Transparency =
 		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
 	smoke.Lifetime = NumberRange.new(2.5, 4)
@@ -1160,16 +1235,18 @@ local function festoon(model: Model, carType: string)
 		-- Coupling rods tie the driving wheels together on both sides.
 		local wheelY = -ExpressConfig.Train.RootHeight + ExpressConfig.Track.RailTopY + 1.4 - 0.5
 		for _, side in { -1, 1 } do
-			Child(
-				root,
-				model,
-				"CouplingRod",
-				Vector3.new(0.25, 0.35, 16.5),
-				CFrame.new(side * (ExpressConfig.Track.RailGauge / 2 + 0.65), wheelY - 0.45, 1),
-				Palette.Steel,
-				Enum.Material.Metal,
-				{ CanCollide = false, CanQuery = false, KeepX = true }
-			)
+			if not SLEIGH then
+				Child(
+					root,
+					model,
+					"CouplingRod",
+					Vector3.new(0.25, 0.35, 16.5),
+					CFrame.new(side * (ExpressConfig.Track.RailGauge / 2 + 0.65), wheelY - 0.45, 1),
+					Palette.Steel,
+					Enum.Material.Metal,
+					{ CanCollide = false, CanQuery = false, KeepX = true }
+				)
+			end
 			deco(
 				root,
 				model,
@@ -1516,7 +1593,7 @@ function TrainBuilder.Build(carType: string, cf: CFrame, parent: Instance?): Mod
 	festoon(model, carType)
 	voxelTrim(model, carType)
 	-- An uploaded Blender body replaces the look (not the gameplay parts) once it has loaded.
-	MeshLoader.Apply(model, carType)
+	MeshLoader.Apply(model, meshKey(carType))
 	if parent then
 		model.Parent = parent
 	end

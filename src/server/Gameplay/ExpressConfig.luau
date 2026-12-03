@@ -24,6 +24,22 @@ ExpressConfig.Track = table.freeze({
 	FeatureDespawnBehind = 700,
 })
 
+-- What the crew rides (look only: TrainController, cars, fuel, furnace and HUD work the same either way).
+--   "Sleigh"  Santa's big sleigh pulled by a reindeer team (uploaded mesh AssetIds.Meshes.SantaSleigh), cars on
+--             runners, and a packed sled trail instead of rails. Owner's Dec 3 theme pick.
+--   "Train"   the steam locomotive on rails.
+-- Client text should say Nouns.* instead of hard-coding "train"/"locomotive".
+ExpressConfig.Vehicle = table.freeze({
+	Kind = "Sleigh",
+	Nouns = table.freeze({
+		Vehicle = "Sleigh",
+		Lead = "Santa's Sleigh",
+		Car = "Sled",
+		Driver = "Sleigh Driver",
+		Fuel = "Magic Stove",
+	}),
+})
+
 ExpressConfig.Train = table.freeze({
 	Speeds = table.freeze({ REVERSE = -14, STOP = 0, HALF = 28, FULL = 55 }) :: { [string]: number },
 	ThrottleOrder = table.freeze({ "REVERSE", "STOP", "HALF", "FULL" }) :: { string },
