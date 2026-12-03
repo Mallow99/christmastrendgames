@@ -1,10 +1,12 @@
 --!strict
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Ui = require("./Ui")
+local DragClient = require(script.Parent.Parent.Gameplay.DragClient)
 local MobileControlsClient = {}
 
 function MobileControlsClient.Start(screen: Ui.Screen)
@@ -41,16 +43,28 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 		return ray, workspace:Raycast(ray.Origin, ray.Direction * 450, params)
 	end
 
+	local function isSackEquipped(): boolean
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		return tool ~= nil and tool:GetAttribute("WeaponId") == "Sack"
+	end
+
 	local dragging = Ui.Row(panel, "Interact", 44)
-	Ui.Split(
-		Ui.Button(dragging, "Grab", function()
-			local _, hit = aim()
-			if hit then
-				events.DragAction:FireServer({ action = "Grab", target = hit.Instance })
-			end
-		end),
-		5
-	)
+	local grab = Ui.Button(dragging, "Grab", function()
+		local held = DragClient.GetHeld()
+		if held then
+			events.DragAction:FireServer({ action = "Store", target = held })
+			return
+		end
+		local _, hit = aim()
+		if hit then
+			events.DragAction:FireServer({
+				action = if isSackEquipped() then "Store" else "Grab",
+				target = hit.Instance,
+			})
+		end
+	end)
+	Ui.Split(grab, 5)
 	for _, action in { "Drop", "Weld", "Fuel" } do
 		Ui.Split(
 			Ui.Button(dragging, action, function()
@@ -89,33 +103,31 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 		end),
 		4
 	)
-	Ui.Split(
-		Ui.Button(train, "Fire", function()
-			local character = player.Character
-			local tool = character and character:FindFirstChildOfClass("Tool")
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local ray, hit = aim()
-			if not tool or not root or not root:IsA("BasePart") or not ray then
-				return
-			end
-			local id = tool:GetAttribute("WeaponId")
-			if id == "Sack" then
-				events.DragAction:FireServer({ action = "Unstore" })
-				return
-			end
-			local handle = tool:FindFirstChild("Handle")
-			local origin = if handle and handle:IsA("BasePart") then handle.Position else root.Position
-			local direction = (if hit then hit.Position else ray.Origin + ray.Direction * 450) - origin
-			if direction.Magnitude > 0.001 then
-				events.WeaponFire:FireServer({
-					origin = origin,
-					direction = direction.Unit,
-					weaponId = if type(id) == "string" then id else tool.Name,
-				})
-			end
-		end),
-		4
-	)
+	local fire = Ui.Button(train, "Fire", function()
+		if isSackEquipped() then
+			events.DragAction:FireServer({ action = "Unstore" })
+			return
+		end
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local ray, hit = aim()
+		if not tool or not root or not root:IsA("BasePart") or not ray then
+			return
+		end
+		local id = tool:GetAttribute("WeaponId")
+		local handle = tool:FindFirstChild("Handle")
+		local origin = if handle and handle:IsA("BasePart") then handle.Position else root.Position
+		local direction = (if hit then hit.Position else ray.Origin + ray.Direction * 450) - origin
+		if direction.Magnitude > 0.001 then
+			events.WeaponFire:FireServer({
+				origin = origin,
+				direction = direction.Unit,
+				weaponId = if type(id) == "string" then id else tool.Name,
+			})
+		end
+	end)
+	Ui.Split(fire, 4)
 
 	local reticle = Ui.Frame(screen.Gui, "PixelReticle", UDim2.fromOffset(14, 14))
 	for _, vertical in { false, true } do
@@ -153,6 +165,13 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	screen.Changed:Connect(refresh)
 	screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+	RunService.Heartbeat:Connect(function()
+		if panel.Visible then
+			local sack = isSackEquipped()
+			grab.Text = if sack or DragClient.GetHeld() then "Pack" else "Grab"
+			fire.Text = if sack then "Unpack" else "Fire"
+		end
+	end)
 	refresh()
 end
 

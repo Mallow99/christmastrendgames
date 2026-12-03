@@ -647,6 +647,10 @@ do
 		touchCas.__actions.ExpressWeldTouch ~= nil,
 		"touch carry buttons appear while carrying (no other touch panel)"
 	)
+	local packAction = touchCas.__actions.ExpressPackTouch
+	check(packAction ~= nil, "standalone touch exposes Pack while carrying")
+	packAction("ExpressPackTouch", roblox.Enum.UserInputState.Begin)
+	check(sentToServer[#sentToServer].payload.action == "Store", "touch Pack stores the held item")
 	loot:SetAttribute("HeldBy", 0)
 	frames(2)
 	check(touchCas.__actions.ExpressWeldTouch == nil, "touch carry buttons hide after dropping")
@@ -657,6 +661,76 @@ do
 	frames(2)
 	check(touchCas.__actions.ExpressWeldTouch == nil, "with Core's touch panel visible, ours stays hidden")
 	panel:Destroy()
+
+	for _, name in { "GuiService", "SoundService", "TextService" } do
+		service(name)
+	end
+	for _, name in Engine.require(RS.Contracts.Remotes).Names do
+		if not remotes:FindFirstChild(name) then
+			new("RemoteEvent", name).Parent = remotes
+		end
+	end
+	local makeEnv = Engine.makeEnv
+	Engine.makeEnv = function(module)
+		local env = makeEnv(module)
+		local create = env.Instance.new
+		env.Instance.new = function(className)
+			local instance = create(className)
+			instance.ZIndex = 1
+			if className == "TextButton" then
+				for _, event in { "MouseEnter", "MouseLeave", "SelectionGained", "SelectionLost" } do
+					instance[event] = Engine.Signal.new(event)
+				end
+			end
+			return instance
+		end
+		return env
+	end
+	local touchGui = new("ScreenGui", "TouchFixture")
+	touchGui.AbsoluteSize = Vector2.new(390, 844)
+	touchGui.Parent = playerGui
+	UIS.PreferredInput = roblox.Enum.PreferredInput.Touch
+	Engine.require(ui.MobileControlsClient).Start({
+		Gui = touchGui,
+		Active = function()
+			return nil
+		end,
+		Changed = Engine.Signal.new("TouchModalChanged"),
+	})
+	RunService.Heartbeat:Fire(1 / 60)
+	local corePanel = touchGui.TouchControls
+	local grabOrPack = corePanel.Interact:FindFirstChildOfClass("TextButton")
+	check(corePanel.Visible and grabOrPack.Text == "Pack", "Core touch controls label carried loot as Pack")
+	grabOrPack.Activated:Fire()
+	local packed = sentToServer[#sentToServer].payload
+	check(
+		packed.action == "Store" and packed.target == loot,
+		"Core Pack can store without aiming at the held item"
+	)
+	loot:SetAttribute("HeldBy", 0)
+	frames(2)
+	local touchSack = new("Tool", "TouchSack")
+	touchSack:SetAttribute("WeaponId", "Sack")
+	touchSack.Parent = player.Character
+	RunService.Heartbeat:Fire(1 / 60)
+	local unpack
+	for _, button in corePanel.Train:GetChildren() do
+		if button:IsA("TextButton") and button.Text == "Unpack" then
+			unpack = button
+		end
+	end
+	check(unpack ~= nil, "Core touch controls show Unpack for a Sack")
+	game.Workspace.__camera = nil
+	unpack.Activated:Fire()
+	game.Workspace.__camera = camera
+	check(
+		sentToServer[#sentToServer].payload.action == "Unstore",
+		"Core touch Unpack works independently of aim"
+	)
+	touchSack:Destroy()
+	touchGui:Destroy()
+	Engine.makeEnv = makeEnv
+	UIS.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
 	loot:Destroy()
 	UIS.TouchEnabled = false
 	frames(2)

@@ -1,7 +1,7 @@
 --!strict
 -- Grab, carry, drop, weld and burn physical loot.
 --   Mouse: hold Left Click on loot (no weapon equipped) to carry it, release to drop.
---   Touch: tap loot to pick it up; on-screen Drop / Weld / Burn buttons while carrying.
+--   Touch: tap loot to pick it up, then use the on-screen carry controls.
 --   Flick: swing the mouse and let go mid-swing to throw (presents down chimneys!). T throws straight ahead.
 --   Keys: F welds the carried (or pointed-at) item to the train, G burns it in the furnace.
 --   Gamepad: R2 grabs/drops what is in the centre of the screen, B throws, Y welds, X burns.
@@ -71,6 +71,10 @@ end
 local function throwStraight()
 	local camera = workspace.CurrentCamera
 	send("Drop", nil, camera.CFrame.LookVector * STRAIGHT_THROW_SPEED)
+end
+
+function DragClient.GetHeld(): BasePart?
+	return held
 end
 
 local function itemsFolder(): Instance?
@@ -212,6 +216,7 @@ local TOUCH_BUTTONS = {
 	{ name = ACTION_DROP, title = "Drop", action = "Drop", position = UDim2.new(1, -170, 1, -210) },
 	{ name = "ExpressThrowTouch", title = "Throw", action = "Throw", position = UDim2.new(1, -100, 1, -250) },
 	{ name = "ExpressWeldTouch", title = "Weld", action = "Weld", position = UDim2.new(1, -240, 1, -150) },
+	{ name = "ExpressPackTouch", title = "Pack", action = "Store", position = UDim2.new(1, -170, 1, -150) },
 	{ name = "ExpressFuelTouch", title = "Burn", action = "Fuel", position = UDim2.new(1, -240, 1, -230) },
 }
 
