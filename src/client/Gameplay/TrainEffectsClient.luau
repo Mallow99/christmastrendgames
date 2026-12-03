@@ -584,6 +584,8 @@ local function onFx(payload: any)
 		playSound(AssetIds.Sounds.StationBell, 0.55, 1, 4)
 		if position then
 			burst(position, Color3.fromRGB(255, 236, 175), 14, 0.7)
+			burst(position + Vector3.new(-14, 5, 0), Color3.fromRGB(255, 224, 145), 9, 0.85)
+			burst(position + Vector3.new(14, 5, 0), Color3.fromRGB(255, 224, 145), 9, 0.85)
 		end
 		if type(payload.name) == "string" then
 			TrainEffectsClient.Toast(`★ SAFE ZONE · {payload.name} ★`, "Good")

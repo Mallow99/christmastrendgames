@@ -115,6 +115,11 @@ for _, child in run.itemsFolder:GetChildren() do
 	end
 end
 check(remains ~= nil, "slain non-boss enemy drops FrozenRemains when fuel is low")
+check(
+	remains:GetAttribute("DisplayName") == "Frozen Remains",
+	"spawned FrozenRemains stamped with DisplayName"
+)
+check(remains:GetAttribute("Weight") == 7, "spawned FrozenRemains stamped with Weight")
 check(remains:GetAttribute("FuelValue") == 10, "FrozenRemains carries 10 fuel value")
 
 -- Pack FrozenRemains into Sack -> CargoWeight includes it -> Unstore near firebox burns it.

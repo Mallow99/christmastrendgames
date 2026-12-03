@@ -708,6 +708,11 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 	if type(itemId) ~= "string" then
 		return
 	end
+	item:SetAttribute("DisplayName", def.DisplayName)
+	local weight = ExpressConfig.CargoWeight[itemId]
+	if type(weight) == "number" and weight > 0 then
+		item:SetAttribute("Weight", weight)
+	end
 	local armor = ExpressConfig.Armor[itemId]
 	if def.Heal or armor or itemId == "CandyBond" or itemId == "BanditRifle" or itemId == "OutlawBadge" then
 		local action = if armor

@@ -140,34 +140,55 @@ local function ensureTooltip(): TextLabel?
 	return label
 end
 
-local function updateTooltip(target: BasePart?)
-	local label = ensureTooltip()
-	if not label then
-		return
-	end
-	if not target or held ~= nil or PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui")) then
-		label.Visible = false
-		return
-	end
+function DragClient.DescribeItem(target: BasePart, carrying: boolean, hasSack: boolean): string
+	local title = target:GetAttribute("DisplayName")
+	local titleText = if type(title) == "string" and title ~= "" then title else target.Name
 	local tags = {}
 	local fuel = target:GetAttribute("FuelValue")
 	local sell = target:GetAttribute("SellValue")
 	local deliver = target:GetAttribute("DeliverValue")
+	local weight = target:GetAttribute("Weight")
 	if type(deliver) == "number" and deliver > 0 then
 		table.insert(tags, "Deliver")
 	end
 	if type(fuel) == "number" and fuel > 0 then
-		table.insert(tags, "Fuel")
+		table.insert(tags, `+{fuel} Fuel`)
 	end
 	if type(sell) == "number" and sell > 0 then
-		table.insert(tags, `Sell {sell} JB`)
+		table.insert(tags, `${sell} JB`)
+	end
+	if type(weight) == "number" and weight > 0 then
+		table.insert(tags, `{weight} lb`)
+	end
+	if target:GetAttribute("Welded") == true then
+		table.insert(tags, "WELDED")
 	end
 	local hasUse = target:FindFirstChild("UsePrompt") ~= nil
-	local actionHint = if hasUse
-		then "[F] Take  ·  [LMB] Drag"
-		else "[LMB] Drag  ·  [F] Store  ·  [Z] Weld"
+	local actionHint = if carrying
+		then "[LMB] Drop  ·  [Z] Weld  ·  [G] Burn  ·  [F] Bag"
+		elseif hasSack then "[F] Pack in Sack  ·  [LMB] Grab / Unpack"
+		elseif hasUse then "[F] Use/Take  ·  [LMB] Grab  ·  [Z] Weld"
+		else "[LMB] Grab  ·  [F] Store  ·  [Z] Weld"
 	local tagText = if #tags > 0 then " (" .. table.concat(tags, " · ") .. ")" else ""
-	label.Text = `{target.Name}{tagText}\n{actionHint}`
+	return `{titleText}{tagText}\n{actionHint}`
+end
+
+local function updateTooltip(target: BasePart?, carrying: boolean)
+	local label = ensureTooltip()
+	if not label then
+		return
+	end
+	if
+		not target
+		or PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui"))
+		or ClientRun.IsDowned()
+	then
+		label.Visible = false
+		return
+	end
+	local equipped = ClientRun.EquippedTool()
+	local hasSack = equipped ~= nil and equipped:GetAttribute("WeaponId") == "Sack"
+	label.Text = DragClient.DescribeItem(target, carrying, hasSack)
 	label.Visible = true
 end
 
@@ -184,7 +205,7 @@ local function setHighlight(target: BasePart?)
 	local h = highlight :: Highlight
 	h.Adornee = target
 	h.Parent = if target then target else nil
-	updateTooltip(target)
+	updateTooltip(target, false)
 end
 
 local TOUCH_BUTTONS = {
@@ -297,6 +318,7 @@ local function update()
 	local carrying = held
 	if carrying then
 		setHighlight(nil)
+		updateTooltip(carrying, true)
 		local _, _, root = ClientRun.GetCharacterParts()
 		local align = carrying:FindFirstChild("DragAlign")
 		local orient = carrying:FindFirstChild("DragOrient")
@@ -338,7 +360,7 @@ local function update()
 				orient.CFrame = CFrame.Angles(0, yaw, 0)
 			end
 		end
-	elseif UserInputService.MouseEnabled and not ClientRun.EquippedTool() then
+	elseif UserInputService.MouseEnabled and (not ClientRun.EquippedTool() or isSackEquipped()) then
 		local target = raycastItem(nil)
 		if target ~= hovered then
 			hovered = target

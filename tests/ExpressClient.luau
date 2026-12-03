@@ -672,6 +672,31 @@ run:SetAttribute("SiegeWave", nil)
 run:SetAttribute("SiegePaused", nil)
 run:SetAttribute("SiegeOpened", nil)
 
+-- Sprint 8 DragClient loot inspection pill formatting checks.
+local DragClient = Engine.require(gameplay.DragClient)
+local fakeGold = new("Part", "GoldIngot")
+fakeGold:SetAttribute("DisplayName", "Gold Ingot")
+fakeGold:SetAttribute("SellValue", 120)
+fakeGold:SetAttribute("FuelValue", 10)
+fakeGold:SetAttribute("Weight", 12)
+fakeGold:SetAttribute("Welded", true)
+local carryDesc = DragClient.DescribeItem(fakeGold, true, false)
+check(
+	string.find(carryDesc, "Gold Ingot", 1, true) ~= nil
+		and string.find(carryDesc, "$120 JB", 1, true) ~= nil
+		and string.find(carryDesc, "+10 Fuel", 1, true) ~= nil
+		and string.find(carryDesc, "12 lb", 1, true) ~= nil
+		and string.find(carryDesc, "WELDED", 1, true) ~= nil
+		and string.find(carryDesc, "[LMB] Drop", 1, true) ~= nil,
+	"DragClient.DescribeItem formats carried loot metadata and hints"
+)
+local sackDesc = DragClient.DescribeItem(fakeGold, false, true)
+check(
+	string.find(sackDesc, "[F] Pack in Sack", 1, true) ~= nil,
+	"DragClient.DescribeItem switches hint when Sack is equipped"
+)
+fakeGold:Destroy()
+
 print(("\n%d client checks passed. %d warnings."):format(passed, #Engine.warnings))
 for _, w in Engine.warnings do
 	print("  warn: " .. w)
