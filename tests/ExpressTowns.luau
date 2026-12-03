@@ -291,6 +291,7 @@ for id in run.enemies.ambushes do
 	end
 end
 check(packs == 7, `six building packs and a street pack registered ({packs})`)
+check((run.folder:GetAttribute("TownsVisited") or 0) >= 1, "the run card counts the town as reached")
 
 RunManager.EndRun(runId, true, "towns visited")
 task.wait(8.5)

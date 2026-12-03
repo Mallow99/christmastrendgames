@@ -14,8 +14,12 @@ local function wide(parent: Instance, text: string, size: number, color: Color3?
 	return label
 end
 
-local function statRow(parent: Instance, stats: { { name: string, value: string, color: Color3? } })
-	local row = Ui.Frame(parent, "StatRow", UDim2.new(1, 0, 0, 60))
+local function statRow(
+	parent: Instance,
+	stats: { { name: string, value: string, color: Color3? } },
+	rowName: string?
+)
+	local row = Ui.Frame(parent, rowName or "StatRow", UDim2.new(1, 0, 0, 60))
 	for index, stat in stats do
 		local tile = Ui.Frame(row, stat.name, UDim2.new(0.5, -3, 1, 0))
 		tile.Position = UDim2.new((index - 1) * 0.5, if index == 1 then 0 else 3, 0, 0)
@@ -89,6 +93,28 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 			{ name = "Presents delivered", value = tostring(result.presentsDelivered or 0) },
 			{ name = "Passengers rescued", value = tostring(result.kidsRescued) },
 		})
+		-- Haul: what the crew took off the land (Dead Rails' end screen counts its bank jobs and loot runs too).
+		local haul = wide(card, "HAUL", 18, Ui.Color.Gold)
+		haul.Name = "HaulTitle"
+		haul.Font = Enum.Font.Arcade
+		statRow(card, {
+			{ name = "Vaults cracked", value = tostring(result.vaultsOpened or 0) },
+			{ name = "Wrecks salvaged", value = tostring(result.wrecksSalvaged or 0) },
+		}, "HaulRow")
+		statRow(card, {
+			{
+				name = "Jingle Bucks earned",
+				value = tostring(result.bucksEarned or 0),
+				color = Ui.Color.Gold,
+			},
+			{ name = "Snow Towns reached", value = tostring(result.townsVisited or 0) },
+		}, "HaulRow")
+		if result.auroraCaught then
+			local aurora = wide(card, "* CAUGHT THE AURORA REINDEER *", 18, Ui.Color.Ice)
+			aurora.Name = "AuroraBanner"
+			aurora.Font = Enum.Font.Arcade
+			aurora.TextXAlignment = Enum.TextXAlignment.Center
+		end
 		if not recorded then
 			wide(card, "Run rewards unavailable", 15, Ui.Color.Gold)
 		end

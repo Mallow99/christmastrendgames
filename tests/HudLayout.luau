@@ -275,6 +275,11 @@ remotes.ShopAction.OnClientEvent:Fire({
 		ornamentsEarned = 66,
 		presentsDelivered = 3,
 		kidsRescued = 4,
+		vaultsOpened = 2,
+		wrecksSalvaged = 1,
+		bucksEarned = 2450,
+		townsVisited = 4,
+		auroraCaught = true,
 	},
 })
 assert(screen.Active() == "Results", "settlement opens the run card")
@@ -301,6 +306,48 @@ for _, row in report:GetChildren() do
 	end
 end
 assert(found == 6, "run card shows six primary metrics")
+-- The Haul section: vaults, wrecks, Jingle Bucks, towns, and the Aurora Reindeer banner when it was caught.
+local haul = {
+	["Vaults cracked"] = "2",
+	["Wrecks salvaged"] = "1",
+	["Jingle Bucks earned"] = "2450",
+	["Snow Towns reached"] = "4",
+}
+local haulFound = 0
+for _, row in report:GetChildren() do
+	if row.Name == "HaulRow" then
+		for _, tile in row:GetChildren() do
+			local expected = haul[tile.Name]
+			assert(
+				expected and tile:FindFirstChildOfClass("TextLabel").Text == expected,
+				"run card renders the haul"
+			)
+			haulFound += 1
+		end
+	end
+end
+assert(haulFound == 4, "run card shows four haul metrics")
+assert(report:FindFirstChild("HaulTitle") ~= nil, "haul section has its heading")
+assert(report:FindFirstChild("AuroraBanner") ~= nil, "a caught Aurora Reindeer gets a banner")
+screen.Close()
+remotes.ShopAction.OnClientEvent:Fire({
+	kind = "RunResult",
+	rewardRecorded = true,
+	starterOffer = false,
+	result = { victory = false, distanceKm = 12, ornamentsEarned = 5, kidsRescued = 0 },
+})
+local plain = screen.Body.RunCard
+assert(plain:FindFirstChild("AuroraBanner") == nil, "no Aurora banner when it got away")
+local zeros = 0
+for _, row in plain:GetChildren() do
+	if row.Name == "HaulRow" then
+		for _, tile in row:GetChildren() do
+			assert(tile:FindFirstChildOfClass("TextLabel").Text == "0", "an older report shows zero haul")
+			zeros += 1
+		end
+	end
+end
+assert(zeros == 4, "haul rows render even with no haul data")
 screen.Close()
 
 textService.__measuredHeight = 60

@@ -70,7 +70,17 @@ function BetaRunReport.Build(run: RunUtil.Run): { [string]: any }
 		mimicsExposed = run.mimicsExposed,
 		vaultsOpened = BetaRunReport.VaultsOpened(run),
 		difficulty = run.difficulty,
+		wrecksSalvaged = BetaRunReport.Count(run, "WrecksSalvaged"),
+		townsVisited = BetaRunReport.Count(run, "TownsVisited"),
+		bucksEarned = BetaRunReport.Count(run, "BucksEarned"),
+		auroraCaught = run.folder:GetAttribute("AuroraCaughtBy") ~= nil,
 	}
+end
+
+-- A whole, non-negative counter from a run folder attribute (0 when unset).
+function BetaRunReport.Count(run: RunUtil.Run, attribute: string): number
+	local value = run.folder:GetAttribute(attribute)
+	return if type(value) == "number" and value == value then math.max(0, math.floor(value)) else 0
 end
 
 return table.freeze(BetaRunReport)

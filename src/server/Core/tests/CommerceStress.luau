@@ -594,6 +594,10 @@ assert(settlement.Finish(reader, "lore-run", "nightmare-finish", {
 	mimicsExposed = 5,
 	vaultsOpened = 1,
 	nutcrackerDefeated = true,
+	wrecksSalvaged = 1,
+	townsVisited = 3,
+	bucksEarned = 1800,
+	auroraCaught = true,
 }))
 advance(6)
 local report = runReports[#runReports].result
@@ -608,6 +612,14 @@ assert(
 assert(
 	report.classId == "KrampusHunter" and report.presentsDelivered == 14 and report.ornamentsEarned == 200,
 	"settlement should retain the class, counters, and payout"
+)
+assert(
+	report.vaultsOpened == 1
+		and report.wrecksSalvaged == 1
+		and report.townsVisited == 3
+		and report.bucksEarned == 1800
+		and report.auroraCaught == true,
+	"settlement should carry the haul (vaults, wrecks, towns, bucks, Aurora Reindeer) to the run card"
 )
 assert(
 	saved.User_10.Milestones.MimicDetective

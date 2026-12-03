@@ -172,6 +172,13 @@ check(
 	"cargo looks like a tied-up reindeer"
 )
 check(aurora:Catch(player) == false, "can't catch it twice")
+-- The run card picks the catch up, and Jingle Bucks earned only ever counts income.
+local BetaRunReport = Engine.require(SSS.Gameplay.BetaRunReport)
+check(BetaRunReport.Build(run).auroraCaught == true, "run report records the Aurora Reindeer catch")
+local earnedBefore = BetaRunReport.Count(run, "BucksEarned")
+RunUtil.AddBucks(run, 300)
+RunUtil.SpendBucks(run, 100)
+check(BetaRunReport.Build(run).bucksEarned == earnedBefore + 300, "bucks earned counts income, not spending")
 
 -- 7. It keeps out of rivers and ridge rock while fleeing.
 local riverSite, tunnelSite

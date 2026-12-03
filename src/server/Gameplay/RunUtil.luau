@@ -254,6 +254,14 @@ function RunUtil.AddBucks(run: Run, amount: number)
 	end
 	run.jingleBucks = math.max(0, math.floor(run.jingleBucks + amount))
 	run.folder:SetAttribute("JingleBucks", run.jingleBucks)
+	if amount > 0 then
+		-- Running total for the run card's "Jingle Bucks earned" (spending never lowers it).
+		local earned = run.folder:GetAttribute("BucksEarned")
+		run.folder:SetAttribute(
+			"BucksEarned",
+			(if type(earned) == "number" then earned else 0) + math.floor(amount)
+		)
+	end
 end
 
 function RunUtil.SpendBucks(run: Run, amount: number): boolean

@@ -1282,6 +1282,9 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 			GUARD_RADIUS
 		)
 	end
+	-- The run card counts towns the crew reached (a town streams in once, as the train nears it).
+	local visited = run.folder:GetAttribute("TownsVisited")
+	run.folder:SetAttribute("TownsVisited", (if type(visited) == "number" then visited else 0) + 1)
 	RunUtil.Toast(run, `Snow Town ahead: {site.name}. Loot the shops, mind the gang.`, "Info")
 	return model
 end

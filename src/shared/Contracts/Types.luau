@@ -36,6 +36,12 @@ export type RunEnded = {
 	candyBonds: number?,
 	bountiesCollected: number?,
 	revives: number?,
+	-- The run card's Haul section (Dec 3): derailment wrecks pried open, Snow Towns reached, Jingle Bucks taken in
+	-- over the whole run (before spending), and whether the crew caught the Aurora Reindeer.
+	wrecksSalvaged: number?,
+	townsVisited: number?,
+	bucksEarned: number?,
+	auroraCaught: boolean?,
 	victory: boolean,
 	distanceKm: number,
 	kidsRescued: number,
