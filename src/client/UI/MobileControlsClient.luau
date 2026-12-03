@@ -99,6 +99,10 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 				return
 			end
 			local id = tool:GetAttribute("WeaponId")
+			if id == "Sack" then
+				events.DragAction:FireServer({ action = "Unstore" })
+				return
+			end
 			local handle = tool:FindFirstChild("Handle")
 			local origin = if handle and handle:IsA("BasePart") then handle.Position else root.Position
 			local direction = (if hit then hit.Position else ray.Origin + ray.Direction * 450) - origin

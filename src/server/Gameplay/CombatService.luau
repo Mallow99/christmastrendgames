@@ -122,11 +122,21 @@ function CombatService.DamageEnemy(
 	if enemy and enemy.isBoss and state then
 		amount *= state.perks.BossDamage -- Krampus Hunters hit bosses harder
 	end
+	local isCrit = hitPart ~= nil
+		and (
+			hitPart.Name == "Head"
+			or hitPart:GetAttribute("BossWeakPoint") == true
+			or hitPart.Name == "WeakPoint"
+			or hitPart.Name == "WindUpKey"
+		)
 	local killed = run.enemies:Damage(model, amount, player, weaponId, hitPart)
-	RunUtil.FxTo(
-		player,
-		{ kind = "Hitmarker", killed = killed, position = hitPosition, amount = math.floor(amount) }
-	)
+	RunUtil.FxTo(player, {
+		kind = "Hitmarker",
+		killed = killed,
+		position = hitPosition,
+		amount = math.floor(amount),
+		crit = isCrit,
+	})
 end
 
 -- Fires one hitscan ray; returns the hit position.

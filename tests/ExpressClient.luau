@@ -697,6 +697,16 @@ check(
 )
 fakeGold:Destroy()
 
+-- Sprint 9 critical Hitmarker popup & gold flash path.
+fx.OnClientEvent:Fire({
+	kind = "Hitmarker",
+	killed = false,
+	crit = true,
+	position = Vector3.new(3000, 6, 20),
+	amount = 75,
+})
+frames(2)
+
 print(("\n%d client checks passed. %d warnings."):format(passed, #Engine.warnings))
 for _, w in Engine.warnings do
 	print("  warn: " .. w)

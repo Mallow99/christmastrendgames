@@ -284,13 +284,16 @@ local function flashScreen(color: Color3, strength: number)
 	TweenService:Create(frame, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
 end
 
-local function showHitmarker(killed: boolean)
+local function showHitmarker(killed: boolean, crit: boolean?)
 	makeGui()
 	local marker = hitmarker
 	if not marker then
 		return
 	end
-	marker.TextColor3 = if killed then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
+	marker.TextColor3 = if killed
+		then Color3.fromRGB(255, 90, 90)
+		elseif crit then Color3.fromRGB(255, 220, 75)
+		else Color3.new(1, 1, 1)
 	marker.TextTransparency = 0
 	TweenService:Create(marker, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
 end
@@ -377,22 +380,24 @@ local function onFx(payload: any)
 		local amount = if type(payload.amount) == "number" then payload.amount else 10
 		flashScreen(Color3.fromRGB(200, 20, 20), math.clamp(amount / 120, 0.08, 0.3))
 	elseif kind == "Hitmarker" then
-		showHitmarker(payload.killed == true)
+		local crit = payload.crit == true
+		showHitmarker(payload.killed == true, crit)
 		if position then
-			burst(position, Color3.fromRGB(255, 200, 90), 2.5, 0.22)
+			burst(position, Color3.fromRGB(255, 200, 90), if crit then 3.8 else 2.5, 0.22)
 			burst(
 				position + Vector3.new(0, 0.4, 0),
 				Color3.fromRGB(235, 246, 255),
-				if payload.killed then 4.2 else 2.4,
+				if payload.killed then 4.2 elseif crit then 3.2 else 2.4,
 				0.28
 			)
 		end
 		if position and type(payload.amount) == "number" then
-			popupText(
-				position,
-				tostring(payload.amount),
-				if payload.killed then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
-			)
+			local labelText = if crit then `CRIT {payload.amount}!` else tostring(payload.amount)
+			local textColor = if payload.killed
+				then Color3.fromRGB(255, 90, 90)
+				elseif crit then Color3.fromRGB(255, 220, 75)
+				else Color3.new(1, 1, 1)
+			popupText(position, labelText, textColor)
 		end
 	elseif kind == "Horn" and position then
 		burst(position + Vector3.new(0, 8, 0), Color3.new(1, 1, 1), 8, 0.6)

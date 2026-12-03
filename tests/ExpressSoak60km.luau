@@ -51,6 +51,7 @@ local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
 local CrewService = Engine.require(SSS.Gameplay.CrewService)
 local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
 local ItemDragService = Engine.require(SSS.Gameplay.ItemDragService)
+local CombatService = Engine.require(SSS.Gameplay.CombatService)
 
 -- 1. Config & 60 km route soak across 3 deterministic seeds.
 check(ExpressConfig.Items.FrozenRemains ~= nil, "FrozenRemains corpse fuel configured")
@@ -159,6 +160,21 @@ local ornBefore = run.ornaments
 bond.UsePrompt.Triggered:Fire(medic)
 check((run.folder:GetAttribute("CandyBonds") :: number) == 1, "CandyBond increments CandyBonds attribute")
 check(run.ornaments == ornBefore + ExpressConfig.Trail.BondOrnaments, "CandyBond pays Ornaments")
+
+-- Critical Hitmarker FX on headshot.
+local z2 =
+	run.enemies:Spawn("ElfZombie", medic.Character:GetPivot() * CFrame.new(0, 0, -8), { forced = true })
+local head = z2:FindFirstChild("Head")
+local fxBeforeCrit = #(Engine.fired.ExpressFx or {})
+CombatService.DamageEnemy(run, medic, z2, 45, "CandyCaneRifle", head.Position, head)
+local sawCritHit = false
+for index = fxBeforeCrit + 1, #(Engine.fired.ExpressFx or {}) do
+	local p = Engine.fired.ExpressFx[index].payload
+	if p.kind == "Hitmarker" and p.crit == true then
+		sawCritHit = true
+	end
+end
+check(sawCritHit, "headshot Hitmarker FX tags crit = true")
 
 -- Settle run cleanly and verify RunEnded payload carries Dead Rails stats.
 local endsBefore = #(Engine.fired.RunEnded or {})
