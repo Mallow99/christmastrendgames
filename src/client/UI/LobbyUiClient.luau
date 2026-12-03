@@ -17,7 +17,7 @@ local waitingMessages: { [Types.DepartureBlocker]: string } = {
 	Platform = "Another crew is boarding. Wait for the platform to clear.",
 }
 
-function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
+function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inviteFriends: () -> ())
 	local events = Remotes.Get()
 	local remote = events.PartyAction
 	local player = Players.LocalPlayer
@@ -114,6 +114,7 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 				16,
 				Ui.Color.Gold
 			)
+			Ui.Button(body, "Invite friends to the lodge", inviteFriends)
 			if SocialConfig.GroupId > 0 then
 				if player:GetAttribute("ExpressFrostGroup") == true then
 					Ui.Label(body, "Frost Aura · Group earnings bonus active", 28, 14, Ui.Color.Ice)
@@ -141,6 +142,17 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 			for _, party in parties do
 				local isOwn = party.leaderId == player.UserId or ownId == party.id
 				if isOwn then
+					if party.phase == "Lobby" then
+						if party.departureBlocker then
+							Ui.Label(body, waitingMessages[party.departureBlocker], 40, 14, Ui.Color.Muted)
+						elseif party.leaderId == player.UserId then
+							Ui.Button(body, "Depart now", function()
+								send("Depart", nil)
+							end, true)
+						else
+							Ui.Label(body, "Crew ready. Your leader can depart.", 36, 14, Ui.Color.Ice)
+						end
+					end
 					local padPrefix = if party.padId then string.format("Pad %d · ", party.padId) else ""
 					Ui.Label(
 						body,
@@ -162,7 +174,14 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 						Ui.Label(body, "Your train is arriving at Track 01.", 48, 16, Ui.Color.Gold)
 					else
 						if party.leaderId == player.UserId then
-							Ui.Label(body, "Max players in your square", 24, 14)
+							Ui.Label(
+								body,
+								if party.padId
+									then "Maximum crew on this pad"
+									else "Seats to fill before departure",
+								24,
+								14
+							)
 							local sizeRow = Ui.Row(body, "LiveCrewSize", 44)
 							for _, value in GameConfig.PartySizes do
 								local allowed = value >= #party.memberNames
@@ -192,15 +211,6 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 							)
 						end
 
-						if party.departureBlocker then
-							Ui.Label(body, waitingMessages[party.departureBlocker], 40, 14, Ui.Color.Muted)
-						elseif party.leaderId == player.UserId then
-							Ui.Button(body, "Depart now", function()
-								send("Depart", nil)
-							end, true)
-						else
-							Ui.Label(body, "Crew ready. Your leader can depart.", 36, 14, Ui.Color.Ice)
-						end
 						Ui.Button(body, "Leave crew", function()
 							send("Leave", nil)
 						end)
@@ -209,8 +219,12 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 				end
 			end
 
+			Ui.Button(body, "Create crew", function()
+				send("Create", nil)
+			end, true)
 			Ui.Label(body, "Create a crew (or step on a Boarding Pad)", 26, 16)
 			Ui.Label(body, difficultySummary(difficulty), 24, 13, Ui.Color.Gold)
+
 			local sizes = Ui.Row(body, "CrewSize", 44)
 			for _, value in GameConfig.PartySizes do
 				local button = Ui.Button(sizes, if value == 1 then "1 (Solo)" else tostring(value), function()
@@ -227,9 +241,6 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> ())
 				friendsOnly = not friendsOnly
 				open()
 			end)
-			Ui.Button(body, "Create crew", function()
-				send("Create", nil)
-			end, true)
 
 			Ui.Label(body, "Open crews", 30, 17)
 			local found = false

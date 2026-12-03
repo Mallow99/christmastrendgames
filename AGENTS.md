@@ -134,8 +134,10 @@ Milestone and task: playtest day (Claude, Dec 2). Owner does a solo Studio walkt
   agents fix, then a friends run in a published private test copy, then fixes again. Before that: NPC models and
   animation, giant bosses, lobby/player animation, the variety pass (elf outfits, Frost Wolf, Snow Globe, real
   gear/item/train/lobby models), and progression dev commands.
-Branch / commit and active Studio test version: claude/friendly-fermat-on7l0l (off main e3e4e0b). No Studio
-  session has run yet.
+Branch / commit and active Studio test version: main. On Dec 2 the owner had main absorb every open Express
+  branch: claude/friendly-fermat-on7l0l, base/express-playtest-polish, docs/factory-plan,
+  feat/express-aurora-cosmetics and feat/express-visual-polish. The Gift Wrap Rush branches stay unmerged
+  (archive/old-game). Owner's first 12-minute Studio pass ran on the downloaded place; notes incoming.
 Changes made this session (latest): Core/DevProfileCommands (save-editing chat commands: /data /kit /ornaments
   /tokens /carcredits /tickets /class /livery /pass /calendar /time /quests /milestones /lore /codes /onboarding
   /starterpack /runs /stat /reset, @name/@all targets, work in the lodge); DebugCommands (lodge commands, grouped
@@ -151,3 +153,10 @@ Next task, file ownership, and done condition: fix the owner's solo-walkthrough 
 Owner steps needed: solo pass in Studio; publish a separate private test experience for friends (PLAYTEST §3);
   audio IDs; Creator Hub IDs.
 ```
+
+Merged in from `base/express-playtest-polish` (December 3 friends playtest candidate):
+
+- **Changes** — PartyService distinguishes pad entry from menu boarding. The lodge side menu can collapse, and it and the Boarding panel open Roblox friend invites. The phone HUD reserves touch targets for Journal and Leave.
+- **Fresh session** — Try Hide and Show menu, invite a friend before boarding, and join the same crew. Check leaving a pad crew while still on the pad and joining a pad crew from elsewhere in the lodge.
+- **Verification** — `tests/ExpressPlaytest.luau` passes all 60 checks, including four new boarding regressions.
+- **Handoff** — The owner checks a real invite on two eligible accounts with access to the private test experience, phone controls and full-speed train riding. See `docs/PLAYTEST.md`. Claude owns model and design work. Audio and marketplace IDs are still placeholders.

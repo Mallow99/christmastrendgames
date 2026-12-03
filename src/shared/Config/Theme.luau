@@ -16,6 +16,21 @@ local bodyFamily = "rbxasset://fonts/families/GothamSSm.json"
 
 return table.freeze({
 	Palette = palette,
+	Express = table.freeze({
+		Ink = Color3.fromRGB(255, 251, 236),
+		Muted = Color3.fromRGB(184, 211, 195),
+		Night = Color3.fromRGB(18, 57, 51),
+		Panel = Color3.fromRGB(37, 80, 73),
+		Edge = Color3.fromRGB(84, 143, 121),
+		Pine = Color3.fromRGB(11, 122, 75),
+		Red = Color3.fromRGB(183, 28, 55),
+		Gold = Color3.fromRGB(255, 218, 136),
+		Ice = Color3.fromRGB(188, 246, 219),
+		BulbRed = Color3.fromRGB(255, 84, 94),
+		BulbMint = Color3.fromRGB(107, 249, 170),
+		BulbBlue = Color3.fromRGB(129, 223, 255),
+		DisplayFont = Enum.Font.FredokaOne,
+	}),
 	-- What each colour means on screen, so a restyle can swap meanings without hunting through screens.
 	Roles = table.freeze({
 		Text = palette.Ink,

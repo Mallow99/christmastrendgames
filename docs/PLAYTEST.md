@@ -1,9 +1,9 @@
 # North Pole Express — playtest day
 
 Today's loop: **(1) your solo walkthrough in Studio → (2) send me your notes and screenshots, I fix → (3) friends
-run in a published test copy → (4) their notes, I fix.** Nothing here touches a live game or your Roblox account.
-Nothing has run in Studio yet, so expect some red text in Output: screenshot it (View → Output), that's the most
-useful thing to bring back alongside your own notes.
+run in a published test copy (the December 3 friends playtest) → (4) their notes, I fix.** Nothing here touches a
+live game or your Roblox account. Nothing has run in Studio yet, so expect some red text in Output: screenshot it
+(View → Output), that's the most useful thing to bring back alongside your own notes.
 
 The retired Gift Wrap Rush checklist is on `archive/old-game`.
 
@@ -62,6 +62,7 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 ### Lodge (Midnight Dream Town)
 
 - [ ] You spawn inside the Warming Lodge, facing the station. The 3-step welcome card appears once.
+- [ ] Tap **Hide** on the lodge side menu, then **Show menu**. Boarding, invitations and both shops are reachable again.
 - [ ] Crew Classes (Elf) is on the left, Train Shop (Conductor) on the right; both prompts open their panels.
 - [ ] Daily reward, Quests, Holiday & Codes, Gift Postbox, Donation Spot and the How-to-Play board all open.
 - [ ] Step on **Boarding Pad 1** and **don't touch anything**. The panel opens; the pad sign counts down from
@@ -150,8 +151,24 @@ Enemies are built from welded parts on a stock R6 rig and animate from generated
 
 ### Phone pass
 
+Check the cranberry and evergreen buttons in both landscape and portrait. Invite friends, Show menu and the close button should be legible at phone scale. Hold Boarding to see its gold rim thicken. With reduced motion enabled, the rim should change while the label stays still.
+
 Repeat the lodge, boarding, driving, grabbing and the revive screen on the emulated phone: touch panel,
 tap-to-grab, prompts, text readability, nothing overlapping the route tracker or the boss bar.
+
+### Five-minute first-session check
+
+Start a timer at spawn with a first-time player on a phone. Leave the calendar, shop and rewards alone. Watch when they first make the train move and what they try when the fuel runs low. Let them choose whether to keep playing at five minutes. Hold a throttle button, drag off it and release, then tap it normally. Look for an immediate press cue, a canceled first action and one gear change on the tap.
+
+December 2 headless checks start at the Warming Lodge spawn with a fresh, ready profile. The scenarios drive the client button callbacks and server boarding logic. Tap times are scripted. The renderer, device hit testing and Roblox invite dialog need a phone.
+
+| Five-minute scenario | Observed result |
+| --- | --- |
+| Stay in the lodge | Finished the welcome guide, hid and restored the side menu, tried an unavailable invite, browsed classes and train upgrades, switched calendar seasons, checked quests, created and left a private two-seat crew, and reopened the guide. Back in the lodge with its menu visible at 5:00. |
+| Explore, then board | After browsing, tapped Boarding at 2:33, Create crew at 2:40 and Depart now at 2:48. Aboard at 2:53. Skipped dispatch and tapped Throttle at 3:00. Reached 3.29 km at 5:00. |
+| Go straight to the train | Skipped the welcome guide at 0:02, opened Boarding at 0:04, created the default solo crew at 0:06 and requested departure at 0:08. Aboard at 0:13 and driving at 0:15. |
+
+The three scenarios emitted zero mock-engine warnings. No purchases or reward claims were needed. A separate button-state check exercised 25 press/release cycles and reduced motion. In the private phone session, watch what a first-time player chooses without prompting, whether they find Boarding, and whether a real friend can accept the invite.
 
 ## 2. Fix round
 
@@ -181,6 +198,8 @@ puts everyone back to new-player.
 
 What to watch with friends:
 
+- [ ] In the published test copy, use **Invite friends** and accept on a second device with play access. Meet in the lodge and join the same crew. In Studio or on an ineligible account, check the fallback notice.
+- [ ] Join a pad crew from the Boarding menu across the lodge and stay in it. On a pad, tap **Leave crew**, wait, then step off and back on to rejoin.
 - [ ] Two friends on one pad leave together; a friend arriving mid-countdown still makes it.
 - [ ] Two crews at once each get their own train and never see each other's world.
 - [ ] Revive each other; let one bleed out — they spectate until the next Safe Zone, or tap Leave.
@@ -194,7 +213,7 @@ What to watch with friends:
 10-year-old would: spawning, button-mashing, solo and duo pads, separate lanes, garbage on every client
 remote, wandering off the train, bleeding out, the Leave button, quitting mid-run, defeat, victory,
 re-boarding and rejoining.
-56 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
+60 checks, 0 warnings. It cannot see rendering, physics riding, touch layout, camera, audio or frame rate:
 that's what this checklist is for.
 
 Still open: audio IDs are zero (silent) and marketplace IDs are placeholders. Two older gameplay checks are

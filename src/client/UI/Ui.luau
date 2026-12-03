@@ -9,17 +9,8 @@ local TweenService = game:GetService("TweenService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local Ui = {}
 
-Ui.Color = table.freeze({
-	Ink = Color3.fromRGB(243, 240, 226),
-	Muted = Color3.fromRGB(175, 194, 205),
-	Night = Color3.fromRGB(17, 30, 40),
-	Panel = Color3.fromRGB(25, 44, 57),
-	Edge = Color3.fromRGB(63, 91, 104),
-	Pine = Color3.fromRGB(40, 101, 85),
-	Red = Color3.fromRGB(153, 53, 59),
-	Gold = Color3.fromRGB(255, 208, 129),
-	Ice = Color3.fromRGB(123, 211, 232),
-})
+local theme = require(ReplicatedStorage.Config.Theme).Express
+Ui.Color = theme
 
 local sounds: { [number]: Sound } = {}
 local lastHover = -math.huge
@@ -99,6 +90,36 @@ function Ui.Label(parent: Instance, text: string, height: number, size: number?,
 	return label
 end
 
+-- Small stationary lights keep the holiday trim readable even with reduced motion.
+function Ui.ChristmasLights(parent: GuiObject, count: number): Frame
+	local strand = Ui.Frame(parent, "ChristmasLights", UDim2.new(1, 0, 0, 10))
+	local wire = Ui.Frame(strand, "Wire", UDim2.new(1, -14, 0, 2))
+	wire.Position = UDim2.fromOffset(7, 1)
+	wire.BackgroundTransparency = 0
+	wire.BackgroundColor3 = theme.Edge
+	local colors = { theme.BulbRed, theme.Gold, theme.BulbMint, theme.BulbBlue }
+	for index = 1, count do
+		local color = colors[(index - 1) % #colors + 1]
+		local halo = Ui.Frame(strand, "Glow", UDim2.fromOffset(15, 13))
+		halo.AnchorPoint = Vector2.new(0.5, 0.5)
+		halo.Position = UDim2.new((index - 0.5) / count, 0, 0, 5)
+		halo.BackgroundColor3 = color
+		halo.BackgroundTransparency = 0.78
+		Ui.Trim(halo, 8)
+		local bulb = Ui.Frame(halo, "Bulb", UDim2.fromOffset(7, 9))
+		bulb.Position = UDim2.fromOffset(4, 2)
+		bulb.BackgroundTransparency = 0
+		bulb.BackgroundColor3 = color
+		Ui.Trim(bulb, 5)
+		local glint = Ui.Frame(bulb, "Reflection", UDim2.fromOffset(2, 3))
+		glint.Position = UDim2.fromOffset(1, 1)
+		glint.BackgroundColor3 = theme.Ink
+		glint.BackgroundTransparency = 0.08
+		Ui.Trim(glint, 2)
+	end
+	return strand
+end
+
 function Ui.Button(
 	parent: Instance,
 	text: string,
@@ -108,34 +129,67 @@ function Ui.Button(
 ): TextButton
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, 0, 0, 44)
-	button.BackgroundColor3 = if bright then Ui.Color.Pine else Ui.Color.Panel
+	button.BackgroundColor3 = if bright then Ui.Color.Pine else Ui.Color.Red
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
 	button.Text = text
 	button.TextColor3 = Ui.Color.Ink
-	button.TextSize = 14
+	button.TextSize = 16
 	button.TextWrapped = true
-	button.Font = Enum.Font.GothamBold
+	button.Font = theme.DisplayFont
+	button.TextStrokeColor3 = Ui.Color.Night
+	button.TextStrokeTransparency = 0.55
 	button.Parent = parent
-	Ui.Trim(button, 8)
-	local outline = Ui.Outline(button, Ui.Color.Ice)
-	outline.Transparency = 0.72
+	Ui.Trim(button, 16)
+	local outline = Ui.Outline(button, if bright then Ui.Color.Gold else Ui.Color.Ink)
+	outline.Thickness = 2
+	outline.Transparency = 0.18
 	if enabled == false then
 		button.Interactable = false
 		button.Selectable = false
 		button.BackgroundColor3 = Ui.Color.Panel
 		button.TextColor3 = Ui.Color.Muted
+		outline.Transparency = 0.72
 		return button
 	end
+	-- A separate translucent surface puts most of the reflection at the edges of the lettering.
+	local enamel = Ui.Frame(button, "Enamel", UDim2.fromScale(1, 1))
+	enamel.BackgroundColor3 = Color3.new(1, 1, 1)
+	enamel.BackgroundTransparency = 0
+	Ui.Trim(enamel, 16)
+	local glass = Instance.new("UIGradient")
+	glass.Rotation = 90
+	glass.Color = ColorSequence.new(theme.Ink, theme.Night)
+	glass.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0.16, 0.73),
+		NumberSequenceKeypoint.new(0.45, 0.90),
+		NumberSequenceKeypoint.new(0.49, 1),
+		NumberSequenceKeypoint.new(0.78, 1),
+		NumberSequenceKeypoint.new(1, 0.50),
+	})
+	glass.Parent = enamel
+	local shine = Ui.Frame(button, "SugarGlaze", UDim2.new(0.2, 0, 0, 3))
+	shine.Position = UDim2.fromOffset(12, 4)
+	shine.BackgroundColor3 = Ui.Color.Ink
+	shine.BackgroundTransparency = 0.17
+	Ui.Trim(shine, 2)
+	local shineBounds = Instance.new("UISizeConstraint")
+	shineBounds.MaxSize = Vector2.new(32, 3)
+	shineBounds.Parent = shine
+
 	local tween: Tween? = nil
+	local restingTextSize = button.TextSize
+	local textTween: Tween? = nil
+	local pressed = false
 	local hovered = false
 	local selected = false
 	local function highlight()
 		if tween then
 			tween:Cancel()
 		end
-		local emphasized = hovered or selected
-		local opacity = if emphasized then 0.1 else 0.72
+		local opacity = if pressed then 0 else if hovered or selected then 0.04 else 0.18
+		outline.Thickness = if pressed then 4 else 2
 		if GuiService.ReducedMotionEnabled then
 			outline.Transparency = opacity
 		else
@@ -144,6 +198,34 @@ function Ui.Button(
 			nextTween:Play()
 		end
 	end
+	-- React on contact, including taps that are released outside the button.
+	-- Animate the label so the touch target and surrounding layout stay still.
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local isPressed = button.GuiState == Enum.GuiState.Press
+		if pressed == isPressed then
+			return
+		end
+		pressed = isPressed
+		highlight()
+		if textTween then
+			textTween:Cancel()
+		end
+		if GuiService.ReducedMotionEnabled then
+			button.TextSize = restingTextSize
+			return
+		end
+		local reaction = TweenService:Create(
+			button,
+			TweenInfo.new(
+				if pressed then 0.1 else 0.18,
+				if pressed then Enum.EasingStyle.Quad else Enum.EasingStyle.Back,
+				Enum.EasingDirection.Out
+			),
+			{ TextSize = if pressed then restingTextSize * 0.92 else restingTextSize }
+		)
+		textTween = reaction
+		reaction:Play()
+	end)
 	button.MouseEnter:Connect(function()
 		hovered = true
 		highlight()
@@ -211,20 +293,47 @@ function Ui.Create()
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundTransparency = 0
 	panel.BackgroundColor3 = Ui.Color.Night
-	Ui.Trim(panel, 14)
-	Ui.Outline(panel, Ui.Color.Ice).Transparency = 0.49
+	Ui.Trim(panel, 20)
+	Ui.Outline(panel, Ui.Color.Gold).Thickness = 3
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize = Vector2.new(520, 620)
 	bounds.Parent = panel
 
+	local lights = Ui.ChristmasLights(panel, 12)
+	lights.Position = UDim2.fromOffset(18, 0)
+	lights.Size = UDim2.new(1, -36, 0, 10)
+
+	local ornament = Ui.Frame(panel, "StationBauble", UDim2.fromOffset(29, 29))
+	ornament.Position = UDim2.fromOffset(17, 20)
+	ornament.BackgroundTransparency = 0
+	ornament.BackgroundColor3 = theme.Red
+	Ui.Trim(ornament, 15)
+	Ui.Outline(ornament, theme.Gold).Thickness = 2
+	local cap = Ui.Frame(ornament, "GoldCap", UDim2.fromOffset(11, 5))
+	cap.Position = UDim2.fromOffset(9, -5)
+	cap.BackgroundColor3 = theme.Gold
+	cap.BackgroundTransparency = 0
+	Ui.Trim(cap, 2)
+	local star = Ui.Label(ornament, "✦", 29, 20, theme.Ink)
+	star.TextXAlignment = Enum.TextXAlignment.Center
+
 	local heading = Ui.Label(panel, "", 54, 24, Ui.Color.Gold)
-	heading.Font = Enum.Font.GothamBlack
+	heading.Font = theme.DisplayFont
 	heading.Position = UDim2.fromOffset(18, 4)
 	heading.Size = UDim2.new(1, -78, 0, 54)
-	local divider = Ui.Frame(panel, "Divider", UDim2.new(1, -36, 0, 1))
-	divider.Position = UDim2.fromOffset(18, 59)
-	divider.BackgroundColor3 = Ui.Color.Edge
+	local divider = Ui.Frame(panel, "PeppermintRibbon", UDim2.new(1, -36, 0, 5))
+	divider.Position = UDim2.fromOffset(18, 56)
+	divider.BackgroundColor3 = Ui.Color.Ink
 	divider.BackgroundTransparency = 0
+	divider.ClipsDescendants = true
+	for i = 0, 24 do
+		local stripe = Ui.Frame(divider, "Stripe", UDim2.new(0.018, 0, 0, 24))
+		stripe.AnchorPoint = Vector2.new(0.5, 0.5)
+		stripe.Position = UDim2.fromScale(i / 24, 0.5)
+		stripe.BackgroundColor3 = Ui.Color.Red
+		stripe.BackgroundTransparency = 0
+		stripe.Rotation = 35
+	end
 
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Content"
@@ -334,6 +443,10 @@ function Ui.Create()
 			end
 			local comingFromLobby = active == nil
 			active = key
+			ornament.Visible = key == "Boarding"
+			local inset = if ornament.Visible then 55 else 18
+			heading.Position = UDim2.fromOffset(inset, 4)
+			heading.Size = UDim2.new(1, -60 - inset, 0, 54)
 			heading.Text = title
 			Ui.Clear(body)
 			render(body)
@@ -348,7 +461,9 @@ function Ui.Create()
 			local aboveTouchControls = active == nil
 				and player:GetAttribute("ExpressRunId") ~= nil
 				and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-			toast.Position = UDim2.new(0.5, 0, 1, if aboveTouchControls then -114 else -8)
+			local portrait = gui.AbsoluteSize.Y > gui.AbsoluteSize.X
+			toast.Position =
+				UDim2.new(0.5, 0, 1, if aboveTouchControls then (if portrait then -168 else -115) else -8)
 			toast.Text = message
 			toast.Visible = true
 			task.delay(4, function()

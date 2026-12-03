@@ -92,6 +92,8 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 
 ## Decisions log
 
+- 2026-12-02 — Roblox friend invites open in the lodge. Players choose a crew after joining so the invite still makes sense if the original train has departed.
+
 - 2026-11-29: Shop sim locked over card packs after Astra and ChatGPT reviews agreed (see `REVIEWS.md`).
 - 2026-11-29: Release split into early 16+ beta + Dec 19 holiday update because of the Kids and Select gate.
 - 2026-11-29: Luck boosts and mystery-present rolls cut from phase 1 (paid random item rules). The base config lists fixed-price items only.

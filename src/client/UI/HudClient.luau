@@ -55,14 +55,16 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 	fuel.ZIndex = gauge.ZIndex + 1
 
 	local lower = Ui.Row(panel, "PassengersAndCash", 44)
+	-- Reserve two fixed touch targets and the four gaps before dividing up the remaining width.
+	local reservedWidth = 58 + 46 + 4 * 8
 	local capacity = Ui.Label(lower, "", 44, 13)
-	capacity.Size = UDim2.new(0.2, -5, 1, 0)
+	capacity.Size = UDim2.new(0.3, -0.3 * reservedWidth, 1, 0)
 	local bucks = Ui.Label(lower, "", 44, 13, Ui.Color.Gold)
-	bucks.Size = UDim2.new(0.22, -5, 1, 0)
+	bucks.Size = UDim2.new(0.35, -0.35 * reservedWidth, 1, 0)
 	local buy = Ui.Button(lower, "Buy Extra Car", openTrainShop)
-	buy.Size = UDim2.new(0.28, -6, 1, 0)
+	buy.Size = UDim2.new(0.35, -0.35 * reservedWidth, 1, 0)
 	local journal = Ui.Button(lower, "Journal", openJournal)
-	journal.Size = UDim2.new(0.15, -5, 1, 0)
+	journal.Size = UDim2.fromOffset(58, 44)
 	-- Leaving forfeits this run's Ornaments, so it asks first (kids tap everything).
 	local leave = Ui.Button(lower, "Leave", function()
 		screen.Open("LeaveRun", "Leave the train?", function(body)
@@ -80,7 +82,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 			end)
 		end)
 	end)
-	leave.Size = UDim2.new(0.15, -5, 1, 0)
+	leave.Size = UDim2.fromOffset(46, 44)
 
 	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.88, 0, 0, 58))
 	local subtitleText = Ui.Label(subtitle, "", 58, 14, Ui.Color.Gold)

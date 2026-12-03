@@ -14,12 +14,12 @@ local steps = {
 	{
 		title = "Welcome to North Pole Express",
 		icon = "★   →   ⌂",
-		text = "Talk to the Elf Quartermaster on the left to pick a Class, or check the holiday calendar board, Quests, and the Donation Spot around the plaza.",
+		text = "Ready to ride? Tap Boarding to create a crew here, or walk to a glowing pad. Playing together? Invite friends from the side menu.",
 	},
 	{
 		title = "Step onto a Boarding Pad",
 		icon = "▣   →   ▰",
-		text = "Follow the candy canes to Track 01 and step into a glowing Boarding Pad. As leader, set Difficulty (higher = more Ornaments!) and how many players can join your square.",
+		text = "Follow the candy canes to Track 01. Step onto a glowing pad and stay there to board, even solo. Step off before the train arrives to leave the crew.",
 	},
 	{
 		title = "Deliver presents & rescue travelers",
