@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BarricadeService = require(script.Parent.BarricadeService)
+local BankVaultService = require(script.Parent.BankVaultService)
 local BossMechanics = require(script.Parent.BossMechanics)
 local BossService = require(script.Parent.BossService)
 local Cleaner = require(script.Parent.Cleaner)
@@ -280,6 +281,9 @@ local function stepRun(run: Run, dt: number)
 		if run.rareFinds then
 			run.rareFinds:Step(elapsed)
 		end
+		if (run :: any).bankVaults then
+			(run :: any).bankVaults:Step()
+		end
 	end)
 	if (run :: any).reindeer then
 		safeStep(run, "Reindeer", function()
@@ -407,9 +411,12 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	(run :: any).reindeer = reindeer
 	run.cleaner:Add(reindeer)
 	local shopShelves = ShopShelfService.new(run)
+	local bankVaults = BankVaultService.new(run)
 	local anyRun: any = run
 	anyRun.shopShelves = shopShelves
+	anyRun.bankVaults = bankVaults
 	run.cleaner:Add(shopShelves)
+	run.cleaner:Add(bankVaults)
 	local siege = FinalSiegeService.new(run, ExpressConfig.Track.FinishZ - 350, {
 		onOpened = function()
 			RunUtil.AddBucks(run, 300)

@@ -50,7 +50,7 @@ End any save command with `@name` (part of a name is enough) or `@all` to do it 
 | Wipe a save to brand new | `/reset confirm` (or `/reset confirm @all` between friends rounds) |
 | Let a friend use commands this session | `/allow @name`, `/deny @name` |
 | On a run | `/km 30`, `/leg 3`, `/station`, `/boss krampus`, `/spawn frostwolf 4`, `/give snowglobe`, `/loot coal 3`, `/kids 3`, `/fuel`, `/bucks 500`, `/god`, `/heal`, `/down`, `/night`, `/whiteout 20`, `/win`, `/lose` |
-| Dead Rails sprint test | `/reindeer`, `/rudolph`, `/armor`, `/storm`, `/bounty`, `/siege`, `/shelf` |
+| Dead Rails sprint test | `/reindeer`, `/rudolph`, `/armor`, `/storm`, `/bounty`, `/siege`, `/shelf`, `/vault` |
 
 There is no spin wheel in the game. The daily thing is the **Advent calendar** (one date a day, Missed Day
 Tickets for gaps), which is what `/calendar`, `/tickets` and `/time` cover. If you meant something else by

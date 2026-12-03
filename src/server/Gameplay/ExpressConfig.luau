@@ -1648,4 +1648,20 @@ do
 	ExpressConfig.Outfitter = table.freeze(outfitter) :: { [string]: number }
 end
 
+ExpressConfig.VaultLoot = table.freeze({
+	GoldIngot = {
+		DisplayName = "Gold Ingot",
+		Fuel = 0,
+		Sell = 120,
+		Size = Vector3.new(2, 0.7, 1),
+	},
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	for id, def in ExpressConfig.VaultLoot do
+		items[id] = table.freeze(def)
+	end
+	ExpressConfig.Items = table.freeze(items)
+end
+
 return ExpressConfig

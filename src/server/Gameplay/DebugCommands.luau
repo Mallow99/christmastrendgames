@@ -20,7 +20,7 @@
 --   /reindeer  /rudolph    spawn a rideable mount beside you
 --   /armor  /bounty        equip full 3D armor set / spawn a wanted outlaw
 --   /storm  /siege         force CracklingStorm + rods / jump to the Frozen Drawbridge
---   /shelf                 spawn a physical Outfitter shop shelf beside you
+--   /shelf  /vault         spawn a physical Outfitter shelf / 5-digit Toy Bank Vault
 --
 -- Anywhere, editing saves (Core/DevProfileCommands; end with @name or @all to target others):
 --   /data  /kit  /ornaments [set] <n>  /tokens  /carcredits  /tickets  /class [lock] <id|all>
@@ -478,6 +478,16 @@ register("shelf", function(run, player)
 	end
 	shelves:EnsureStationShelf(0, root.Position + Vector3.new(10, 0, 0))
 	return "Spawned Outfitter supply shelf beside you!"
+end)
+
+register("vault", function(run, player)
+	local root = RunUtil.GetRoot(player)
+	local bankVaults = (run :: any).bankVaults
+	if not root or not bankVaults then
+		return "No character or bank vault service."
+	end
+	bankVaults:SpawnAt(root.Position + Vector3.new(0, 0, -24), "Studio Toy Bank")
+	return "Spawned 5-digit Toy Bank Vault ahead!"
 end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.
