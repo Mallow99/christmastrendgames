@@ -492,6 +492,127 @@ function DRESS.BanditRifle(root, size, _rng)
 	)
 end
 
+-- The caught Aurora Reindeer (World/AuroraReindeer): lying down with its legs tucked, tied with red rope,
+-- neon antlers and mane still glowing. Head toward -Z.
+function DRESS.AuroraReindeer(root, size, _rng)
+	root.Transparency = 1
+	local coat = Color3.fromRGB(232, 244, 255)
+	local belly = Color3.fromRGB(206, 226, 250)
+	local antler = Color3.fromRGB(110, 255, 220)
+	local mane = Color3.fromRGB(170, 120, 255)
+	local deco = { CanQuery = false }
+	bit(
+		root,
+		"Body",
+		Vector3.new(size.X * 0.72, size.Y * 0.6, size.Z * 0.7),
+		CFrame.new(0, -size.Y * 0.12, size.Z * 0.08),
+		coat,
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Belly",
+		Vector3.new(size.X * 0.62, size.Y * 0.2, size.Z * 0.6),
+		CFrame.new(0, -size.Y * 0.38, size.Z * 0.08),
+		belly,
+		Enum.Material.SmoothPlastic,
+		nil,
+		deco
+	)
+	bit(
+		root,
+		"Neck",
+		Vector3.new(0.7, 0.9, 0.9),
+		CFrame.new(0, size.Y * 0.08, -size.Z * 0.3),
+		coat,
+		Enum.Material.SmoothPlastic,
+		nil,
+		deco
+	)
+	bit(
+		root,
+		"Head",
+		Vector3.new(0.9, 0.85, 1.2),
+		CFrame.new(0, size.Y * 0.12, -size.Z * 0.4),
+		coat,
+		Enum.Material.SmoothPlastic,
+		nil,
+		deco
+	)
+	bit(
+		root,
+		"Snout",
+		Vector3.new(0.6, 0.5, 0.5),
+		CFrame.new(0, size.Y * 0.06, -size.Z * 0.49),
+		belly,
+		Enum.Material.SmoothPlastic,
+		nil,
+		deco
+	)
+	for _, side in { -1, 1 } do
+		-- Tucked legs: a folded block under each flank.
+		for _, z in { -0.22, 0.3 } do
+			bit(
+				root,
+				"TuckedLeg",
+				Vector3.new(0.5, 0.4, 1.1),
+				CFrame.new(side * size.X * 0.36, -size.Y * 0.4, size.Z * z),
+				coat,
+				Enum.Material.SmoothPlastic,
+				nil,
+				deco
+			)
+		end
+		bit(
+			root,
+			"Antler",
+			Vector3.new(0.18, 1.3, 0.18),
+			CFrame.new(side * 0.3, size.Y * 0.12 + 1, -size.Z * 0.37)
+				* CFrame.Angles(0, 0, math.rad(side * -20)),
+			antler,
+			Enum.Material.Neon,
+			nil,
+			deco
+		)
+		bit(
+			root,
+			"AntlerTine",
+			Vector3.new(0.14, 0.6, 0.14),
+			CFrame.new(side * 0.55, size.Y * 0.12 + 1.2, -size.Z * 0.42)
+				* CFrame.Angles(math.rad(-30), 0, math.rad(side * -45)),
+			antler,
+			Enum.Material.Neon,
+			nil,
+			deco
+		)
+	end
+	for index = 0, 2 do
+		bit(
+			root,
+			"AuroraMane",
+			Vector3.new(0.25, 0.2, 0.9),
+			CFrame.new(0, size.Y * 0.2 - index * 0.05, -size.Z * 0.22 + index * 0.85),
+			if index % 2 == 0 then mane else antler,
+			Enum.Material.Neon,
+			nil,
+			deco
+		)
+	end
+	for _, z in { -0.12, 0.25 } do
+		bit(
+			root,
+			"Rope",
+			Vector3.new(size.X * 0.76, size.Y * 0.62, 0.22),
+			CFrame.new(0, -size.Y * 0.12, size.Z * z),
+			Palette.Red,
+			Enum.Material.Fabric,
+			nil,
+			deco
+		)
+	end
+	BuildUtil.PointLight(root, antler, 1.6, 16)
+end
+
 -- Lightning rod (Gemini's storm defence): a copper spike on a weighted base with a glass insulator.
 function DRESS.LightningRod(root, size, _rng)
 	root.Transparency = 1

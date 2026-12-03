@@ -1729,4 +1729,38 @@ do
 	ExpressConfig.LootCounts = table.freeze(counts)
 end
 
+-- The Aurora Reindeer (World/AuroraReindeer, Dead Rails' unicorn): a rare glowing reindeer off the line. It
+-- grazes, bolts when someone comes near, and tires after RunSeconds; hold the catch prompt beside it and it
+-- becomes heavy AuroraReindeer cargo that sells at a station for a fortune.
+ExpressConfig.Aurora = table.freeze({
+	Chance = 0.45, -- per run
+	MinZ = 9000,
+	MaxZ = 55000,
+	OffsetMin = 60, -- studs off the line
+	OffsetMax = 130,
+	AnnounceAhead = 450, -- toast when the train front is this close
+	FleeRadius = 40,
+	FleeSpeed = 21, -- walk 16, sprint ~23, reindeer mount 68
+	WanderSpeed = 4,
+	RunSeconds = 5,
+	RestSeconds = 3,
+	CatchHold = 2,
+	CatchRange = 10,
+	LeashRadius = 220, -- never strays further than this from where it was found
+	VanishBehind = 500, -- gone once the train's rear is this far past it
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	items.AuroraReindeer = table.freeze({
+		DisplayName = "Aurora Reindeer",
+		Fuel = 0,
+		Sell = 1500,
+		Size = Vector3.new(2.6, 2.4, 4.6),
+	})
+	ExpressConfig.Items = table.freeze(items)
+	local weights = table.clone(ExpressConfig.CargoWeight)
+	weights.AuroraReindeer = 14
+	ExpressConfig.CargoWeight = table.freeze(weights)
+end
+
 return ExpressConfig

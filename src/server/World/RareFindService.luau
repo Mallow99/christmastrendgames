@@ -13,6 +13,7 @@
 --
 -- Run folder attributes while a vault alarm runs: VaultTimer (seconds left), VaultPaused.
 
+local AuroraReindeer = require(script.Parent.AuroraReindeer)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
@@ -45,6 +46,7 @@ type Fields = {
 	shrines: { [string]: Shrine },
 	announced: { [string]: boolean },
 	opened: number,
+	aurora: AuroraReindeer.AuroraReindeer?,
 }
 
 export type RareFindService = typeof(setmetatable({} :: Fields, RareFindService))
@@ -59,7 +61,7 @@ end
 
 function RareFindService.new(run: RunUtil.Run): RareFindService
 	local self = setmetatable(
-		{ run = run, vaults = {}, shrines = {}, announced = {}, opened = 0 } :: Fields,
+		{ run = run, vaults = {}, shrines = {}, announced = {}, opened = 0, aurora = nil } :: Fields,
 		RareFindService
 	)
 	PoiFactory.OnPlaceSpawned = onPlaceSpawned
@@ -86,7 +88,13 @@ function RareFindService.new(run: RunUtil.Run): RareFindService
 			self.vaults[feature.id] = nil
 		end,
 	})
+	-- The Aurora Reindeer rolls its own (rare) chance and site, after everything else has planned.
+	self.aurora = AuroraReindeer.new(run)
 	return self
+end
+
+function RareFindService.GetAurora(self: RareFindService): AuroraReindeer.AuroraReindeer?
+	return self.aurora
 end
 
 function RareFindService._announce(self: RareFindService, id: string, text: string)
@@ -397,6 +405,10 @@ function RareFindService.Step(self: RareFindService, dt: number)
 	if run.ended then
 		return
 	end
+	local aurora = self.aurora
+	if aurora then
+		aurora:Step(dt)
+	end
 	for _, vault in self.vaults do
 		if vault.state == "Alarm" then
 			local defended = false
@@ -433,6 +445,11 @@ function RareFindService.GetVaults(self: RareFindService): { [string]: Vault }
 end
 
 function RareFindService.Destroy(self: RareFindService)
+	local aurora = self.aurora
+	if aurora then
+		aurora:Destroy()
+		self.aurora = nil
+	end
 	table.clear(self.vaults)
 	table.clear(self.shrines)
 	table.clear(self.announced)

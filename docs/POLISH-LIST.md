@@ -54,7 +54,7 @@ gamble on, risky stops, night pressure, flashy guns). Status: `[x]` done, `[~]` 
 32. `[x]` **Bounty elites**: named elites with a Wanted Poster and a big drop.
 33. `[x]` **Night outlaws**: ranged human enemies (Krampus' bandits) who take cover and shoot at the train.
 34. `[~]` (EnemyService CorpseDropChance; check it reads as a pile) **Corpse/drop piles**: enemies visibly drop their weapon, ammo, or coal on death.
-35. `[ ]` **Unicorn-style rare**: a glowing rare Aurora Reindeer worth a fortune if you catch or deliver it.
+35. `[x]` (World/AuroraReindeer: ~45% of runs, flees and tires, hold E to catch, sells for 1500) **Unicorn-style rare**: a glowing rare Aurora Reindeer worth a fortune if you catch or deliver it.
 36. `[ ]` (not found in RunSummaryUiClient) **End-of-run stats card** shaped like Dead Rails' (distance, kills, Candy Bonds, presents delivered, Ornaments).
 
 ## D. World
