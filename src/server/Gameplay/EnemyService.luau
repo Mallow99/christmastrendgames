@@ -523,8 +523,11 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 			end
 		end
 		if enemy.kind == "BountyOutlaw" then
+			local anyRun: any = run
+			anyRun.bountiesCollected = (anyRun.bountiesCollected or 0) + 1
 			dropLoot("CandyBond")
 			dropLoot("BanditRifle")
+			dropLoot("OutlawBadge")
 			RunUtil.Toast(run, `Bounty claimed · {enemy.humanoid.DisplayName}`, "Good")
 		elseif
 			enemy.def.Ranged

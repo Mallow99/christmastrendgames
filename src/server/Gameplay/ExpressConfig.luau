@@ -1608,4 +1608,20 @@ ExpressConfig.HitFeel = table.freeze({
 	CorpseDropChance = 0.65,
 })
 
+ExpressConfig.BountyLoot = table.freeze({
+	OutlawBadge = {
+		DisplayName = "Outlaw Bounty Badge",
+		Fuel = 0,
+		Sell = 140,
+		Size = Vector3.new(1.2, 0.25, 1.2),
+	},
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	for id, def in ExpressConfig.BountyLoot do
+		items[id] = table.freeze(def)
+	end
+	ExpressConfig.Items = table.freeze(items)
+end
+
 return ExpressConfig

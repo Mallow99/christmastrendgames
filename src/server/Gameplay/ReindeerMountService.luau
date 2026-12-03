@@ -188,6 +188,8 @@ function ReindeerMountService._cashRudolph(self: ReindeerMountService, index: nu
 	end
 	mount.delivered = true
 	local run = self.run
+	local anyRun: any = run
+	anyRun.bountiesCollected = (anyRun.bountiesCollected or 0) + 1
 	local bucks = ExpressConfig.StormDefenses.RudolphBounty
 	local ornaments = ExpressConfig.StormDefenses.RudolphOrnaments
 	RunUtil.AddBucks(run, bucks)

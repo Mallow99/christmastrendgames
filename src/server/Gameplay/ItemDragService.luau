@@ -709,10 +709,11 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 		return
 	end
 	local armor = ExpressConfig.Armor[itemId]
-	if def.Heal or armor or itemId == "CandyBond" or itemId == "BanditRifle" then
+	if def.Heal or armor or itemId == "CandyBond" or itemId == "BanditRifle" or itemId == "OutlawBadge" then
 		local action = if armor
 			then "Wear"
 			elseif itemId == "CandyBond" then "Redeem"
+			elseif itemId == "OutlawBadge" then "Claim Bounty"
 			elseif itemId == "BanditRifle" then "Equip"
 			elseif itemId == "HotCocoa" then "Drink"
 			elseif itemId == "Bandage" then "Heal / Revive"
@@ -753,6 +754,11 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 					`Candy Bond redeemed · +{ExpressConfig.Trail.BondOrnaments} Ornaments`,
 					"Good"
 				)
+			elseif itemId == "OutlawBadge" then
+				local payout = RunUtil.Payout(run, def.Sell)
+				RunUtil.AddBucks(run, payout)
+				RunUtil.Fx(run, { kind = "Sold", position = item.Position, amount = payout })
+				RunUtil.Toast(run, `Bounty claimed! +{payout} JB`, "Good")
 			elseif itemId == "BanditRifle" then
 				if not CombatService.GiveTool(run, player, "CandyCaneRifle") then
 					return
