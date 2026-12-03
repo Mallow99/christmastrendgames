@@ -127,12 +127,14 @@ local function ensureGui()
 	sack.Name = "SackCount"
 	sack.AnchorPoint = Vector2.new(1, 0.5)
 	sack.Position = UDim2.new(1, -12, 0.5, 0)
-	sack.Size = UDim2.fromOffset(136, 30)
+	sack.Size = UDim2.fromOffset(156, 0)
+	sack.AutomaticSize = Enum.AutomaticSize.Y
+	sack.TextWrapped = true
 	sack.BackgroundTransparency = 0
 	sack.BackgroundColor3 = pixelColor.Night
 	PixelStyle.Outline(sack, pixelColor.Gold)
 	sack.Font = Enum.Font.Arcade
-	sack.TextSize = 16
+	sack.TextSize = 14
 	sack.TextColor3 = pixelColor.Gold
 	sack.TextStrokeTransparency = 1
 	sack.TextXAlignment = Enum.TextXAlignment.Center
@@ -223,15 +225,16 @@ local function step(dt: number)
 		local holdingSack = equipped ~= nil
 			and equipped:GetAttribute("WeaponId") == "Sack"
 			and not modalOpen()
-		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
-		local main = playerGui and playerGui:FindFirstChild("NorthPoleExpress")
-		sackLabel.Visible = holdingSack and not (main and main:GetAttribute("CompactSubtitle") == true)
+		sackLabel.Visible = holdingSack
 		if holdingSack then
 			local count = (equipped :: Tool):GetAttribute("SackCount")
 				or localPlayer:GetAttribute("SackCount")
 				or 0
 			local cap = (equipped :: Tool):GetAttribute("SackCapacity") or 10
-			sackLabel.Text = `SACK {count}/{cap}`
+			local contents = localPlayer:GetAttribute("SackContents")
+			local weight = localPlayer:GetAttribute("CargoWeight") or 0
+			sackLabel.Text = `SACK {count}/{cap} · {weight} lb`
+				.. (if type(contents) == "string" and contents ~= "" then "\n" .. contents else "")
 		end
 	end
 
@@ -246,7 +249,8 @@ local function step(dt: number)
 			local current = humanoid.WalkSpeed
 			baseWalkSpeed = if frosted and current > 0 then current / 0.6 else current
 		end
-		local base = baseWalkSpeed :: number
+		local base = ((localPlayer:GetAttribute("TrailWalkSpeed") :: number?) or baseWalkSpeed :: number)
+			* ((localPlayer:GetAttribute("CarrySpeedFactor") :: number?) or 1)
 		local moveDir = humanoid.MoveDirection
 		local moving = (typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1)
 			and not drivingTrain(humanoid)

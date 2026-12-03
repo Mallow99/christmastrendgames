@@ -95,10 +95,44 @@ local function findSackTool(player: Player): Tool?
 	return nil
 end
 
+local function syncWeight(player: Player)
+	local weight = 0
+	for _, id in sacks[player] or {} do
+		weight += ExpressConfig.CargoWeight[id] or 1
+	end
+	local hold = holds[player]
+	if hold then
+		weight += ExpressConfig.CargoWeight[hold.item:GetAttribute("ItemId") :: string] or 1
+	end
+	local factor =
+		math.max(ExpressConfig.Trail.MinimumWalkFactor, 1 - weight * ExpressConfig.Trail.WeightPenalty)
+	player:SetAttribute("CargoWeight", weight)
+	player:SetAttribute("CarrySpeedFactor", factor)
+	local run = RunUtil.GetRunForPlayer(player)
+	local humanoid = RunUtil.GetHumanoid(player)
+	if run and humanoid and RunUtil.IsUp(run, player) and not player:GetAttribute("MountedReindeer") then
+		local base = RunUtil.WalkSpeedFor(run, player)
+		player:SetAttribute("TrailWalkSpeed", base)
+		humanoid.WalkSpeed = base * factor * (if player:GetAttribute("Frosted") then 0.6 else 1)
+	end
+end
+
 local function syncSackTool(player: Player)
 	local sack = sacks[player]
 	local count = if sack then #sack else 0
+	local counts: { [string]: number } = {}
+	local labels: { string } = {}
+	for _, id in sack or {} do
+		counts[id] = (counts[id] or 0) + 1
+	end
+	for id, quantity in counts do
+		local label = ExpressConfig.Items[id].DisplayName
+		table.insert(labels, if quantity > 1 then `{label} ×{quantity}` else label)
+	end
+	table.sort(labels)
+	player:SetAttribute("SackContents", table.concat(labels, "\n"))
 	player:SetAttribute("SackCount", count)
+	syncWeight(player)
 	local tool = findSackTool(player)
 	if tool then
 		tool:SetAttribute("SackCount", count)
@@ -156,6 +190,7 @@ local function release(player: Player): BasePart?
 		return nil
 	end
 	holds[player] = nil
+	syncWeight(player)
 	local item = hold.item
 	hold.align:Destroy()
 	hold.orient:Destroy()
@@ -242,6 +277,7 @@ function ItemDragService.Grab(player: Player, item: any): boolean
 		part:SetNetworkOwner(player)
 	end)
 	holds[player] = { run = run, item = part, attachment = attachment, align = align, orient = orient }
+	syncWeight(player)
 	return true
 end
 
@@ -349,6 +385,67 @@ function ItemDragService.Fuel(player: Player, target: any?): boolean
 	return ItemDragService.Burn(run, item, if hold then player else nil)
 end
 
+-- Fit the sheet to the nearest vertical face, including rotated walls and car ends.
+local function fortifyWall(run: RunUtil.Run, car: Model, item: BasePart, steel: boolean): boolean
+	local chassis = car.PrimaryPart
+	if not chassis or (car:GetAttribute("Fortifications") or 0) >= ExpressConfig.Trail.FortifyLimit then
+		return false
+	end
+	local nearest = 2.25
+	local mount: CFrame? = nil
+	for _, wall in car:GetDescendants() do
+		if
+			not wall:IsA("BasePart")
+			or not (
+				wall:GetAttribute("Fortifiable")
+				or string.find(wall.Name, "Wall")
+				or wall.Name == "Pillar"
+				or wall.Name == "Railing"
+				or wall.Name == "QuarantinePanel"
+			)
+		then
+			continue
+		end
+		local point = wall.CFrame:PointToObjectSpace(item.Position)
+		local half = wall.Size / 2
+		local sideFace = half.X < half.Z
+		local normal = if sideFace
+			then Vector3.xAxis * (if point.X < 0 then -1 else 1)
+			else Vector3.zAxis * (if point.Z < 0 then -1 else 1)
+		local face = Vector3.new(
+			if sideFace then normal.X * half.X else math.clamp(point.X, -half.X, half.X),
+			math.clamp(point.Y, -half.Y, half.Y),
+			if sideFace then math.clamp(point.Z, -half.Z, half.Z) else normal.Z * half.Z
+		)
+		local distance = (face - point).Magnitude
+		if distance < nearest then
+			nearest = distance
+			mount = wall.CFrame * CFrame.lookAt(face + normal * 0.14, face + normal)
+		end
+	end
+	if not mount then
+		return false
+	end
+	local bonus = if steel then ExpressConfig.Trail.SteelHealth else ExpressConfig.Trail.PlankHealth
+	local patch = BuildUtil.Child(
+		chassis,
+		car,
+		"Fortification",
+		Vector3.new(3.2, if steel then 2 else 0.9, 0.25),
+		chassis.CFrame:ToObjectSpace(mount),
+		if steel then BuildUtil.Palette.Steel else BuildUtil.Palette.Wood,
+		if steel then Enum.Material.DiamondPlate else Enum.Material.Wood,
+		{ CanCollide = false }
+	)
+	car:SetAttribute("Fortifications", (car:GetAttribute("Fortifications") or 0) + 1)
+	car:SetAttribute("MaxHealth", (car:GetAttribute("MaxHealth") or 0) + bonus)
+	run.train:HealCar(car, bonus)
+	item:Destroy()
+	RunUtil.Fx(run, { kind = "Weld", position = patch.Position })
+	RunUtil.Toast(run, `Car wall reinforced · +{bonus} max HP`, "Good")
+	return true
+end
+
 -- Welds the held item (or a nearby `target`) to whichever train car it is inside.
 function ItemDragService.Weld(player: Player, target: any?): boolean
 	local run = RunUtil.GetRunForPlayer(player)
@@ -371,6 +468,9 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 		return false
 	end
 	local part = item :: BasePart
+	if not root or (root.Position - part.Position).Magnitude > DragConfig.HoldBreakRange then
+		return false
+	end
 	local car = run.train:GetCarAtPosition(part.Position, DragConfig.WeldSearchPadding)
 	if not car or not car.PrimaryPart then
 		RunUtil.ToastTo(player, "Carry it aboard the train to weld it down.", "Warning")
@@ -382,6 +482,9 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	local itemId = part:GetAttribute("ItemId")
 	local def = ExpressConfig.Items[if type(itemId) == "string" then itemId else ""]
 	if def and def.Repair then
+		if fortifyWall(run, car, part, false) then
+			return true
+		end
 		return ItemDragService._repairCar(run, player, part, car, def.Repair :: number)
 	elseif def and def.Shutter then
 		return ItemDragService._fitShutter(run, player, part, car)
@@ -441,8 +544,11 @@ function ItemDragService._fitShutter(run: RunUtil.Run, player: Player, item: Bas
 			end
 		end
 	end
+	if (not best or bestDistance > 2.25) and fortifyWall(run, car, item, true) then
+		return true
+	end
 	if not best then
-		RunUtil.ToastTo(player, "Hold the shutter against an open car window to fit it.", "Warning")
+		RunUtil.ToastTo(player, "Hold the sheet against a car wall or an open window.", "Warning")
 		return false
 	end
 	local window = best :: BasePart
@@ -529,11 +635,12 @@ function ItemDragService.Unstore(player: Player): boolean
 		RunUtil.ToastTo(player, "Your Sack is empty.", "Info")
 		return false
 	end
-	local itemId = table.remove(sack) :: string
+	local itemId = sack[#sack]
 	local dropCF = root.CFrame * CFrame.new(0, 0.5, -4)
 	local car = run.train and run.train:GetCarAtPosition(dropCF.Position, DragConfig.WeldSearchPadding)
 	local spawned = ItemFactory.Spawn(run, itemId, dropCF)
 	if spawned then
+		table.remove(sack)
 		local fuel = spawned:GetAttribute("FuelValue")
 		if
 			type(fuel) == "number"
@@ -728,6 +835,25 @@ function ItemDragService.Start()
 		return
 	end
 	started = true
+	CrewService.Hooks.EmptySack = function(run, player)
+		local cargo = sacks[player]
+		sacks[player] = nil
+		syncSackTool(player)
+		if not cargo or run.ended then
+			return
+		end
+		local root = RunUtil.GetRoot(player)
+		local center = if root then root.CFrame else run.train:GetSpawnCFrames()[1]
+		for index, id in cargo do
+			local angle = index * 2 * math.pi / #cargo
+			local offset = Vector3.new(math.cos(angle), 0.5, math.sin(angle)) * 2.5
+			local drop = ItemFactory.Spawn(run, id, center + offset)
+			if drop then
+				drop.Anchored = false
+				drop.AssemblyLinearVelocity = offset * 2
+			end
+		end
+	end
 	ItemFactory.OnSpawned = onItemSpawned
 	CrewService.Hooks.ReleaseHeld = function(player: Player)
 		release(player)
@@ -748,6 +874,7 @@ function ItemDragService.Stop()
 	for player in holds do
 		release(player)
 	end
+	CrewService.Hooks.EmptySack = nil
 	table.clear(sacks)
 	for _, connection in connections do
 		connection:Disconnect()

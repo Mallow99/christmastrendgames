@@ -97,6 +97,7 @@ function CrewService._setupCharacter(run: RunUtil.Run, player: Player, character
 		end
 		humanoid.MaxHealth = state.perks.MaxHealth
 		humanoid.Health = state.perks.MaxHealth
+		player:SetAttribute("TrailWalkSpeed", 16 * state.perks.WalkSpeed)
 		humanoid.WalkSpeed = 16 * state.perks.WalkSpeed
 		humanoid.BreakJointsOnDeath = false
 		character:SetAttribute("ExpressRunId", run.id)
@@ -239,6 +240,8 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 	run.players[player] = nil
 	RunUtil.SetPlayerRun(player, nil)
 	if player.Parent then
+		player:SetAttribute("TrailWalkSpeed", nil)
+		player:SetAttribute("CarrySpeedFactor", nil)
 		player:SetAttribute("ExpressClass", nil)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
