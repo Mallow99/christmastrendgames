@@ -51,6 +51,14 @@ local AUTHORED_LENGTH: { [string]: number } = {
 	Caboose = 21.8,
 }
 
+-- Where each model's bounding-box centre sits along the car (local Z, + = front) as authored. The sleigh's
+-- reindeer team and the locomotive's cowcatcher make both front-heavy, so a centre on the wrong side means the
+-- importer turned the model around: Apply spins it 180 degrees.
+local AUTHORED_CENTER_Z: { [string]: number } = {
+	Locomotive = 1.0,
+	SantaSleigh = 3.4,
+}
+
 local function meshIds(): { [string]: number }
 	local ids = (AssetIds :: any).Meshes
 	return if type(ids) == "table" then ids else {}
@@ -131,6 +139,15 @@ function MeshLoader.Apply(model: Model, key: string): boolean
 		end
 	end
 	mesh:PivotTo(root.CFrame)
+	local expectedZ = AUTHORED_CENTER_Z[key]
+	if expectedZ then
+		local box = mesh:GetBoundingBox()
+		local centre = root.CFrame:PointToObjectSpace(box.Position)
+		if math.abs(centre.Z) > 0.5 and math.sign(centre.Z) ~= math.sign(expectedZ) then
+			pivot.PivotOffset = pivot.PivotOffset * CFrame.Angles(0, math.pi, 0)
+			mesh:PivotTo(root.CFrame)
+		end
+	end
 	for _, descendant in mesh:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = false
