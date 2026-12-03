@@ -49,6 +49,28 @@ end
 combat.DamageEnemy(run, p, enemy, 40, "CandyCaneRifle", enemy.PrimaryPart.Position)
 assert(lastHit() == impact, "an immune enemy produces no damage popup")
 
+local carRoot = caboose.PrimaryPart
+local bandit = assert(run.enemies:Spawn("NightBandit", carRoot.CFrame * roblox.CFrame.new(-36, 1, 0), {
+	forced = true,
+	elite = false,
+}))
+local banditActor = run.enemies:GetEnemy(bandit)
+local target = assert(run.enemies:_chooseTarget(banditActor))
+assert(target.car == caboose, "bandit picks the caboose even with crew nearby")
+local health = caboose:GetAttribute("Health")
+run.enemies:_attack(banditActor, target, 5)
+task.wait(0.65)
+assert(caboose:GetAttribute("Health") < health, "unobstructed bandit fire damages the car")
+local cover = Engine.Mock.new("Part", "BanditCover")
+cover.Size = roblox.Vector3.new(1, 16, 16)
+cover.CFrame = carRoot.CFrame * roblox.CFrame.new(-20, 0, 0)
+cover.Parent = run.worldFolder
+health = caboose:GetAttribute("Health")
+run.enemies:_attack(banditActor, target, 15)
+task.wait(0.65)
+assert(caboose:GetAttribute("Health") == health, "terrain blocks the bandit's shot")
+cover:Destroy()
+
 local cargo = factory.Spawn(run, "CoalCrate", p.Character.PrimaryPart.CFrame * roblox.CFrame.new(0, 0, -2))
 assert(drag.Grab(p, cargo) and p.Character.Humanoid.WalkSpeed < 16, "heavy crate slows its carrier")
 assert(drag.Store(p) and p:GetAttribute("SackContents") == "Coal Crate", "Sack publishes named cargo")
@@ -61,4 +83,4 @@ assert(
 crew.Eliminate(run, p, "again")
 assert(#run.itemsFolder:GetChildren() == looseCount + 1, "repeat elimination does not duplicate items")
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
-print("7 trail polish checks passed")
+print("10 trail polish checks passed")
