@@ -588,14 +588,25 @@ function TrainController._updateVisuals(self: TrainController)
 		end
 		mouth.Color = if self.fuel > 0 then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(60, 30, 20)
 	end
-	local gauge = loco:FindFirstChild("FuelGauge")
-	local signGui = gauge and gauge:FindFirstChild("Sign")
-	local label = signGui and signGui:FindFirstChildOfClass("TextLabel")
-	if label then
-		local text = `FUEL {math.floor(self:GetFuelPercent() + 0.5)}%  ·  {self.throttle}`
-		if label.Text ~= text then
+	local function setGauge(name: string, text: string)
+		local gauge = loco:FindFirstChild(name)
+		local signGui = gauge and gauge:FindFirstChild("Sign")
+		local label = signGui and signGui:FindFirstChildOfClass("TextLabel")
+		if label and label.Text ~= text then
 			label.Text = text
 		end
+	end
+	setGauge("FuelGauge", `FUEL {math.floor(self:GetFuelPercent() + 0.5)}%  ·  {self.throttle}`)
+	setGauge("SpeedGauge", `SPEED {math.round(math.abs(self.speed))}  ·  {self.throttle}`)
+	local km = math.clamp(self:FrontZ(), 0, TrackConfig.FinishZ) / 1000
+	setGauge("DistanceGauge", string.format("%.1f / %g KM", km, TrackConfig.FinishZ / 1000))
+	if self.run.dayNight then
+		local isNight = self.run.dayNight:IsNight()
+		local rem = math.max(0, math.ceil(self.run.dayNight:GetTimeRemaining()))
+		setGauge(
+			"TimeGauge",
+			string.format("%s %d:%02d", if isNight then "NIGHT" else "DAY", math.floor(rem / 60), rem % 60)
+		)
 	end
 end
 

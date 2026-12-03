@@ -99,7 +99,7 @@ function GiftUiClient.Start(screen: Ui.Screen)
 				input.PlaceholderText = "Recipient's Roblox username"
 				input.PlaceholderColor3 = Ui.Color.Muted
 				input.TextColor3 = Ui.Color.Ink
-				input.Font = Enum.Font.GothamMedium
+				input.Font = Enum.Font.Code
 				input.TextSize = 15
 				input.TextXAlignment = Enum.TextXAlignment.Left
 				input.BackgroundColor3 = Ui.Color.Panel

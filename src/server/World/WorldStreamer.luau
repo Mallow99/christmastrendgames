@@ -21,6 +21,17 @@ local RouteGenerator = require(script.Parent.RouteGenerator)
 local Track = ExpressConfig.Track
 local Palette = BuildUtil.Palette
 
+-- Right-of-way palette: high-contrast gravel and timber against the white SnowGround, bright rail heads.
+local TRACK = table.freeze({
+	Shoulder = Color3.fromRGB(74, 70, 68),
+	Ballast = Color3.fromRGB(128, 120, 112),
+	SleeperLight = Color3.fromRGB(92, 58, 36),
+	SleeperDark = Color3.fromRGB(64, 40, 26),
+	RailFoot = Color3.fromRGB(58, 52, 48),
+	RailHead = Color3.fromRGB(196, 202, 212),
+	Insulator = Color3.fromRGB(120, 190, 160),
+})
+
 local WorldStreamer = {}
 WorldStreamer.__index = WorldStreamer
 
@@ -341,7 +352,8 @@ end
 
 local function chunkRegion(run: RunUtil.Run, index: number): (CFrame, Vector3)
 	local zCenter = index * Track.ChunkLength + Track.ChunkLength / 2
-	return CFrame.new(run.laneX, Track.GroundY - 6, zCenter),
+	-- Keep smooth terrain subsurface so 4-stud voxels never swell above Y=0 and bury rails/floors.
+	return CFrame.new(run.laneX, Track.GroundY - 10, zCenter),
 		Vector3.new(Track.WorldHalfWidth * 2, 12, Track.ChunkLength)
 end
 
@@ -356,76 +368,169 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	local laneX = run.laneX
 	local biome = RouteGenerator.BiomeAt(run.route, zMid)
 
-	-- Ground.
+	-- Ground: exact Y=0 snow plane above subsurface terrain so tracks, floors, and NPCs never sink.
 	local regionCF, regionSize = chunkRegion(run, index)
 	workspace.Terrain:FillBlock(regionCF, regionSize, biome.Terrain)
+	BuildUtil.Static(
+		folder,
+		"SnowGround",
+		Vector3.new(Track.WorldHalfWidth * 2, 1, L),
+		CFrame.new(laneX, Track.GroundY - 0.5, zMid),
+		Palette.Snow,
+		Enum.Material.Snow
+	)
 
-	-- Track bed (beyond the Sanctuary buffer there is no more rail).
+	-- Track bed (beyond the Sanctuary buffer there is no more rail). Stepped voxel profile, bottom to top:
+	-- dark gravel shoulder (0 → 0.35), light ballast crown (0.35 → 0.7), two-tone sleepers (0.7 → 1.0),
+	-- iron rail foot (1.0 → 1.1) and a bright steel rail head whose top is exactly Track.RailTopY (1.3).
+	-- Every layer runs the full chunk length, so neighbouring chunks butt together with no gaps.
 	if zMin <= Track.EndZ + 20 then
 		local railLength = L
 		local railMid = zMid
+		local trim = { CanCollide = false, CanQuery = false }
+		BuildUtil.Static(
+			folder,
+			"BallastShoulder",
+			Vector3.new(18, 0.35, railLength),
+			CFrame.new(laneX, 0.175, railMid),
+			TRACK.Shoulder,
+			Enum.Material.Slate
+		)
 		BuildUtil.Static(
 			folder,
 			"Ballast",
-			Vector3.new(10, 0.6, railLength),
-			CFrame.new(laneX, 0.3, railMid),
-			Color3.fromRGB(96, 92, 90),
-			Enum.Material.Slate
+			Vector3.new(13.4, 0.35, railLength),
+			CFrame.new(laneX, 0.525, railMid),
+			TRACK.Ballast,
+			Enum.Material.Pebble
 		)
-		for z = zMin + 3, zMin + L - 1, 6 do
+		-- Snow drifts banked against the shoulder: one voxel step that sinks into the white ground.
+		for _, side in { -1, 1 } do
+			BuildUtil.Static(
+				folder,
+				"TrackDrift",
+				Vector3.new(1.6, 0.2, railLength),
+				CFrame.new(laneX + side * 9.8, 0.1, railMid),
+				Palette.Snow,
+				Enum.Material.Snow,
+				trim
+			)
+		end
+		local sleeperIndex = 0
+		for z = zMin + 2, zMin + L - 1, 4 do
+			sleeperIndex += 1
 			BuildUtil.Static(
 				folder,
 				"Sleeper",
-				Vector3.new(8, 0.35, 1.1),
-				CFrame.new(laneX, 0.78, z),
-				Palette.DarkWood,
-				Enum.Material.Wood,
+				Vector3.new(11, 0.3, 1.3),
+				CFrame.new(laneX, 0.85, z),
+				if sleeperIndex % 2 == 0 then TRACK.SleeperDark else TRACK.SleeperLight,
+				Enum.Material.WoodPlanks,
 				{ CanCollide = false }
 			)
 		end
 		for _, side in { -1, 1 } do
+			local railX = laneX + side * Track.RailGauge / 2
+			BuildUtil.Static(
+				folder,
+				"RailFoot",
+				Vector3.new(0.9, 0.1, railLength),
+				CFrame.new(railX, 1.05, railMid),
+				TRACK.RailFoot,
+				Enum.Material.Metal,
+				trim
+			)
 			BuildUtil.Static(
 				folder,
 				"Rail",
-				Vector3.new(0.45, 0.55, railLength),
-				CFrame.new(laneX + side * Track.RailGauge / 2, Track.RailTopY - 0.275, railMid),
-				Palette.Steel,
+				Vector3.new(0.5, 0.25, railLength),
+				CFrame.new(railX, Track.RailTopY - 0.125, railMid),
+				TRACK.RailHead,
 				Enum.Material.Metal
 			)
 		end
 	end
 
-	-- Telegraph poles along the -X verge, wired together.
+	-- Telegraph poles along the -X verge: stone footing, square timber pole, cap block, crossarm, glass
+	-- insulators, and one continuous wire per insulator strung to the next pole (wire height WIRE_Y).
+	local WIRE_Y = 15.6
+	local function poleXAt(z: number): number
+		if self:IsAreaFree(-18, -14, z - 2, z + 2, 0) then
+			return laneX - 16
+		end
+		return laneX - 24
+	end
 	for z = zMin, zMin + L - 1, 100 do
-		if self:IsAreaFree(-16, -12, z - 2, z + 2, 0) then
+		local x0 = poleXAt(z)
+		local x1 = poleXAt(z + 100)
+		BuildUtil.Static(
+			folder,
+			"PoleFooting",
+			Vector3.new(1.6, 0.8, 1.6),
+			CFrame.new(x0, 0.4, z),
+			Palette.Stone,
+			Enum.Material.Slate
+		)
+		BuildUtil.Static(
+			folder,
+			"TelegraphPole",
+			Vector3.new(0.8, 16, 0.8),
+			CFrame.new(x0, 8, z),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+		BuildUtil.Static(
+			folder,
+			"PoleCap",
+			Vector3.new(1, 0.3, 1),
+			CFrame.new(x0, 16.15, z),
+			Palette.Iron,
+			Enum.Material.Metal,
+			{ CanCollide = false, CanQuery = false }
+		)
+		BuildUtil.Static(
+			folder,
+			"Crossbar",
+			Vector3.new(5, 0.4, 0.5),
+			CFrame.new(x0, 15, z),
+			Palette.Wood,
+			Enum.Material.Wood,
+			{ CanCollide = false }
+		)
+		-- Voxel knee braces: two short blocks stepped under the crossarm.
+		for _, offset in { -1, 1 } do
 			BuildUtil.Static(
 				folder,
-				"TelegraphPole",
-				Vector3.new(0.8, 16, 0.8),
-				CFrame.new(laneX - 14, 8, z),
-				Palette.DarkWood,
-				Enum.Material.Wood
-			)
-			BuildUtil.Static(
-				folder,
-				"Crossbar",
-				Vector3.new(5, 0.4, 0.4),
-				CFrame.new(laneX - 14, 15, z),
+				"CrossbarBrace",
+				Vector3.new(0.4, 0.8, 0.4),
+				CFrame.new(x0 + offset * 0.6, 14.4, z),
 				Palette.DarkWood,
 				Enum.Material.Wood,
-				{ CanCollide = false }
+				{ CanCollide = false, CanQuery = false }
 			)
-			for _, offset in { -2, 2 } do
-				BuildUtil.Static(
-					folder,
-					"Wire",
-					Vector3.new(0.12, 0.12, 100),
-					CFrame.new(laneX - 14 + offset, 14.7, z + 50),
-					Palette.Black,
-					Enum.Material.SmoothPlastic,
-					{ CanCollide = false, CanQuery = false, CastShadow = false }
-				)
-			end
+		end
+		for _, offset in { -2, 2 } do
+			BuildUtil.Static(
+				folder,
+				"Insulator",
+				Vector3.new(0.3, 0.5, 0.3),
+				CFrame.new(x0 + offset, 15.45, z),
+				TRACK.Insulator,
+				Enum.Material.Glass,
+				{ CanCollide = false, CanQuery = false }
+			)
+			local startPos = Vector3.new(x0 + offset, WIRE_Y, z)
+			local endPos = Vector3.new(x1 + offset, WIRE_Y, z + 100)
+			local span = endPos - startPos
+			BuildUtil.Static(
+				folder,
+				"Wire",
+				Vector3.new(0.12, 0.12, span.Magnitude),
+				CFrame.lookAt((startPos + endPos) * 0.5, endPos),
+				Palette.Black,
+				Enum.Material.SmoothPlastic,
+				{ CanCollide = false, CanQuery = false, CastShadow = false }
+			)
 		end
 	end
 
@@ -490,7 +595,7 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 		depot,
 		"DepotPlatform",
 		Vector3.new(16, 3.9, 80),
-		CFrame.new(laneX + 14, 1.95, Track.StartZ - 30),
+		CFrame.new(laneX + 17, 1.95, Track.StartZ - 30),
 		Palette.Stone,
 		Enum.Material.Concrete
 	)
@@ -498,10 +603,20 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 		depot,
 		"DepotSign",
 		Vector3.new(0.6, 4, 16),
-		CFrame.new(laneX + 21, 8, Track.StartZ - 30),
+		CFrame.new(laneX + 24, 8, Track.StartZ - 30),
 		Palette.DeepRed,
 		Enum.Material.Wood
 	)
+	for _, dz in { -6.5, 6.5 } do
+		BuildUtil.Static(
+			depot,
+			"DepotSignPost",
+			Vector3.new(0.6, 6.5, 0.6),
+			CFrame.new(laneX + 24, 5.25, Track.StartZ - 30 + dz),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
 	BuildUtil.Sign(sign, "LAST STOP DEPOT — 60 KM TO THE SANCTUARY", Enum.NormalId.Left, Palette.Gold)
 	BuildUtil.Static(
 		depot,

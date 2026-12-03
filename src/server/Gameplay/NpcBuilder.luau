@@ -351,7 +351,7 @@ function NpcBuilder.Build(spec: NpcSpec, feet: CFrame): Model
 
 	if spec.humanoid then
 		local humanoid = Instance.new("Humanoid")
-		humanoid.RigType = Enum.HumanoidRigType.R15
+		humanoid.RigType = Enum.HumanoidRigType.R6
 		humanoid.HipHeight = 2 * s
 		humanoid.MaxHealth = spec.health or 100
 		humanoid.Health = spec.health or 100

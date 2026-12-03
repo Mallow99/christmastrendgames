@@ -25,6 +25,7 @@ type ReviveProgress = { count: number, at: number }
 local reviveProgress: { [Player]: { [Player]: ReviveProgress } } = {} -- downed -> reviver -> pumps
 local pendingRespawn: { [Player]: CFrame } = {}
 local playerCleaners: { [Player]: Cleaner.Cleaner } = {}
+local lastHitAt: { [Player]: number } = {}
 
 local function setCharacterState(player: Player, downed: boolean)
 	player:SetAttribute("Downed", if downed then true else nil)
@@ -98,6 +99,25 @@ function CrewService._setupCharacter(run: RunUtil.Run, player: Player, character
 		humanoid.WalkSpeed = 16 * state.perks.WalkSpeed
 		humanoid.BreakJointsOnDeath = false
 		character:SetAttribute("ExpressRunId", run.id)
+		local regenScript = character:FindFirstChild("Health")
+		if regenScript then
+			regenScript:Destroy()
+		end
+		cleaner:Connect(character.ChildAdded, function(child: Instance)
+			if child.Name == "Health" and child:IsA("Script") then
+				child:Destroy()
+			elseif child:IsA("Tool") and state.state == "Downed" then
+				task.defer(function()
+					if state.state == "Downed" then
+						humanoid:UnequipTools()
+						local backpack = player:FindFirstChildOfClass("Backpack")
+						if backpack and child.Parent == character then
+							child.Parent = backpack
+						end
+					end
+				end)
+			end
+		end)
 
 		local target = pendingRespawn[player]
 		pendingRespawn[player] = nil
@@ -203,6 +223,7 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 	removeRevivePrompt(player)
 	setCharacterState(player, false)
 	pendingRespawn[player] = nil
+	lastHitAt[player] = nil
 	local playerCleaner = playerCleaners[player]
 	playerCleaners[player] = nil
 	if playerCleaner then
@@ -261,6 +282,11 @@ function CrewService.DamagePlayer(
 	if character and character:FindFirstChildOfClass("ForceField") then
 		return false
 	end
+	local now = os.clock()
+	if amount < humanoid.MaxHealth and lastHitAt[player] and now - lastHitAt[player] < 0.55 then
+		return false
+	end
+	lastHitAt[player] = now
 	RunUtil.FxTo(player, { kind = "Damage", from = sourcePosition, amount = amount })
 	if amount >= humanoid.Health then
 		CrewService.Down(run, player)
@@ -284,7 +310,8 @@ function CrewService.Down(run: RunUtil.Run, player: Player)
 	state.reviveDeadline = os.clock() + window
 	humanoid.Health = 1
 	humanoid:UnequipTools()
-	humanoid.WalkSpeed = CombatConfig.CrawlSpeed
+	humanoid.WalkSpeed = 0
+	humanoid.PlatformStand = true
 	humanoid.JumpHeight = 0
 	humanoid.JumpPower = 0 -- covers places that use CharacterUseJumpPower
 	setCharacterState(player, true)
@@ -372,7 +399,9 @@ function CrewService.Revive(run: RunUtil.Run, player: Player, reviver: Player?):
 	state.downedToken += 1
 	removeRevivePrompt(player)
 	setCharacterState(player, false)
+	lastHitAt[player] = nil
 	humanoid.Health = math.max(1, humanoid.MaxHealth * CombatConfig.ReviveHealthFraction)
+	humanoid.PlatformStand = false
 	humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
 	humanoid.JumpHeight = 7.2
 	humanoid.JumpPower = 50
@@ -400,8 +429,12 @@ function CrewService.Eliminate(run: RunUtil.Run, player: Player, reason: string)
 		release(player)
 	end
 	local humanoid = RunUtil.GetHumanoid(player)
-	if humanoid and humanoid.Health > 0 then
-		humanoid.Health = 0
+	if humanoid then
+		humanoid.PlatformStand = false
+		humanoid.BreakJointsOnDeath = true
+		if humanoid.Health > 0 then
+			humanoid.Health = 0
+		end
 	end
 	local rejoin = ExpressConfig.Recovery.EliminatedRespawnSeconds
 	local when = if rejoin > 0 then `in {rejoin}s or at the next Safe Zone` else "at the next Safe Zone"

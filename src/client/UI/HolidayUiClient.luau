@@ -60,7 +60,7 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 			input.Text = draft
 			input.ClearTextOnFocus = false
 			input.TextColor3 = Ui.Color.Ink
-			input.Font = Enum.Font.GothamMedium
+			input.Font = Enum.Font.Code
 			input.TextSize = 16
 			input.TextXAlignment = Enum.TextXAlignment.Left
 			input.BackgroundColor3 = Ui.Color.Panel

@@ -130,26 +130,46 @@ function SurvivalTools.Use(
 		player:SetAttribute("ExpressCocoaUntil", untilTime)
 		player:SetAttribute("Frosted", nil)
 		player:SetAttribute("FrostToken", ((player:GetAttribute("FrostToken") :: number?) or 0) + 1)
+		local perks = state.perks
+		local warmPerks = table.clone(perks)
+		warmPerks.FrostImmune = true
+		warmPerks.WalkSpeed = perks.WalkSpeed * 1.25
+		state.perks = warmPerks
 		local humanoid = RunUtil.GetHumanoid(player)
 		if humanoid then
 			humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
 		end
-		local perks = state.perks
-		if not perks.FrostImmune then
-			local warmPerks = table.clone(perks)
-			warmPerks.FrostImmune = true
-			state.perks = warmPerks
-		end
 		CrewService.Heal(run, player, gear.Heal or 0)
 		consume(tool)
+		task.spawn(function()
+			for _ = 1, 6 do
+				task.wait(1)
+				if
+					run.ended
+					or not RunUtil.IsUp(run, player)
+					or player:GetAttribute("ExpressCocoaUntil") ~= untilTime
+				then
+					break
+				end
+				CrewService.Heal(run, player, 4)
+			end
+		end)
 		-- Restore the class perk even if the crew changes characters before the buff expires.
 		task.delay(gear.Duration or 15, function()
 			if player:GetAttribute("ExpressCocoaUntil") == untilTime then
 				state.perks = select(2, ExpressConfig.ResolveClass(state.className))
 				player:SetAttribute("ExpressCocoaUntil", nil)
+				local current = RunUtil.GetHumanoid(player)
+				if current and RunUtil.IsUp(run, player) and not player:GetAttribute("Frosted") then
+					current.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
+				end
 			end
 		end)
-		RunUtil.ToastTo(player, "Warm cocoa · Frost protection for 15 seconds.", "Good")
+		RunUtil.ToastTo(
+			player,
+			"Hot cocoa! +25% speed surge, warm regen, and Frost protection for 15s.",
+			"Good"
+		)
 	end
 end
 

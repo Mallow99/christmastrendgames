@@ -44,7 +44,7 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 			28,
 			if result.victory then Ui.Color.Gold else Ui.Color.Ice
 		)
-		title.Font = Enum.Font.GothamBlack
+		title.Font = Enum.Font.Arcade
 		wide(
 			card,
 			string.format(

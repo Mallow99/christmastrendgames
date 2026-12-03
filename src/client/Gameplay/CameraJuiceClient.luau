@@ -34,6 +34,7 @@ local SHAKE: { [string]: number } = {
 
 local recoilPitch = 0 -- degrees still to apply
 local shake = 0
+local downedTilt = 0
 local baseFov: number? = nil
 local gui: ScreenGui? = nil
 local edges: { [string]: Frame } = {}
@@ -221,8 +222,11 @@ local function step(dt: number)
 	local camera = workspace.CurrentCamera
 	local _, humanoid, root = ClientRun.GetCharacterParts()
 
-	-- Rattle, sway and speed FOV while riding.
+	-- Rattle, sway, sprint head-bob and downed collapse camera while in a run.
+	local downed = ClientRun.IsDowned()
+	downedTilt += ((if downed then 1 else 0) - downedTilt) * math.clamp(dt * 6, 0, 1)
 	local riding = false
+	local sprinting = false
 	local speed = 0
 	if folder and humanoid and root then
 		local train = folder:FindFirstChild("Train")
@@ -231,7 +235,13 @@ local function step(dt: number)
 		riding = train ~= nil and speed > 1 and standingOnTrain(train, root)
 	end
 	if humanoid then
-		if riding then
+		local moveDir = humanoid.MoveDirection
+		local moving = typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1
+		sprinting = not downed and not riding and moving and humanoid.WalkSpeed > 20
+		if downed then
+			humanoid.CameraOffset =
+				humanoid.CameraOffset:Lerp(Vector3.new(0, -1.65, 0), math.clamp(dt * 8, 0, 1))
+		elseif riding then
 			local t = os.clock()
 			local intensity = math.clamp(speed / 55, 0, 1)
 			local rattle = (
@@ -239,6 +249,10 @@ local function step(dt: number)
 			) * intensity
 			local sway = math.sin(t * 1.4) * 0.12 * intensity
 			humanoid.CameraOffset = Vector3.new(sway, rattle, 0)
+		elseif sprinting then
+			local t = os.clock()
+			local bob = Vector3.new(math.cos(t * 9) * 0.06, math.abs(math.sin(t * 9)) * 0.08, 0)
+			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(bob, math.clamp(dt * 12, 0, 1))
 		elseif humanoid.CameraOffset.Magnitude > 0 then
 			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(Vector3.zero, math.clamp(dt * 8, 0, 1))
 			if humanoid.CameraOffset.Magnitude < 0.01 then
@@ -247,7 +261,8 @@ local function step(dt: number)
 		end
 	end
 	baseFov = baseFov or camera.FieldOfView
-	local targetFov = (baseFov :: number) + (if riding then math.clamp(speed / 55, 0, 1) * 5 else 0)
+	local fovBoost = if riding then math.clamp(speed / 55, 0, 1) * 5 elseif sprinting then 4.5 else 0
+	local targetFov = (baseFov :: number) + fovBoost
 	camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(dt * 3, 0, 1)
 
 	-- Blizzard flakes and frost edges.
@@ -292,6 +307,9 @@ end
 -- Recoil and shake are applied after the default camera so they never fight its input handling.
 local function applyCameraKick(dt: number)
 	local camera = workspace.CurrentCamera
+	if downedTilt > 0.01 then
+		camera.CFrame *= CFrame.Angles(math.rad(28 * downedTilt), 0, math.rad(-16 * downedTilt))
+	end
 	if recoilPitch > 0.01 then
 		local applied = recoilPitch * math.clamp(dt * 18, 0, 1)
 		recoilPitch -= applied

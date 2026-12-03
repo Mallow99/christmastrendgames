@@ -33,6 +33,21 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 			page:SetAttribute("LoreNote", note.Id)
 			BuildUtil.PointLight(page, Color3.fromRGB(255, 209, 118), 1.2, 10)
 			BuildUtil.Billboard(page, "Field Note", 1.3, BuildUtil.Palette.Gold, 26)
+			local pageGui = Instance.new("SurfaceGui")
+			pageGui.Name = "PageText"
+			pageGui.Face = Enum.NormalId.Top
+			pageGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			pageGui.PixelsPerStud = 60
+			local pageLabel = Instance.new("TextLabel")
+			pageLabel.Size = UDim2.fromScale(1, 1)
+			pageLabel.BackgroundColor3 = Color3.fromRGB(244, 232, 204)
+			pageLabel.TextColor3 = Color3.fromRGB(48, 34, 24)
+			pageLabel.Font = Enum.Font.GothamMedium
+			pageLabel.TextScaled = true
+			pageLabel.TextWrapped = true
+			pageLabel.Text = `{note.Title}\n{note.Text}`
+			pageLabel.Parent = pageGui
+			pageGui.Parent = page
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Read field note"
 			prompt.ObjectText = note.Title
@@ -50,6 +65,7 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 				end
 				local notes = collected[player]
 				if notes and notes[note.Id] then
+					RunUtil.FxTo(player, { kind = "FieldNote", title = note.Title, text = note.Text })
 					return
 				end
 				if discover and not discover(player, run.id, note.Id) then
@@ -59,7 +75,7 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 				local found: { [string]: boolean } = notes or {}
 				found[note.Id] = true
 				collected[player] = found
-				RunUtil.ToastTo(player, note.Title .. " · " .. note.Text, "Good")
+				RunUtil.FxTo(player, { kind = "FieldNote", title = note.Title, text = note.Text })
 			end)
 			return page
 		end,

@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
+local pixelColor = PixelStyle.Color
 local NpcAnimator = require(script.Parent.NpcAnimator)
 
 local BiomeLighting = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomeLighting"))
@@ -26,11 +28,11 @@ local started = false
 TrainEffectsClient.FxHandlers = {} :: { [string]: (payload: { [string]: any }) -> () }
 
 local TONE_COLORS: { [string]: Color3 } = {
-	Info = Color3.fromRGB(235, 240, 250),
-	Good = Color3.fromRGB(120, 235, 150),
-	Warning = Color3.fromRGB(255, 210, 90),
-	Danger = Color3.fromRGB(255, 95, 95),
-	Tip = Color3.fromRGB(150, 210, 255),
+	Info = pixelColor.Ink,
+	Good = pixelColor.Ice,
+	Warning = pixelColor.Gold,
+	Danger = pixelColor.Red,
+	Tip = pixelColor.Ice,
 }
 
 local gui: ScreenGui? = nil
@@ -42,6 +44,7 @@ local flashFrame: Frame? = nil
 local hitmarker: TextLabel? = nil
 local snowPart: BasePart? = nil
 local snowEmitter: ParticleEmitter? = nil
+local flakeEmitter: ParticleEmitter? = nil
 local savedLighting: { [string]: any }? = nil
 local atmosphere: Atmosphere? = nil
 
@@ -52,8 +55,8 @@ local function makeGui(): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "ExpressEffects"
 	screen.ResetOnSpawn = false
-	screen.IgnoreGuiInset = true
-	screen.DisplayOrder = 4
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screen.DisplayOrder = 15
 
 	local flash = Instance.new("Frame")
 	flash.Name = "DamageFlash"
@@ -67,8 +70,8 @@ local function makeGui(): ScreenGui
 	local holder = Instance.new("Frame")
 	holder.Name = "Toasts"
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.new(0.5, 0, 0, 120)
-	holder.Size = UDim2.new(0.9, 0, 0, 200)
+	holder.Position = UDim2.new(0.5, 0, 0, 84)
+	holder.Size = UDim2.new(0.48, 0, 0, 200)
 	holder.BackgroundTransparency = 1
 	local layout = Instance.new("UIListLayout")
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -81,29 +84,25 @@ local function makeGui(): ScreenGui
 	local boss = Instance.new("Frame")
 	boss.Name = "BossBar"
 	boss.AnchorPoint = Vector2.new(0.5, 0)
-	boss.Position = UDim2.new(0.5, 0, 0, 70)
-	boss.Size = UDim2.new(0.5, 0, 0, 22)
-	boss.BackgroundColor3 = Color3.fromRGB(30, 10, 14)
+	boss.Position = UDim2.new(0.5, 0, 0, 18)
+	boss.Size = UDim2.new(0.46, 0, 0, 22)
+	boss.BackgroundColor3 = pixelColor.Night
 	boss.BorderSizePixel = 0
 	boss.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = boss
+	PixelStyle.Outline(boss, pixelColor.Edge)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(210, 40, 50)
+	fill.BackgroundColor3 = pixelColor.Red
 	fill.BorderSizePixel = 0
-	local fillCorner = Instance.new("UICorner")
-	fillCorner.CornerRadius = UDim.new(0, 8)
-	fillCorner.Parent = fill
+	-- Flat boss fill is bounded by the track border.
 	fill.Parent = boss
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = pixelColor.Ink
+	label.TextStrokeTransparency = 1
+	label.Font = Enum.Font.Arcade
 	label.TextScaled = true
 	label.Parent = boss
 	boss.Parent = screen
@@ -115,11 +114,11 @@ local function makeGui(): ScreenGui
 	marker.Position = UDim2.fromScale(0.5, 0.5)
 	marker.Size = UDim2.fromOffset(40, 40)
 	marker.BackgroundTransparency = 1
-	marker.Text = "✕"
+	marker.Text = "x"
 	marker.TextColor3 = Color3.new(1, 1, 1)
 	marker.TextTransparency = 1
 	marker.TextScaled = true
-	marker.Font = Enum.Font.GothamBold
+	marker.Font = Enum.Font.Arcade
 	marker.Parent = screen
 	hitmarker = marker
 
@@ -140,7 +139,7 @@ function TrainEffectsClient.Toast(text: string, tone: string?)
 			count += 1
 		end
 	end
-	if count >= 4 then
+	if count >= 2 then
 		for _, child in holder:GetChildren() do
 			if child:IsA("TextLabel") then
 				child:Destroy()
@@ -149,12 +148,13 @@ function TrainEffectsClient.Toast(text: string, tone: string?)
 		end
 	end
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 0, 34)
-	label.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
-	label.BackgroundTransparency = 0.35
+	label.Size = UDim2.new(1, -4, 0, 34)
+	label.BackgroundColor3 = pixelColor.Night
+	label.BackgroundTransparency = 0
 	label.TextColor3 = TONE_COLORS[tone or "Info"] or TONE_COLORS.Info
-	label.TextStrokeTransparency = 0.6
-	label.Font = Enum.Font.FredokaOne
+	label.TextStrokeTransparency = 1
+	label.Font = Enum.Font.Code
+	label.TextWrapped = true
 	label.TextScaled = true
 	label.Text = text
 	label.LayoutOrder = math.floor(os.clock() * 100)
@@ -163,23 +163,13 @@ function TrainEffectsClient.Toast(text: string, tone: string?)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = label
 	local constraint = Instance.new("UITextSizeConstraint")
-	constraint.MaxTextSize = 24
+	constraint.MaxTextSize = 16
+	constraint.MinTextSize = 12
 	constraint.Parent = label
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = label
+	PixelStyle.Outline(label, pixelColor.Edge)
 	label.Parent = holder
 	task.delay(3.6, function()
-		if label.Parent then
-			local tween = TweenService:Create(
-				label,
-				TweenInfo.new(0.4),
-				{ TextTransparency = 1, BackgroundTransparency = 1 }
-			)
-			tween:Play()
-			tween.Completed:Wait()
-			label:Destroy()
-		end
+		label:Destroy()
 	end)
 end
 
@@ -241,7 +231,7 @@ local function popupText(position: Vector3, text: string, color: Color3)
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0.3
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.Arcade
 	label.Text = text
 	label.Parent = billboard
 	billboard.Parent = anchor
@@ -459,8 +449,150 @@ local function onFx(payload: any)
 		local duration = if type(payload.duration) == "number" then payload.duration else 3
 		popupText(position + Vector3.new(0, 10, 0), "★ STUNNED ★", Color3.fromRGB(255, 230, 120))
 		burst(position + Vector3.new(0, 8, 0), Color3.fromRGB(255, 230, 120), 10, math.min(duration, 1))
+	elseif kind == "Unwrap" and position then
+		-- A present being opened: a stand-in box shakes harder and harder, then the lid flies off in a burst
+		-- of confetti and the prize's name pops up (the server drops the real prize when this ends).
+		local duration = if type(payload.duration) == "number"
+			then math.clamp(payload.duration, 0.2, 2)
+			else 0.75
+		local size = if type(payload.size) == "number" then math.clamp(payload.size, 1, 4) else 2
+		local cf = if typeof(payload.cframe) == "CFrame"
+			then payload.cframe :: CFrame
+			else CFrame.new(position)
+		local golden = payload.golden == true
+		local boxColor = if golden then Color3.fromRGB(240, 190, 60) else Color3.fromRGB(196, 32, 44)
+		local ribbonColor = if golden then Color3.fromRGB(118, 18, 26) else Color3.fromRGB(240, 190, 60)
+		local box = effectPart("UnwrapBox", Vector3.one * size, cf, boxColor)
+		box.Material = if golden then Enum.Material.Foil else Enum.Material.SmoothPlastic
+		local lid = effectPart(
+			"UnwrapLid",
+			Vector3.new(size + 0.15, size * 0.18, size + 0.15),
+			cf * CFrame.new(0, size * 0.45, 0),
+			boxColor:Lerp(Color3.new(0, 0, 0), 0.2)
+		)
+		lid.Material = box.Material
+		local ribbon = effectPart("UnwrapRibbon", Vector3.new(size + 0.2, size + 0.1, 0.3), cf, ribbonColor)
+		ribbon.Material = Enum.Material.SmoothPlastic
+		local startedAt = os.clock()
+		local connection
+		connection = RunService.RenderStepped:Connect(function()
+			local t = math.clamp((os.clock() - startedAt) / duration, 0, 1)
+			local shake = t * t * 0.35
+			local wobble = CFrame.new(
+				math.sin(os.clock() * 55) * shake,
+				math.abs(math.sin(os.clock() * 31)) * shake,
+				math.cos(os.clock() * 47) * shake
+			) * CFrame.Angles(0, 0, math.sin(os.clock() * 40) * shake * 0.6)
+			box.CFrame = cf * wobble
+			ribbon.CFrame = box.CFrame
+			lid.CFrame = box.CFrame * CFrame.new(0, size * 0.45, 0)
+			if t >= 1 then
+				connection:Disconnect()
+				box:Destroy()
+				ribbon:Destroy()
+				-- Lid pops up and tumbles away; confetti sprays out.
+				local popTo = cf
+					* CFrame.new(math.random() * 2 - 1, size * 2.6, math.random() * 2 - 1)
+					* CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
+				TweenService:Create(lid, TweenInfo.new(0.6, Enum.EasingStyle.Quad), {
+					CFrame = popTo,
+					Transparency = 1,
+				}):Play()
+				Debris:AddItem(lid, 0.7)
+				for index = 1, 14 do
+					local colors =
+						{ boxColor, ribbonColor, Color3.new(1, 1, 1), Color3.fromRGB(80, 220, 120) }
+					local bit = effectPart(
+						"UnwrapConfetti",
+						Vector3.new(0.25, 0.25, 0.08),
+						cf * CFrame.new(0, size * 0.4, 0),
+						colors[index % #colors + 1]
+					)
+					local angle = index / 14 * math.pi * 2
+					local out = Vector3.new(math.cos(angle), 1.2 + math.random(), math.sin(angle))
+						* (2 + size)
+					TweenService
+						:Create(bit, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+							CFrame = CFrame.new(cf.Position + out)
+								* CFrame.Angles(math.random() * 6, math.random() * 6, 0),
+							Transparency = 1,
+						})
+						:Play()
+					Debris:AddItem(bit, 1)
+				end
+				burst(
+					cf.Position,
+					if golden then Color3.fromRGB(255, 215, 90) else Color3.new(1, 1, 1),
+					6,
+					0.45
+				)
+				if type(payload.label) == "string" then
+					popupText(
+						cf.Position + Vector3.new(0, size, 0),
+						`🎁 {payload.label}!`,
+						Color3.fromRGB(255, 230, 140)
+					)
+				end
+				if type(payload.lost) == "number" and payload.lost > 0 then
+					popupText(cf.Position, `-{payload.lost} JB`, Color3.fromRGB(255, 110, 110))
+				end
+			end
+		end)
 	elseif kind == "BossIntro" and type(payload.name) == "string" then
 		TrainEffectsClient.Toast(`⚠ {payload.name} ⚠`, "Danger")
+	elseif kind == "FieldNote" and type(payload.title) == "string" and type(payload.text) == "string" then
+		local screen = makeGui()
+		local prev = screen:FindFirstChild("FieldNoteCard")
+		if prev then
+			prev:Destroy()
+		end
+		local card = Instance.new("ScrollingFrame")
+		card.Name = "FieldNoteCard"
+		card.BackgroundColor3 = pixelColor.Paper
+		card.BorderSizePixel = 0
+		card.CanvasSize = UDim2.fromOffset(0, 0)
+		card.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		card.ScrollingDirection = Enum.ScrollingDirection.Y
+		card.ScrollBarThickness = 3
+		card.ScrollBarImageColor3 = pixelColor.Night
+		PixelStyle.Outline(card, pixelColor.Gold)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, 10)
+		pad.PaddingBottom = UDim.new(0, 10)
+		pad.PaddingLeft = UDim.new(0, 12)
+		pad.PaddingRight = UDim.new(0, 12)
+		pad.Parent = card
+		local stack = Instance.new("UIListLayout")
+		stack.Padding = UDim.new(0, 8)
+		stack.SortOrder = Enum.SortOrder.LayoutOrder
+		stack.Parent = card
+		local title = Instance.new("TextLabel")
+		title.Name = "NoteTitle"
+		title.Size = UDim2.fromScale(1, 0)
+		title.AutomaticSize = Enum.AutomaticSize.Y
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.Arcade
+		title.TextSize = 16
+		title.TextColor3 = pixelColor.Night
+		title.TextWrapped = true
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Text = payload.title
+		title.Parent = card
+		local body = Instance.new("TextLabel")
+		body.Size = UDim2.fromScale(1, 0)
+		body.AutomaticSize = Enum.AutomaticSize.Y
+		body.BackgroundTransparency = 1
+		body.Font = Enum.Font.Code
+		body.TextSize = 14
+		body.TextWrapped = true
+		body.TextXAlignment = Enum.TextXAlignment.Left
+		body.TextColor3 = pixelColor.Night
+		body.TextYAlignment = Enum.TextYAlignment.Top
+		body.Text = payload.text
+		body.LayoutOrder = 1
+		body.Parent = card
+		card.Parent = screen
+		Debris:AddItem(card, 7)
 	end
 	local extra = TrainEffectsClient.FxHandlers[kind]
 	if extra then
@@ -568,10 +700,19 @@ local function updateLighting(folder: Folder, dt: number)
 		atmo.Color = atmo.Color:Lerp(biome.Haze:Lerp(night.Haze, mix), tint)
 		atmo.Decay = atmo.Decay:Lerp(biome.Decay:Lerp(night.Decay, mix), tint)
 	end
+	-- Wind gusts: a slow swell plus a faster flutter lean the snow sideways; nights blow much harder.
+	local t = os.clock()
+	local gust = 0.6 + 0.4 * math.sin(t * 0.35) + 0.25 * math.sin(t * 1.7)
+	local wind = if isNight then Vector3.new(-14, 0, -10) else Vector3.new(-3, 0, -2)
 	local emitter = snowEmitter
 	if emitter then
 		emitter.Rate = (if isNight then 260 else 50) * (1 + (1 - vis) * 2)
-		emitter.Acceleration = if isNight then Vector3.new(-14, -6, -10) else Vector3.new(-3, -3, -2)
+		emitter.Acceleration = wind * gust + Vector3.new(0, if isNight then -6 else -3, 0)
+	end
+	local flakes = flakeEmitter
+	if flakes then
+		flakes.Rate = (if isNight then 90 else 22) * (1 + (1 - vis))
+		flakes.Acceleration = wind * gust * 0.8 + Vector3.new(0, -2, 0)
 	end
 end
 
@@ -599,8 +740,29 @@ local function ensureSnow()
 	emitter.SpreadAngle = Vector2.new(15, 15)
 	emitter.Rate = 50
 	emitter.Parent = part
+	-- Near layer: soft, bigger flakes that tumble slowly past the camera (built-in engine texture, no upload).
+	local flakes = Instance.new("ParticleEmitter")
+	flakes.Name = "SnowFlakes"
+	flakes.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	flakes.Color = ColorSequence.new(Color3.fromRGB(245, 248, 255))
+	flakes.LightEmission = 0.15
+	flakes.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.15),
+		NumberSequenceKeypoint.new(0.85, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	flakes.Size = NumberSequence.new(0.45, 0.3)
+	flakes.Lifetime = NumberRange.new(3, 5)
+	flakes.Speed = NumberRange.new(2, 5)
+	flakes.Rotation = NumberRange.new(0, 360)
+	flakes.RotSpeed = NumberRange.new(-90, 90)
+	flakes.EmissionDirection = Enum.NormalId.Bottom
+	flakes.SpreadAngle = Vector2.new(25, 25)
+	flakes.Rate = 22
+	flakes.Parent = part
 	part.Parent = workspace.CurrentCamera
-	snowPart, snowEmitter = part, emitter
+	snowPart, snowEmitter, flakeEmitter = part, emitter, flakes
 end
 
 -- Main loop -----------------------------------------------------------------------------------------
@@ -668,14 +830,15 @@ local function updateNotice()
 		local label = Instance.new("TextLabel")
 		label.Name = "Noticed"
 		label.AnchorPoint = Vector2.new(0.5, 0)
-		label.Position = UDim2.new(0.5, 0, 0, 96)
-		label.Size = UDim2.fromOffset(260, 36)
-		label.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
-		label.BackgroundTransparency = 0.35
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeTransparency = 0.4
+		label.Position = UDim2.new(0.5, 0, 0, 50)
+		label.Size = UDim2.fromOffset(260, 32)
+		label.BackgroundColor3 = pixelColor.Night
+		label.BackgroundTransparency = 0
+		label.TextColor3 = pixelColor.Ink
+		label.TextStrokeTransparency = 1
 		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.Arcade
+		PixelStyle.Outline(label, pixelColor.Red)
 		label.Parent = makeGui()
 		noticeLabel = label
 	end
@@ -683,19 +846,84 @@ local function updateNotice()
 	label.Visible = true
 	local bars = math.clamp(math.ceil(amount * 10), 1, 10)
 	label.Text = `{if amount > 0.5 then "!!" else "?"} {string.rep("|", bars)}{string.rep(".", 10 - bars)}`
-	label.TextColor3 = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 80, 80), amount)
+	label.TextColor3 = if amount > 0.65 then pixelColor.Gold else pixelColor.Ink
+end
+
+local function layoutOverlays()
+	local screen = makeGui()
+	screen.Enabled = not PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui"))
+	local viewport = screen.AbsoluteSize
+	if typeof(viewport) ~= "Vector2" or viewport.X <= 0 then
+		local camera = workspace.CurrentCamera
+		viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	end
+	local input = game:GetService("UserInputService")
+	local touch = input.PreferredInput == Enum.PreferredInput.Touch
+	local layout = PixelStyle.Layout(viewport.X, viewport.Y, touch)
+	local card = screen:FindFirstChild("FieldNoteCard")
+	local hasCard = card ~= nil and card:IsA("ScrollingFrame")
+	if hasCard then
+		PixelStyle.Place(card :: GuiObject, layout.FieldNote)
+	end
+	if bossFrame then
+		PixelStyle.Place(bossFrame, layout.Boss)
+		if hasCard and layout.CompactNote then
+			bossFrame.Visible = false
+		end
+	end
+	if noticeLabel then
+		PixelStyle.Place(noticeLabel, layout.Noticed)
+		if hasCard and layout.CompactNote then
+			noticeLabel.Visible = false
+		end
+	end
+	if toastHolder then
+		local rect = layout.Toasts
+		-- On short landscape screens a transient toast takes the noticed slot, below any active boss.
+		if rect.Height < 34 and not hasCard and toastHolder:FindFirstChildOfClass("TextLabel") then
+			if noticeLabel then
+				noticeLabel.Visible = false
+			end
+			local top = layout.Boss.Y + (if bossFrame and bossFrame.Visible then 32 else 0)
+			rect = {
+				X = rect.X,
+				Y = top,
+				Width = rect.Width,
+				Height = math.max(0, math.min(76, layout.FieldNote.Y + layout.FieldNote.Height - top)),
+			}
+		end
+		PixelStyle.Place(toastHolder, rect)
+		local labels: { TextLabel } = {}
+		for _, child in toastHolder:GetChildren() do
+			if child:IsA("TextLabel") then
+				table.insert(labels, child)
+			end
+		end
+		local limit = if rect.Height >= 72 then 2 else 1
+		for index, child in labels do
+			child.Visible = index > #labels - limit
+		end
+		toastHolder.Visible = not hasCard and rect.Height >= 34
+	end
 end
 
 local function step(dt: number)
+	if gui then
+		gui.Enabled = not PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui"))
+	end
 	updateNotice()
 	local folder = ClientRun.GetRunFolder()
 	if not folder then
+		local note = gui and gui:FindFirstChild("FieldNoteCard")
+		if note then
+			note:Destroy()
+		end
 		if savedLighting then
 			restoreLighting()
 		end
 		if snowPart then
 			snowPart:Destroy()
-			snowPart, snowEmitter = nil, nil
+			snowPart, snowEmitter, flakeEmitter = nil, nil, nil
 		end
 		if lastBossVisible and bossFrame then
 			bossFrame.Visible = false
@@ -711,6 +939,7 @@ local function step(dt: number)
 	end
 	updateLighting(folder, dt)
 	updateBossBar(folder)
+	layoutOverlays()
 	updateSpectator(folder)
 	local serverNow = workspace:GetServerTimeNow()
 	NpcAnimator.Step(folder:FindFirstChild("Passengers"), dt, camera.CFrame.Position, serverNow)

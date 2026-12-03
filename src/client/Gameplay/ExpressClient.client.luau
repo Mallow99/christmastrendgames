@@ -4,6 +4,7 @@
 
 local CameraJuiceClient = require(script.Parent.CameraJuiceClient)
 local DragClient = require(script.Parent.DragClient)
+local FirstPersonClient = require(script.Parent.FirstPersonClient)
 local LobbyAnimClient = require(script.Parent.LobbyAnimClient)
 local PlayerAnimClient = require(script.Parent.PlayerAnimClient)
 local RouteTrackerClient = require(script.Parent.RouteTrackerClient)
@@ -16,6 +17,7 @@ for name, module in
 		TrainEffectsClient = TrainEffectsClient,
 		WeaponClient = WeaponClient,
 		DragClient = DragClient,
+		FirstPersonClient = FirstPersonClient,
 		CameraJuiceClient = CameraJuiceClient,
 		TrainRideClient = TrainRideClient,
 		RouteTrackerClient = RouteTrackerClient,

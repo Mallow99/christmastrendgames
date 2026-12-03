@@ -6,6 +6,10 @@
 -- the player simulates the item, the motion replicates smoothly. Drop/Weld/Fuel hand ownership back to the
 -- server. Items held too far away are dropped automatically.
 
+local okPhysics, physicsSvc = pcall(function()
+	return game:GetService("PhysicsService")
+end)
+local PhysicsService = if okPhysics then physicsSvc else nil
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -15,6 +19,7 @@ local ContractFallback = require(script.Parent._ContractFallback)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
+local PresentService = require(script.Parent.PresentService)
 local RunUtil = require(script.Parent.RunUtil)
 
 local DragConfig = ExpressConfig.Drag
@@ -30,10 +35,76 @@ type Hold = {
 }
 
 local holds: { [Player]: Hold } = {}
+local sacks: { [Player]: { string } } = {}
 local actionBuckets: { [Player]: { tokens: number, at: number } } = {}
 local started = false
 local connections: { RBXScriptConnection } = {}
 local sweepClock = 0
+local collisionReady = false
+
+local SACK_CAPACITY = 10
+
+local function ensureCollisionGroups(): boolean
+	if collisionReady then
+		return true
+	end
+	if not PhysicsService then
+		return false
+	end
+	local ps = PhysicsService :: PhysicsService
+	local ok = pcall(function()
+		ps:RegisterCollisionGroup("HeldItem")
+		ps:RegisterCollisionGroup("ExpressPlayer")
+		ps:CollisionGroupSetCollidable("HeldItem", "ExpressPlayer", false)
+		ps:CollisionGroupSetCollidable("HeldItem", "Default", true)
+	end)
+	if ok then
+		collisionReady = true
+	end
+	return ok
+end
+
+local function setCharacterGroup(player: Player)
+	if not ensureCollisionGroups() then
+		return
+	end
+	local character = player.Character
+	if not character then
+		return
+	end
+	for _, descendant in character:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			pcall(function()
+				descendant.CollisionGroup = "ExpressPlayer"
+			end)
+		end
+	end
+end
+
+local function findSackTool(player: Player): Tool?
+	local containers: { Instance? } = { player.Character, player:FindFirstChildOfClass("Backpack") }
+	for _, container in containers do
+		if container then
+			for _, child in container:GetChildren() do
+				if child:IsA("Tool") and child:GetAttribute("WeaponId") == "Sack" then
+					return child
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function syncSackTool(player: Player)
+	local sack = sacks[player]
+	local count = if sack then #sack else 0
+	player:SetAttribute("SackCount", count)
+	local tool = findSackTool(player)
+	if tool then
+		tool:SetAttribute("SackCount", count)
+		tool.Name = if count > 0 then `Sack ({count}/{SACK_CAPACITY})` else "Sack"
+	end
+end
 
 local function allow(player: Player): boolean
 	local now = os.clock()
@@ -91,6 +162,9 @@ local function release(player: Player): BasePart?
 	hold.attachment:Destroy()
 	if item.Parent then
 		item.CanCollide = true
+		pcall(function()
+			item.CollisionGroup = "Default"
+		end)
 		item:SetAttribute("HeldBy", 0)
 		if not item.Anchored and not item:FindFirstChild("ItemWeld") then
 			pcall(function()
@@ -132,7 +206,15 @@ function ItemDragService.Grab(player: Player, item: any): boolean
 	release(player)
 	unweld(part)
 	part.Anchored = false
-	part.CanCollide = false
+	if ensureCollisionGroups() then
+		setCharacterGroup(player)
+		local ok = pcall(function()
+			part.CollisionGroup = "HeldItem"
+		end)
+		part.CanCollide = ok
+	else
+		part.CanCollide = false
+	end
 	part:SetAttribute("LastHeldBy", player.UserId)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "DragAttachment"
@@ -214,7 +296,14 @@ function ItemDragService.Drop(player: Player, throw: any?): boolean
 	local run = hold.run
 	local item = release(player)
 	local velocity = throwVelocity(throw)
-	if item and item.Parent and nearFurnace(run, item.Position, 0) then
+	local fuel = if item and item.Parent then item:GetAttribute("FuelValue") else nil
+	if
+		item
+		and item.Parent
+		and type(fuel) == "number"
+		and fuel > 0
+		and nearFurnace(run, item.Position, 0)
+	then
 		ItemDragService.Burn(run, item, nil)
 	elseif item and item.Parent and velocity then
 		item.Anchored = false
@@ -384,6 +473,87 @@ function ItemDragService._fitShutter(run: RunUtil.Run, player: Player, item: Bas
 	return true
 end
 
+function ItemDragService.Store(player: Player, target: any?): boolean
+	local run = RunUtil.GetRunForPlayer(player)
+	if not run or not RunUtil.IsUp(run, player) then
+		return false
+	end
+	local hold = holds[player]
+	local item: BasePart? = if hold then hold.item else nil
+	local root = RunUtil.GetRoot(player)
+	if not item and isRunItem(run, target) and root then
+		local candidate = target :: BasePart
+		if
+			(candidate.Position - root.Position).Magnitude <= DragConfig.GrabRange
+			and candidate:GetAttribute("HeldBy") == 0
+		then
+			item = candidate
+		end
+	end
+	if not item then
+		return false
+	end
+	local part = item :: BasePart
+	local itemId = part:GetAttribute("ItemId")
+	if type(itemId) ~= "string" or not ExpressConfig.Items[itemId] then
+		return false
+	end
+	local sack = sacks[player]
+	if not sack then
+		sack = {}
+		sacks[player] = sack
+	end
+	if #sack >= SACK_CAPACITY then
+		RunUtil.ToastTo(player, `Your Sack is full ({SACK_CAPACITY}/{SACK_CAPACITY})!`, "Warning")
+		return false
+	end
+	if hold then
+		release(player)
+	end
+	local label = itemName(part)
+	table.insert(sack, itemId)
+	part:Destroy()
+	syncSackTool(player)
+	RunUtil.ToastTo(player, `Stored {label} ({#sack}/{SACK_CAPACITY})`, "Info")
+	return true
+end
+
+function ItemDragService.Unstore(player: Player): boolean
+	local run = RunUtil.GetRunForPlayer(player)
+	local root = RunUtil.GetRoot(player)
+	if not run or not RunUtil.IsUp(run, player) or not root then
+		return false
+	end
+	local sack = sacks[player]
+	if not sack or #sack == 0 then
+		RunUtil.ToastTo(player, "Your Sack is empty.", "Info")
+		return false
+	end
+	local itemId = table.remove(sack) :: string
+	local dropCF = root.CFrame * CFrame.new(0, 0.5, -4)
+	local car = run.train and run.train:GetCarAtPosition(dropCF.Position, DragConfig.WeldSearchPadding)
+	local spawned = ItemFactory.Spawn(run, itemId, dropCF)
+	if spawned then
+		local fuel = spawned:GetAttribute("FuelValue")
+		if
+			type(fuel) == "number"
+			and fuel > 0
+			and (nearFurnace(run, root.Position, 4) or nearFurnace(run, dropCF.Position, 2))
+		then
+			ItemDragService.Burn(run, spawned, nil)
+		else
+			spawned.Anchored = false
+			spawned:SetAttribute("LastHeldBy", player.UserId)
+			if car and car.PrimaryPart and ExpressConfig.Train.CarryMode == "ClientDelta" then
+				BuildUtil.Weld(car.PrimaryPart :: BasePart, spawned, "ItemWeld")
+				spawned:SetAttribute("Welded", true)
+			end
+		end
+	end
+	syncSackTool(player)
+	return spawned ~= nil
+end
+
 local function onDragAction(player: Player, payload: any)
 	if type(payload) ~= "table" or type(payload.action) ~= "string" then
 		return
@@ -402,6 +572,10 @@ local function onDragAction(player: Player, payload: any)
 		ItemDragService.Weld(player, target)
 	elseif action == "Fuel" then
 		ItemDragService.Fuel(player, target)
+	elseif action == "Store" then
+		ItemDragService.Store(player, target)
+	elseif action == "Unstore" then
+		ItemDragService.Unstore(player)
 	end
 end
 
@@ -416,7 +590,11 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 		local prompt = BuildUtil.Prompt(item, "Use Medkit", def.DisplayName, 0.5, Enum.KeyCode.F, 8)
 		prompt.Name = "UsePrompt"
 		prompt.Triggered:Connect(function(player: Player)
-			if RunUtil.GetRunForPlayer(player) == run and item:GetAttribute("HeldBy") == 0 then
+			if
+				RunUtil.GetRunForPlayer(player) == run
+				and RunUtil.IsUp(run, player)
+				and item:GetAttribute("HeldBy") == 0
+			then
 				if CrewService.Heal(run, player, def.Heal :: number) then
 					RunUtil.Fx(run, { kind = "Heal", position = item.Position })
 					item:Destroy()
@@ -424,6 +602,21 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 					RunUtil.ToastTo(player, "You're already at full health.", "Info")
 				end
 			end
+		end)
+	elseif def.Deliver then
+		-- Any present can be unwrapped for a random prize, giving up its delivery money (PresentService.Unwrap).
+		local unwrap = ExpressConfig.Presents.Unwrap
+		local prompt = BuildUtil.Prompt(
+			item,
+			"Unwrap (lose delivery $)",
+			def.DisplayName,
+			unwrap.HoldSeconds,
+			Enum.KeyCode.R,
+			8
+		)
+		prompt.Name = "UnwrapPrompt"
+		prompt.Triggered:Connect(function(player: Player)
+			PresentService.Unwrap(run, player, item)
 		end)
 	elseif def.Ammo then
 		local prompt = BuildUtil.Prompt(item, "Take Ammo", def.DisplayName, 0.4, Enum.KeyCode.F, 8)
@@ -435,7 +628,7 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 				and item:GetAttribute("HeldBy") == 0
 			then
 				if CombatService.AddAmmo(player, def.Ammo :: number) then
-					RunUtil.ToastTo(player, `+{def.Ammo} reserve ammo`, "Good")
+					RunUtil.ToastTo(player, `+{def.Ammo} ammo`, "Good")
 					item:Destroy()
 				end
 			end
@@ -503,6 +696,7 @@ function ItemDragService.Start()
 		connections,
 		Players.PlayerRemoving:Connect(function(player: Player)
 			release(player)
+			sacks[player] = nil
 			actionBuckets[player] = nil
 		end)
 	)
@@ -512,6 +706,7 @@ function ItemDragService.Stop()
 	for player in holds do
 		release(player)
 	end
+	table.clear(sacks)
 	for _, connection in connections do
 		connection:Disconnect()
 	end

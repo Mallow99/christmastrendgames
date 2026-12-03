@@ -13,17 +13,17 @@ local StoryBannerClient = {}
 local steps = {
 	{
 		title = "Welcome to North Pole Express",
-		icon = "★   →   ⌂",
+		icon = "Train",
 		text = "Ready to ride? Tap Boarding to create a crew here, or walk to a glowing pad. Playing together? Invite friends from the side menu.",
 	},
 	{
 		title = "Step onto a Boarding Pad",
-		icon = "▣   →   ▰",
+		icon = "Ticket",
 		text = "Follow the candy canes to Track 01. Step onto a glowing pad and stay there to board, even solo. Step off before the train arrives to leave the crew.",
 	},
 	{
 		title = "Deliver presents & rescue travelers",
-		icon = "✦   +   ▣",
+		icon = "Gift",
 		text = "Keep the furnace fed and bring travelers aboard. Deliver presents along the rails and spend Jingle Bucks on supplies and extra cars between seals.",
 	},
 }
@@ -126,11 +126,20 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 	local function show()
 		local page = steps[step]
 		screen.Open("Onboarding", string.format("%s (%d/%d)", page.title, step, #steps), function(body)
-			local sign = Ui.Label(body, page.icon, 65, 31, Ui.Color.Ice)
+			local sign = Ui.Frame(body, "GuideStamp", UDim2.new(1, 0, 0, 65))
 			sign.BackgroundTransparency = 0
 			sign.BackgroundColor3 = Ui.Color.Panel
-			sign.TextXAlignment = Enum.TextXAlignment.Center
-			Ui.Trim(sign, 8)
+
+			Ui.Trim(sign, 0)
+			local stamp = Ui.Icon(sign, page.icon, 4)
+			stamp.AnchorPoint = Vector2.new(0.5, 0.5)
+			stamp.Position = UDim2.fromScale(0.5, 0.5)
+			for _, x in { 0.12, 0.68 } do
+				local rail = Ui.Frame(sign, "Rail", UDim2.new(0.2, 0, 0, 2))
+				rail.Position = UDim2.fromScale(x, 0.5)
+				rail.BackgroundColor3 = Ui.Color.Edge
+				rail.BackgroundTransparency = 0
+			end
 			local detail = Ui.Label(body, page.text, 0, 16)
 			detail.AutomaticSize = Enum.AutomaticSize.Y
 			detail.TextYAlignment = Enum.TextYAlignment.Top

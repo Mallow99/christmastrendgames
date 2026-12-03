@@ -10,12 +10,12 @@ local ShopButton = require("./ShopButton")
 local ClassShopUiClient = {}
 
 local rarityColors = {
-	Common = Color3.fromRGB(206, 222, 235),
-	Uncommon = Color3.fromRGB(132, 226, 168),
-	Rare = Color3.fromRGB(119, 192, 255),
-	Epic = Color3.fromRGB(217, 165, 255),
-	Legendary = Color3.fromRGB(255, 211, 119),
-	Mythic = Color3.fromRGB(255, 153, 178),
+	Common = Ui.Color.Ink,
+	Uncommon = Ui.Color.Muted,
+	Rare = Ui.Color.Ice,
+	Epic = Ui.Color.Ice,
+	Legendary = Ui.Color.Gold,
+	Mythic = Ui.Color.Gold,
 } :: { [string]: Color3 }
 
 function ClassShopUiClient.Start(screen: Ui.Screen)

@@ -63,6 +63,70 @@ end
 
 local builders: { [string]: (Tool) -> () } = {}
 
+builders.Sack = function(tool)
+	tool.ToolTip = "Store up to 10 items (F to store / LMB to drop)"
+	tool:SetAttribute("SackCount", 0)
+	tool:SetAttribute("SackCapacity", 10)
+	local burlap = Color3.fromRGB(154, 118, 76)
+	local handle = handlePart(tool, Vector3.new(1.3, 1.5, 1.1), burlap, Enum.Material.Fabric)
+	-- Stepped voxel sack: a wide belly block, a narrower base, a darker patch and a fringe at the open neck.
+	decor(
+		tool,
+		handle,
+		"SackBelly",
+		Vector3.new(1.5, 1.1, 1.3),
+		CFrame.new(0, -0.25, 0),
+		burlap,
+		Enum.Material.Fabric
+	)
+	decor(
+		tool,
+		handle,
+		"SackBase",
+		Vector3.new(1.2, 0.3, 1.0),
+		CFrame.new(0, -0.9, 0),
+		burlap:Lerp(Color3.new(0, 0, 0), 0.15),
+		Enum.Material.Fabric
+	)
+	decor(
+		tool,
+		handle,
+		"SackPatch",
+		Vector3.new(0.5, 0.45, 0.06),
+		CFrame.new(0.3, -0.3, -0.68),
+		Color3.fromRGB(112, 84, 52),
+		Enum.Material.Fabric
+	)
+	decor(
+		tool,
+		handle,
+		"SackFringe",
+		Vector3.new(0.95, 0.2, 0.95),
+		CFrame.new(0, 1.04, 0),
+		burlap:Lerp(Color3.new(1, 1, 1), 0.1),
+		Enum.Material.Fabric
+	)
+	decor(
+		tool,
+		handle,
+		"SackNeck",
+		Vector3.new(0.75, 0.45, 0.75),
+		CFrame.new(0, 0.72, 0),
+		burlap,
+		Enum.Material.Fabric
+	)
+	decor(
+		tool,
+		handle,
+		"SackTie",
+		Vector3.new(0.84, 0.16, 0.84),
+		CFrame.new(0, 0.56, 0),
+		Palette.Red,
+		Enum.Material.Fabric
+	)
+	tool.Grip = CFrame.new(0, 0.25, -0.5)
+end
+
 builders.SnowShovel = function(tool)
 	local handle = handlePart(tool, Vector3.new(0.28, 0.28, 3.8), Palette.Wood, Enum.Material.Wood)
 	-- D-grip at the back, a steel collar, and a scooped blade with a raised rim.
@@ -90,11 +154,19 @@ builders.SnowShovel = function(tool)
 		tool,
 		handle,
 		"Collar",
-		Vector3.new(0.5, 0.36, 0.36),
-		CFrame.new(0, 0, -1.95) * CFrame.Angles(0, math.rad(90), 0),
+		Vector3.new(0.42, 0.42, 0.5),
+		CFrame.new(0, 0, -1.95),
 		Palette.Steel,
-		Enum.Material.Metal,
-		Enum.PartType.Cylinder
+		Enum.Material.Metal
+	)
+	decor(
+		tool,
+		handle,
+		"BladeRib",
+		Vector3.new(0.14, 0.08, 1.2),
+		CFrame.new(0, -0.01, -2.7) * CFrame.Angles(math.rad(-8), 0, 0),
+		Color3.fromRGB(150, 156, 166),
+		Enum.Material.Metal
 	)
 	decor(
 		tool,
@@ -146,11 +218,50 @@ builders.CandyCaneRifle = function(tool)
 			handle,
 			"Stripe",
 			Vector3.new(0.5, 0.6, 0.22),
-			CFrame.new(0, 0, index * 0.45) * CFrame.Angles(0, 0, math.rad(30)),
+			CFrame.new(0, 0, index * 0.45),
 			Palette.Red,
 			Enum.Material.SmoothPlastic
 		)
 	end
+	-- Voxel rifle furniture: muzzle cap, scope mounts and lens, trigger guard.
+	decor(
+		tool,
+		handle,
+		"MuzzleCap",
+		Vector3.new(0.55, 0.65, 0.2),
+		CFrame.new(0, 0, -1.75),
+		Palette.Red,
+		Enum.Material.SmoothPlastic
+	)
+	for _, z in { -0.55, 0.15 } do
+		decor(
+			tool,
+			handle,
+			"ScopeMount",
+			Vector3.new(0.14, 0.18, 0.14),
+			CFrame.new(0, 0.33, z),
+			Palette.Black,
+			Enum.Material.Metal
+		)
+	end
+	decor(
+		tool,
+		handle,
+		"ScopeLens",
+		Vector3.new(0.18, 0.18, 0.05),
+		CFrame.new(0, 0.42, -0.725),
+		Color3.fromRGB(120, 200, 255),
+		Enum.Material.Neon
+	)
+	decor(
+		tool,
+		handle,
+		"TriggerGuard",
+		Vector3.new(0.12, 0.3, 0.45),
+		CFrame.new(0, -0.42, 0.55),
+		Palette.Black,
+		Enum.Material.Metal
+	)
 	decor(
 		tool,
 		handle,
@@ -239,8 +350,37 @@ builders.IcicleShotgun = function(tool)
 		Vector3.new(0.1, 0.1, 0.1),
 		CFrame.new(0, 0.3, -2.65),
 		Palette.Red,
-		Enum.Material.Neon,
-		Enum.PartType.Ball
+		Enum.Material.Neon
+	)
+	-- Shell holder on the right of the stock with three red shells, plus a trigger guard.
+	decor(
+		tool,
+		handle,
+		"ShellHolder",
+		Vector3.new(0.06, 0.32, 0.9),
+		CFrame.new(0.24, -0.1, 1.55),
+		Palette.Black,
+		Enum.Material.Fabric
+	)
+	for index = -1, 1 do
+		decor(
+			tool,
+			handle,
+			"Shell",
+			Vector3.new(0.1, 0.22, 0.2),
+			CFrame.new(0.3, -0.1, 1.55 + index * 0.28),
+			Palette.Red,
+			Enum.Material.SmoothPlastic
+		)
+	end
+	decor(
+		tool,
+		handle,
+		"TriggerGuard",
+		Vector3.new(0.12, 0.3, 0.4),
+		CFrame.new(0, -0.42, 0.25),
+		Palette.Black,
+		Enum.Material.Metal
 	)
 	muzzle(handle, Vector3.new(0, 0.1, -2.7))
 	tool.Grip = CFrame.new(0, -0.4, 0.6)

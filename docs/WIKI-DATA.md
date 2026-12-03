@@ -479,7 +479,7 @@ The live configuration covers 60 km.
 
 ### Frost Walker
 
-`FrostWalker` · Enemy · 90 base HP · 12 damage · 15 bounty.
+`FrostWalker` · Enemy · 65 base HP · 12 damage · 15 bounty.
 
 ### Frost Wolf
 
@@ -543,6 +543,10 @@ The live configuration covers 60 km.
 ### Present Cannon
 
 `PresentCannon` · Cannon weapon · 0 damage · 170 stud reach · 1.5 s cooldown · 400 Jingle Bucks.
+
+### Sack
+
+`Sack` · Sack weapon · 0 damage · 14 stud reach · 0.25 s cooldown.
 
 ### Snow Shovel
 

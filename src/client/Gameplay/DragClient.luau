@@ -13,6 +13,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
+local pixelColor = PixelStyle.Color
 
 local DragClient = {}
 
@@ -28,10 +30,13 @@ local GRAB_RANGE = 14
 local ACTION_DROP = "ExpressDrop"
 local ACTION_WELD = "ExpressWeld"
 local ACTION_FUEL = "ExpressFuel"
+local ACTION_STORE = "ExpressStore"
 local ACTION_GRAB_PAD = "ExpressGrabPad"
 local ACTION_THROW = "ExpressThrow"
 local FLICK_WINDOW = 0.12 -- seconds of carry motion used to measure a flick
 local STRAIGHT_THROW_SPEED = 55
+
+local tooltipLabel: TextLabel? = nil
 
 -- Recent carry targets, newest last, for measuring how fast the item was swinging at release.
 local samples: { { t: number, p: Vector3 } } = {}
@@ -97,19 +102,88 @@ local function raycastItem(screenPosition: Vector2?): BasePart?
 	return nil
 end
 
+local function ensureTooltip(): TextLabel?
+	if tooltipLabel and tooltipLabel.Parent then
+		return tooltipLabel
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return nil
+	end
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "ExpressDragTooltip"
+	screen.ResetOnSpawn = false
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screen.DisplayOrder = 11
+	local label = Instance.new("TextLabel")
+	label.Name = "Tip"
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 0.57)
+	label.Size = UDim2.new(0.8, 0, 0, 48)
+	local bounds = Instance.new("UISizeConstraint")
+	bounds.MaxSize = Vector2.new(300, 48)
+	bounds.Parent = label
+	label.BackgroundColor3 = pixelColor.Night
+	label.BackgroundTransparency = 0
+	label.TextColor3 = pixelColor.Ink
+	label.TextStrokeTransparency = 1
+	label.Font = Enum.Font.Code
+	label.TextSize = 13
+	label.TextWrapped = true
+	label.Visible = false
+	PixelStyle.Outline(label, pixelColor.Gold)
+	PixelStyle.Bezel(label, pixelColor.Edge)
+	label.Parent = screen
+	screen.Parent = playerGui
+	tooltipLabel = label
+	return label
+end
+
+local function updateTooltip(target: BasePart?)
+	local label = ensureTooltip()
+	if not label then
+		return
+	end
+	if not target or held ~= nil or PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui")) then
+		label.Visible = false
+		return
+	end
+	local tags = {}
+	local fuel = target:GetAttribute("FuelValue")
+	local sell = target:GetAttribute("SellValue")
+	local deliver = target:GetAttribute("DeliverValue")
+	if type(deliver) == "number" and deliver > 0 then
+		table.insert(tags, "Deliver")
+	end
+	if type(fuel) == "number" and fuel > 0 then
+		table.insert(tags, "Fuel")
+	end
+	if type(sell) == "number" and sell > 0 then
+		table.insert(tags, `Sell {sell} JB`)
+	end
+	local hasUse = target:FindFirstChild("UsePrompt") ~= nil
+	local actionHint = if hasUse
+		then "[F] Take  ·  [LMB] Drag"
+		else "[LMB] Drag  ·  [F] Store  ·  [Z] Weld"
+	local tagText = if #tags > 0 then " (" .. table.concat(tags, " · ") .. ")" else ""
+	label.Text = `{target.Name}{tagText}\n{actionHint}`
+	label.Visible = true
+end
+
 local function setHighlight(target: BasePart?)
 	if not highlight then
 		local created = Instance.new("Highlight")
 		created.Name = "ExpressDragHighlight"
 		created.FillTransparency = 0.75
-		created.OutlineColor = Color3.fromRGB(255, 220, 120)
-		created.FillColor = Color3.fromRGB(255, 220, 120)
+		created.OutlineColor = pixelColor.Gold
+		created.FillColor = pixelColor.Gold
 		created.DepthMode = Enum.HighlightDepthMode.Occluded
 		highlight = created
 	end
 	local h = highlight :: Highlight
 	h.Adornee = target
 	h.Parent = if target then target else nil
+	updateTooltip(target)
 end
 
 local TOUCH_BUTTONS = {
@@ -157,13 +231,20 @@ local function tryGrab(screenPosition: Vector2?): boolean
 	return true
 end
 
+local function isSackEquipped(): boolean
+	local tool = ClientRun.EquippedTool()
+	return tool ~= nil and tool:GetAttribute("WeaponId") == "Sack"
+end
+
 local function onInputBegan(input: InputObject, processed: boolean)
 	if processed then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		if not held then
-			tryGrab(nil)
+			if not tryGrab(nil) and isSackEquipped() and not ClientRun.IsDowned() then
+				send("Unstore", nil)
+			end
 		end
 	end
 end
@@ -226,6 +307,23 @@ local function update()
 			local offset = point - head
 			if offset.Magnitude > 10 then
 				point = head + offset.Unit * 10
+				offset = point - head
+			end
+			-- Clamp against solid walls/floors so carried objects never phase through geometry.
+			if offset.Magnitude > 0.2 then
+				local clampParams = RaycastParams.new()
+				clampParams.FilterType = Enum.RaycastFilterType.Exclude
+				local ignore: { Instance } = { carrying }
+				if localPlayer.Character then
+					table.insert(ignore, localPlayer.Character)
+				end
+				clampParams.FilterDescendantsInstances = ignore
+				local hit = workspace:Raycast(head, offset, clampParams)
+				if hit then
+					local halfRadius = math.max(carrying.Size.X, carrying.Size.Y, carrying.Size.Z) * 0.55
+					local safeDist = math.max(1.5, hit.Distance - halfRadius)
+					point = head + offset.Unit * safeDist
+				end
 			end
 			point = Vector3.new(point.X, math.max(point.Y, root.Position.Y - 2), point.Z)
 			align.Position = point
@@ -276,7 +374,29 @@ function DragClient.Start()
 			end
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonY)
+	end, false, Enum.KeyCode.Z, Enum.KeyCode.ButtonY)
+	ContextActionService:BindAction(ACTION_STORE, function(_, state)
+		if state ~= Enum.UserInputState.Begin or not ClientRun.GetRunId() then
+			return Enum.ContextActionResult.Pass
+		end
+		if held then
+			send("Store", held)
+			return Enum.ContextActionResult.Sink
+		end
+		local target = hovered or raycastItem(nil)
+		if target then
+			if target:FindFirstChild("UsePrompt") then
+				return Enum.ContextActionResult.Pass
+			end
+			send("Store", target)
+			return Enum.ContextActionResult.Sink
+		end
+		if isSackEquipped() then
+			send("Unstore", nil)
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.F)
 	ContextActionService:BindAction(ACTION_FUEL, function(_, state)
 		if state == Enum.UserInputState.Begin and ClientRun.GetRunId() then
 			local target = actionTarget()

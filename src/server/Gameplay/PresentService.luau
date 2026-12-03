@@ -9,6 +9,7 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
 local TrainBuilder = require(script.Parent.Parent.Train.TrainBuilder)
+local WeaponFactory = require(script.Parent.WeaponFactory)
 
 local PresentConfig = ExpressConfig.Presents
 
@@ -181,6 +182,101 @@ function PresentService.DropBossPresent(self: PresentService, position: Vector3)
 end
 
 function PresentService.Destroy(_self: PresentService) end
+
+-- Unwraps a present for a random prize. The present (and its delivery money) is gone at once; clients play the
+-- shake-and-pop (Fx "Unwrap") and the prize appears where the box was after Unwrap.RevealDelay. Golden
+-- presents roll the better table and are likelier to hold a weapon. Returns false if the present can't be opened.
+function PresentService.Unwrap(run: RunUtil.Run, player: Player, item: BasePart): boolean
+	local config = PresentConfig.Unwrap
+	if
+		run.ended
+		or RunUtil.GetRunForPlayer(player) ~= run
+		or not RunUtil.IsUp(run, player)
+		or item:GetAttribute("HeldBy") ~= 0
+		or item:GetAttribute("Unwrapping")
+		or not item.Parent
+	then
+		return false
+	end
+	local itemId = item:GetAttribute("ItemId")
+	local golden = itemId == "GoldenGift"
+	local lost = (item:GetAttribute("DeliverValue") :: number?) or 0
+	local cf = item.CFrame
+	local size = item.Size
+	-- Items riding in a car are welded to it; the prize rides along the same way.
+	local rideWith: BasePart? = nil
+	local weld = item:FindFirstChild("ItemWeld")
+	if weld and weld:IsA("WeldConstraint") and weld.Part0 and weld.Part0 ~= item then
+		rideWith = weld.Part0
+	end
+	if not rideWith then
+		for _, child in item:GetChildren() do
+			if child:IsA("WeldConstraint") and child.Name == "ItemWeld" and child.Part0 then
+				rideWith = child.Part0
+			end
+		end
+	end
+	item:SetAttribute("Unwrapping", true)
+	item:Destroy()
+
+	-- Decide the prize now (one rng stream), reveal it after the animation.
+	local weaponId: string? = nil
+	local chance = if golden then config.GoldenWeaponChance else config.WeaponChance
+	if run.rng:NextNumber() < chance then
+		local pool = {}
+		for _, id in config.Weapons do
+			if ExpressConfig.Weapons[id] ~= nil or WeaponFactory.Has(id) then
+				table.insert(pool, id)
+			end
+		end
+		if #pool > 0 then
+			weaponId = pool[run.rng:NextInteger(1, #pool)]
+		end
+	end
+	local prizeId = if weaponId
+		then nil
+		else ItemFactory.Roll(run, if golden then "GoldenUnwrap" else "PresentUnwrap", 1)[1]
+	local label = if weaponId
+		then (WeaponFactory.GetDefinition(weaponId) or { DisplayName = weaponId } :: any).DisplayName
+		elseif prizeId then ExpressConfig.Items[prizeId].DisplayName
+		else "nothing"
+	RunUtil.Fx(run, {
+		kind = "Unwrap",
+		position = cf.Position,
+		cframe = cf,
+		size = size.X,
+		golden = golden,
+		label = label,
+		lost = lost,
+		duration = config.RevealDelay,
+		player = player,
+	})
+	task.delay(config.RevealDelay, function()
+		if run.ended then
+			return
+		end
+		if weaponId then
+			if CombatService.GiveTool(run, player, weaponId) then
+				RunUtil.ToastTo(player, `Unwrapped a {label}! (gave up {lost} JB of delivery money)`, "Good")
+			else
+				RunUtil.ToastTo(player, `Unwrapped a {label}, but you couldn't carry it.`, "Info")
+			end
+			return
+		end
+		if prizeId then
+			local up = if rideWith and rideWith.Parent then rideWith else nil
+			local prize = ItemFactory.Spawn(run, prizeId, cf * CFrame.new(0, 0.5, 0), up)
+			if prize and not up then
+				prize.Anchored = false
+				prize.AssemblyLinearVelocity = Vector3.new(0, 14, 0)
+			elseif prize then
+				prize.Anchored = false
+			end
+			RunUtil.ToastTo(player, `Unwrapped: {label}! (gave up {lost} JB of delivery money)`, "Good")
+		end
+	end)
+	return true
+end
 
 CombatService.RegisterKind("Cannon", function(run, player, _tool, _def, origin, direction, _weaponId)
 	if run.presents then

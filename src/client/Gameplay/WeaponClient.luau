@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
+local pixelColor = PixelStyle.Color
 
 local WeaponClient = {}
 
@@ -25,6 +27,7 @@ local zoomFrom: number? = nil
 local zoomCamera: Camera? = nil
 local recoil = 0
 local ammoLabel: TextLabel? = nil
+local restGrips: { [Tool]: CFrame } = {}
 
 -- Hooks so the juice module can add recoil/camera kick without a require cycle.
 WeaponClient.OnFired = nil :: ((weaponId: string, kind: string, origin: Vector3, hit: Vector3) -> ())?
@@ -46,22 +49,35 @@ local function ensureAmmoLabel(): TextLabel
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ExpressAmmo"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.DisplayOrder = 5
 	local label = Instance.new("TextLabel")
 	label.Name = "Ammo"
-	label.AnchorPoint = Vector2.new(1, 1)
-	label.Position = UDim2.new(1, -24, 1, -96)
-	label.Size = UDim2.fromOffset(220, 44)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.4
-	label.TextScaled = true
-	label.TextXAlignment = Enum.TextXAlignment.Right
-	label.Font = Enum.Font.FredokaOne
+	label.AnchorPoint = Vector2.new(1, 0.5)
+	label.Position = UDim2.new(1, -12, 0.5, 0)
+	label.Size = UDim2.fromOffset(176, 32)
+	label.BackgroundTransparency = 0
+	label.BackgroundColor3 = pixelColor.Night
+	PixelStyle.Outline(label, pixelColor.Gold)
+	label.TextColor3 = pixelColor.Ink
+	label.TextStrokeTransparency = 1
+	label.TextSize = 18
+	label.TextScaled = false
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.Font = Enum.Font.Arcade
 	label.Text = ""
 	label.Parent = gui
+	local function refreshLayout()
+		local viewport = gui.AbsoluteSize
+		if typeof(viewport) ~= "Vector2" or viewport.X <= 0 then
+			local camera = workspace.CurrentCamera
+			viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		end
+		PixelStyle.Place(label, PixelStyle.Layout(viewport.X, viewport.Y, false).Ammo)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshLayout)
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	refreshLayout()
 	ammoLabel = label
 	return label
 end
@@ -69,6 +85,8 @@ end
 local function updateAmmo()
 	local tool = equipped
 	local label = ensureAmmoLabel()
+	label.Visible = tool ~= nil
+		and (tool:GetAttribute("Magazine") ~= nil or type(tool:GetAttribute("Uses")) == "number")
 	if not tool or tool:GetAttribute("Magazine") == nil then
 		local uses = if tool then tool:GetAttribute("Uses") else nil
 		label.Text = if type(uses) == "number" then `x{uses}` else ""
@@ -155,6 +173,146 @@ local function muzzleFlash(position: Vector3)
 	end)
 end
 
+local function drawSlashArc(origin: Vector3, unit: Vector3)
+	local arc = Instance.new("Part")
+	arc.Name = "ExpressSlashArc"
+	arc.Anchored = true
+	arc.CanCollide = false
+	arc.CanQuery = false
+	arc.CanTouch = false
+	arc.CastShadow = false
+	arc.Material = Enum.Material.Neon
+	arc.Color = Color3.fromRGB(220, 240, 255)
+	arc.Transparency = 0.35
+	arc.Size = Vector3.new(3.2, 0.14, 1.4)
+	arc.CFrame = CFrame.lookAt(origin + unit * 2.4, origin + unit * 5) * CFrame.Angles(0, 0, math.rad(-22))
+	arc.Parent = workspace.CurrentCamera
+	task.delay(0.07, function()
+		arc.Transparency = 0.7
+	end)
+	task.delay(0.14, function()
+		arc:Destroy()
+	end)
+end
+
+local function playMeleeSwing(tool: Tool, aimOrigin: Vector3, unit: Vector3)
+	local okGrip, currentGrip = pcall(function()
+		return tool.Grip
+	end)
+	if not okGrip or typeof(currentGrip) ~= "CFrame" then
+		drawSlashArc(aimOrigin, unit)
+		return
+	end
+	local baseGrip = restGrips[tool] or currentGrip
+	restGrips[tool] = baseGrip
+	local swingToken = (tool:GetAttribute("SwingToken") :: number? or 0) + 1
+	tool:SetAttribute("SwingToken", swingToken)
+	local startedAt = os.clock()
+	local slashed = false
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		if tool:GetAttribute("SwingToken") ~= swingToken or not tool.Parent then
+			conn:Disconnect()
+			return
+		end
+		local alpha = math.clamp((os.clock() - startedAt) / 0.28, 0, 1)
+		if alpha >= 0.22 and not slashed then
+			slashed = true
+			drawSlashArc(aimOrigin, unit)
+		end
+		local pitch: number
+		local roll: number
+		if alpha < 0.22 then
+			local windup = alpha / 0.22
+			pitch, roll = math.rad(18 * windup), math.rad(12 * windup)
+		elseif alpha < 0.55 then
+			local strike = (alpha - 0.22) / 0.33
+			pitch, roll = math.rad(18 - 108 * strike), math.rad(12 - 42 * strike)
+		else
+			local recovery = (alpha - 0.55) / 0.45
+			local ease = 1 - (1 - recovery) ^ 2
+			pitch, roll = math.rad(-90 * (1 - ease)), math.rad(-30 * (1 - ease))
+		end
+		tool.Grip = baseGrip * CFrame.Angles(pitch, 0, roll)
+		if alpha >= 1 then
+			tool.Grip = baseGrip
+			conn:Disconnect()
+		end
+	end)
+end
+
+-- Gun kick: the held weapon snaps up and back, then settles (shotguns kick harder and rack forward again).
+local function playGunKick(tool: Tool, strength: number)
+	local okGrip, currentGrip = pcall(function()
+		return tool.Grip
+	end)
+	if not okGrip or typeof(currentGrip) ~= "CFrame" then
+		return
+	end
+	local baseGrip = restGrips[tool] or currentGrip
+	restGrips[tool] = baseGrip
+	local kickToken = (tool:GetAttribute("SwingToken") :: number? or 0) + 1
+	tool:SetAttribute("SwingToken", kickToken)
+	local duration = 0.12 + strength * 0.1
+	local startedAt = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		if tool:GetAttribute("SwingToken") ~= kickToken or not tool.Parent then
+			conn:Disconnect()
+			return
+		end
+		local alpha = math.clamp((os.clock() - startedAt) / duration, 0, 1)
+		-- Fast rise (first 25%), eased settle.
+		local k = if alpha < 0.25 then alpha / 0.25 else (1 - (alpha - 0.25) / 0.75) ^ 2
+		tool.Grip = baseGrip
+			* CFrame.new(0, 0, 0.35 * strength * k)
+			* CFrame.Angles(math.rad(-14 * strength * k), 0, 0)
+		if alpha >= 1 then
+			tool.Grip = baseGrip
+			conn:Disconnect()
+		end
+	end)
+end
+
+-- A brass casing (or red shotgun shell) tossed out to the right of the gun.
+local function ejectShell(origin: Vector3, unit: Vector3, shotgun: boolean)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local right = unit:Cross(Vector3.yAxis)
+	right = if right.Magnitude > 1e-3 then right.Unit else Vector3.xAxis
+	local shell = Instance.new("Part")
+	shell.Name = "ExpressShell"
+	shell.Anchored = true
+	shell.CanCollide = false
+	shell.CanQuery = false
+	shell.CanTouch = false
+	shell.CastShadow = false
+	shell.Material = Enum.Material.Metal
+	shell.Color = if shotgun then Color3.fromRGB(196, 32, 44) else Color3.fromRGB(214, 172, 82)
+	shell.Size = if shotgun then Vector3.new(0.18, 0.18, 0.4) else Vector3.new(0.1, 0.1, 0.26)
+	local start = origin - unit * 1.2 + Vector3.new(0, 0.2, 0)
+	shell.CFrame = CFrame.new(start)
+	shell.Parent = camera
+	local startedAt = os.clock()
+	local velocity = right * (6 + rng:NextNumber(0, 3))
+		+ Vector3.new(0, 7 + rng:NextNumber(0, 2), 0)
+		- unit * 1.5
+	local spin = Vector3.new(rng:NextNumber(10, 20), rng:NextNumber(10, 20), 0)
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		local t = os.clock() - startedAt
+		if t > 0.7 or not shell.Parent then
+			conn:Disconnect()
+			shell:Destroy()
+			return
+		end
+		local position = start + velocity * t + Vector3.new(0, -24 * t * t, 0)
+		shell.CFrame = CFrame.new(position) * CFrame.Angles(spin.X * t, spin.Y * t, 0)
+	end)
+end
+
 local function localTracerEnd(origin: Vector3, direction: Vector3, range: number): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -187,6 +345,9 @@ local function fireOnce(tool: Tool)
 	local kind = tool:GetAttribute("Kind")
 	local cooldown = tool:GetAttribute("Cooldown")
 	if type(weaponId) ~= "string" or type(kind) ~= "string" then
+		return
+	end
+	if kind == "Sack" then
 		return
 	end
 	local now = os.clock()
@@ -238,6 +399,7 @@ local function fireOnce(tool: Tool)
 		cue.Name = "toolanim"
 		cue.Value = "Slash"
 		cue.Parent = tool
+		playMeleeSwing(tool, aimOrigin, unit)
 	end
 	local hit = origin + unit * 4
 	if kind == "Hitscan" then
@@ -247,6 +409,9 @@ local function fireOnce(tool: Tool)
 		local spread = tool:GetAttribute("Spread")
 		local color = TRACER_COLORS[weaponId] or Color3.fromRGB(255, 240, 200)
 		muzzleFlash(origin)
+		local shotgun = type(pellets) == "number" and pellets > 1
+		playGunKick(tool, if shotgun then 1.6 elseif weaponId == "TinselGatling" then 0.4 else 1)
+		ejectShell(origin, unit, shotgun)
 		hit = localTracerEnd(aimOrigin, unit, reach)
 		if type(pellets) == "number" and pellets > 1 then
 			-- Presentation only: the server rolls its own spread for the real pellets.
@@ -382,6 +547,15 @@ function WeaponClient.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(function()
+		if ammoLabel then
+			local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+			local main = playerGui and playerGui:FindFirstChild("NorthPoleExpress")
+			local modal = main and main:FindFirstChild("ModalLayer")
+			ammoLabel.Visible = ammoLabel.Text ~= ""
+				and ClientRun.GetRunId() ~= nil
+				and not (main and main:GetAttribute("CompactSubtitle") == true)
+				and not (modal and modal:IsA("GuiObject") and modal.Visible)
+		end
 		local tool = equipped
 		if triggerHeld and tool and tool.Parent == localPlayer.Character and isAutomatic(tool) then
 			fireOnce(tool)

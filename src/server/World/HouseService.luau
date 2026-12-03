@@ -6,7 +6,11 @@
 --     the house's night owl seeing you. Stay in its sight cone too long and the house is spoiled: no more
 --     deliveries there, and the commotion draws monsters.
 --   * Flick-throw (or Present Cannon) the present down the chimney. Safe, but pays the base rate.
+--   * Or climb the side ladder onto the roof and slide down the chimney yourself, landing in the fireplace
+--     (and climb back up it to leave).
 -- Some houses are fast asleep. Night owls sweep the room and doze off now and then: that's the window.
+-- Getting caught costs the crew: the house is spoiled, the present you're holding is taken back, the crew pays
+-- a fine (HouseConfig.CaughtFine), the windows flash red and the commotion draws monsters.
 --
 -- Deliverable items carry a `DeliverValue` attribute (Present, Lost Present, Golden Present).
 
@@ -21,16 +25,18 @@ local HouseConfig = ExpressConfig.Houses
 local HouseService = {}
 HouseService.__index = HouseService
 
-local WIDTH = 20 -- local X
-local DEPTH = 16 -- local Z (-Z faces the track: the front door)
-local WALL = 10
-local ROOF = 5
-local DOOR_WIDTH = 5
-local DOOR_HEIGHT = 7.5
-local CHIMNEY_LOCAL = Vector3.new(5, 0, 4)
-local TREE_LOCAL = Vector3.new(-6, 0, 4.5)
-local WATCHER_LOCAL = Vector3.new(7, 0.6, 5.5)
-local WATCHER_LOOK_LOCAL = Vector3.new(-3, 0.6, -2) -- the middle of the sweep: door and tree both in view
+local WIDTH = 28 -- local X
+local DEPTH = 22 -- local Z (-Z faces the track: the front door)
+local WALL = 12
+local ROOF = 7
+local DOOR_WIDTH = 6
+local DOOR_HEIGHT = 9
+local CHIMNEY_LOCAL = Vector3.new(8, 0, 6)
+local TREE_LOCAL = Vector3.new(-9, 0, 6)
+local WATCHER_LOCAL = Vector3.new(10, 0.6, 7.5)
+local WATCHER_LOOK_LOCAL = Vector3.new(-4, 0.6, -3) -- the middle of the sweep: door and tree both in view
+local CHIMNEY_PROMPT_RANGE = 9
+local CAUGHT_FINE_DEFAULT = 60
 local AWAKE_SECONDS = 9
 local DOZE_SECONDS = 5
 
@@ -169,6 +175,460 @@ local WALL_COLORS = {
 	Color3.fromRGB(176, 140, 196),
 }
 
+local TRIM_COLORS = {
+	Color3.fromRGB(28, 84, 56),
+	Color3.fromRGB(118, 18, 26),
+	Color3.fromRGB(40, 60, 104),
+}
+
+-- Voxel exterior dressing: stone plinth, corner timber posts, door frame and porch step, window sills with
+-- snow and shutters, eave fascias with stepped icicles, gable boards, ridge cap and a chimney band.
+-- Pure trim: CanQuery is off so the night owl's line of sight and delivery checks ignore it, and every piece
+-- sits outside the wall planes (or opposite-facing on them) so nothing z-fights.
+local function dressHouse(model: Model, origin: CFrame, wallColor: Color3, rng: Random)
+	local trim = TRIM_COLORS[rng:NextInteger(1, #TRIM_COLORS)]
+	local timber = Palette.DarkWood
+	local stone = Color3.fromRGB(96, 98, 106)
+	local solid = { CanQuery = false }
+	local deco = { CanCollide = false, CanQuery = false }
+	local halfW, halfD = WIDTH / 2, DEPTH / 2
+
+	-- Foundation plinth hugging the outside of the walls (front split around the door).
+	piece(
+		model,
+		origin,
+		"Plinth",
+		Vector3.new(WIDTH + 1, 1, 0.5),
+		CFrame.new(0, 0.5, halfD + 0.25),
+		stone,
+		Enum.Material.Slate,
+		solid
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			model,
+			origin,
+			"Plinth",
+			Vector3.new(0.5, 1, DEPTH),
+			CFrame.new(side * (halfW + 0.25), 0.5, 0),
+			stone,
+			Enum.Material.Slate,
+			solid
+		)
+		local segment = (WIDTH - DOOR_WIDTH) / 2 + 0.5
+		piece(
+			model,
+			origin,
+			"Plinth",
+			Vector3.new(segment, 1, 0.5),
+			CFrame.new(side * (DOOR_WIDTH / 2 + segment / 2), 0.5, -halfD - 0.25),
+			stone,
+			Enum.Material.Slate,
+			solid
+		)
+	end
+	piece(
+		model,
+		origin,
+		"PorchStep",
+		Vector3.new(DOOR_WIDTH + 1, 0.3, 1.4),
+		CFrame.new(0, 0.15, -halfD - 0.7),
+		stone,
+		Enum.Material.Slate
+	)
+
+	-- Corner timber posts, inset so their inner faces hide inside the walls.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			piece(
+				model,
+				origin,
+				"CornerPost",
+				Vector3.new(1, WALL, 1),
+				CFrame.new(sx * (halfW - 0.3), WALL / 2, sz * (halfD - 0.3)),
+				timber,
+				Enum.Material.Wood,
+				solid
+			)
+		end
+	end
+
+	-- Door frame.
+	for _, side in { -1, 1 } do
+		piece(
+			model,
+			origin,
+			"DoorFrame",
+			Vector3.new(0.4, DOOR_HEIGHT + 0.4, 0.3),
+			CFrame.new(side * (DOOR_WIDTH / 2 + 0.2), (DOOR_HEIGHT + 0.4) / 2, -halfD - 0.15),
+			timber,
+			Enum.Material.Wood,
+			deco
+		)
+	end
+	piece(
+		model,
+		origin,
+		"DoorFrame",
+		Vector3.new(DOOR_WIDTH + 0.8, 0.4, 0.3),
+		CFrame.new(0, DOOR_HEIGHT + 0.2, -halfD - 0.15),
+		timber,
+		Enum.Material.Wood,
+		deco
+	)
+
+	-- Window sills (with a snow cap) and shutters, matching the window centres on the front wall.
+	for _, side in { -1, 1 } do
+		local cx = side * (DOOR_WIDTH / 2 + (WIDTH - DOOR_WIDTH) / 4)
+		piece(
+			model,
+			origin,
+			"WindowSill",
+			Vector3.new(3.8, 0.3, 0.6),
+			CFrame.new(cx, 3.9, -halfD - 0.3),
+			timber,
+			Enum.Material.Wood,
+			deco
+		)
+		piece(
+			model,
+			origin,
+			"SillSnow",
+			Vector3.new(3.6, 0.16, 0.5),
+			CFrame.new(cx, 4.12, -halfD - 0.32),
+			Palette.Snow,
+			Enum.Material.Snow,
+			deco
+		)
+		for _, s in { -1, 1 } do
+			piece(
+				model,
+				origin,
+				"Shutter",
+				Vector3.new(1.1, 2.8, 0.2),
+				CFrame.new(cx + s * 2.3, 5.5, -halfD - 0.1),
+				trim,
+				Enum.Material.WoodPlanks,
+				deco
+			)
+			piece(
+				model,
+				origin,
+				"ShutterBar",
+				Vector3.new(0.9, 0.2, 0.12),
+				CFrame.new(cx + s * 2.3, 5.5, -halfD - 0.26),
+				timber,
+				Enum.Material.Wood,
+				deco
+			)
+		end
+	end
+
+	-- Eave fascias along both long sides, with stepped voxel icicles hanging under them.
+	local roofEdge = halfW + 1
+	for _, side in { -1, 1 } do
+		piece(
+			model,
+			origin,
+			"EaveFascia",
+			Vector3.new(1.2, 0.5, DEPTH + 2),
+			CFrame.new(side * (halfW + 0.6), WALL + 0.15, 0),
+			trim,
+			Enum.Material.Wood,
+			deco
+		)
+		for z = -halfD + 1, halfD - 1, 2.5 do
+			local long = rng:NextNumber() < 0.5
+			piece(
+				model,
+				origin,
+				"Icicle",
+				Vector3.new(0.4, if long then 1 else 0.6, 0.4),
+				CFrame.new(side * (roofEdge - 0.3), WALL - 0.1 - (if long then 0.5 else 0.3), z),
+				Palette.Ice,
+				Enum.Material.Ice,
+				deco
+			)
+		end
+	end
+
+	-- Gable boards: a smaller wall-toned triangle on each gable end, leaving a snow rim along the roof slope.
+	local boardH, boardW = ROOF * 0.8, (halfW + 1) * 0.8
+	for _, endSide in { -1, 1 } do
+		for _, side in { -1, 1 } do
+			local board = BuildUtil.Part({
+				Name = "GableBoard",
+				ClassName = "WedgePart",
+				Size = Vector3.new(0.2, boardH, boardW),
+				CFrame = origin
+					* CFrame.new(side * boardW / 2, WALL + 0.4 + boardH / 2, endSide * (halfD + 1.1))
+					* CFrame.Angles(0, -side * math.pi / 2, 0),
+				Color = wallColor:Lerp(Color3.new(0, 0, 0), 0.25),
+				Material = Enum.Material.WoodPlanks,
+				CanCollide = false,
+				CanQuery = false,
+				Parent = model,
+			})
+			board.Anchored = true
+		end
+		piece(
+			model,
+			origin,
+			"GableVent",
+			Vector3.new(1.4, 1.4, 0.2),
+			CFrame.new(0, WALL + 1.8, endSide * (halfD + 1.25)),
+			Color3.fromRGB(255, 224, 156),
+			Enum.Material.Neon,
+			deco
+		)
+	end
+	piece(
+		model,
+		origin,
+		"RidgeCap",
+		Vector3.new(1, 0.4, DEPTH + 2.4),
+		CFrame.new(0, WALL + 0.4 + ROOF + 0.1, 0),
+		trim,
+		Enum.Material.Wood,
+		deco
+	)
+
+	-- Chimney band and snow cap ring (the mouth itself stays clear).
+	local chimneyTop = WALL + ROOF + 3
+	piece(
+		model,
+		origin,
+		"ChimneyBand",
+		Vector3.new(3.8, 0.5, 3.8),
+		CFrame.new(CHIMNEY_LOCAL.X, chimneyTop - 0.45, CHIMNEY_LOCAL.Z),
+		Color3.fromRGB(70, 72, 78),
+		Enum.Material.Slate,
+		deco
+	)
+
+	-- Mailbox head on the sign post.
+	piece(
+		model,
+		origin,
+		"MailboxBox",
+		Vector3.new(1.2, 0.9, 1.6),
+		CFrame.new(-halfW + 1, 4.45, -halfD - 5),
+		trim,
+		Enum.Material.Metal,
+		deco
+	)
+	piece(
+		model,
+		origin,
+		"MailboxFlag",
+		Vector3.new(0.12, 0.6, 0.4),
+		CFrame.new(-halfW + 1.66, 4.7, -halfD - 5),
+		Palette.Red,
+		Enum.Material.SmoothPlastic,
+		deco
+	)
+end
+
+-- Interior furniture so the bigger house reads as a home: rug, dining table and chairs, bookshelf, kitchen
+-- counter, and a mantel with stockings over the fireplace. CanQuery is off on all of it, so the night owl's
+-- sight lines and the delivery checks are unchanged (hiding still means staying out of its cone).
+local function furnish(model: Model, origin: CFrame)
+	local halfW, halfD = WIDTH / 2, DEPTH / 2
+	local solid = { CanQuery = false }
+	local deco = { CanCollide = false, CanQuery = false }
+	piece(
+		model,
+		origin,
+		"Rug",
+		Vector3.new(9, 0.06, 6),
+		CFrame.new(0, 0.63, -2),
+		Palette.DeepRed,
+		Enum.Material.Fabric,
+		deco
+	)
+	piece(
+		model,
+		origin,
+		"RugBorder",
+		Vector3.new(9.6, 0.05, 6.6),
+		CFrame.new(0, 0.62, -2),
+		Palette.Gold,
+		Enum.Material.Fabric,
+		deco
+	)
+	-- Dining table and two chairs.
+	piece(
+		model,
+		origin,
+		"DiningTable",
+		Vector3.new(4.5, 0.4, 2.8),
+		CFrame.new(4, 3.4, -4),
+		Palette.Wood,
+		Enum.Material.WoodPlanks,
+		solid
+	)
+	for _, lx in { -1.9, 1.9 } do
+		for _, lz in { -1.1, 1.1 } do
+			piece(
+				model,
+				origin,
+				"TableLeg",
+				Vector3.new(0.35, 2.6, 0.35),
+				CFrame.new(4 + lx, 1.9, -4 + lz),
+				Palette.DarkWood,
+				Enum.Material.Wood,
+				solid
+			)
+		end
+	end
+	for _, dx in { -3.3, 3.3 } do
+		piece(
+			model,
+			origin,
+			"Chair",
+			Vector3.new(1.4, 1.8, 1.4),
+			CFrame.new(4 + dx, 1.5, -4),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			solid
+		)
+		piece(
+			model,
+			origin,
+			"ChairBack",
+			Vector3.new(0.25, 2, 1.4),
+			CFrame.new(4 + dx + (if dx > 0 then 0.6 else -0.6), 3.4, -4),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			solid
+		)
+	end
+	-- Bookshelf against the left wall, with a row of coloured books.
+	piece(
+		model,
+		origin,
+		"Bookshelf",
+		Vector3.new(1.2, 6, 4.5),
+		CFrame.new(-halfW + 1.6, 3.6, -5),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks,
+		solid
+	)
+	local bookColors = { Palette.Red, Palette.Green, Color3.fromRGB(40, 90, 190), Palette.Gold }
+	for shelf = 0, 1 do
+		for index = 0, 3 do
+			piece(
+				model,
+				origin,
+				"Book",
+				Vector3.new(0.3, 1.1, 0.8),
+				CFrame.new(-halfW + 2.3, 2.5 + shelf * 2.2, -6.5 + index * 1),
+				bookColors[(index + shelf) % #bookColors + 1],
+				Enum.Material.SmoothPlastic,
+				deco
+			)
+		end
+	end
+	-- Kitchen counter along the back wall, between the tree and the fireplace.
+	piece(
+		model,
+		origin,
+		"Counter",
+		Vector3.new(5, 3, 1.8),
+		CFrame.new(0, 2.1, halfD - 2),
+		Color3.fromRGB(220, 214, 200),
+		Enum.Material.SmoothPlastic,
+		solid
+	)
+	piece(
+		model,
+		origin,
+		"CounterTop",
+		Vector3.new(5.3, 0.3, 2),
+		CFrame.new(0, 3.75, halfD - 2),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks,
+		deco
+	)
+	-- Mantel with three stockings over the fireplace.
+	piece(
+		model,
+		origin,
+		"Mantel",
+		Vector3.new(5.2, 0.35, 1.9),
+		CFrame.new(CHIMNEY_LOCAL.X, 4.2, halfD - 1.65),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		deco
+	)
+	for index = -1, 1 do
+		piece(
+			model,
+			origin,
+			"Stocking",
+			Vector3.new(0.6, 1.1, 0.3),
+			CFrame.new(CHIMNEY_LOCAL.X + index * 1.5, 3.4, halfD - 2.7),
+			if index == 0 then Palette.Green else Palette.Red,
+			Enum.Material.Fabric,
+			deco
+		)
+	end
+end
+
+-- The chimney route: a ladder up the chimney-side wall to the roof, a "Slide Down" prompt on the chimney mouth
+-- that drops you into the fireplace, and a "Climb Up" prompt on the fireplace that puts you back on the roof.
+function HouseService._chimneyRoute(
+	self: HouseService,
+	house: House,
+	model: Model,
+	mouth: BasePart,
+	hearth: BasePart
+)
+	local origin = house.origin
+	local ladder = BuildUtil.Static(
+		model,
+		"RoofLadder",
+		Vector3.new(2, WALL + 1.5, 2),
+		origin * CFrame.new(WIDTH / 2 + 1.6, (WALL + 1.5) / 2, CHIMNEY_LOCAL.Z),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		{ ClassName = "TrussPart" }
+	)
+	ladder:SetAttribute("Placeholder", true)
+	local run = self.run
+	local function canUse(player: Player): boolean
+		return not run.ended and RunUtil.GetRunForPlayer(player) == run and RunUtil.IsUp(run, player)
+	end
+	local down =
+		BuildUtil.Prompt(mouth, "Slide Down Chimney", "Chimney", 0.6, Enum.KeyCode.F, CHIMNEY_PROMPT_RANGE)
+	down.Name = "ChimneyPrompt"
+	down.RequiresLineOfSight = false
+	down.Triggered:Connect(function(player: Player)
+		local character = player.Character
+		if not canUse(player) or not character then
+			return
+		end
+		-- Land on the hearth facing into the room, in a puff of soot.
+		character:PivotTo(origin * CFrame.new(CHIMNEY_LOCAL.X, 3.2, DEPTH / 2 - 4.5))
+		RunUtil.Fx(run, { kind = "Poof", position = mouth.Position })
+		RunUtil.Fx(run, { kind = "Poof", position = hearth.Position })
+		RunUtil.ToastTo(player, "Down the chimney! Sneak the present under the tree.", "Info")
+	end)
+	local up = BuildUtil.Prompt(hearth, "Climb Up Chimney", "Fireplace", 0.8, Enum.KeyCode.F, 8)
+	up.Name = "ChimneyClimbPrompt"
+	up.Triggered:Connect(function(player: Player)
+		local character = player.Character
+		if not canUse(player) or not character then
+			return
+		end
+		-- Back out on the roof beside the chimney (roof surface height at that X, plus standing height).
+		local x = CHIMNEY_LOCAL.X - 2.8
+		local roofY = WALL + 0.4 + ROOF * (1 - x / (WIDTH / 2 + 1))
+		character:PivotTo(origin * CFrame.new(x, roofY + 3, CHIMNEY_LOCAL.Z))
+		RunUtil.Fx(run, { kind = "Poof", position = mouth.Position })
+	end)
+end
+
 function HouseService._build(self: HouseService, house: House): Model
 	local origin = house.origin
 	local model = BuildUtil.Model(`House_{house.family}`)
@@ -230,13 +690,40 @@ function HouseService._build(self: HouseService, house: House): Model
 			model,
 			origin,
 			"Window",
-			Vector3.new(3, 2.6, 0.3),
+			Vector3.new(3, 2.6, 0.25),
 			CFrame.new(cx, 5.5, -DEPTH / 2 - 0.05),
-			Palette.Warm,
-			Enum.Material.Neon,
-			{ CanCollide = false }
+			Color3.fromRGB(255, 224, 156),
+			Enum.Material.Glass,
+			{ CanCollide = false, Transparency = 0.45 }
 		)
 		table.insert(house.lights, window)
+		for _, frameSpec in
+			{
+				{ size = Vector3.new(3.4, 0.24, 0.35), offset = Vector3.new(cx, 6.8, -DEPTH / 2 - 0.1) },
+				{ size = Vector3.new(3.4, 0.24, 0.35), offset = Vector3.new(cx, 4.2, -DEPTH / 2 - 0.1) },
+				{
+					size = Vector3.new(0.24, 2.8, 0.35),
+					offset = Vector3.new(cx - 1.58, 5.5, -DEPTH / 2 - 0.1),
+				},
+				{
+					size = Vector3.new(0.24, 2.8, 0.35),
+					offset = Vector3.new(cx + 1.58, 5.5, -DEPTH / 2 - 0.1),
+				},
+				{ size = Vector3.new(3, 0.14, 0.32), offset = Vector3.new(cx, 5.5, -DEPTH / 2 - 0.1) },
+				{ size = Vector3.new(0.14, 2.6, 0.32), offset = Vector3.new(cx, 5.5, -DEPTH / 2 - 0.1) },
+			}
+		do
+			piece(
+				model,
+				origin,
+				"WindowFrame",
+				frameSpec.size,
+				CFrame.new(frameSpec.offset),
+				Palette.DarkWood,
+				Enum.Material.Wood,
+				{ CanCollide = false }
+			)
+		end
 	end
 	piece(
 		model,
@@ -328,6 +815,8 @@ function HouseService._build(self: HouseService, house: House): Model
 	)
 	table.insert(house.lights, fire)
 	BuildUtil.PointLight(hearth, Palette.Warm, 1.2, 18)
+	self:_chimneyRoute(house, model, smoke, hearth)
+	furnish(model, origin)
 
 	-- The tree, with a glowing rug marking where presents go.
 	local tree = TREE_LOCAL
@@ -400,6 +889,8 @@ function HouseService._build(self: HouseService, house: House): Model
 	local gui = BuildUtil.Billboard(post, "", 9, Palette.Gold, 260)
 	gui.Size = UDim2.fromOffset(260, 56)
 	house.label = gui:FindFirstChild("Text") :: TextLabel?
+
+	dressHouse(model, origin, wallColor, rng)
 
 	if not house.asleep then
 		local watcher = NpcBuilder.Build({
@@ -571,15 +1062,49 @@ function HouseService.Catch(self: HouseService, house: House, player: Player)
 		house.watcherLabel.Text = "!!"
 		house.watcherLabel.TextColor3 = Palette.Flare
 	end
+	-- Real consequences: the family snatches back any present the intruder is carrying, and the crew pays a fine.
+	local confiscated = 0
+	for _, item in run.itemsFolder:GetChildren() do
+		if
+			item:IsA("BasePart")
+			and item:GetAttribute("HeldBy") == player.UserId
+			and item:GetAttribute("DeliverValue") ~= nil
+		then
+			item:Destroy()
+			confiscated += 1
+		end
+	end
+	local fine = math.min(run.jingleBucks, HouseConfig.CaughtFine or CAUGHT_FINE_DEFAULT)
+	if fine > 0 then
+		RunUtil.SpendBucks(run, fine)
+	end
+	local penalties = `-{fine} JB fine`
+	if confiscated > 0 then
+		penalties ..= `, {confiscated} present(s) taken back`
+	end
 	RunUtil.Toast(
 		run,
-		`The {house.family}' night owl spotted {player.DisplayName}! That house is spoiled.`,
+		`The {house.family}' night owl spotted {player.DisplayName}! House spoiled ({penalties}). RUN!`,
 		"Danger"
 	)
 	RunUtil.Fx(run, { kind = "Caught", position = house.interiorCFrame.Position, player = player })
 	self:_refresh(house)
-	-- The commotion draws monsters out of the dark.
+	-- Alarm: every window and the fire flash red.
+	for _, light in house.lights do
+		if light.Parent then
+			light.Color = Palette.Flare
+		end
+	end
+	-- The woken resident jumps up to chase the intruder out, and commotion draws monsters outside.
 	if run.enemies then
+		if house.watcher and house.watcher.Parent then
+			local wakeAt = house.watcher:GetPivot()
+			house.watcher:Destroy()
+			house.watcher = nil
+			house.watcherHead = nil
+			house.watcherLabel = nil
+			run.enemies:Spawn("ElfZombie", wakeAt, { forced = true })
+		end
 		for index = 1, HouseConfig.CaughtAmbush do
 			local angle = index / HouseConfig.CaughtAmbush * math.pi * 2
 			local at = house.origin.Position + Vector3.new(math.cos(angle) * 30, 0, math.sin(angle) * 30)

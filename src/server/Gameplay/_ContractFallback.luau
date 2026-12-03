@@ -31,7 +31,8 @@ ContractFallback.RemoteNames = table.freeze({
 })
 
 ContractFallback.TrainActions = table.freeze({ Throttle = true, Horn = true, BuyExtraCar = true })
-ContractFallback.DragActions = table.freeze({ Grab = true, Drop = true, Weld = true, Fuel = true })
+ContractFallback.DragActions =
+	table.freeze({ Grab = true, Drop = true, Weld = true, Fuel = true, Store = true, Unstore = true })
 ContractFallback.RescueActions = table.freeze({ BoardPassenger = true, KickPassenger = true })
 
 ContractFallback.Defaults = table.freeze({

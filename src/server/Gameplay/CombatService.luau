@@ -254,8 +254,10 @@ handlers.Melee = function(run, player, _tool, def, _origin, direction, weaponId)
 	local halfArc = math.rad((def.Arc or 70) / 2)
 	local damage = def.Damage * damageMultiplier(run, player, "Melee")
 	local gear = Arsenal.ById[weaponId]
-	local hits = 0
 	local reach = if gear then def.Range else def.Range + 2
+	local bestModel: Model? = nil
+	local bestPos: Vector3? = nil
+	local bestDist = math.huge
 	for _, model in run.enemies:GetInRadius(root.Position, reach) do
 		local enemyRoot = model.PrimaryPart
 		if enemyRoot then
@@ -264,20 +266,22 @@ handlers.Melee = function(run, player, _tool, def, _origin, direction, weaponId)
 			local angle = if flatOffset.Magnitude > 0.1
 				then math.acos(math.clamp(flatOffset.Unit:Dot(forward), -1, 1))
 				else 0
-			if angle <= halfArc then
-				if gear and gear.Stagger then
-					local enemy = run.enemies:GetEnemy(model)
-					if enemy and not enemy.isBoss then
-						enemy.stunnedUntil = math.max(enemy.stunnedUntil, os.clock() + gear.Stagger)
-					end
-				end
-				CombatService.DamageEnemy(run, player, model, damage, weaponId, enemyRoot.Position)
-				hits += 1
-				if hits >= 3 then
-					break
-				end
+			local dist = offset.Magnitude
+			if angle <= halfArc and dist < bestDist then
+				bestDist = dist
+				bestModel = model
+				bestPos = enemyRoot.Position
 			end
 		end
+	end
+	if bestModel and bestPos then
+		if gear and gear.Stagger then
+			local enemy = run.enemies:GetEnemy(bestModel)
+			if enemy and not enemy.isBoss then
+				enemy.stunnedUntil = math.max(enemy.stunnedUntil, os.clock() + gear.Stagger)
+			end
+		end
+		CombatService.DamageEnemy(run, player, bestModel, damage, weaponId, bestPos)
 	end
 	fxOthers(run, player, { kind = "Swing", player = player, weaponId = weaponId })
 	-- Shovels also clear blockades (track hazards listen for this).
@@ -606,6 +610,12 @@ function CombatService.GiveTool(run: RunUtil.Run, player: Player, weaponId: stri
 	end
 	local tool = WeaponFactory.Create(weaponId)
 	if def.Magazine then
+		local stored = player:GetAttribute("StoredAmmo")
+		if type(stored) == "number" and stored > 0 then
+			local reserve = (tool:GetAttribute("Reserve") :: number?) or 0
+			tool:SetAttribute("Reserve", reserve + stored)
+			player:SetAttribute("StoredAmmo", nil)
+		end
 		-- No reload button in the shared contract: swapping back to a weapon tops up its magazine.
 		tool.Equipped:Connect(function()
 			local current = RunUtil.GetRunForPlayer(player)
@@ -637,11 +647,15 @@ function CombatService.RemoveLoadout(player: Player)
 	for _, tool in playerTools(player) do
 		tool:Destroy()
 	end
+	player:SetAttribute("StoredAmmo", nil)
 	lastFire[player] = nil
 end
 
--- Refills reserve ammo on every magazine weapon the player carries.
+-- Refills reserve ammo on every magazine weapon the player carries, or banks it until they find/buy one.
 function CombatService.AddAmmo(player: Player, amount: number): boolean
+	if amount <= 0 then
+		return false
+	end
 	local gave = false
 	for _, tool in playerTools(player) do
 		local reserve = tool:GetAttribute("Reserve")
@@ -649,6 +663,11 @@ function CombatService.AddAmmo(player: Player, amount: number): boolean
 			tool:SetAttribute("Reserve", reserve + amount)
 			gave = true
 		end
+	end
+	if not gave then
+		local existing = player:GetAttribute("StoredAmmo")
+		player:SetAttribute("StoredAmmo", (if type(existing) == "number" then existing else 0) + amount)
+		return true
 	end
 	return gave
 end

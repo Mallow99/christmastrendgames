@@ -78,8 +78,8 @@ function LobbyBuilder.Sign(parent: BasePart, message: string, face: Enum.NormalI
 	surface.Face = face or Enum.NormalId.Back
 	surface.MaxDistance = 110
 	surface.LightInfluence = 0.25
-	surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	surface.CanvasSize = Vector2.new(600, 270)
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 35
 	surface.Parent = parent
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(0.92, 0.9)
@@ -495,7 +495,7 @@ local function buildTrain(parent: Model): (Model, Sound?, SpotLight, CFrame)
 		end
 	end
 	local arrival = base.CFrame + Vector3.new(0, 0, -29)
-	model:PivotTo(arrival + Vector3.new(-106, 0, 0))
+	model:PivotTo(arrival + Vector3.new(-36, 0, 0))
 	return model, horn, beam, arrival
 end
 
@@ -607,9 +607,10 @@ local function sign(
 	text: string,
 	position: Vector3,
 	width: number,
-	height: number
+	height: number,
+	withPosts: boolean?
 ): Part
-	local board = decor(part(parent, name, Vector3.new(width, height, 0.45), position, iron))
+	local board = part(parent, name, Vector3.new(width, height, 0.45), position, iron)
 	decor(
 		part(
 			parent,
@@ -620,6 +621,21 @@ local function sign(
 			Enum.Material.Metal
 		)
 	)
+	local bottomY = position.Y - height / 2
+	if withPosts and bottomY > 0.1 then
+		local postHeight = bottomY + 0.25
+		local offsetX = math.max(width * 0.36, 1.1)
+		for _, side in { -1, 1 } do
+			part(
+				parent,
+				"Sign Post",
+				Vector3.new(0.42, postHeight, 0.42),
+				Vector3.new(position.X + side * offsetX, postHeight / 2 - 0.05, position.Z - 0.18),
+				darkWood,
+				Enum.Material.Wood
+			)
+		end
+	end
 	LobbyBuilder.Sign(board, text)
 	return board
 end
@@ -653,6 +669,41 @@ local function roof(
 			)
 		)
 		cap.CFrame = panel.CFrame * CFrame.new(0, 0.52, 0)
+	end
+	local leftWidth = width / 2 + ridgeOffset
+	local rightWidth = width / 2 - ridgeOffset
+	for _, zSide in { -1, 1 } do
+		local zPos = center.Z + zSide * (depth / 2 - 0.45)
+		if leftWidth > 0.5 then
+			local leftGable = Instance.new("WedgePart")
+			leftGable.Name = "Gable Wall"
+			leftGable.Anchored = true
+			leftGable.CanCollide = true
+			leftGable.Color = wood
+			leftGable.Material = Enum.Material.WoodPlanks
+			leftGable.Size = Vector3.new(0.65, rise, leftWidth)
+			leftGable.CFrame = CFrame.new(
+				center.X + (-width / 2 + ridgeOffset) / 2,
+				center.Y + rise / 2,
+				zPos
+			) * CFrame.Angles(0, math.pi / 2, 0)
+			leftGable.Parent = parent
+		end
+		if rightWidth > 0.5 then
+			local rightGable = Instance.new("WedgePart")
+			rightGable.Name = "Gable Wall"
+			rightGable.Anchored = true
+			rightGable.CanCollide = true
+			rightGable.Color = wood
+			rightGable.Material = Enum.Material.WoodPlanks
+			rightGable.Size = Vector3.new(0.65, rise, rightWidth)
+			rightGable.CFrame = CFrame.new(
+				center.X + (ridgeOffset + width / 2) / 2,
+				center.Y + rise / 2,
+				zPos
+			) * CFrame.Angles(0, -math.pi / 2, 0)
+			rightGable.Parent = parent
+		end
 	end
 end
 
@@ -821,28 +872,24 @@ local function candyCane(parent: Instance, foot: Vector3, scale: number, hookSid
 		local first, second = points[index - 1], points[index]
 		local delta = second - first
 		local stripe = if index % 2 == 0 then hollyRed else cream
-		local cylinder = decor(
-			part(
-				group,
-				"Peppermint Stripe",
-				Vector3.new(delta.Magnitude + 0.08, thickness, thickness),
-				(first + second) / 2,
-				stripe,
-				Enum.Material.SmoothPlastic
-			)
+		local cylinder = part(
+			group,
+			"Peppermint Stripe",
+			Vector3.new(delta.Magnitude + 0.08, thickness, thickness),
+			(first + second) / 2,
+			stripe,
+			Enum.Material.SmoothPlastic
 		)
 		cylinder.Shape = Enum.PartType.Cylinder
 		cylinder.CFrame = CFrame.lookAlong(cylinder.Position, delta) * CFrame.Angles(0, math.pi / 2, 0)
 		if index > shaftSegments + 1 then
-			local joint = decor(
-				part(
-					group,
-					"Rounded Peppermint Joint",
-					Vector3.one * thickness,
-					second,
-					stripe,
-					Enum.Material.SmoothPlastic
-				)
+			local joint = part(
+				group,
+				"Rounded Peppermint Joint",
+				Vector3.one * thickness,
+				second,
+				stripe,
+				Enum.Material.SmoothPlastic
 			)
 			joint.Shape = Enum.PartType.Ball
 		end
@@ -851,67 +898,74 @@ end
 
 local function fir(parent: Instance, position: Vector3, height: number, festive: boolean?)
 	local group = model(parent, if festive then "Christmas Tree" else "Snow Fir")
-	decor(
-		part(
-			group,
-			"Trunk",
-			Vector3.new(1.1, height * 0.6, 1.1),
-			position + Vector3.new(0, height * 0.3, 0),
-			darkWood,
-			Enum.Material.Wood
-		)
+	part(
+		group,
+		"Trunk",
+		Vector3.new(1.25, height * 0.84, 1.25),
+		position + Vector3.new(0, height * 0.42, 0),
+		darkWood,
+		Enum.Material.Wood
 	)
+	local topPeak = position.Y + height * 0.86
 	for tier = 1, 4 do
-		local width = height * (0.58 - 0.1 * tier)
-		local center = position + Vector3.new(0, height * (0.13 + 0.16 * tier), 0)
+		local width = height * (0.58 - 0.11 * (tier - 1))
+		local tierHeight = height * 0.19
+		local center = position + Vector3.new(0, height * (0.24 + 0.175 * (tier - 1)), 0)
+		topPeak = math.max(topPeak, center.Y + tierHeight * 0.5)
 		local green = if festive then evergreen else pine
-		local branches = decor(
-			part(
-				group,
-				"Fir Tier",
-				Vector3.new(width, height * 0.28, width),
-				center,
-				if tier % 2 == 0 then green:Lerp(snow, 0.09) else green
-			)
+		local branches = part(
+			group,
+			"Fir Tier",
+			Vector3.new(tierHeight, width, width),
+			center,
+			if tier % 2 == 0 then green:Lerp(snow, 0.09) else green
 		)
-		branches.Shape = Enum.PartType.Ball
+		branches.Shape = Enum.PartType.Cylinder
+		branches.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2)
+		if tier > 2 then
+			branches.CanCollide = false
+		end
 		local cap = decor(
 			part(
 				group,
 				"Fir Snow",
-				Vector3.new(width * 0.82, height * 0.13, width * 0.82),
-				center + Vector3.new(0, height * 0.08, 0),
+				Vector3.new(tierHeight * 0.35, width * 0.84, width * 0.84),
+				center + Vector3.new(0, tierHeight * 0.42, 0),
 				snow,
 				Enum.Material.Snow
 			)
 		)
-		cap.Shape = Enum.PartType.Ball
+		cap.Shape = Enum.PartType.Cylinder
+		cap.CFrame = CFrame.new(center + Vector3.new(0, tierHeight * 0.42, 0))
+			* CFrame.Angles(0, 0, math.pi / 2)
 		if festive then
+			local edgeRadius = width * 0.5 + 0.08
 			for index = 1, 8 do
 				local angle = index * math.pi / 4 + tier * 0.35
 				local offset = Vector3.new(
-					math.cos(angle) * width * 0.52,
-					-height * 0.02,
-					math.sin(angle) * width * 0.52
+					math.cos(angle) * edgeRadius,
+					-tierHeight * 0.12,
+					math.sin(angle) * edgeRadius
 				)
 				local isLight = index % 2 == 0
-				local bauble = festiveProp(
+				local bauble = part(
 					group,
 					if isLight then "Tree Light" else "Christmas Bauble",
-					Vector3.one * (if isLight then height * 0.025 else height * 0.04),
+					Vector3.one * (if isLight then height * 0.025 else height * 0.042),
 					center + offset,
 					if isLight then lightColors[1] else hollyRed,
 					if isLight then Enum.Material.Neon else Enum.Material.Glass
 				)
+				bauble.CanCollide = false
 				bauble.Shape = Enum.PartType.Ball
 				bauble.CastShadow = false
 			end
 		end
 	end
 	if festive then
-		local crown = position + Vector3.yAxis * (height * 0.99)
+		local crown = Vector3.new(position.X, topPeak + height * 0.03, position.Z)
 		for index = 0, 3 do
-			local ray = festiveProp(
+			local ray = part(
 				group,
 				"Tree Topper",
 				Vector3.new(0.24, if index % 2 == 0 then 3.3 else 1.95, 0.24) * (height / 21),
@@ -919,10 +973,11 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 				lightColors[1],
 				Enum.Material.Neon
 			)
+			ray.CanCollide = false
 			ray.CFrame *= CFrame.Angles(0, 0, index * math.pi / 4)
 			ray.CastShadow = false
 		end
-		local star = festiveProp(
+		local star = part(
 			group,
 			"Tree Star",
 			Vector3.one * (height * 0.065),
@@ -930,6 +985,7 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 			lightColors[1],
 			Enum.Material.Neon
 		)
+		star.CanCollide = false
 		star.CFrame *= CFrame.Angles(0, 0, math.pi / 4)
 		star.CastShadow = false
 		lamp(group, position + Vector3.new(0, height * 0.79, 0), 17)
@@ -946,7 +1002,7 @@ local function presents(parent: Instance, center: Vector3)
 	}
 	for index, box in boxes do
 		local height = box.size.Y
-		local gift = festiveProp(
+		local gift = part(
 			group,
 			"Wrapped Gift",
 			box.size,
@@ -1057,8 +1113,15 @@ local function buildLodge(town: Model): SpawnLocation
 	fire.Parent = hearth
 	lamp(lodge, Vector3.new(-10.2, 2.4, 51), 14)
 	wreath(lodge, Vector3.new(-10.2, 6.3, 52.66), 1.2, -1)
-	local guide =
-		sign(lodge, "Travel Guide", "FIRST TRIP?\nRead the travel guide", Vector3.new(9.6, 3.7, 45), 7, 3.25)
+	local guide = sign(
+		lodge,
+		"Travel Guide",
+		"FIRST TRIP?\nRead the travel guide",
+		Vector3.new(9.6, 3.7, 45),
+		7,
+		3.25,
+		true
+	)
 	guide.CFrame *= CFrame.Angles(0, math.pi, 0)
 	LobbyBuilder.Sign(guide, "FIRST TRIP?\nRead the travel guide", Enum.NormalId.Front)
 	prompt(guide, "ExpressGuide", "Read guide", "Travel Guide")
@@ -1127,7 +1190,8 @@ local function buildStation(town: Model): (Part, { QueuePad })
 		"CREW QUEUE\nStep on a pad or browse",
 		Vector3.new(23.5, 3.8, -33.9),
 		7.6,
-		3.2
+		3.2,
+		true
 	)
 	prompt(ticket, "ExpressBoarding", "Open boarding", "Crew Queue")
 	local platformMarker =
@@ -1424,6 +1488,9 @@ local function setupLighting()
 		Lighting.OutdoorAmbient = Color3.fromRGB(88, 112, 164)
 		Lighting.ColorShift_Top = Color3.fromRGB(140, 184, 246)
 		Lighting.GlobalShadows = true
+		Lighting.FogColor = Color3.fromRGB(22, 34, 62)
+		Lighting.FogStart = 45
+		Lighting.FogEnd = 280
 	end)
 	pcall(function()
 		(Lighting :: any).LightingStyle = Enum.LightingStyle.Realistic
@@ -1432,12 +1499,12 @@ local function setupLighting()
 	if not atmosphere then
 		local atmo = Instance.new("Atmosphere")
 		atmo.Name = "ExpressAtmosphere"
-		atmo.Density = 0.24
+		atmo.Density = 0.32
 		atmo.Offset = 0.25
 		atmo.Color = Color3.fromRGB(142, 174, 224)
 		atmo.Decay = Color3.fromRGB(48, 66, 108)
 		atmo.Glare = 0.35
-		atmo.Haze = 1.4
+		atmo.Haze = 2.0
 		atmo.Parent = Lighting
 	end
 	if not Lighting:FindFirstChild("ExpressBloom") then
@@ -1462,8 +1529,22 @@ local function setupLighting()
 		sky.Name = "ExpressSky"
 		sky.StarCount = 3500
 		sky.CelestialBodiesShown = true
+		pcall(function()
+			sky.MoonAngularSize = 14
+		end)
 		sky.Parent = Lighting
 	end
+	pcall(function()
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		if terrain and not terrain:FindFirstChild("ExpressClouds") then
+			local clouds = Instance.new("Clouds")
+			clouds.Name = "ExpressClouds"
+			clouds.Cover = 0.55
+			clouds.Density = 0.65
+			clouds.Color = Color3.fromRGB(185, 205, 235)
+			clouds.Parent = terrain
+		end
+	end)
 end
 
 local function buildSnowfall(town: Model)
@@ -1552,7 +1633,7 @@ end
 
 local function buildClassesElf(town: Model)
 	-- Stands right beside the Crew Classes entrance facing the Shop Walk so players see the Elf immediately.
-	local base = Vector3.new(-31.2, 0.12, 10.2)
+	local base = Vector3.new(-31.2, 0.12, 11.8)
 	local elfGreen = Color3.fromRGB(32, 132, 72)
 	local elf, torso, head = lobbyNpc(town, "Classes Elf", base, "LobbyElf", {
 		skin = Color3.fromRGB(248, 206, 178),
@@ -1581,7 +1662,7 @@ end
 
 local function buildTrainConductor(town: Model)
 	-- Mirrors the Elf Quartermaster on the Train Shop side facing the Shop Walk.
-	local base = Vector3.new(31.2, 0.12, 10.2)
+	local base = Vector3.new(31.2, 0.12, 11.8)
 	local navy = Color3.fromRGB(28, 44, 72)
 	local npc, torso, head = lobbyNpc(town, "Train Shop Conductor", base, "LobbyConductor", {
 		skin = Color3.fromRGB(242, 198, 170),
@@ -1661,7 +1742,8 @@ local function buildDonationSpot(town: Model): TextLabel
 		"SUPPORT THE EXPRESS\nDonate Robux",
 		center + Vector3.new(0, 5.55, 0),
 		6.8,
-		1.9
+		1.9,
+		true
 	)
 	prompt(standSign, "ExpressDonations", "Donate", "Donation Spot")
 
@@ -1707,7 +1789,8 @@ local function buildBaseLobbyExtras(town: Model)
 		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Deliver presents and break the Frost Seals",
 		Vector3.new(11.2, 3.7, 33.8),
 		7.6,
-		3.5
+		3.5,
+		true
 	)
 
 	local codesBoard = sign(
@@ -1716,7 +1799,8 @@ local function buildBaseLobbyExtras(town: Model)
 		"CODES & UPDATES\n" .. PromoCodes.Update .. "\nOpen the board for active codes",
 		Vector3.new(-13, 3.7, 32),
 		8.4,
-		3.5
+		3.5,
+		true
 	)
 	prompt(codesBoard, "ExpressCodes", "Read updates & redeem", "Codes & Updates")
 
@@ -1726,7 +1810,8 @@ local function buildBaseLobbyExtras(town: Model)
 		string.format("ROBLOX GROUP\n+%g%% RUN ORNAMENTS", SocialConfig.GroupOrnamentsBonus * 100),
 		Vector3.new(-18.5, 3.7, 52),
 		8.4,
-		3.4
+		3.4,
+		true
 	)
 	prompt(groupStand, "ExpressGroupPerk", "View perk", "Roblox Group")
 
@@ -1774,8 +1859,15 @@ local function buildBaseLobbyExtras(town: Model)
 	end
 
 	-- Quests & Milestones Board on the west plaza
-	local questSign =
-		sign(extras, "Quests Board", "DAILY QUESTS\n& MILESTONES", Vector3.new(-15.5, 3.6, 23.2), 6.8, 2.8)
+	local questSign = sign(
+		extras,
+		"Quests Board",
+		"DAILY QUESTS\n& MILESTONES",
+		Vector3.new(-15.5, 3.6, 23.2),
+		6.8,
+		2.8,
+		true
+	)
 	prompt(questSign, "ExpressQuests", "View quests", "Daily Quests")
 
 	-- Gift Postbox & Holiday Shop Booth on the east plaza
@@ -1785,7 +1877,8 @@ local function buildBaseLobbyExtras(town: Model)
 		"HOLIDAY SHOP\n& PROMO CODES",
 		Vector3.new(15.5, 3.6, 23.2),
 		6.8,
-		2.8
+		2.8,
+		true
 	)
 	prompt(holidaySign, "ExpressHoliday", "Open shop", "Holiday & Codes")
 	local postbox = part(
@@ -1810,14 +1903,15 @@ local function buildBaseLobbyExtras(town: Model)
 	-- Cozy Benches along the plaza
 	for _, side in { -1, 1 } do
 		local bx = side * 9.5
-		part(
-			extras,
-			"Plaza Bench Seat",
-			Vector3.new(1.6, 0.35, 5.2),
-			Vector3.new(bx, 1.3, 21),
-			wood,
-			Enum.Material.Wood
-		)
+		local seat = Instance.new("Seat")
+		seat.Name = "Plaza Bench Seat"
+		seat.Anchored = true
+		seat.CanCollide = true
+		seat.Size = Vector3.new(5.2, 0.35, 1.6)
+		seat.CFrame = CFrame.lookAt(Vector3.new(bx, 1.35, 21), Vector3.new(0, 1.35, 21))
+		seat.Color = wood
+		seat.Material = Enum.Material.Wood
+		seat.Parent = extras
 		part(
 			extras,
 			"Plaza Bench Back",
@@ -1826,6 +1920,18 @@ local function buildBaseLobbyExtras(town: Model)
 			darkWood,
 			Enum.Material.Wood
 		)
+		for _, dz in { -2.1, 2.1 } do
+			for _, dx in { -0.58, 0.58 } do
+				part(
+					extras,
+					"Plaza Bench Leg",
+					Vector3.new(0.24, 1.3, 0.24),
+					Vector3.new(bx + dx, 0.62, 21 + dz),
+					darkWood,
+					Enum.Material.Wood
+				)
+			end
+		end
 	end
 
 	-- Friendly Snowman near the north-west lawn (the lobby client rocks it gently: Wobble degrees)
@@ -1931,16 +2037,60 @@ function LobbyBuilder.Build()
 	)
 	for _, side in { -1, 1 } do
 		local edge =
-			part(town, "Town Boundary", Vector3.new(1, 8, 142), Vector3.new(side * 82.7, 3.5, -11), snow)
+			part(town, "Town Boundary", Vector3.new(1, 60, 142), Vector3.new(side * 82.7, 29.5, -11), snow)
 		edge.Transparency = 1
 		edge.CanQuery = false
 		edge.CanTouch = false
+		-- Visible wooden perimeter rails (split north/south of Track 01)
+		for _, span in { { z = -69, len = 24 }, { z = 9, len = 98 } } do
+			for _, railY in { 1.4, 2.8 } do
+				part(
+					town,
+					"Perimeter Fence Rail",
+					Vector3.new(0.28, 0.28, span.len),
+					Vector3.new(side * 81.2, railY, span.z),
+					darkWood,
+					Enum.Material.Wood
+				)
+			end
+		end
+		for _, pz in { -80, -58, -40, -16, 8, 33, 58 } do
+			part(
+				town,
+				"Perimeter Fence Post",
+				Vector3.new(0.45, 3.8, 0.45),
+				Vector3.new(side * 81.2, 1.85, pz),
+				darkWood,
+				Enum.Material.Wood
+			)
+		end
 	end
 	for _, z in { -81.7, 59.7 } do
-		local edge = part(town, "Town Boundary", Vector3.new(166, 8, 1), Vector3.new(0, 3.5, z), snow)
+		local edge = part(town, "Town Boundary", Vector3.new(166, 60, 1), Vector3.new(0, 29.5, z), snow)
 		edge.Transparency = 1
 		edge.CanQuery = false
 		edge.CanTouch = false
+		local fenceZ = if z < 0 then -80.2 else 58.2
+		for _, railY in { 1.4, 2.8 } do
+			part(
+				town,
+				"Perimeter Fence Rail",
+				Vector3.new(162, 0.28, 0.28),
+				Vector3.new(0, railY, fenceZ),
+				darkWood,
+				Enum.Material.Wood
+			)
+		end
+		for px = -64, 64, 32 do
+			part(
+				town,
+				"Perimeter Fence Post",
+				Vector3.new(0.45, 3.8, 0.45),
+				Vector3.new(px, 1.85, fenceZ),
+				darkWood,
+				Enum.Material.Wood
+			)
+		end
 	end
 
 	local spawn = buildLodge(town)
@@ -1948,8 +2098,8 @@ function LobbyBuilder.Build()
 	storefront(town, Vector3.new(36, 0, 2), "Train Shop", burgundy, "TrainShop")
 	buildClassesElf(town)
 	buildTrainConductor(town)
-	sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2)
-	sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2)
+	sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2, true)
+	sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2, true)
 	sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-39.5, 7.7, 38.2), 24, 2.3)
 	local donationGoalLabel = buildDonationSpot(town)
 	local gate, pads = buildStation(town)

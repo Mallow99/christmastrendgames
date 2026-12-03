@@ -101,6 +101,17 @@ BUILDERS.CandyCanes = function(model, base, theme, _rng)
 				CanCollide = false,
 			}
 		)
+		-- The hook's drop, so the cane reads as a J rather than a T.
+		part(
+			model,
+			base2,
+			"CaneTip",
+			Vector3.new(1.6, 2, 1.6),
+			CFrame.new(2.8, 13, 0),
+			theme.DecorColor2,
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false, CanQuery = false }
+		)
 	end
 end
 
@@ -160,6 +171,42 @@ BUILDERS.Huts = function(model, base, theme, _rng)
 			}
 		)
 		light(window, theme.DecorColor2, 0.8, 12)
+		-- Voxel trim: corner posts, a stepped snow cap, and a door beside the window.
+		local deco = { CanCollide = false, CanQuery = false }
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				part(
+					model,
+					base,
+					"HutPost",
+					Vector3.new(1, 8, 1),
+					CFrame.new(x + sx * 4.8, 4, z + sz * 4.8),
+					Palette.DarkWood,
+					Enum.Material.Wood,
+					deco
+				)
+			end
+		end
+		part(
+			model,
+			base,
+			"HutRoofCap",
+			Vector3.new(8, 0.8, 8),
+			CFrame.new(x, 9.4, z),
+			Palette.Snow,
+			Enum.Material.Snow,
+			deco
+		)
+		part(
+			model,
+			base,
+			"HutDoor",
+			Vector3.new(0.2, 5, 2.4),
+			CFrame.new(x - 5.1, 2.5, z + 3),
+			Palette.DarkWood,
+			Enum.Material.WoodPlanks,
+			deco
+		)
 	end
 end
 
@@ -220,22 +267,63 @@ BUILDERS.Walls = function(model, base, theme, _rng)
 			}
 		)
 		light(beacon, theme.DecorColor2, 2, 30)
+		-- Corner merlons on the watch post.
+		for _, mx in { -3, 3 } do
+			for _, mz in { -3, 3 } do
+				part(
+					model,
+					base,
+					"WatchMerlon",
+					Vector3.new(2, 2, 2),
+					CFrame.new(76 + mx, 17, z + mz),
+					theme.DecorColor,
+					Enum.Material.Cobblestone,
+					{ CanQuery = false }
+				)
+			end
+		end
+	end
+	-- Crenellated top along the palisade.
+	for z = -130, 130, 10 do
+		part(
+			model,
+			base,
+			"WallMerlon",
+			Vector3.new(3, 2, 4),
+			CFrame.new(76, 10, z),
+			theme.DecorColor,
+			Enum.Material.Cobblestone,
+			{ CanQuery = false }
+		)
 	end
 end
 
 BUILDERS.Tents = function(model, base, theme, _rng)
 	for index, z in { -120, -90, 95, 125 } do
-		local tent = part(
+		-- A-frame: two wedges meeting at a ridge pole.
+		local tentCF = CFrame.new(60, 0, z) * CFrame.Angles(0, index * 0.6, 0)
+		for _, s in { -1, 1 } do
+			part(
+				model,
+				base,
+				"Tent",
+				Vector3.new(10, 8, 5),
+				tentCF * CFrame.new(s * 2.5, 4, 0) * CFrame.Angles(0, -s * math.pi / 2, 0),
+				theme.DecorColor,
+				Enum.Material.Fabric,
+				{ ClassName = "WedgePart" }
+			)
+		end
+		part(
 			model,
 			base,
-			"Tent",
-			Vector3.new(10, 9, 10),
-			CFrame.new(60, 4.5, z) * CFrame.Angles(0, index * 0.6, 0),
-			theme.DecorColor,
-			Enum.Material.Fabric
+			"TentPole",
+			Vector3.new(0.4, 0.4, 10.8),
+			tentCF * CFrame.new(0, 8.05, 0),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			{ CanCollide = false, CanQuery = false }
 		)
-		local tentPart: any = tent
-		tentPart.Shape = Enum.PartType.Wedge
 		local glow = part(
 			model,
 			base,
@@ -276,37 +364,89 @@ BUILDERS.Lanterns = function(model, base, theme, _rng)
 			}
 		)
 		light(lamp, theme.DecorColor2, 1.3, 18)
+		local deco = { CanCollide = false, CanQuery = false }
+		part(
+			model,
+			base,
+			"LanternCap",
+			Vector3.new(1.7, 0.4, 1.7),
+			CFrame.new(30, 9.55, z),
+			Palette.Iron,
+			Enum.Material.Metal,
+			deco
+		)
+		part(
+			model,
+			base,
+			"LanternFooting",
+			Vector3.new(1.4, 0.6, 1.4),
+			CFrame.new(30, 0.3, z),
+			Palette.Stone,
+			Enum.Material.Slate,
+			deco
+		)
 	end
 end
 
 BUILDERS.Tombstones = function(model, base, theme, rng)
 	for index = 1, 14 do
+		-- Every stone is planted 0.3 deep so none floats; a narrower voxel cap block sits on top.
+		local height = rng:NextNumber(2.5, 4)
+		local stoneCF = CFrame.new(rng:NextNumber(50, 82), height / 2 - 0.3, -140 + index * 20)
+			* CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0)
 		part(
 			model,
 			base,
 			"Tombstone",
-			Vector3.new(2.2, rng:NextNumber(2.5, 4), 0.6),
-			CFrame.new(rng:NextNumber(50, 82), 1.5, -140 + index * 20)
-				* CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0),
+			Vector3.new(2.2, height, 0.6),
+			stoneCF,
 			theme.DecorColor,
 			Enum.Material.Marble
 		)
+		part(
+			model,
+			base,
+			"TombstoneCap",
+			Vector3.new(1.4, 0.5, 0.6),
+			stoneCF * CFrame.new(0, height / 2 + 0.25, 0),
+			theme.DecorColor,
+			Enum.Material.Marble,
+			{ CanCollide = false, CanQuery = false }
+		)
 	end
+	-- Chapel tower: solid base up to 20, an open belfry of four posts, and a stepped spire roof.
 	part(
 		model,
 		base,
 		"ChapelSpire",
-		Vector3.new(6, 26, 6),
-		CFrame.new(66, 13, -60),
+		Vector3.new(6, 20, 6),
+		CFrame.new(66, 10, -60),
 		theme.DecorColor,
 		Enum.Material.Marble
 	)
+	for _, bx in { -2.5, 2.5 } do
+		for _, bz in { -2.5, 2.5 } do
+			part(
+				model,
+				base,
+				"BelfryPost",
+				Vector3.new(1, 6, 1),
+				CFrame.new(66 + bx, 23, -60 + bz),
+				theme.DecorColor,
+				Enum.Material.Marble
+			)
+		end
+	end
+	for step, spec in { Vector3.new(7, 1, 7), Vector3.new(4.5, 2, 4.5), Vector3.new(2, 3, 2) } do
+		local y = if step == 1 then 26.5 elseif step == 2 then 28 else 30.5
+		part(model, base, "SpireRoof", spec, CFrame.new(66, y, -60), Palette.Iron, Enum.Material.Slate)
+	end
 	local bell = part(
 		model,
 		base,
 		"ChapelBell",
 		Vector3.new(2.4, 2.4, 2.4),
-		CFrame.new(66, 24, -60),
+		CFrame.new(66, 23, -60),
 		theme.DecorColor2,
 		Enum.Material.Neon,
 		{
@@ -327,6 +467,28 @@ BUILDERS.Tower = function(model, base, theme, _rng)
 			CFrame.new(70, 2.5 + band * 5, -40),
 			if band % 2 == 0 then theme.DecorColor else Palette.Snow,
 			Enum.Material.SmoothPlastic
+		)
+	end
+	-- Gallery deck closing the gap between the top band (40) and the lamp room (42), and a stepped red cap.
+	part(
+		model,
+		base,
+		"LighthouseGallery",
+		Vector3.new(7.5, 2, 7.5),
+		CFrame.new(70, 41, -40),
+		Palette.Iron,
+		Enum.Material.Metal
+	)
+	for step, size in { 6.4, 3.6 } do
+		part(
+			model,
+			base,
+			"LighthouseCap",
+			Vector3.new(size, 1.5, size),
+			CFrame.new(70, 46 + step * 1.5 - 0.75, -40),
+			Palette.Red,
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false, CanQuery = false }
 		)
 	end
 	local lamp = part(

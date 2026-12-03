@@ -1,0 +1,311 @@
+--!strict
+-- First-person run camera, cursor unlock toggle (Alt), sprint + stamina bar, and contextual keybind legend.
+-- Presentation/input only: server remains authoritative over movement & actions.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ClientRun = require(script.Parent.ClientRun)
+local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
+local pixelColor = PixelStyle.Color
+
+local FirstPersonClient = {}
+
+local localPlayer = Players.LocalPlayer
+local started = false
+local unlockedByAlt = false
+local sprinting = false
+local exhausted = false
+local stamina = 100
+local lastSprintAt = -math.huge
+local baseWalkSpeed: number? = nil
+local lastCharacter: Model? = nil
+
+local MAX_STAMINA = 100
+local DRAIN_RATE = 24
+local REGEN_RATE = 18
+local REGEN_DELAY = 0.8
+local RECOVER_THRESHOLD = 10
+local SPRINT_MULTIPLIER = 1.45
+
+local gui: ScreenGui? = nil
+local staminaBack: Frame? = nil
+local staminaFill: Frame? = nil
+local legendFrame: Frame? = nil
+local legendLabel: TextLabel? = nil
+local sackLabel: TextLabel? = nil
+local lastLegendText = ""
+
+local function modalOpen(): boolean
+	return PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui"))
+end
+
+local function holdingDraggable(): boolean
+	local folder = ClientRun.GetChild("Items")
+	if not folder then
+		return false
+	end
+	local myId = localPlayer.UserId
+	for _, child in folder:GetChildren() do
+		if child:IsA("BasePart") and child:GetAttribute("HeldBy") == myId then
+			return true
+		end
+	end
+	return false
+end
+
+local function drivingTrain(humanoid: Humanoid?): boolean
+	local seat = humanoid and humanoid.SeatPart
+	return seat ~= nil and seat.Name == "DriverSeat"
+end
+
+local function ensureGui()
+	if gui and gui.Parent then
+		return
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui")
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "ExpressFirstPerson"
+	screen.ResetOnSpawn = false
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screen.DisplayOrder = 12
+
+	local back = Instance.new("Frame")
+	back.Name = "StaminaBar"
+	back.AnchorPoint = Vector2.new(0.5, 1)
+	back.Position = UDim2.new(0.5, 0, 1, -86)
+	back.Size = UDim2.fromOffset(180, 8)
+	back.BackgroundColor3 = pixelColor.Night
+	back.BackgroundTransparency = 0
+	back.BorderSizePixel = 0
+	back.Visible = false
+	PixelStyle.Outline(back, pixelColor.Edge)
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = pixelColor.Ice
+	fill.BorderSizePixel = 0
+	-- Flat fill stays inside the bordered track.
+	fill.Parent = back
+	back.Parent = screen
+
+	local legend = Instance.new("Frame")
+	legend.Name = "KeybindLegend"
+	legend.AnchorPoint = Vector2.new(1, 1)
+	legend.Position = UDim2.new(1, -12, 1, -12)
+	legend.Size = UDim2.fromOffset(220, 96)
+	legend.BackgroundColor3 = pixelColor.Night
+	legend.BackgroundTransparency = 0
+	legend.BorderSizePixel = 0
+	legend.Visible = false
+	PixelStyle.Outline(legend, pixelColor.Edge)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = legend
+
+	local text = Instance.new("TextLabel")
+	text.Name = "Lines"
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.Code
+	text.TextSize = 13
+	text.TextColor3 = pixelColor.Ink
+	text.TextStrokeTransparency = 1
+	text.TextXAlignment = Enum.TextXAlignment.Right
+	text.TextYAlignment = Enum.TextYAlignment.Bottom
+	text.TextWrapped = true
+	text.Text = ""
+	text.Parent = legend
+	legend.Parent = screen
+
+	local sack = Instance.new("TextLabel")
+	sack.Name = "SackCount"
+	sack.AnchorPoint = Vector2.new(1, 0.5)
+	sack.Position = UDim2.new(1, -12, 0.5, 0)
+	sack.Size = UDim2.fromOffset(136, 30)
+	sack.BackgroundTransparency = 0
+	sack.BackgroundColor3 = pixelColor.Night
+	PixelStyle.Outline(sack, pixelColor.Gold)
+	sack.Font = Enum.Font.Arcade
+	sack.TextSize = 16
+	sack.TextColor3 = pixelColor.Gold
+	sack.TextStrokeTransparency = 1
+	sack.TextXAlignment = Enum.TextXAlignment.Center
+	sack.Text = "SACK 0/10"
+	sack.Visible = false
+	sack.Parent = screen
+
+	local function refreshLayout()
+		local viewport = screen.AbsoluteSize
+		if typeof(viewport) ~= "Vector2" or viewport.X <= 0 then
+			return
+		end
+		-- Stamina sits just above the hotbar / touch controls.
+		back.Position = UDim2.new(
+			0.5,
+			0,
+			1,
+			if UserInputService.TouchEnabled then (if viewport.Y > viewport.X then -164 else -114) else -58
+		)
+	end
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshLayout)
+	screen.Parent = playerGui
+	refreshLayout()
+	gui, staminaBack, staminaFill, legendFrame, legendLabel, sackLabel =
+		screen, back, fill, legend, text, sack
+end
+
+local function updateLegend(inRun: boolean, humanoid: Humanoid?)
+	if not legendFrame or not legendLabel then
+		return
+	end
+	local viewport = if gui then gui.AbsoluteSize else nil
+	local compact = typeof(viewport) == "Vector2"
+		and not PixelStyle.Layout(viewport.X, viewport.Y, false).ShowLegend
+	local show = inRun and not UserInputService.TouchEnabled and not modalOpen() and not compact
+	legendFrame.Visible = show
+	if not show then
+		return
+	end
+	local text: string
+	if drivingTrain(humanoid) then
+		text = "[W/S] Throttle\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Alt] Unlock Mouse"
+	elseif holdingDraggable() then
+		text = "[Z] Weld to Train\n[F] Store in Sack\n[T] Throw\n[G] Burn in Furnace\n[LMB] Drop"
+	else
+		text = "[Shift] Sprint\n[LMB] Drag / Use\n[F] Store in Sack / Interact\n[Z] Weld to Train\n[G] Burn in Furnace\n[Alt] "
+			.. (if unlockedByAlt then "Lock Camera" else "Unlock Mouse")
+	end
+	if text ~= lastLegendText then
+		lastLegendText = text
+		legendLabel.Text = text
+	end
+end
+
+local function setCameraMode(firstPerson: boolean)
+	pcall(function()
+		(localPlayer :: any).CameraMode = if firstPerson
+			then Enum.CameraMode.LockFirstPerson
+			else Enum.CameraMode.Classic
+	end)
+end
+
+local function step(dt: number)
+	ensureGui()
+	local inRun = ClientRun.GetRunId() ~= nil
+	local character, humanoid = ClientRun.GetCharacterParts()
+	if character ~= lastCharacter then
+		lastCharacter = character
+		baseWalkSpeed = nil
+	end
+	if not inRun then
+		unlockedByAlt = false
+		sprinting = false
+		stamina = MAX_STAMINA
+		setCameraMode(false)
+		if staminaBack then
+			staminaBack.Visible = false
+		end
+		if sackLabel then
+			sackLabel.Visible = false
+		end
+		updateLegend(false, nil)
+		return
+	end
+
+	if sackLabel then
+		local equipped = ClientRun.EquippedTool()
+		local holdingSack = equipped ~= nil
+			and equipped:GetAttribute("WeaponId") == "Sack"
+			and not modalOpen()
+		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+		local main = playerGui and playerGui:FindFirstChild("NorthPoleExpress")
+		sackLabel.Visible = holdingSack and not (main and main:GetAttribute("CompactSubtitle") == true)
+		if holdingSack then
+			local count = (equipped :: Tool):GetAttribute("SackCount")
+				or localPlayer:GetAttribute("SackCount")
+				or 0
+			local cap = (equipped :: Tool):GetAttribute("SackCapacity") or 10
+			sackLabel.Text = `SACK {count}/{cap}`
+		end
+	end
+
+	local down = ClientRun.IsDowned() or not humanoid or humanoid.Health <= 0
+	local firstPerson = not unlockedByAlt and not modalOpen() and not down
+	setCameraMode(firstPerson)
+
+	if humanoid and not down then
+		local frosted = localPlayer:GetAttribute("Frosted") == true
+		if not baseWalkSpeed then
+			-- Capture unboosted class walkspeed before applying sprint multiplier.
+			local current = humanoid.WalkSpeed
+			baseWalkSpeed = if frosted and current > 0 then current / 0.6 else current
+		end
+		local base = baseWalkSpeed :: number
+		local moveDir = humanoid.MoveDirection
+		local moving = (typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1)
+			and not drivingTrain(humanoid)
+		local wantsSprint = sprinting and moving and not frosted
+		if exhausted and stamina >= RECOVER_THRESHOLD then
+			exhausted = false
+		end
+		if wantsSprint and not exhausted and stamina > 0 then
+			stamina = math.max(0, stamina - DRAIN_RATE * dt)
+			lastSprintAt = os.clock()
+			if stamina <= 0 then
+				exhausted = true
+			end
+			humanoid.WalkSpeed = base * SPRINT_MULTIPLIER
+		else
+			if os.clock() - lastSprintAt >= REGEN_DELAY then
+				stamina = math.min(MAX_STAMINA, stamina + REGEN_RATE * dt)
+			end
+			humanoid.WalkSpeed = if frosted then base * 0.6 else base
+		end
+	else
+		sprinting = false
+	end
+
+	if staminaBack and staminaFill then
+		local showBar = stamina < MAX_STAMINA - 0.5 and not down and not modalOpen()
+		staminaBack.Visible = showBar
+		if showBar then
+			staminaFill.Size = UDim2.fromScale(math.clamp(stamina / MAX_STAMINA, 0, 1), 1)
+			staminaFill.BackgroundColor3 = if exhausted then pixelColor.Red else pixelColor.Ice
+		end
+	end
+	updateLegend(true, humanoid)
+end
+
+function FirstPersonClient.Start()
+	if started then
+		return
+	end
+	started = true
+	ensureGui()
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.LeftShift then
+			sprinting = true
+		elseif input.KeyCode == Enum.KeyCode.LeftAlt then
+			if ClientRun.GetRunId() ~= nil then
+				unlockedByAlt = not unlockedByAlt
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.LeftShift then
+			sprinting = false
+		end
+	end)
+	RunService.RenderStepped:Connect(step)
+end
+
+return FirstPersonClient

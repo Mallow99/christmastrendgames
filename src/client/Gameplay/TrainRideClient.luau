@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local ClientRun = require(script.Parent.ClientRun)
 
@@ -15,6 +16,7 @@ local localPlayer = Players.LocalPlayer
 local started = false
 local lastChassis: BasePart? = nil
 local lastCFrame: CFrame? = nil
+local trainControlRemote: RemoteEvent? = nil
 
 local function chassisUnder(train: Instance, root: BasePart): BasePart?
 	local params = RaycastParams.new()
@@ -58,11 +60,45 @@ local function step()
 	lastCFrame = if chassis then chassis.CFrame else nil
 end
 
+local function isDriving(): boolean
+	local folder = ClientRun.GetRunFolder()
+	if not folder or ClientRun.IsDowned() then
+		return false
+	end
+	local _, humanoid = ClientRun.GetCharacterParts()
+	local seat = humanoid and humanoid.SeatPart
+	local train = folder:FindFirstChild("Train")
+	return seat ~= nil and seat.Name == "DriverSeat" and train ~= nil and seat:IsDescendantOf(train)
+end
+
+local function onDriverInput(input: InputObject, processed: boolean)
+	if processed or not isDriving() then
+		return
+	end
+	local remote = trainControlRemote
+	if not remote then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.W or input.KeyCode == Enum.KeyCode.Up then
+		remote:FireServer({ action = "Throttle", value = "UP" })
+	elseif input.KeyCode == Enum.KeyCode.S or input.KeyCode == Enum.KeyCode.Down then
+		remote:FireServer({ action = "Throttle", value = "DOWN" })
+	elseif input.KeyCode == Enum.KeyCode.H then
+		remote:FireServer({ action = "Horn" })
+	elseif input.KeyCode == Enum.KeyCode.L then
+		remote:FireServer({ action = "Headlight" })
+	end
+end
+
 function TrainRideClient.Start()
 	if started then
 		return
 	end
 	started = true
+	task.spawn(function()
+		trainControlRemote = ClientRun.GetRemote("TrainControl")
+	end)
+	UserInputService.InputBegan:Connect(onDriverInput)
 	RunService.Heartbeat:Connect(step)
 	localPlayer.CharacterAdded:Connect(function()
 		lastChassis, lastCFrame = nil, nil

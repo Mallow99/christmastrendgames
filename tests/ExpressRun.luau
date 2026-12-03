@@ -233,9 +233,21 @@ check(run.train:FrontZ() > ExpressConfig.Track.StartZ + 200, "train drives forwa
 check(run.train.fuel < fuelBefore, "fuel burns while driving")
 check(math.abs(run.train.speed - 55) < 1, "reaches FULL speed")
 local chassis = run.train:GetLocomotive().PrimaryPart
-check(chassis.AssemblyLinearVelocity.Z > 50, "chassis carries conveyor velocity")
+if ExpressConfig.Train.CarryMode == "ClientDelta" then
+	check(
+		chassis.AssemblyLinearVelocity.Magnitude == 0
+			and run.folder:GetAttribute("CarryMode") == "ClientDelta",
+		"ClientDelta carry mode keeps chassis conveyor velocity at zero"
+	)
+else
+	check(chassis.AssemblyLinearVelocity.Z > 50, "chassis carries conveyor velocity")
+end
 local mouth = run.train:GetFurnaceMouth()
-check(math.abs(mouth.Position.Z - (chassis.Position.Z - 6.3)) < 1, "welded cab parts follow the chassis")
+-- The furnace mouth sits 6.3 design studs behind the chassis centre; cars are stretched by TrainBuilder.Scale.Z.
+check(
+	math.abs(mouth.Position.Z - (chassis.Position.Z - 6.3 * 1.3)) < 1,
+	"welded cab parts follow the chassis"
+)
 fire("TrainControl", p1, { action = "Throttle", value = "UP" })
 check(run.train.throttle == "FULL", "throttle step clamps at FULL")
 fire("TrainControl", p1, { action = "Horn" })
@@ -259,7 +271,7 @@ fire("TrainControl", p1, { action = "BuyExtraCar", value = "PassengerCar" })
 check(#run.train:GetCars() == cars + 1, "BuyExtraCar couples a passenger car while moving")
 local lastCar = run.train:GetCars()[#run.train:GetCars()]
 check(
-	math.abs(lastCar.PrimaryPart.Position.Z - (run.train:RearZ() + 11)) < 1,
+	math.abs(lastCar.PrimaryPart.Position.Z - (run.train:RearZ() + lastCar:GetAttribute("Length") / 2)) < 1,
 	"new car is laid out at the rear"
 )
 
@@ -1034,7 +1046,7 @@ for _, model in run.enemiesFolder:GetChildren() do
 	end
 end
 check(mimic2.state == "Mutated" and horrors == horrorsBefore + 1, "mimic aboard mutates at nightfall")
-frames(30 * 10) -- night spawns
+frames(30 * (ExpressConfig.Spawning.NightInterval + 2)) -- night spawns (wait one full night interval)
 check(run.enemies:GetCount(false) >= 1, "night spawns enemies")
 
 ---------------------------------------------------------------- boss: Snowman
@@ -2187,6 +2199,39 @@ do
 	check(extra.Parent ~= nil, "a full house takes no more presents")
 	extra:Destroy()
 
+	-- Unwrapping a present: it's gone at once (with its delivery money) and a prize appears after the animation.
+	check(first.model:FindFirstChild("RoofLadder") ~= nil, "houses have a roof ladder for the chimney route")
+	local mouthPart
+	for _, d in first.model:GetDescendants() do
+		if d:GetAttribute("ChimneyMouth") then
+			mouthPart = d
+		end
+	end
+	check(
+		mouthPart and mouthPart:FindFirstChild("ChimneyPrompt") ~= nil,
+		"the chimney mouth offers a slide down"
+	)
+	ensureUp(pr, pa)
+	local wrapped =
+		ItemFactory.Spawn(pr, "GiftCrate", CFrame.new(first.origin.Position + Vector3.new(0, 30, 0)))
+	check(wrapped:FindFirstChild("UnwrapPrompt") ~= nil, "presents can be unwrapped")
+	local lootBefore = #pr.itemsFolder:GetChildren()
+	local toolsBefore = #pa:FindFirstChildOfClass("Backpack"):GetChildren()
+	local unwrapMark = fxMark()
+	check(pr.presents.Unwrap(pr, pa, wrapped), "unwrapping starts")
+	local unwrapFx = 0
+	local unwrapLog = Engine.fired.ExpressFx or {}
+	for index = unwrapMark + 1, #unwrapLog do
+		if unwrapLog[index].payload.kind == "Unwrap" and unwrapLog[index].player == pa then
+			unwrapFx += 1
+		end
+	end
+	check(wrapped.Parent == nil and unwrapFx == 1, "the box is opened with an animation")
+	task.wait(ExpressConfig.Presents.Unwrap.RevealDelay + 0.2)
+	local gotItem = #pr.itemsFolder:GetChildren() >= lootBefore
+	local gotTool = #pa:FindFirstChildOfClass("Backpack"):GetChildren() > toolsBefore
+	check(gotItem or gotTool, "unwrapping reveals a prize")
+
 	-- The night owl.
 	local owlHouse
 	for index = 2, #houses do
@@ -2374,7 +2419,12 @@ do
 		end
 	end
 	check(rider and rider.destination == first.destination, "riders carry their destination")
-	check(rider.prompt and rider.prompt.ActionText == "Give a Ride", "the prompt offers a ride")
+	check(
+		rider.prompt
+			and string.find(rider.prompt.ActionText, "Give a Ride", 1, true) == 1
+			and string.find(rider.prompt.ActionText, "fare", 1, true) ~= nil,
+		"the prompt offers a ride and shows the fare"
+	)
 	-- Delivered only at their own station.
 	rider.isMimic = false
 	rider.state = "Aboard"

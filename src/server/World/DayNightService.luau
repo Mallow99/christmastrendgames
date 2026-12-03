@@ -12,6 +12,14 @@ local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local DayNightService = {}
 DayNightService.__index = DayNightService
 
+local NIGHT_EVENTS: { [string]: string } = {
+	SilentBlizzard = "NIGHTFALL · Silent Blizzard — Frost Stalkers prowl the snow. Stick to the train!",
+	BlueFrostMoon = "BLUE FROST MOON! Frost Stalkers hunt faster under the ice moon — hold the rails!",
+	CrimsonAurora = "CRIMSON AURORA! Shadow Elves & Nutcrackers swarm the line — defend the train!",
+	CracklingStorm = "CRACKLING GALE! Fierce raiders in the storm — fallen elites drop bonus coal & loot!",
+}
+local LATE_NIGHT_EVENTS = { "BlueFrostMoon", "CrimsonAurora", "CracklingStorm" }
+
 type Listener = (isNight: boolean) -> ()
 
 type Fields = {
@@ -20,6 +28,7 @@ type Fields = {
 	elapsed: number,
 	duration: number,
 	cycle: number,
+	nightEvent: string,
 	listeners: { [number]: Listener },
 	listenerCount: number,
 	warned: boolean,
@@ -35,6 +44,7 @@ function DayNightService.new(run: RunUtil.Run): DayNightService
 			elapsed = 0,
 			duration = ExpressConfig.Cycle.DaySeconds,
 			cycle = 1,
+			nightEvent = "None",
 			listeners = {},
 			listenerCount = 0,
 			warned = false,
@@ -47,6 +57,10 @@ end
 
 function DayNightService.IsNight(self: DayNightService): boolean
 	return self.isNight
+end
+
+function DayNightService.GetNightEvent(self: DayNightService): string
+	return self.nightEvent
 end
 
 function DayNightService.GetTimeRemaining(self: DayNightService): number
@@ -73,6 +87,7 @@ function DayNightService._publish(self: DayNightService)
 	folder:SetAttribute("PhaseDuration", self.duration)
 	folder:SetAttribute("PhaseEndsAt", workspace:GetServerTimeNow() + self:GetTimeRemaining())
 	folder:SetAttribute("CycleCount", self.cycle)
+	folder:SetAttribute("NightEvent", self.nightEvent)
 end
 
 -- Skips straight to the next phase (used by debug tools and events).
@@ -95,10 +110,17 @@ function DayNightService.Step(self: DayNightService, dt: number)
 	self.warned = false
 	if self.isNight then
 		self.duration = ExpressConfig.Cycle.NightSeconds
-		RunUtil.Toast(self.run, "NIGHTFALL. The blizzard hits — stay close to the train!", "Danger")
+		if self.cycle <= 1 then
+			self.nightEvent = "SilentBlizzard"
+		else
+			local idx = self.run.rng:NextInteger(1, #LATE_NIGHT_EVENTS)
+			self.nightEvent = LATE_NIGHT_EVENTS[idx]
+		end
+		RunUtil.Toast(self.run, NIGHT_EVENTS[self.nightEvent] or NIGHT_EVENTS.SilentBlizzard, "Danger")
 	else
 		self.duration = ExpressConfig.Cycle.DaySeconds
 		self.cycle += 1
+		self.nightEvent = "None"
 		RunUtil.Toast(self.run, "Dawn breaks over the tundra. The blizzard eases.", "Good")
 	end
 	self:_publish()

@@ -251,10 +251,20 @@ function TrackHazardService._spawnBlockade(self: TrackHazardService, feature: an
 		model,
 		"Warning",
 		Vector3.new(0.3, 2.5, 6),
-		CFrame.new(laneX - 9, 3, z - 4),
+		CFrame.new(laneX - 9, 4.2, z - 4),
 		Palette.Gold,
 		Enum.Material.Wood
 	)
+	for _, dz in { -2.4, 2.4 } do
+		BuildUtil.Static(
+			model,
+			"WarningPost",
+			Vector3.new(0.35, 4.2, 0.35),
+			CFrame.new(laneX - 9, 2.1, z - 4 + dz),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
 	BuildUtil.Sign(sign, "TRACK BLOCKED — SHOVEL IT CLEAR", Enum.NormalId.Left, Palette.Black)
 	local blockade: Blockade = { id = feature.id, z = z, pieces = pieces, triggered = false, cleared = false }
 	self.blockades[feature.id] = blockade

@@ -113,11 +113,30 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 		4
 	)
 
-	local reticle = Ui.Label(screen.Gui, "+", 22, 24, Ui.Color.Ice)
+	local reticle = Ui.Frame(screen.Gui, "PixelReticle", UDim2.fromOffset(14, 14))
+	for _, vertical in { false, true } do
+		local shadow = Ui.Frame(
+			reticle,
+			"ReticleShadow",
+			if vertical then UDim2.fromOffset(4, 14) else UDim2.fromOffset(14, 4)
+		)
+		shadow.Position = if vertical then UDim2.fromOffset(5, 0) else UDim2.fromOffset(0, 5)
+		shadow.BackgroundColor3 = Ui.Color.Shadow
+		shadow.BackgroundTransparency = 0
+	end
+	for _, vertical in { false, true } do
+		local line = Ui.Frame(
+			reticle,
+			"ReticlePixel",
+			if vertical then UDim2.fromOffset(2, 12) else UDim2.fromOffset(12, 2)
+		)
+		line.Position = if vertical then UDim2.fromOffset(6, 1) else UDim2.fromOffset(1, 6)
+		line.BackgroundColor3 = Ui.Color.Ice
+		line.BackgroundTransparency = 0
+	end
 	reticle.AnchorPoint = Vector2.new(0.5, 0.5)
 	reticle.Position = UDim2.fromScale(0.5, 0.5)
-	reticle.Size = UDim2.fromOffset(22, 22)
-	reticle.TextXAlignment = Enum.TextXAlignment.Center
+	reticle.Size = UDim2.fromOffset(14, 14)
 	reticle.Visible = false
 	local function refresh()
 		local viewport = screen.Gui.AbsoluteSize

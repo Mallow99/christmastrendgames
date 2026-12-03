@@ -19,6 +19,7 @@ RecoveryService.__index = RecoveryService
 type Fields = {
 	run: RunUtil.Run,
 	separated: { [Player]: number },
+	warnedCatchUp: { [Player]: number },
 	stoppedDry: number,
 	lastDrop: number,
 	drops: number,
@@ -31,6 +32,7 @@ function RecoveryService.new(run: RunUtil.Run): RecoveryService
 		{
 			run = run,
 			separated = {},
+			warnedCatchUp = {},
 			stoppedDry = 0,
 			lastDrop = -math.huge,
 			drops = 0,
@@ -71,8 +73,35 @@ function RecoveryService._stepSeparation(self: RecoveryService, dt: number)
 	local run = self.run
 	for player, state in run.players do
 		local root = RunUtil.GetRoot(player)
+		local humanoid = RunUtil.GetHumanoid(player)
 		if root and (state.state == "Up" or state.state == "Downed") then
 			local _, distance = run.train:GetNearestCar(root.Position)
+			if state.state == "Up" then
+				if distance > 30 and distance <= Recovery.LeftBehindDistance and run.train.speed > 4 then
+					if not player:GetAttribute("CatchUpBoost") then
+						player:SetAttribute("CatchUpBoost", true)
+						if not player:GetAttribute("Frosted") and humanoid then
+							humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player) * 1.35
+						end
+					end
+					if distance > 90 and (os.clock() - (self.warnedCatchUp[player] or -math.huge)) > 20 then
+						self.warnedCatchUp[player] = os.clock()
+						RunUtil.ToastTo(
+							player,
+							"Tailwind boost active — hold Shift to catch up to the train!",
+							"Info"
+						)
+					end
+				elseif
+					player:GetAttribute("CatchUpBoost")
+					and (distance <= 24 or run.train.speed <= 2 or distance > Recovery.LeftBehindDistance)
+				then
+					player:SetAttribute("CatchUpBoost", nil)
+					if humanoid and not player:GetAttribute("Frosted") then
+						humanoid.WalkSpeed = RunUtil.WalkSpeedFor(run, player)
+					end
+				end
+			end
 			if distance > Recovery.LeftBehindDistance then
 				local elapsed = (self.separated[player] or 0) + dt
 				self.separated[player] = elapsed
@@ -85,11 +114,19 @@ function RecoveryService._stepSeparation(self: RecoveryService, dt: number)
 			end
 		else
 			self.separated[player] = nil
+			if player:GetAttribute("CatchUpBoost") then
+				player:SetAttribute("CatchUpBoost", nil)
+			end
 		end
 	end
 	for player in self.separated do
 		if not run.players[player] then
 			self.separated[player] = nil
+		end
+	end
+	for player in self.warnedCatchUp do
+		if not run.players[player] then
+			self.warnedCatchUp[player] = nil
 		end
 	end
 end
@@ -181,6 +218,7 @@ end
 
 function RecoveryService.Destroy(self: RecoveryService)
 	table.clear(self.separated)
+	table.clear(self.warnedCatchUp)
 end
 
 return RecoveryService

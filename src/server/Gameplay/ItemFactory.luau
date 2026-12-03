@@ -80,10 +80,10 @@ function DRESS.Coal(root, size, rng)
 			root,
 			"Lump",
 			Vector3.one * rng:NextNumber(0.45, 0.7),
-			CFrame.new((index - 2.5) * 0.45, size.Y * 0.38, rng:NextNumber(-0.4, 0.4)),
+			CFrame.new((index - 2.5) * 0.45, size.Y * 0.38, rng:NextNumber(-0.4, 0.4))
+				* CFrame.Angles(index * 0.4, index * 0.7, 0),
 			Palette.Coal,
-			Enum.Material.Slate,
-			BALL
+			Enum.Material.Slate
 		)
 	end
 end
@@ -122,15 +122,16 @@ function DRESS.CoalCrate(root, size, rng)
 			)
 		end
 	end
-	for _ = 1, 7 do
+	for index = 1, 7 do
+		-- Voxel coal: tumbled cubes rather than balls.
 		bit(
 			root,
 			"Lump",
 			Vector3.one * rng:NextNumber(0.6, 0.95),
-			CFrame.new(rng:NextNumber(-1, 1), size.Y / 2 + 0.1, rng:NextNumber(-1, 1)),
+			CFrame.new(rng:NextNumber(-1, 1), size.Y / 2 + 0.1, rng:NextNumber(-1, 1))
+				* CFrame.Angles(index * 0.35, index * 0.9, 0),
 			Palette.Coal,
-			Enum.Material.Slate,
-			BALL
+			Enum.Material.Slate
 		)
 	end
 end
@@ -142,10 +143,10 @@ function DRESS.StarlightCoal(root, size, rng)
 			root,
 			"Lump",
 			Vector3.one * rng:NextNumber(0.8, 1.1),
-			CFrame.new((index - 3) * 0.38, -size.Y * 0.2, rng:NextNumber(-0.4, 0.4)),
+			CFrame.new((index - 3) * 0.38, -size.Y * 0.2, rng:NextNumber(-0.4, 0.4))
+				* CFrame.Angles(index * 0.3, index * 0.8, 0),
 			Color3.fromRGB(28, 24, 40),
-			Enum.Material.Slate,
-			BALL
+			Enum.Material.Slate
 		)
 	end
 	for index = 1, 3 do
@@ -306,36 +307,49 @@ local function decorate(itemId: string, root: BasePart, rng: Random)
 		root.Color = if golden then Palette.Gold else GIFT_COLORS[rng:NextInteger(1, #GIFT_COLORS)]
 		root.Material = if golden then Enum.Material.Foil else Enum.Material.SmoothPlastic
 		local ribbonColor = if golden then Palette.DeepRed else Palette.Gold
-		BuildUtil.Child(
+		-- Voxel gift: a darker lid band, ribbons that run over the lid, and a blocky bow (knot + two loops).
+		bit(
 			root,
+			"Lid",
+			Vector3.new(size.X + 0.12, 0.3, size.Z + 0.12),
+			CFrame.new(0, size.Y / 2 - 0.1, 0),
+			root.Color:Lerp(Color3.new(0, 0, 0), 0.25),
+			root.Material
+		)
+		bit(
 			root,
 			"Ribbon",
-			Vector3.new(size.X + 0.05, size.Y + 0.05, 0.3),
-			CFrame.new(),
+			Vector3.new(size.X + 0.16, size.Y + 0.12, 0.3),
+			CFrame.new(0, 0.04, 0),
 			ribbonColor,
-			Enum.Material.SmoothPlastic,
-			{ CanCollide = false }
+			Enum.Material.SmoothPlastic
 		)
-		BuildUtil.Child(
-			root,
+		bit(
 			root,
 			"Ribbon",
-			Vector3.new(0.3, size.Y + 0.05, size.Z + 0.05),
-			CFrame.new(),
+			Vector3.new(0.3, size.Y + 0.11, size.Z + 0.17),
+			CFrame.new(0, 0.04, 0),
 			ribbonColor,
-			Enum.Material.SmoothPlastic,
-			{ CanCollide = false }
+			Enum.Material.SmoothPlastic
 		)
-		BuildUtil.Child(
-			root,
+		bit(
 			root,
 			"Bow",
-			Vector3.new(0.8, 0.5, 0.8),
-			CFrame.new(0, size.Y / 2 + 0.2, 0),
+			Vector3.new(0.42, 0.42, 0.42),
+			CFrame.new(0, size.Y / 2 + 0.3, 0),
 			ribbonColor,
-			Enum.Material.SmoothPlastic,
-			{ Shape = Enum.PartType.Ball, CanCollide = false }
+			Enum.Material.SmoothPlastic
 		)
+		for _, side in { -1, 1 } do
+			bit(
+				root,
+				"BowLoop",
+				Vector3.new(0.6, 0.36, 0.26),
+				CFrame.new(side * 0.42, size.Y / 2 + 0.36, 0) * CFrame.Angles(0, 0, side * math.rad(25)),
+				ribbonColor,
+				Enum.Material.SmoothPlastic
+			)
+		end
 		if golden then
 			BuildUtil.PointLight(root, Palette.Gold, 1.5, 12)
 			local sparkles = Instance.new("Sparkles")
@@ -355,6 +369,41 @@ local function decorate(itemId: string, root: BasePart, rng: Random)
 			Enum.Material.SmoothPlastic,
 			{ CanCollide = false }
 		)
+		-- Military ammo can: stepped lid, carry handle on top, a brass latch and a row of cartridge tips.
+		bit(
+			root,
+			"Lid",
+			Vector3.new(size.X + 0.1, 0.22, size.Z + 0.1),
+			CFrame.new(0, size.Y / 2 - 0.06, 0),
+			Color3.fromRGB(52, 68, 38),
+			Enum.Material.Metal
+		)
+		bit(
+			root,
+			"Handle",
+			Vector3.new(size.X * 0.5, 0.18, 0.22),
+			CFrame.new(0, size.Y / 2 + 0.14, 0),
+			Palette.Black,
+			Enum.Material.Metal
+		)
+		bit(
+			root,
+			"Latch",
+			Vector3.new(0.3, 0.4, 0.1),
+			CFrame.new(0, size.Y / 2 - 0.3, -size.Z / 2 - 0.07),
+			Palette.Brass,
+			Enum.Material.Metal
+		)
+		for index = -1, 1 do
+			bit(
+				root,
+				"Cartridge",
+				Vector3.new(0.18, 0.3, 0.18),
+				CFrame.new(index * 0.3, size.Y / 2 + 0.2, size.Z / 2 - 0.25),
+				Palette.Brass,
+				Enum.Material.Metal
+			)
+		end
 	elseif itemId == "RepairPlanks" then
 		root.Transparency = 1
 		for index = 1, 3 do
@@ -404,6 +453,41 @@ local function decorate(itemId: string, root: BasePart, rng: Random)
 			Palette.Red,
 			Enum.Material.Neon,
 			{ CanCollide = false }
+		)
+		-- First-aid case: red trim band, a carry handle and a red cross on the front face too.
+		bit(
+			root,
+			"Trim",
+			Vector3.new(size.X + 0.06, 0.18, size.Z + 0.06),
+			CFrame.new(0, -size.Y / 2 + 0.2, 0),
+			Palette.Red,
+			Enum.Material.SmoothPlastic
+		)
+		for _, side in { -1, 1 } do
+			bit(
+				root,
+				"Clasp",
+				Vector3.new(0.24, 0.3, 0.08),
+				CFrame.new(side * size.X * 0.32, size.Y / 2 - 0.2, -size.Z / 2 - 0.04),
+				Palette.Iron,
+				Enum.Material.Metal
+			)
+		end
+		bit(
+			root,
+			"FrontCross",
+			Vector3.new(size.X * 0.4, 0.22, 0.06),
+			CFrame.new(0, 0.05, -size.Z / 2 - 0.03),
+			Palette.Red,
+			Enum.Material.Neon
+		)
+		bit(
+			root,
+			"FrontCross",
+			Vector3.new(0.22, size.Y * 0.5, 0.06),
+			CFrame.new(0, 0.05, -size.Z / 2 - 0.03),
+			Palette.Red,
+			Enum.Material.Neon
 		)
 	end
 end

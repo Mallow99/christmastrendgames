@@ -15,6 +15,13 @@ Engine.game = game
 local new = Engine.Mock.new
 local method = Engine.method
 
+-- Resize signals used by the responsive overlays (the harness does not simulate Roblox layout).
+method("GetPropertyChangedSignal", function(self, key)
+	self.__propertySignals = self.__propertySignals or {}
+	self.__propertySignals[key] = self.__propertySignals[key] or Engine.Signal.new(key)
+	return self.__propertySignals[key]
+end)
+
 local function service(name)
 	local s = new(name, name)
 	s.Parent = game
@@ -183,6 +190,11 @@ for _, entry in fs.readDir(ROOT .. "/src/client/Gameplay") do
 	module.Parent = gameplay
 end
 
+-- Client overlays share the same client-only pixel tokens as the menu UI.
+local ui = new("Folder", "UI")
+ui.Parent = playerScripts
+Engine.mount(ROOT .. "/src/client/UI", ui)
+
 local passed = 0
 local function check(condition, message)
 	if not condition then
@@ -298,6 +310,36 @@ frames(30)
 task.wait(0.3)
 frames(5)
 check(#Engine.warnings == 0, "all " .. #kinds .. " Fx payloads handled without errors")
+-- A compact field note owns its effects rail; returning from it restores the boss and latest toast.
+fx.OnClientEvent:Fire({
+	kind = "FieldNote",
+	title = "FROZEN LEDGER",
+	text = "The midnight crew left this behind.",
+})
+effects.AbsoluteSize = Vector2.new(500, 280)
+UIS.PreferredInput = roblox.Enum.PreferredInput.Touch
+player:SetAttribute("Noticed", 0.4)
+frames(2)
+check(
+	effects.FieldNoteCard:IsA("ScrollingFrame") and effects.FieldNoteCard.Size.Y.Offset >= 44,
+	"field notes have a bounded, usable scrolling window"
+)
+check(
+	not effects.BossBar.Visible and not effects.Noticed.Visible and not effects.Toasts.Visible,
+	"compact field notes take priority without overlapping boss, noticed, or toasts"
+)
+check(
+	effects.FieldNoteCard.NoteTitle.Font == roblox.Enum.Font.Arcade,
+	"field note headers use pixel typography"
+)
+effects.FieldNoteCard:Destroy()
+frames(2)
+check(effects.BossBar.Visible and effects.Toasts.Visible, "boss and latest toast return after the field note")
+effects.AbsoluteSize = Vector2.new(1280, 720)
+UIS.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
+player:SetAttribute("Noticed", nil)
+frames(2)
+
 local edgesTouched = 0
 for _, name in { "Right", "Left", "Top", "Bottom" } do
 	if juice:FindFirstChild(name) then
@@ -371,6 +413,59 @@ spyglass.Unequipped:Fire()
 check(camera.FieldOfView == priorView, "unequipping Spyglass restores the camera")
 spyglass.Parent = player:FindFirstChildOfClass("Backpack")
 
+-- Sack readout and the first-person cursor modal contract survive the style overhaul.
+local sack = new("Tool", "Sack")
+sack:SetAttribute("WeaponId", "Sack")
+sack:SetAttribute("SackCount", 3)
+sack:SetAttribute("SackCapacity", 10)
+sack.Parent = player.Character
+frames(2)
+local firstPerson = playerGui.ExpressFirstPerson
+check(
+	firstPerson.SackCount.Visible and string.find(firstPerson.SackCount.Text, "3/10", 1, true),
+	"pixel Sack counter still reads the equipped tool"
+)
+local main = new("ScreenGui", "NorthPoleExpress")
+main.Parent = playerGui
+local modal = new("Frame", "ModalLayer")
+modal.Visible = true
+modal.Parent = main
+frames(2)
+check(
+	player.CameraMode == roblox.Enum.CameraMode.Classic and not firstPerson.SackCount.Visible,
+	"opening a modal unlocks the camera and hides first-person overlays"
+)
+check(not effects.Enabled, "effects step aside for a modal")
+main:Destroy()
+sack:Destroy()
+frames(2)
+check(player.CameraMode == roblox.Enum.CameraMode.LockFirstPerson, "closing a modal returns to first person")
+player.Character.Humanoid.MoveDirection = nil
+frames(2)
+check(#Engine.warnings == 0, "a nil MoveDirection remains safe in the headless engine")
+
+-- Melee recovery restores the original grip exactly.
+local shovel = new("Tool", "Snow Shovel")
+shovel:SetAttribute("ExpressWeapon", true)
+shovel:SetAttribute("WeaponId", "SnowShovel")
+shovel:SetAttribute("Kind", "Melee")
+shovel:SetAttribute("Cooldown", 0.5)
+local restingGrip = CFrame.new(0, -0.25, 0)
+shovel.Grip = restingGrip
+shovel.Parent = player:FindFirstChildOfClass("Backpack")
+shovel.Parent = player.Character
+shovel.Equipped:Fire()
+frames(30)
+shovel.Activated:Fire()
+Engine.clock += 0.1
+RunService.Heartbeat:Fire(0.1)
+check(shovel.Grip ~= restingGrip, "melee grip moves through the strike")
+Engine.clock += 0.25
+RunService.Heartbeat:Fire(0.25)
+check(shovel.Grip == restingGrip, "melee recovery restores the resting grip")
+shovel.Unequipped:Fire()
+shovel:Destroy()
+
 -- Dragging: the server hands us an item.
 local item = new("Part", "Coal")
 item.CFrame = CFrame.new(3000, 5, 20)
@@ -395,7 +490,7 @@ for _, entry in sentToServer do
 		welded = entry.payload
 	end
 end
-check(welded and welded.target == item, "F sends DragAction Weld for the carried item")
+check(welded and welded.target == item, "Z sends DragAction Weld for the carried item")
 local inputEnded = UIS.InputEnded
 inputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1 }, false)
 local dropped = false
@@ -488,11 +583,18 @@ check(
 )
 chassis.CFrame = chassis.CFrame - Vector3.new(0, 0, 8)
 
--- Leaving the run restores lighting.
+-- Leaving the run restores lighting and removes per-run notes.
+fx.OnClientEvent:Fire({
+	kind = "FieldNote",
+	title = "LAST STOP",
+	text = "This note belongs to the current run.",
+})
+frames(2)
 player:SetAttribute("ExpressRunId", nil)
 frames(5)
 check(lighting.ClockTime == 18 and lighting.FogEnd == 1000, "lighting restored after the run")
 check(camera:FindFirstChild("ExpressSnowfall") == nil, "snowfall removed after the run")
+check(effects:FindFirstChild("FieldNoteCard") == nil, "field notes clear when returning to the lobby")
 
 -- Spectator camera when dead.
 player:SetAttribute("ExpressRunId", "NPX-1-TEST")

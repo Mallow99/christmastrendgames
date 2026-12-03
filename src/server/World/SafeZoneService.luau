@@ -131,7 +131,7 @@ type Fields = {
 
 export type SafeZoneService = typeof(setmetatable({} :: Fields, SafeZoneService))
 
-local PLATFORM_X = 17 -- platform centre, lane-relative (+X side)
+local PLATFORM_X = 19.5 -- platform centre, lane-relative (+X side); inner edge clears the 14-wide train
 local PLATFORM_WIDTH = 22
 local PLATFORM_HEIGHT = 3.9 -- matches the car floor height
 
@@ -327,6 +327,130 @@ local function christmasTree(model: Model, base: Vector3, scale: number)
 	BuildUtil.PointLight(star, Palette.Gold, 3, 30)
 end
 
+-- Voxel dressing for the 14 x 12 x 36 station house whose ground centre is `base` (its -X face looks at
+-- the platform): stone plinth, dark corner pilasters, a lit window row with sills and lintels, a framed
+-- door with a step, a stepped snow roof and a brick chimney. Trim is CanQuery-off and never coplanar.
+local function dressStationHouse(model: Model, base: CFrame, theme: any)
+	local deco = { CanCollide = false, CanQuery = false }
+	local dark = (theme.House :: Color3):Lerp(Color3.new(0, 0, 0), 0.4)
+	local face = -7 -- local X of the platform-facing wall
+	station_piece(
+		model,
+		"HousePlinth",
+		Vector3.new(14.8, 1.2, 36.8),
+		base * CFrame.new(0, 0.6, 0),
+		Palette.Stone,
+		Enum.Material.Slate
+	)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			station_piece(
+				model,
+				"HousePilaster",
+				Vector3.new(1.4, 11.9, 1.4),
+				base * CFrame.new(sx * 7, 6.05, sz * 18),
+				dark,
+				Enum.Material.Wood,
+				deco
+			)
+		end
+	end
+	for _, dz in { -13, -7, 7, 13 } do
+		station_piece(
+			model,
+			"HouseWindow",
+			Vector3.new(0.2, 4, 3),
+			base * CFrame.new(face - 0.1, 6.5, dz),
+			Palette.Warm,
+			Enum.Material.Neon,
+			deco
+		)
+		station_piece(
+			model,
+			"HouseWindowSill",
+			Vector3.new(0.7, 0.4, 3.8),
+			base * CFrame.new(face - 0.35, 4.3, dz),
+			dark,
+			Enum.Material.Wood,
+			deco
+		)
+		station_piece(
+			model,
+			"HouseWindowLintel",
+			Vector3.new(0.5, 0.5, 3.8),
+			base * CFrame.new(face - 0.25, 8.75, dz),
+			dark,
+			Enum.Material.Wood,
+			deco
+		)
+	end
+	station_piece(
+		model,
+		"HouseDoor",
+		Vector3.new(0.2, 7, 4),
+		base * CFrame.new(face - 0.1, 4.7, 0),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks,
+		deco
+	)
+	for _, dz in { -2.3, 2.3 } do
+		station_piece(
+			model,
+			"HouseDoorFrame",
+			Vector3.new(0.4, 7.5, 0.6),
+			base * CFrame.new(face - 0.2, 4.95, dz),
+			dark,
+			Enum.Material.Wood,
+			deco
+		)
+	end
+	station_piece(
+		model,
+		"HouseDoorFrame",
+		Vector3.new(0.4, 0.6, 5.2),
+		base * CFrame.new(face - 0.2, 8.5, 0),
+		dark,
+		Enum.Material.Wood,
+		deco
+	)
+	station_piece(
+		model,
+		"HouseStep",
+		Vector3.new(2, 0.6, 6),
+		base * CFrame.new(face - 1.4, 0.3, 0),
+		Palette.Stone,
+		Enum.Material.Slate
+	)
+	-- Stepped snow roof on top of the StationRoof slab (12 → 13).
+	station_piece(
+		model,
+		"HouseRoofStep",
+		Vector3.new(12, 0.8, 34),
+		base * CFrame.new(0, 13.4, 0),
+		Palette.Snow,
+		Enum.Material.Snow,
+		deco
+	)
+	station_piece(
+		model,
+		"HouseRoofStep",
+		Vector3.new(6, 0.8, 30),
+		base * CFrame.new(0, 14.2, 0),
+		theme.Roof,
+		Enum.Material.Slate,
+		deco
+	)
+	station_piece(
+		model,
+		"HouseChimney",
+		Vector3.new(2.4, 5, 2.4),
+		base * CFrame.new(4, 15.5, 10),
+		Palette.Stone,
+		Enum.Material.Brick,
+		deco
+	)
+end
+
 function SafeZoneService._buildStation(self: SafeZoneService, station: Station): Instance
 	local run = self.run
 	local laneX = run.laneX
@@ -427,6 +551,31 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 		theme.Roof,
 		Enum.Material.Slate
 	)
+	dressStationHouse(model, CFrame.new(laneX + 40, 0, z + 10), theme)
+	-- Platform canopy fascia with alternating red/white voxel bunting along the track edge.
+	local deco = { CanCollide = false, CanQuery = false }
+	station_piece(
+		model,
+		"CanopyFascia",
+		Vector3.new(0.4, 1, 140),
+		CFrame.new(laneX + PLATFORM_X - 5.2, PLATFORM_HEIGHT + 10.1, z),
+		theme.Canopy,
+		Enum.Material.Metal,
+		deco
+	)
+	local flag = 0
+	for dz = -66.5, 66.5, 7 do
+		flag += 1
+		station_piece(
+			model,
+			"Bunting",
+			Vector3.new(0.2, 1, 1.2),
+			CFrame.new(laneX + PLATFORM_X - 5.5, PLATFORM_HEIGHT + 9.1, z + dz),
+			if flag % 2 == 0 then Palette.White else Palette.Red,
+			Enum.Material.Fabric,
+			deco
+		)
+	end
 	local board = station_piece(
 		model,
 		"NameBoard",
@@ -457,13 +606,23 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 		model,
 		"SellSign",
 		Vector3.new(0.4, 3, 10),
-		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 3, z - 45),
+		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 4.5, z - 45),
 		Palette.DeepGreen,
 		Enum.Material.Wood,
 		{
-			CanCollide = false,
+			CanCollide = true,
 		}
 	)
+	for _, dz in { -4, 4 } do
+		station_piece(
+			model,
+			"SellSignPost",
+			Vector3.new(0.45, 4.5, 0.45),
+			CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 2.25, z - 45 + dz),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
 	BuildUtil.Sign(sellSign, "SELL PAD — loot & found presents", Enum.NormalId.Left, Palette.White)
 	self:_buildPresentPile(model, station, CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT, z - 22))
 	station.sellRegion = sellCF * CFrame.new(0, 2.5, 0)
@@ -486,13 +645,23 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 		model,
 		"DeliverySign",
 		Vector3.new(0.4, 3, 12),
-		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 3, z + 20),
+		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 4.5, z + 20),
 		Palette.DeepRed,
 		Enum.Material.Wood,
 		{
-			CanCollide = false,
+			CanCollide = true,
 		}
 	)
+	for _, dz in { -5, 5 } do
+		station_piece(
+			model,
+			"DeliverySignPost",
+			Vector3.new(0.45, 4.5, 0.45),
+			CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 2.25, z + 20 + dz),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
 	BuildUtil.Sign(deliverySign, "KID DELIVERY — stop the train here", Enum.NormalId.Left, Palette.Gold)
 	station.deliveryCFrame = deliveryCF
 
@@ -718,6 +887,42 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 			CFrame.new(laneX + side * 45, 11, gateZ),
 			Palette.Ice,
 			Enum.Material.Ice
+		)
+		-- Voxel battlements: merlons on each tower's corners and along the gate wall, all snow-capped ice.
+		local merlon = { CanQuery = false }
+		for _, mx in { -5.5, 5.5 } do
+			for _, mz in { -5.5, 5.5 } do
+				station_piece(
+					model,
+					"Merlon",
+					Vector3.new(3, 3, 3),
+					CFrame.new(laneX + side * 14 + mx, 35.5, gateZ + mz),
+					Palette.Snow,
+					Enum.Material.Glacier,
+					merlon
+				)
+			end
+		end
+		for mx = 23, 68, 5 do
+			station_piece(
+				model,
+				"Merlon",
+				Vector3.new(2.5, 2.5, 4),
+				CFrame.new(laneX + side * mx, 23.25, gateZ),
+				Palette.Snow,
+				Enum.Material.Glacier,
+				merlon
+			)
+		end
+		-- Brass band around each tower at wall height.
+		station_piece(
+			model,
+			"TowerBand",
+			Vector3.new(14.6, 1.2, 14.6),
+			CFrame.new(laneX + side * 14, 22.6, gateZ),
+			Palette.Gold,
+			Enum.Material.Metal,
+			{ CanCollide = false, CanQuery = false }
 		)
 	end
 	local arch = station_piece(

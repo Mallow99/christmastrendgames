@@ -154,11 +154,11 @@ local function openTownMenu()
 	end)
 end
 
-local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.fromOffset(196, 172))
+local dock = Ui.Frame(screen.Gui, "LobbyMenu", UDim2.fromOffset(196, 174))
 dock.AnchorPoint = Vector2.new(1, 0)
 dock.Position = UDim2.new(1, -8, 0, 8)
 dock.BackgroundColor3 = Ui.Color.Night
-dock.BackgroundTransparency = 0.15
+dock.BackgroundTransparency = 0
 Ui.Trim(dock, 20)
 Ui.Outline(dock, Ui.Color.Gold).Thickness = 2
 Ui.Pad(dock, 6)
@@ -168,7 +168,7 @@ local lights = Ui.ChristmasLights(dock, 6)
 lights.LayoutOrder = -1
 
 local collapsed = false
-local actions = Ui.Frame(dock, "Actions", UDim2.fromOffset(184, 94))
+local actions = Ui.Frame(dock, "Actions", UDim2.new(1, 0, 0, 94))
 Ui.Stack(actions, nil, 6)
 local boardRow = Ui.Row(actions, "Crew", 44)
 Ui.Split(Ui.Button(boardRow, "Boarding", openLobby, true), 2)
@@ -186,7 +186,7 @@ toggle = Ui.Button(menuRow, "Hide", function()
 	actions.Visible = not collapsed
 	menu.Visible = not collapsed
 	toggle.Text = if collapsed then "Show menu" else "Hide"
-	dock.Size = if collapsed then UDim2.fromOffset(100, 72) else UDim2.fromOffset(196, 172)
+	dock.Size = if collapsed then UDim2.fromOffset(100, 74) else UDim2.fromOffset(196, 174)
 	if collapsed then
 		toggle.Size = UDim2.fromScale(1, 1)
 	else
@@ -207,7 +207,7 @@ saveBanner.AnchorPoint = Vector2.new(0.5, 1)
 saveBanner.Size = UDim2.new(0.91, 0, 0, 38)
 saveBanner.TextXAlignment = Enum.TextXAlignment.Center
 saveBanner.BackgroundColor3 = Ui.Color.Night
-saveBanner.BackgroundTransparency = 0.04
+saveBanner.BackgroundTransparency = 0
 saveBanner.ZIndex = 25
 Ui.Trim(saveBanner, 8)
 Ui.Outline(saveBanner, Ui.Color.Gold)

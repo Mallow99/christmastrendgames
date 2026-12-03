@@ -116,6 +116,114 @@ local function room(
 		color,
 		material
 	)
+
+	-- Voxel trim that closes the open corner notches where the walls meet: corner posts (inner faces buried
+	-- in the walls), a stone plinth hugging the outside of the walls, and a timber door frame.
+	local deco = { CanCollide = false, CanQuery = false }
+	local stone = Color3.fromRGB(96, 98, 106)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			piece(
+				model,
+				origin,
+				"CornerPost",
+				Vector3.new(1.3, height + 0.3, 1.3),
+				CFrame.new(sx * width / 2, (height + 0.3) / 2, sz * depth / 2),
+				Palette.DarkWood,
+				Enum.Material.Wood,
+				{ CanQuery = false }
+			)
+		end
+	end
+	piece(
+		model,
+		origin,
+		"Plinth",
+		Vector3.new(width + 1.8, 0.8, 0.4),
+		CFrame.new(0, 0.4, depth / 2 + 0.7),
+		stone,
+		Enum.Material.Slate,
+		{ CanQuery = false }
+	)
+	for _, side in { -1, 1 } do
+		piece(
+			model,
+			origin,
+			"Plinth",
+			Vector3.new(0.4, 0.8, depth + 1),
+			CFrame.new(side * (width / 2 + 0.7), 0.4, 0),
+			stone,
+			Enum.Material.Slate,
+			{ CanQuery = false }
+		)
+		local run = width / 2 + 0.9 - doorWidth / 2
+		piece(
+			model,
+			origin,
+			"Plinth",
+			Vector3.new(run, 0.8, 0.4),
+			CFrame.new(side * (doorWidth / 2 + run / 2), 0.4, -depth / 2 - 0.7),
+			stone,
+			Enum.Material.Slate,
+			{ CanQuery = false }
+		)
+		piece(
+			model,
+			origin,
+			"DoorFrame",
+			Vector3.new(0.5, height - 2, 0.3),
+			CFrame.new(side * (doorWidth / 2 + 0.25), (height - 2) / 2, -depth / 2 - 0.65),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			deco
+		)
+	end
+	piece(
+		model,
+		origin,
+		"DoorFrame",
+		Vector3.new(doorWidth + 1, 0.5, 0.3),
+		CFrame.new(0, height - 2 + 0.25, -depth / 2 - 0.65),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		deco
+	)
+end
+
+-- Two-tone log courses on the side and back walls (pure trim, 0.2 proud of the wall faces).
+local function logBands(
+	model: Model,
+	origin: CFrame,
+	width: number,
+	depth: number,
+	height: number,
+	color: Color3
+)
+	local deco = { CanCollide = false, CanQuery = false }
+	for y = 1.5, height - 1, 1.5 do
+		for _, side in { -1, 1 } do
+			piece(
+				model,
+				origin,
+				"LogCourse",
+				Vector3.new(0.2, 0.35, depth - 0.4),
+				CFrame.new(side * (width / 2 + 0.6), y, 0),
+				color,
+				Enum.Material.Wood,
+				deco
+			)
+		end
+		piece(
+			model,
+			origin,
+			"LogCourse",
+			Vector3.new(width - 0.4, 0.35, 0.2),
+			CFrame.new(0, y, depth / 2 + 0.6),
+			color,
+			Enum.Material.Wood,
+			deco
+		)
+	end
 end
 
 local function gableRoof(
@@ -127,6 +235,7 @@ local function gableRoof(
 	color: Color3
 )
 	local slab = width / 2 / math.cos(math.rad(30)) + 1
+	local ridgeHeight = width / 2 * math.tan(math.rad(30))
 	for _, side in { -1, 1 } do
 		piece(
 			model,
@@ -149,7 +258,41 @@ local function gableRoof(
 			Enum.Material.Snow,
 			{ CanCollide = false }
 		)
+		for _, endSide in { -1, 1 } do
+			piece(
+				model,
+				origin,
+				"GableWall",
+				Vector3.new(0.8, ridgeHeight, width / 2),
+				CFrame.new(side * width / 4, height + ridgeHeight / 2, endSide * depth / 2)
+					* CFrame.Angles(0, -side * math.pi / 2, 0),
+				color,
+				Enum.Material.WoodPlanks,
+				{ ClassName = "WedgePart" }
+			)
+		end
 	end
+	-- Ridge beam capping the seam where the two roof slabs cross, with a snow block on top.
+	piece(
+		model,
+		origin,
+		"RidgeBeam",
+		Vector3.new(1.2, 1, depth + 2.6),
+		CFrame.new(0, height + ridgeHeight + 0.45, 0),
+		color,
+		Enum.Material.Wood,
+		{ CanCollide = false, CanQuery = false }
+	)
+	piece(
+		model,
+		origin,
+		"RidgeSnow",
+		Vector3.new(1, 0.4, depth + 2.4),
+		CFrame.new(0, height + ridgeHeight + 1.15, 0),
+		Palette.Snow,
+		Enum.Material.Snow,
+		{ CanCollide = false, CanQuery = false }
+	)
 end
 
 local function lantern(model: Model, origin: CFrame, offset: CFrame)
@@ -172,6 +315,7 @@ local function buildCabin(origin: CFrame, rng: Random): PoiLayout
 	local model = BuildUtil.Model("SnowedInCabin")
 	local width, depth, height = 20, 16, 9
 	room(model, origin, width, depth, height, Palette.Wood, Enum.Material.Wood, 4)
+	logBands(model, origin, width, depth, height, Palette.DarkWood)
 	gableRoof(model, origin, width, depth, height, Palette.DarkWood)
 	piece(
 		model,
@@ -185,12 +329,35 @@ local function buildCabin(origin: CFrame, rng: Random): PoiLayout
 	piece(
 		model,
 		origin,
+		"ChimneyBand",
+		Vector3.new(3, 0.5, 3),
+		CFrame.new(width / 2 - 3, height + 6.4, 4),
+		Color3.fromRGB(70, 72, 78),
+		Enum.Material.Slate,
+		{ CanCollide = false, CanQuery = false }
+	)
+	piece(
+		model,
+		origin,
 		"Table",
 		Vector3.new(5, 0.5, 3),
 		CFrame.new(-3, 3, 2),
 		Palette.Wood,
 		Enum.Material.Wood
 	)
+	for _, lx in { -2.1, 2.1 } do
+		for _, lz in { -1.1, 1.1 } do
+			piece(
+				model,
+				origin,
+				"TableLeg",
+				Vector3.new(0.4, 2.75, 0.4),
+				CFrame.new(-3 + lx, 1.625, 2 + lz),
+				Palette.DarkWood,
+				Enum.Material.Wood
+			)
+		end
+	end
 	piece(
 		model,
 		origin,
@@ -200,6 +367,17 @@ local function buildCabin(origin: CFrame, rng: Random): PoiLayout
 		Palette.Wood,
 		Enum.Material.Wood
 	)
+	for _, bx in { 1, 7 } do
+		piece(
+			model,
+			origin,
+			"ShelfBracket",
+			Vector3.new(0.35, 1.4, 1.4),
+			CFrame.new(bx, 3.2, depth / 2 - 1.2),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
 	piece(
 		model,
 		origin,
@@ -350,6 +528,27 @@ local function buildDepot(origin: CFrame, rng: Random): PoiLayout
 		Palette.Stone,
 		Enum.Material.Concrete
 	)
+	-- Yellow safety edge along the track side of the platform.
+	piece(
+		model,
+		origin,
+		"PlatformEdge",
+		Vector3.new(30, 0.12, 0.8),
+		CFrame.new(0, 2.06, -11.4),
+		Palette.Gold,
+		Enum.Material.SmoothPlastic,
+		{ CanCollide = false, CanQuery = false }
+	)
+	-- Concrete footing so the shed floor sits on something and joins the platform with no gap.
+	piece(
+		model,
+		origin,
+		"ShedFoundation",
+		Vector3.new(14.6, 2, 11.3),
+		CFrame.new(-6, 1, 5.65),
+		Palette.Stone,
+		Enum.Material.Concrete
+	)
 	piece(
 		model,
 		origin,
@@ -418,6 +617,28 @@ local function buildDepot(origin: CFrame, rng: Random): PoiLayout
 		Enum.Material.WoodPlanks,
 		{ Shape = Enum.PartType.Cylinder }
 	)
+	-- Deck the tank stands on (legs top out at 12, the tank's base is at 12.5), plus a stepped voxel lid.
+	piece(
+		model,
+		origin,
+		"TankDeck",
+		Vector3.new(7, 0.5, 7),
+		tankOrigin * CFrame.new(0, 12.25, 0),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	for step, size in { 6, 3.6 } do
+		piece(
+			model,
+			origin,
+			"TankLid",
+			Vector3.new(size, 0.8, size),
+			tankOrigin * CFrame.new(0, 19.5 + step * 0.8 - 0.4, 0),
+			if step == 1 then Palette.DeepRed else Palette.Snow,
+			if step == 1 then Enum.Material.Metal else Enum.Material.Snow,
+			{ CanCollide = false, CanQuery = false }
+		)
+	end
 	piece(
 		model,
 		origin,

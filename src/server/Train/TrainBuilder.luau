@@ -14,45 +14,128 @@ local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 
 local Palette = BuildUtil.Palette
-local Child = BuildUtil.Child
 
 local TrainBuilder = {}
 
 local FLOOR = 0.5 -- floor top above the chassis centre
-local WALL_HEIGHT = 6
-local CAR_WIDTH = 10
+local WALL_HEIGHT = 7.6
+local CAR_WIDTH = 10 -- design width; the built car is CAR_WIDTH * SCALE_X wide
+
+-- Every car is authored in "design" coordinates (10 wide, ExpressConfig.Cars[...].Length long) and stretched on
+-- the way out: SCALE_X across, SCALE_Z along the line, heights untouched, so floors still meet the 3.9-stud
+-- platforms and the wheels stay on the rails. ExpressConfig lengths stay the design numbers; the built car's
+-- Length attribute, GetLength and GetHullSize report the real (scaled) size.
+local SCALE_X = 1.4
+local SCALE_Z = 1.3
+TrainBuilder.Scale = table.freeze({ X = SCALE_X, Z = SCALE_Z })
+
+local function stretch(v: Vector3): Vector3
+	return Vector3.new(v.X * SCALE_X, v.Y, v.Z * SCALE_Z)
+end
+
+local function scaleOffset(offset: CFrame, keepX: boolean?): CFrame
+	local p = offset.Position
+	return CFrame.new(if keepX then p.X else p.X * SCALE_X, p.Y, p.Z * SCALE_Z) * offset.Rotation
+end
+
+-- Size along each of the part's own axes, stretched by how much that axis points across / along the car.
+local function scaleSize(size: Vector3, offset: CFrame, shape: Enum.PartType?): Vector3
+	if shape == Enum.PartType.Ball then
+		return size
+	end
+	local fx = stretch(offset.RightVector).Magnitude
+	local fy = stretch(offset.UpVector).Magnitude
+	local fz = stretch(offset.LookVector).Magnitude
+	if shape == Enum.PartType.Cylinder then
+		-- Keep the cross-section round: grow it by the mean of the two cross factors.
+		local cross = math.sqrt(fy * fz)
+		return Vector3.new(size.X * fx, size.Y * cross, size.Z * cross)
+	end
+	return Vector3.new(size.X * fx, size.Y * fy, size.Z * fz)
+end
+
+-- BuildUtil.Child in design coordinates. `options.KeepX` keeps the X position and size as authored (wheels and
+-- running gear that must stay over the rails).
+local function Child(
+	root: BasePart,
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	options: { [string]: any }?
+): BasePart
+	local opts = options or {}
+	if opts.KeepX then
+		local clean = table.clone(opts)
+		clean.KeepX = nil
+		return BuildUtil.Child(root, parent, name, size, scaleOffset(offset, true), color, material, clean)
+	end
+	return BuildUtil.Child(
+		root,
+		parent,
+		name,
+		scaleSize(size, offset, opts.Shape),
+		scaleOffset(offset),
+		color,
+		material,
+		opts
+	)
+end
 
 local function seat(root: BasePart, index: number, offset: CFrame)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = `PassengerSeat{index}`
-	attachment.CFrame = offset
+	attachment.CFrame = scaleOffset(offset)
 	attachment.Parent = root
 end
 
 local function attachmentAt(root: BasePart, name: string, offset: CFrame)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = name
-	attachment.CFrame = offset
+	attachment.CFrame = scaleOffset(offset)
 	attachment.Parent = root
 	return attachment
 end
 
 local function wheels(root: BasePart, model: Model, zs: { number }, radius: number)
+	-- Wheels sit on the rail heads (KeepX: the gauge does not stretch with the body).
+	local trim = { CanCollide = false, CanQuery = false, KeepX = true }
+	local railX = ExpressConfig.Track.RailGauge / 2
 	for _, z in zs do
 		for _, side in { -1, 1 } do
+			local wheelY = -ExpressConfig.Train.RootHeight + ExpressConfig.Track.RailTopY + radius - 0.5
 			Child(
 				root,
 				model,
 				"Wheel",
 				Vector3.new(0.8, radius * 2, radius * 2),
-				CFrame.new(
-					side * 4.3,
-					-ExpressConfig.Train.RootHeight + ExpressConfig.Track.RailTopY + radius - 0.5,
-					z
-				),
+				CFrame.new(side * railX, wheelY, z),
 				Palette.Iron,
 				Enum.Material.Metal,
-				{ Shape = Enum.PartType.Cylinder, CanCollide = false }
+				{ Shape = Enum.PartType.Cylinder, CanCollide = false, KeepX = true }
+			)
+			-- Voxel wheel centre (square red hub on the outer face) and an iron axlebox outboard of it.
+			Child(
+				root,
+				model,
+				"WheelHub",
+				Vector3.new(0.2, radius * 1.1, radius * 1.1),
+				CFrame.new(side * (railX + 0.5), wheelY, z),
+				Palette.Red,
+				Enum.Material.SmoothPlastic,
+				trim
+			)
+			Child(
+				root,
+				model,
+				"Axlebox",
+				Vector3.new(0.4, 0.6, 0.8),
+				CFrame.new(side * (railX + 0.8), wheelY, z),
+				Palette.Brass,
+				Enum.Material.Metal,
+				trim
 			)
 		end
 	end
@@ -135,9 +218,9 @@ local function sideWall(
 	end
 end
 
--- An end wall with a centred doorway.
+-- An end wall with a centred doorway (6.6 studs vertical x 4.6 studs wide so avatars never snag).
 local function endWall(root: BasePart, model: Model, z: number, color: Color3)
-	local doorWidth = 3.6
+	local doorWidth = 4.6
 	local sideWidth = (CAR_WIDTH - doorWidth) / 2
 	for _, side in { -1, 1 } do
 		Child(
@@ -154,8 +237,8 @@ local function endWall(root: BasePart, model: Model, z: number, color: Color3)
 		root,
 		model,
 		"DoorHeader",
-		Vector3.new(doorWidth, 1.2, 0.5),
-		CFrame.new(0, FLOOR + WALL_HEIGHT - 0.6, z),
+		Vector3.new(doorWidth, 1.0, 0.5),
+		CFrame.new(0, FLOOR + WALL_HEIGHT - 0.5, z),
 		color,
 		Enum.Material.Wood
 	)
@@ -216,7 +299,7 @@ local function chassis(carType: string, cf: CFrame, color: Color3): (Model, Base
 	local model = BuildUtil.Model(carType)
 	local root = BuildUtil.Part({
 		Name = "Chassis",
-		Size = Vector3.new(CAR_WIDTH, 1, def.Length),
+		Size = Vector3.new(CAR_WIDTH * SCALE_X, 1, def.Length * SCALE_Z),
 		CFrame = cf,
 		Color = color,
 		Material = Enum.Material.DiamondPlate,
@@ -225,7 +308,7 @@ local function chassis(carType: string, cf: CFrame, color: Color3): (Model, Base
 	})
 	model.PrimaryPart = root
 	model:SetAttribute("CarType", carType)
-	model:SetAttribute("Length", def.Length)
+	model:SetAttribute("Length", def.Length * SCALE_Z)
 	model:SetAttribute("Seats", def.Seats)
 	model:SetAttribute("MaxHealth", def.MaxHealth)
 	model:SetAttribute("Health", def.MaxHealth)
@@ -505,17 +588,86 @@ local function buildLocomotive(cf: CFrame): Model
 		prompt.UIOffset = Vector2.new(0, 0)
 		lever:SetAttribute("Control", control.Name)
 	end
-	local gauge = Child(
+	-- Sloped wooden dashboard console + 4 diegetic gauges (Fuel, Speed, Distance, Time) + DriverSeat + RoofLadder.
+	Child(
 		root,
 		model,
-		"FuelGauge",
-		Vector3.new(2.4, 1, 0.2),
-		CFrame.new(0, FLOOR + 4.4, cabFront - 0.4),
-		Palette.White,
-		Enum.Material.SmoothPlastic,
-		{ CanCollide = false }
+		"DashboardConsole",
+		Vector3.new(8.8, 0.8, 1.6),
+		CFrame.new(0, FLOOR + 3.9, cabFront - 0.8) * CFrame.Angles(math.rad(-25), 0, 0),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
 	)
-	BuildUtil.Sign(gauge, "FUEL 70%", Enum.NormalId.Front, Palette.Black)
+	local gauges = {
+		{ name = "FuelGauge", x = -1.6, text = "FUEL 70%", bg = Palette.White, fg = Palette.Black },
+		{ name = "SpeedGauge", x = 0.8, text = "SPEED 0 · STOP", bg = Palette.White, fg = Palette.Black },
+		{
+			name = "DistanceGauge",
+			x = 3.1,
+			text = "0.0 / 60.0 KM",
+			bg = Color3.fromRGB(22, 28, 38),
+			fg = Palette.Ice,
+		},
+		{
+			name = "TimeGauge",
+			x = -3.4,
+			text = "DAY 6:00",
+			bg = Color3.fromRGB(22, 28, 38),
+			fg = Palette.Gold,
+		},
+	}
+	for _, spec in gauges do
+		local gaugePlate = Child(
+			root,
+			model,
+			spec.name,
+			Vector3.new(2.0, 0.9, 0.2),
+			CFrame.new(spec.x, FLOOR + 4.35, cabFront - 0.65) * CFrame.Angles(math.rad(-25), 0, 0),
+			spec.bg,
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false }
+		)
+		BuildUtil.Sign(gaugePlate, spec.text, Enum.NormalId.Front, spec.fg)
+	end
+	local driverSeat = Child(
+		root,
+		model,
+		"DriverSeat",
+		Vector3.new(2.1, 0.6, 2.0),
+		CFrame.new(2.2, FLOOR + 1.1, -7.4) * CFrame.Angles(0, math.pi, 0),
+		Palette.DeepRed,
+		Enum.Material.Fabric,
+		{ ClassName = "Seat" }
+	)
+	Child(
+		root,
+		model,
+		"DriverSeatPedestal",
+		Vector3.new(1.0, 0.8, 1.0),
+		CFrame.new(2.2, FLOOR + 0.4, -7.4),
+		Palette.Iron,
+		Enum.Material.Metal
+	)
+	Child(
+		root,
+		model,
+		"DriverSeatBack",
+		Vector3.new(2.1, 1.6, 0.4),
+		CFrame.new(2.2, FLOOR + 2.0, -8.2),
+		Palette.DeepRed,
+		Enum.Material.Fabric
+	)
+	driverSeat:SetAttribute("ExpressDriverSeat", true)
+	Child(
+		root,
+		model,
+		"RoofLadder",
+		Vector3.new(2.0, WALL_HEIGHT, 0.8),
+		CFrame.new(-3.8, FLOOR + WALL_HEIGHT / 2, cabBack - 0.5),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		{ ClassName = "TrussPart" }
+	)
 
 	-- Cab spawn points (players start here).
 	for index, offset in { Vector3.new(-2, FLOOR, -9), Vector3.new(2, FLOOR, -9), Vector3.new(0, FLOOR, -11) } do
@@ -579,13 +731,16 @@ local function buildCabooseVariant(cf: CFrame, carType: string): Model
 		local shutters = 0
 		for _, child in model:GetChildren() do
 			if child:IsA("BasePart") and child:GetAttribute("Window") then
-				local localCF = root.CFrame:ToObjectSpace(child.CFrame)
+				-- Back to design coordinates (the window is already stretched; Child stretches again).
+				local real = root.CFrame:ToObjectSpace(child.CFrame)
+				local localCF = CFrame.new(real.X / SCALE_X, real.Y, real.Z / SCALE_Z) * real.Rotation
+				local designSize = Vector3.new(child.Size.X / SCALE_X, child.Size.Y, child.Size.Z / SCALE_Z)
 				local outward = if localCF.Position.X >= 0 then 1 else -1
 				Child(
 					root,
 					model,
 					"SteelShutter",
-					child.Size + Vector3.new(0.2, 0.3, 0.3),
+					designSize + Vector3.new(0.2, 0.3, 0.3),
 					localCF * CFrame.new(outward * 0.25, 0, 0),
 					Palette.Steel,
 					Enum.Material.DiamondPlate
@@ -932,7 +1087,7 @@ end
 
 local function festoon(model: Model, carType: string)
 	local root = model.PrimaryPart :: BasePart
-	local length = (model:GetAttribute("Length") :: number?) or 20
+	local length = ((model:GetAttribute("Length") :: number?) or 20) / SCALE_Z -- design length
 	local roofEdge = FLOOR + WALL_HEIGHT + 0.55
 	local upright = CFrame.Angles(0, 0, math.pi / 2)
 	if carType == "Locomotive" then
@@ -942,7 +1097,7 @@ local function festoon(model: Model, carType: string)
 			model,
 			"SteamDome",
 			Vector3.new(2.3, 2.3, 2.3),
-			CFrame.new(0, boilerY + 3.1, 4),
+			CFrame.new(0, boilerY + 3.1, 5), -- concentric with the built SteamDome (no lumpy double dome)
 			Palette.Brass,
 			Enum.Material.Metal,
 			Enum.PartType.Ball
@@ -952,7 +1107,7 @@ local function festoon(model: Model, carType: string)
 			model,
 			"DomeBase",
 			Vector3.new(1.2, 2.2, 2.2),
-			CFrame.new(0, boilerY + 2.7, 4) * upright,
+			CFrame.new(0, boilerY + 2.7, 5) * upright,
 			Palette.Brass,
 			Enum.Material.Metal,
 			Enum.PartType.Cylinder
@@ -1002,14 +1157,15 @@ local function festoon(model: Model, carType: string)
 		-- Coupling rods tie the driving wheels together on both sides.
 		local wheelY = -ExpressConfig.Train.RootHeight + ExpressConfig.Track.RailTopY + 1.4 - 0.5
 		for _, side in { -1, 1 } do
-			deco(
+			Child(
 				root,
 				model,
 				"CouplingRod",
 				Vector3.new(0.25, 0.35, 16.5),
-				CFrame.new(side * 4.85, wheelY - 0.45, 1),
+				CFrame.new(side * (ExpressConfig.Track.RailGauge / 2 + 0.65), wheelY - 0.45, 1),
 				Palette.Steel,
-				Enum.Material.Metal
+				Enum.Material.Metal,
+				{ CanCollide = false, CanQuery = false, KeepX = true }
 			)
 			deco(
 				root,
@@ -1233,11 +1389,129 @@ local function festoon(model: Model, carType: string)
 	end
 end
 
+-- Crisp voxel trim layered on every car after festoon(): brass belt rails along the window sills and dark skirt
+-- boards along the bottom of each side wall, a plank roof walk, and on the locomotive a red buffer beam, diamond
+-- running boards beside the boiler, brass boiler handrails and cab steps. Same rules as festoon(): no collision,
+-- no queries, and every strip sits just proud of the face it decorates so nothing z-fights.
+local function voxelTrim(model: Model, carType: string)
+	local root = model.PrimaryPart :: BasePart
+	-- Work in design coordinates (the built parts are already stretched; Child stretches again on the way out).
+	local length = ((model:GetAttribute("Length") :: number?) or 20) / SCALE_Z
+	for _, part in model:GetChildren() do
+		if part.Name == "WallLower" and part:IsA("BasePart") then
+			local real = root.CFrame:ToObjectSpace(part.CFrame).Position
+			local x, z = real.X / SCALE_X, real.Z / SCALE_Z
+			local halfX, sizeZ = part.Size.X / SCALE_X / 2, part.Size.Z / SCALE_Z
+			local side = if x >= 0 then 1 else -1
+			local outer = x + side * (halfX + 0.05)
+			local top = real.Y + part.Size.Y / 2
+			local bottom = real.Y - part.Size.Y / 2
+			deco(
+				root,
+				model,
+				"BeltRail",
+				Vector3.new(0.1, 0.22, sizeZ),
+				CFrame.new(outer, top - 0.11, z),
+				Palette.Brass,
+				Enum.Material.Metal
+			)
+			deco(
+				root,
+				model,
+				"Skirt",
+				Vector3.new(0.1, 0.5, sizeZ),
+				CFrame.new(outer, bottom + 0.25, z),
+				Palette.Coal,
+				Enum.Material.Metal
+			)
+		end
+	end
+	local roofSnow = model:FindFirstChild("RoofSnow")
+	if roofSnow and roofSnow:IsA("BasePart") then
+		local real = root.CFrame:ToObjectSpace(roofSnow.CFrame).Position
+		deco(
+			root,
+			model,
+			"RoofWalk",
+			Vector3.new(1.2, 0.2, math.max(roofSnow.Size.Z / SCALE_Z - 2, 1)),
+			CFrame.new(0, real.Y + roofSnow.Size.Y / 2 + 0.1, real.Z / SCALE_Z),
+			Palette.DarkWood,
+			Enum.Material.WoodPlanks
+		)
+	end
+	if carType ~= "Locomotive" then
+		return
+	end
+	local half = length / 2
+	deco(
+		root,
+		model,
+		"BufferBeam",
+		Vector3.new(CAR_WIDTH, 1.1, 0.5),
+		CFrame.new(0, 0, half + 0.25),
+		Palette.Red,
+		Enum.Material.SmoothPlastic
+	)
+	for _, side in { -1, 1 } do
+		deco(
+			root,
+			model,
+			"Buffer",
+			Vector3.new(0.9, 0.9, 0.5),
+			CFrame.new(side * 3.6, 0, half + 0.75),
+			Palette.Iron,
+			Enum.Material.Metal
+		)
+		deco(
+			root,
+			model,
+			"RunningBoard",
+			Vector3.new(1.6, 0.2, 16),
+			CFrame.new(side * 4.15, FLOOR + 0.1, 4.5),
+			Palette.Iron,
+			Enum.Material.DiamondPlate
+		)
+		deco(
+			root,
+			model,
+			"BoilerHandrail",
+			Vector3.new(0.15, 0.15, 14),
+			CFrame.new(side * 3.25, FLOOR + 4.6, 4.5),
+			Palette.Brass,
+			Enum.Material.Metal
+		)
+		for _, z in { -1.5, 4.5, 10.5 } do
+			deco(
+				root,
+				model,
+				"HandrailStanchion",
+				Vector3.new(0.6, 0.12, 0.12),
+				CFrame.new(side * 2.95, FLOOR + 4.6, z),
+				Palette.Brass,
+				Enum.Material.Metal
+			)
+		end
+		-- Two voxel steps up to the cab on each side, just ahead of the open rear.
+		for step = 1, 2 do
+			deco(
+				root,
+				model,
+				"CabStep",
+				Vector3.new(0.9, 0.2, 1.4),
+				CFrame.new(side * (CAR_WIDTH / 2 + 0.45), -0.6 - (step - 1) * 0.9, -half + 0.8),
+				Palette.Iron,
+				Enum.Material.DiamondPlate
+			)
+		end
+	end
+end
+
 function TrainBuilder.Build(carType: string, cf: CFrame, parent: Instance?): Model
 	local builder = builders[carType]
 	assert(builder or ExpressConfig.Cars[carType], `[TrainBuilder] unknown car type {carType}`)
 	local model = if builder then builder(cf) else buildSpecialCar(carType, cf)
 	festoon(model, carType)
+	voxelTrim(model, carType)
 	if parent then
 		model.Parent = parent
 	end
@@ -1247,7 +1521,7 @@ end
 function TrainBuilder.GetLength(carType: string): number
 	local def = ExpressConfig.Cars[carType]
 	assert(def, `[TrainBuilder] unknown car type {carType}`)
-	return def.Length
+	return def.Length * SCALE_Z
 end
 
 function TrainBuilder.GetSeatAttachments(car: Model): { Attachment }
@@ -1270,11 +1544,11 @@ end
 -- Size of a car's collision envelope (used for hit tests and enemy reach).
 function TrainBuilder.GetHullSize(car: Model): Vector3
 	local length = car:GetAttribute("Length")
-	return Vector3.new(CAR_WIDTH + 1, 8, (if type(length) == "number" then length else 20) + 1)
+	return Vector3.new(CAR_WIDTH * SCALE_X + 1, 9.5, (if type(length) == "number" then length else 20) + 1)
 end
 
 -- Hull centre offset from the chassis CFrame.
-TrainBuilder.HullOffset = CFrame.new(0, 3.5, 0)
+TrainBuilder.HullOffset = CFrame.new(0, 4.2, 0)
 TrainBuilder.FloorOffset = FLOOR
 
 return TrainBuilder

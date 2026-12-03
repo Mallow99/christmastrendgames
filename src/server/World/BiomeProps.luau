@@ -161,17 +161,37 @@ BUILDERS.Rock = function(ctx, spec)
 	each(ctx, spec, function()
 		local x, z = spot(ctx, 16, HALF - 20)
 		if ctx.isFree(x - 4, x + 4, z - 4, z + 4, 3) then
+			-- Stepped voxel boulder: a wide base block planted 0.3 deep, a smaller offset block on top, and a
+			-- snow cap. The yaw comes from the size so the rng stream is unchanged from the old single ball.
 			local size = ctx.rng:NextNumber(2.5, 7)
+			local yaw = (size * 7.3) % (math.pi / 2)
+			local baseH = size * 0.55
+			local cf = CFrame.new(ctx.laneX + x, 0, z) * CFrame.Angles(0, yaw, 0)
 			static(
 				ctx,
 				"Rock",
-				Vector3.new(size, size, size),
-				CFrame.new(ctx.laneX + x, size * 0.2, z),
+				Vector3.new(size, baseH, size * 0.85),
+				cf * CFrame.new(0, baseH / 2 - 0.3, 0),
 				color,
-				Enum.Material.Slate,
-				{
-					Shape = Enum.PartType.Ball,
-				}
+				Enum.Material.Slate
+			)
+			local topH = size * 0.4
+			static(
+				ctx,
+				"RockTop",
+				Vector3.new(size * 0.6, topH, size * 0.55),
+				cf * CFrame.new(size * 0.12, baseH - 0.3 + topH / 2, -size * 0.08),
+				color:Lerp(Color3.new(1, 1, 1), 0.08),
+				Enum.Material.Slate
+			)
+			static(
+				ctx,
+				"RockSnow",
+				Vector3.new(size * 0.5, 0.3, size * 0.45),
+				cf * CFrame.new(size * 0.12, baseH - 0.3 + topH + 0.15, -size * 0.08),
+				Palette.Snow,
+				Enum.Material.Snow,
+				{ CanCollide = false, CanQuery = false }
 			)
 		end
 	end)
@@ -268,6 +288,15 @@ BUILDERS.Lantern = function(ctx, spec)
 				}
 			)
 			BuildUtil.PointLight(lamp, color, 1.2, 16)
+			static(
+				ctx,
+				"LanternCap",
+				Vector3.new(1.6, 0.4, 1.6),
+				CFrame.new(position + Vector3.new(0, 8.4, 0)),
+				Palette.Iron,
+				Enum.Material.Metal,
+				{ CanCollide = false, CanQuery = false }
+			)
 		end
 	end)
 end
@@ -303,6 +332,15 @@ BUILDERS.CandyCane = function(ctx, spec)
 			{
 				CanCollide = false,
 			}
+		)
+		static(
+			ctx,
+			"CaneTip",
+			Vector3.new(1.4, 1.6, 1.4),
+			base * CFrame.new(2.6, bands * 2 - 0.8, 0),
+			white,
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false, CanQuery = false }
 		)
 	end)
 end
@@ -408,11 +446,12 @@ BUILDERS.Crystal = function(ctx, spec)
 			return
 		end
 		for shard = 1, 3 do
+			local height = ctx.rng:NextNumber(4, 9)
 			local crystal = static(
 				ctx,
 				"Crystal",
-				Vector3.new(1.6, ctx.rng:NextNumber(4, 9), 1.6),
-				CFrame.new(ctx.laneX + x + shard - 2, 2.5, z)
+				Vector3.new(1.6, height, 1.6),
+				CFrame.new(ctx.laneX + x + shard - 2, height * 0.42, z)
 					* CFrame.Angles(ctx.rng:NextNumber(-0.4, 0.4), 0, ctx.rng:NextNumber(-0.4, 0.4)),
 				color,
 				Enum.Material.Neon,
@@ -506,11 +545,12 @@ BUILDERS.Reeds = function(ctx, spec)
 		local x, z = spot(ctx, 18, HALF - 20)
 		if ctx.isFree(x - 2, x + 2, z - 2, z + 2, 1) then
 			for blade = 1, 4 do
+				local height = ctx.rng:NextNumber(3, 5)
 				static(
 					ctx,
 					"Reed",
-					Vector3.new(0.25, ctx.rng:NextNumber(3, 5), 0.25),
-					CFrame.new(ctx.laneX + x + blade * 0.4, 2, z)
+					Vector3.new(0.25, height, 0.25),
+					CFrame.new(ctx.laneX + x + blade * 0.4, height / 2 - 0.3, z)
 						* CFrame.Angles(ctx.rng:NextNumber(-0.25, 0.25), 0, ctx.rng:NextNumber(-0.25, 0.25)),
 					color,
 					Enum.Material.Grass,
@@ -526,11 +566,12 @@ BUILDERS.Tombstone = function(ctx, spec)
 	each(ctx, spec, function()
 		local x, z = spot(ctx, 20, HALF - 40, 1.3)
 		if ctx.isFree(x - 2, x + 2, z - 2, z + 2, 1) then
+			local height = ctx.rng:NextNumber(2.5, 4)
 			static(
 				ctx,
 				"Tombstone",
-				Vector3.new(2.2, ctx.rng:NextNumber(2.5, 4), 0.6),
-				CFrame.new(ctx.laneX + x, 1.4, z)
+				Vector3.new(2.2, height, 0.6),
+				CFrame.new(ctx.laneX + x, height / 2 - 0.35, z)
 					* CFrame.Angles(
 						math.rad(ctx.rng:NextNumber(-10, 10)),
 						math.rad(ctx.rng:NextNumber(-15, 15)),

@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
-local Art = require(ReplicatedStorage.Contracts.SeasonalArt)
 local ClientState = require("./ClientState")
 local ShopButton = require("./ShopButton")
 local Ui = require("./Ui")
@@ -45,7 +44,12 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 		renderedDay = math.floor((now - Calendar.Midnight) / 86400)
 		local isNewYear = season == "NewYear"
 		local days = if isNewYear then Calendar.NewYear else Calendar.Christmas
-		local palette = Art.Palettes[season]
+		local palette = {
+			Base = Ui.Color.Night,
+			Shade = Ui.Color.Panel,
+			Ink = Ui.Color.Ink,
+			Accent = if isNewYear then Ui.Color.Ice else Ui.Color.Gold,
+		}
 		screen.Open("Daily", "Holiday calendar", function(body)
 			local data = ClientState.Get()
 			local options = Ui.Row(body, "Seasons", 44)
@@ -64,7 +68,11 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			local banner = Ui.Frame(body, "CalendarArtwork", UDim2.new(1, 0, 0, 94))
 			Ui.Trim(banner, 8)
 			banner.ClipsDescendants = true
-			Art.Paint(banner, palette.Base, palette.Shade, palette.Accent, palette.Pattern)
+			banner.BackgroundColor3 = palette.Base
+			banner.BackgroundTransparency = 0
+			Ui.Outline(banner, palette.Accent)
+			local trim = Ui.ChristmasLights(banner, 12)
+			trim.Position = UDim2.fromOffset(0, 2)
 			local title = Ui.Label(
 				banner,
 				if isNewYear then "Midnight Express · 2027" else "Christmas Advent",
@@ -74,7 +82,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			)
 			title.Position = UDim2.fromOffset(0, 16)
 			title.TextXAlignment = Enum.TextXAlignment.Center
-			title.Font = Enum.Font.GothamBlack
+			title.Font = Enum.Font.Arcade
 			title.ZIndex = 4
 			local dates = if isNewYear then "Dec 26 – Jan 1" else "Dec 14 – 25"
 			local subtitle = Ui.Label(banner, dates .. " · Central Time", 31, 14, palette.Accent)
@@ -139,7 +147,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 				card.AutomaticSize = Enum.AutomaticSize.Y
 				card.LayoutOrder = if today then 10 else 100 + index
 				card.BackgroundColor3 = palette.Shade
-				card.BackgroundTransparency = 0.16
+				card.BackgroundTransparency = 0
 				Ui.Trim(card, 6)
 				Ui.Pad(card, 7)
 				Ui.Stack(card, nil, 3)

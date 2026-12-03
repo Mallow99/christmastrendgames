@@ -13,7 +13,7 @@ ExpressConfig.Track = table.freeze({
 	LaneSpacing = 3000, -- each concurrent run gets its own lane along X
 	FirstLaneX = 3000, -- keeps lanes clear of anything at the world origin
 	GroundY = 0,
-	RailGauge = 5,
+	RailGauge = 8, -- wide gauge so the big drivers show outside the frame of the 14-wide cars
 	RailTopY = 1.3,
 	ChunkLength = 200,
 	ChunksAhead = 6,
@@ -49,7 +49,7 @@ ExpressConfig.Train = table.freeze({
 	--   "ClientDelta" each client glues its own character to the car under it every frame, the server carries
 	--                 enemies standing on cars, and loot dropped inside a car auto-welds. Flip this if riding
 	--                 feels slippery in Studio.
-	CarryMode = "Conveyor",
+	CarryMode = "ClientDelta",
 })
 
 ExpressConfig.Fuel = table.freeze({
@@ -129,6 +129,11 @@ ExpressConfig.Rescue = table.freeze({
 	PromptDistance = 12,
 	KidPayoutBucks = 100,
 	KidPayoutOrnaments = 5,
+	-- Fare: every rider costs Ornaments up front (x the archetype's Ornament multiplier), paid back by the
+	-- delivery payout. Short on Ornaments? The rest is paid in Jingle Bucks, so a ride is never refused. A
+	-- rider who dies, is kicked off or turns out to be a Mimic keeps the fare.
+	FareOrnaments = 2,
+	FareBucksPerOrnament = 15,
 	MimicKickBonus = 25,
 	PassengerMaxHealth = 100,
 	MimicMutateDamage = 25, -- dealt to every passenger in the mimic's car when it mutates
@@ -147,6 +152,21 @@ ExpressConfig.Presents = table.freeze({
 	CannonAimAssist = 16, -- a chimney this close to the aim line is locked on
 	CannonFlightSpeed = 70,
 	BossDrop = "GoldenGift",
+	-- Unwrapping: hold R on any present to open it for a random item (LootTables.PresentUnwrap / GoldenUnwrap)
+	-- or, sometimes, a weapon. The present's delivery money is lost: a gamble against a sure payout.
+	Unwrap = table.freeze({
+		HoldSeconds = 1,
+		RevealDelay = 0.75, -- the client plays the shake-and-pop while the server waits to drop the prize
+		WeaponChance = 0.12,
+		GoldenWeaponChance = 0.4,
+		Weapons = table.freeze({
+			"CandyCaneRifle",
+			"IcicleShotgun",
+			"PeppermintRevolver",
+			"FrostbiteCarbine",
+			"PresentBomb",
+		}),
+	}),
 })
 
 -- Houses along the line. Stop the train (or don't), then sneak a present under the tree without the house's
@@ -171,7 +191,8 @@ ExpressConfig.Houses = table.freeze({
 	NoticeDecayPerSecond = 0.5,
 	SweepDegrees = 70,
 	SweepPeriod = 7,
-	CaughtAmbush = 3, -- monsters drawn by the commotion
+	CaughtAmbush = 2, -- monsters drawn by the commotion
+	CaughtFine = 60, -- Jingle Bucks the crew pays when someone is caught (plus the held present is taken back)
 	Families = table.freeze({
 		"Hendersons",
 		"Okafors",
@@ -445,6 +466,23 @@ ExpressConfig.LootTables = table.freeze({
 	EnemyDrop = table.freeze({ Coal = 2, AmmoBox = 3, Medkit = 1, RepairPlanks = 1, GiftCrate = 1 }),
 	SleighCrashSite = table.freeze({ GiftCrate = 3, AmmoBox = 2, Medkit = 2, SteelShutter = 1 }),
 	VaultHoard = table.freeze({ GoldenGift = 5, StarShard = 1, GiftCrate = 2 }),
+	-- What an unwrapped present turns into (Presents.Unwrap).
+	PresentUnwrap = table.freeze({
+		Medkit = 3,
+		AmmoBox = 3,
+		Coal = 2,
+		Firewood = 2,
+		RepairPlanks = 2,
+		SteelShutter = 1,
+		StarlightCoal = 1,
+	}),
+	GoldenUnwrap = table.freeze({
+		StarShard = 2,
+		StarlightCoal = 3,
+		Medkit = 2,
+		AmmoBox = 2,
+		SteelShutter = 1,
+	}),
 }) :: { [string]: { [string]: number } }
 
 ExpressConfig.LootCounts = table.freeze({
@@ -516,7 +554,7 @@ ExpressConfig.Enemies = (
 		ElfZombie = table.freeze({
 			DisplayName = "Christmas Elf Zombie",
 			Health = 60,
-			WalkSpeed = 19,
+			WalkSpeed = 15.5,
 			Damage = 10,
 			AttackCooldown = 1.1,
 			Reach = 5,
@@ -527,8 +565,8 @@ ExpressConfig.Enemies = (
 		}),
 		FrostWalker = table.freeze({
 			DisplayName = "Frost Walker",
-			Health = 90,
-			WalkSpeed = 15,
+			Health = 65,
+			WalkSpeed = 14,
 			Damage = 12,
 			AttackCooldown = 1.3,
 			Reach = 5.5,
@@ -766,7 +804,7 @@ ExpressConfig.Enemies = (
 		Krampus = table.freeze({
 			DisplayName = "Krampus",
 			Health = 6000,
-			WalkSpeed = 19,
+			WalkSpeed = 15.5,
 			Damage = 40,
 			AttackCooldown = 1.5,
 			Reach = 15,
@@ -779,19 +817,19 @@ ExpressConfig.Enemies = (
 ) :: { [string]: EnemyDef }
 
 ExpressConfig.Spawning = table.freeze({
-	MaxAliveBase = 16,
+	MaxAliveBase = 10,
 	MaxAlivePerPlayer = 4,
 	HardCap = 45, -- absolute ceiling per run, forced spawns included (bosses exempt)
-	DayInterval = 26,
-	NightInterval = 9,
-	NightGroup = table.freeze({ 1, 3 }),
+	DayInterval = 45,
+	NightInterval = 18,
+	NightGroup = table.freeze({ 1, 2 }),
 	SpawnAheadMin = 70,
 	SpawnAheadMax = 220,
 	SpawnSideMin = 30,
 	SpawnSideMax = 90,
 	DespawnDistance = 520,
-	LeapRange = 45,
-	LeapCooldown = 8,
+	LeapRange = 14,
+	LeapCooldown = 12,
 	BossHealthPerExtraPlayer = 0.35,
 	-- Enemy strength and spawn rate come from the leg's Danger (RouteConfig.Route.Spine), on top of difficulty.
 	EliteHealth = 1.6, -- an Elite has this much more health...
@@ -819,6 +857,13 @@ export type WeaponDef = {
 
 ExpressConfig.Weapons = (
 	table.freeze({
+		Sack = table.freeze({
+			DisplayName = "Sack",
+			Kind = "Sack",
+			Damage = 0,
+			Cooldown = 0.25,
+			Range = 14,
+		}),
 		SnowShovel = table.freeze({
 			DisplayName = "Snow Shovel",
 			Kind = "Melee",
@@ -1332,8 +1377,8 @@ ExpressConfig.ClassAliases = table.freeze({
 	grinch = "ReformedGrinch",
 }) :: { [string]: string }
 
--- No ranged weapon at departure: rifles come from classes, the Supply Shop and loot.
-ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel" })
+-- Slot 1: Sack (Dead-Rails carry bag); Slot 2: Snow Shovel. Guns come from classes, shop, and loot.
+ExpressConfig.BaseLoadout = table.freeze({ "Sack", "SnowShovel" })
 
 ExpressConfig.Shop = table.freeze({
 	PassengerCar = 300,

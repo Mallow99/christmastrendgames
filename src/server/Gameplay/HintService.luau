@@ -2,7 +2,6 @@
 -- Contextual tips for new crews. Each tip fires once per player per server session, at the moment it matters,
 -- and no player gets more than one tip every `Gap` seconds. Sent as `ExpressFx {kind = "Toast", tone = "Tip"}`.
 
-local ExpressConfig = require(script.Parent.ExpressConfig)
 local RunUtil = require(script.Parent.RunUtil)
 
 local HintService = {}
@@ -12,16 +11,16 @@ local GAP = 20
 local seen: { [number]: { [string]: boolean } } = {} -- userId -> tip -> shown (survives across runs on a server)
 
 HintService.Tips = table.freeze({
-	Drive = "Tip: drive from the cab — throttle up (E) and down (Q), or use the touch panel.",
-	Fuel = "Tip: fuel is dropping. Carry coal or firewood to the furnace in the cab and drop it in (or press G).",
+	Drive = "Tip: sit in the Driver Seat (W/S to drive, H horn, L lights) or use the cab throttle levers (E/Q).",
+	Fuel = "Tip: fuel is dropping! Carry coal or dump it from your Sack (F) straight into the cab furnace (G).",
 	Passengers = "Tip: someone by the tracks wants a ride. Stop and let them on (E or tap), or roll past.",
 	House = "Tip: a house ahead wants presents! Sneak one under the tree, or flick it down the chimney.",
 	Sneak = "Tip: the night owl is noticing you! Get out of its sight, or wait for it to doze off.",
-	Loot = "Tip: loot stop ahead! Stop the train, grab supplies (click/tap), and carry them aboard.",
+	Loot = "Tip: loot stop ahead! Hold LMB to grab, press F to pack in your Sack (10 max), or Z to weld aboard.",
 	Station = "Tip: Safe Zone ahead. Stop at the platform to drop off riders, restock presents and resupply.",
 	Mimics = "Tip: Mimics hide among riders and turn at nightfall. Kick anything suspicious off (hold X).",
 	Revive = "Tip: a teammate is down! Hold E (or tap) on them to revive before time runs out.",
-	Weld = "Tip: press F (or tap Weld) on loot inside a car to bolt it down so it can't slide off.",
+	Weld = "Tip: press Z (or tap Weld) on loot inside a car to bolt it down so it rides safely.",
 	Reload = "Tip: running low? Switch to another weapon and back to reload early.",
 }) :: { [string]: string }
 
@@ -134,17 +133,11 @@ function HintService.Step(self: HintService, dt: number)
 			end
 		end
 	end
-	if ExpressConfig.Train.CarryMode ~= "ClientDelta" then
-		for _, item in run.itemsFolder:GetChildren() do
-			if
-				item:IsA("BasePart")
-				and not item:GetAttribute("Welded")
-				and item:GetAttribute("HeldBy") == 0
-			then
-				if run.train:GetCarAtPosition(item.Position, 0.5) then
-					self:ShowAll("Weld")
-					break
-				end
+	for _, item in run.itemsFolder:GetChildren() do
+		if item:IsA("BasePart") and not item:GetAttribute("Welded") and item:GetAttribute("HeldBy") == 0 then
+			if run.train:GetCarAtPosition(item.Position, 0.5) then
+				self:ShowAll("Weld")
+				break
 			end
 		end
 	end

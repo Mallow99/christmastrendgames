@@ -237,7 +237,7 @@ local function stepRun(run: Run, dt: number)
 			run.world:Step()
 		end
 	end)
-	every("Enemies", 0.2, function(elapsed)
+	every("Enemies", 0.1, function(elapsed)
 		if run.enemies then
 			run.enemies:Step(elapsed)
 		end

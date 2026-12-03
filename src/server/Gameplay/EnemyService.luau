@@ -64,7 +64,47 @@ export type Enemy = {
 	auraSpeed: number, -- from a nearby Drummer this step
 	auraDamage: number,
 	hidden: boolean, -- Stealth enemies stay faded until a crew member comes close
+	hpBar: BillboardGui?,
+	hpFill: Frame?,
 }
+
+local NIGHT_BOUNTY_BONUS: { [string]: number } = {
+	BlueFrostMoon = 1.1,
+	CrimsonAurora = 1.2,
+	CracklingStorm = 1.25,
+}
+
+local function attachHealthBar(model: Model, scale: number): (BillboardGui?, Frame?)
+	local anchor = model:FindFirstChild("Head") or model.PrimaryPart
+	if not anchor or not anchor:IsA("BasePart") then
+		return nil, nil
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EnemyHpBar"
+	gui.Size = UDim2.fromOffset(48, 7)
+	gui.StudsOffset = Vector3.new(0, 2.2 * scale, 0)
+	gui.MaxDistance = 70
+	gui.AlwaysOnTop = false
+	gui.Enabled = false
+	gui.Adornee = anchor
+
+	local bg = Instance.new("Frame")
+	bg.Name = "Track"
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+	bg.BorderSizePixel = 1
+	bg.BorderColor3 = Color3.fromRGB(8, 10, 14)
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BorderSizePixel = 0
+	fill.BackgroundColor3 = Color3.fromRGB(72, 210, 96)
+	fill.Parent = bg
+	bg.Parent = gui
+	gui.Parent = anchor
+	return gui, fill
+end
 
 type Ambush = {
 	position: Vector3,
@@ -207,6 +247,11 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
+	local hpBar: BillboardGui? = nil
+	local hpFill: Frame? = nil
+	if not def.IsBoss then
+		hpBar, hpFill = attachHealthBar(model, def.Scale)
+	end
 	model.Parent = run.enemiesFolder
 	pcall(function()
 		root:SetNetworkOwner(nil)
@@ -245,6 +290,8 @@ function EnemyService.Spawn(self: EnemyService, kind: string, cf: CFrame, option
 		auraSpeed = 1,
 		auraDamage = 1,
 		hidden = def.Stealth ~= nil,
+		hpBar = hpBar,
+		hpFill = hpFill,
 	}
 	self.enemies[model] = enemy
 	self.count += 1
@@ -298,6 +345,15 @@ function EnemyService.Damage(
 	end
 	enemy.humanoid:TakeDamage(amount)
 	local killed = enemy.humanoid.Health <= 0
+	if enemy.hpBar and enemy.hpFill then
+		local ratio = math.clamp(enemy.humanoid.Health / math.max(1, enemy.humanoid.MaxHealth), 0, 1)
+		enemy.hpBar.Enabled = (not killed) and ratio < 0.999
+		enemy.hpFill.Size = UDim2.fromScale(ratio, 1)
+		enemy.hpFill.BackgroundColor3 = if ratio > 0.55
+			then Color3.fromRGB(72, 210, 96)
+			elseif ratio > 0.25 then Color3.fromRGB(238, 178, 56)
+			else Color3.fromRGB(224, 62, 68)
+	end
 	if not killed then
 		AnimSignal.Hit(model) -- clients flash, hitstop and flinch
 	end
@@ -412,12 +468,17 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 	end
 	enemy.dead = true
 	self.count -= 1
+	if enemy.hpBar then
+		enemy.hpBar.Enabled = false
+	end
 	local run = self.run
 	if not run.ended then
 		run.enemiesKilled += 1
 		local killer = enemy.lastAttacker
 		local killerState = if killer then run.players[killer] else nil
-		local bounty = enemy.bounty * (if killerState then killerState.perks.BountyBonus else 1)
+		local nightEvent = if run.dayNight then run.dayNight:GetNightEvent() else "None"
+		local eventMult = NIGHT_BOUNTY_BONUS[nightEvent] or 1
+		local bounty = enemy.bounty * eventMult * (if killerState then killerState.perks.BountyBonus else 1)
 		RunUtil.AddBucks(run, RunUtil.Payout(run, bounty))
 		if killerState then
 			killerState.kills += 1
@@ -430,6 +491,19 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 			if drop then
 				ItemFactory.Spawn(run, drop, CFrame.new(enemy.root.Position + Vector3.new(0, 1, 0)))
 			end
+		end
+		if
+			not enemy.isBoss
+			and (
+				(enemy.elite and nightEvent == "CracklingStorm")
+				or (
+					run.train:GetFuelPercent() < 60
+					and (enemy.elite or enemy.kind == "FrostWalker" or enemy.kind == "Nutcracker" or enemy.kind == "Yeti")
+					and run.rng:NextNumber() < 0.45
+				)
+			)
+		then
+			ItemFactory.Spawn(run, "Coal", CFrame.new(enemy.root.Position + Vector3.new(0, 1, 0)))
 		end
 		local onKilled = self.OnEnemyKilled
 		if onKilled then
@@ -495,11 +569,17 @@ function EnemyService._ambientSpawns(self: EnemyService, dt: number)
 	local rng = run.rng
 	local variant = RouteGenerator.VariantAt(run.route, front)
 	local roster = if isNight then variant.Enemies.Night else variant.Enemies.Day
+	local nightEvent = if isNight and run.dayNight then run.dayNight:GetNightEvent() else "None"
 	local group = if isNight then rng:NextInteger(Spawning.NightGroup[1], Spawning.NightGroup[2]) else 1
 	for _ = 1, group do
 		local cf = self:_spawnPoint()
 		if cf then
 			local kind = RunUtil.WeightedPick(rng, roster) or "ElfZombie"
+			if nightEvent == "BlueFrostMoon" and rng:NextNumber() < 0.45 then
+				kind = "FrostWalker"
+			elseif nightEvent == "CrimsonAurora" and rng:NextNumber() < 0.35 then
+				kind = "ShadowElf"
+			end
 			local def = ExpressConfig.Enemies[kind]
 			local swarm = if def and def.Swarm then rng:NextInteger(def.Swarm[1], def.Swarm[2]) else 1
 			for index = 1, swarm do
@@ -688,7 +768,9 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 			end
 			return
 		end
-		if target.distance <= reach + 1 then
+		local offset = target.position - enemy.root.Position
+		local flatDist = Vector3.new(offset.X, 0, offset.Z).Magnitude
+		if flatDist <= reach + 1.5 and math.abs(offset.Y) <= 6.5 then
 			enemy.lastAttack = now
 			RunUtil.Fx(run, { kind = "Swipe", position = enemy.root.Position, enemy = enemy.kind })
 			AnimSignal.PlayRole(enemy.model, "Attack")
@@ -704,7 +786,9 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 			end
 		end
 	elseif target.kind == "Car" and target.car then
-		if target.distance <= reach + 1 then
+		local offset = target.position - enemy.root.Position
+		local flatDist = Vector3.new(offset.X, 0, offset.Z).Magnitude
+		if flatDist <= reach + 1.5 and math.abs(offset.Y) <= 6.5 then
 			enemy.lastAttack = now
 			local car = target.car :: Model
 			local hit = enemy.damage * enemy.auraDamage * (enemy.def.CarDamage or 1)
@@ -920,12 +1004,13 @@ function EnemyService.Step(self: EnemyService, dt: number)
 		end
 		local chosen = target :: Target
 
-		-- Board the train: leapers jump on even at speed; everyone climbs on a slow train.
+		-- Board the train only when slow: leapers jump onto a slow train; everyone climbs on a near-stopped train.
 		if chosen.kind == "Car" and chosen.car and not enemy.isBoss then
 			local onTrain = train:GetCarAtPosition(position, 0.5) ~= nil
 			if not onTrain then
 				if
 					enemy.def.Leaps
+					and trainSpeed <= 14
 					and chosen.distance <= Spawning.LeapRange
 					and now - enemy.lastLeap > Spawning.LeapCooldown
 				then

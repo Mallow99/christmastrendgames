@@ -590,7 +590,9 @@ function PassengerRescueService._setPrompt(self: PassengerRescueService, passeng
 		else `{archetype.displayName}{destination}`
 	if passenger.state == "Stranded" then
 		local seats, onboard = self:GetCapacity()
-		active.ActionText = if onboard >= seats then RescueConfig.FullText else "Give a Ride"
+		active.ActionText = if onboard >= seats
+			then RescueConfig.FullText
+			else `Give a Ride (fare {self:FareFor(passenger)} Ornaments)`
 		active.HoldDuration = 0.4
 		active.KeyboardKeyCode = Enum.KeyCode.E
 		active.Enabled = true
@@ -604,6 +606,11 @@ function PassengerRescueService._setPrompt(self: PassengerRescueService, passeng
 		active.Enabled = false
 	end
 	self:_refreshQuarantinePrompt(passenger)
+end
+
+-- Ornaments a rider costs to take aboard (RescueConfig.FareOrnaments x the archetype's Ornament multiplier).
+function PassengerRescueService.FareFor(_self: PassengerRescueService, passenger: Passenger): number
+	return math.max(1, math.floor(RescueConfig.FareOrnaments * (passenger.archetype.ornaments or 1) + 0.5))
 end
 
 function PassengerRescueService._refreshPrompts(self: PassengerRescueService)
@@ -701,10 +708,24 @@ function PassengerRescueService.Board(self: PassengerRescueService, player: Play
 	if rescuerState then
 		rescuerState.rescues += 1
 	end
+	-- The fare: Ornaments first, any shortfall in Jingle Bucks.
+	local fare = self:FareFor(passenger)
+	local fromOrnaments = math.min(fare, run.ornaments)
+	if fromOrnaments > 0 then
+		RunUtil.AddOrnaments(run, -fromOrnaments)
+	end
+	local shortfall = fare - fromOrnaments
+	local fromBucks = math.min(run.jingleBucks, shortfall * RescueConfig.FareBucksPerOrnament)
+	if fromBucks > 0 then
+		RunUtil.SpendBucks(run, fromBucks)
+	end
+	local paid = if fromBucks > 0
+		then `fare {fromOrnaments} Ornaments + {fromBucks} JB`
+		else `fare {fromOrnaments} Ornaments`
 	local seats, onboard = self:GetCapacity()
 	RunUtil.Toast(
 		run,
-		`{player.DisplayName} rescued a {passenger.archetype.displayName}! ({onboard}/{seats} seats)`,
+		`{player.DisplayName} gave a {passenger.archetype.displayName} a ride ({paid}; {onboard}/{seats} seats)`,
 		"Good"
 	)
 	self:_refreshPrompts()

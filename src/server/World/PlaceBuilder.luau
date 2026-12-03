@@ -64,9 +64,63 @@ local function lamp(ctx: Ctx, offset: CFrame, color: Color3)
 	BuildUtil.PointLight(bulb, color, 1.4, 18)
 end
 
+local DECO = table.freeze({ CanCollide = false, CanQuery = false })
+
+-- Timber corner posts over the four wall junctions of a w x d box centred at (x, z) whose walls are
+-- `thickness` thick and centred on its edges. Their inner faces bury inside the walls, closing the open
+-- outside-corner notches without z-fighting.
+local function cornerPosts(ctx: Ctx, x: number, z: number, w: number, d: number, h: number, thickness: number)
+	local size = thickness + 0.3
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			piece(
+				ctx,
+				"CornerPost",
+				Vector3.new(size, h + 0.2, size),
+				CFrame.new(x + sx * w / 2, (h + 0.2) / 2, z + sz * d / 2),
+				Palette.DarkWood,
+				Enum.Material.Wood,
+				{ CanQuery = false }
+			)
+		end
+	end
+end
+
+-- Timber frame around a doorway in the front (-Z) wall, sitting just proud of the wall face.
+local function doorFrame(ctx: Ctx, x: number, frontZ: number, doorWidth: number, doorHeight: number)
+	for _, side in { -1, 1 } do
+		piece(
+			ctx,
+			"DoorFrame",
+			Vector3.new(0.5, doorHeight, 0.3),
+			CFrame.new(x + side * (doorWidth / 2 + 0.25), doorHeight / 2, frontZ - 0.15),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			DECO
+		)
+	end
+	piece(
+		ctx,
+		"DoorFrame",
+		Vector3.new(doorWidth + 1, 0.5, 0.3),
+		CFrame.new(x, doorHeight + 0.25, frontZ - 0.15),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		DECO
+	)
+end
+
 -- A small box hut with a pitched cap, doorway facing the track.
 local function hut(ctx: Ctx, x: number, z: number, w: number, d: number, h: number)
 	local wall = material(ctx, Enum.Material.WoodPlanks)
+	piece(
+		ctx,
+		"HutFloor",
+		Vector3.new(w, 0.5, d),
+		CFrame.new(x, 0.25, z),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
 	piece(ctx, "HutBack", Vector3.new(w, h, 0.8), CFrame.new(x, h / 2, z + d / 2), main(ctx), wall)
 	for _, side in { -1, 1 } do
 		piece(ctx, "HutSide", Vector3.new(0.8, h, d), CFrame.new(x + side * w / 2, h / 2, z), main(ctx), wall)
@@ -79,6 +133,7 @@ local function hut(ctx: Ctx, x: number, z: number, w: number, d: number, h: numb
 			wall
 		)
 	end
+	piece(ctx, "HutLintel", Vector3.new(4, 2, 0.8), CFrame.new(x, h - 1, z - d / 2), main(ctx), wall)
 	piece(
 		ctx,
 		"HutRoof",
@@ -98,6 +153,18 @@ local function hut(ctx: Ctx, x: number, z: number, w: number, d: number, h: numb
 			CanCollide = false,
 		}
 	)
+	-- Stepped snow cap on the roof slab, corner posts and a door frame.
+	piece(
+		ctx,
+		"HutRoofCap",
+		Vector3.new(w - 1, 0.6, d - 1),
+		CFrame.new(x, h + 1.1, z),
+		Palette.Snow,
+		Enum.Material.Snow,
+		DECO
+	)
+	cornerPosts(ctx, x, z, w, d, h, 0.8)
+	doorFrame(ctx, x, z - d / 2 - 0.4, 4, h - 2)
 	lootAt(ctx, x, z)
 end
 
@@ -119,17 +186,41 @@ local TEMPLATES: { [string]: (Ctx) -> () } = {}
 TEMPLATES.Camp = function(ctx)
 	for index, angle in { -0.9, 0, 0.9 } do
 		local x, z = math.sin(angle) * 11, math.cos(angle) * 8
-		local tent = piece(
+		-- A-frame tent: two wedges leaning on a ridge pole, door flap facing the fire.
+		local tentCF = CFrame.new(x, 0, z) * CFrame.Angles(0, angle, 0)
+		local cloth = if index == 2 then accent(ctx) else main(ctx)
+		for _, s in { -1, 1 } do
+			piece(
+				ctx,
+				"Tent",
+				Vector3.new(8, 5, 3.5),
+				tentCF * CFrame.new(s * 1.75, 2.5, 0) * CFrame.Angles(0, -s * math.pi / 2, 0),
+				cloth,
+				Enum.Material.Fabric,
+				{ ClassName = "WedgePart" }
+			)
+		end
+		piece(
 			ctx,
-			"Tent",
-			Vector3.new(7, 6, 8),
-			CFrame.new(x, 2.4, z) * CFrame.Angles(0, -angle, 0),
-			if index == 2 then accent(ctx) else main(ctx),
-			Enum.Material.Fabric
+			"TentPole",
+			Vector3.new(0.35, 0.35, 8.8),
+			tentCF * CFrame.new(0, 5.05, 0),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			DECO
 		)
-		local tentPart: any = tent
-		tentPart.Shape = Enum.PartType.Wedge
-		lootAt(ctx, x * 0.8, z * 0.8)
+		piece(
+			ctx,
+			"TentFlap",
+			Vector3.new(1.8, 3, 0.1),
+			tentCF * CFrame.new(0, 1.5, -4.05),
+			Palette.Black,
+			Enum.Material.Fabric,
+			DECO
+		)
+		-- Loot waits on the snow just outside the flap (the tent itself is solid).
+		local door = (tentCF * CFrame.new(0, 0, -5.5)).Position
+		lootAt(ctx, door.X, door.Z)
 	end
 	piece(ctx, "FirePit", Vector3.new(4, 0.6, 4), CFrame.new(0, 0.3, -3), Palette.Stone, Enum.Material.Slate)
 	lamp(ctx, CFrame.new(0, 1.2, -3), Palette.Warm)
@@ -156,6 +247,21 @@ TEMPLATES.Tower = function(ctx)
 		Enum.Material.WoodPlanks
 	)
 	piece(ctx, "TowerRoof", Vector3.new(12, 1, 12), CFrame.new(0, 21, 0), roof(ctx), Enum.Material.Slate)
+	piece(
+		ctx,
+		"TowerRoofCap",
+		Vector3.new(8, 0.8, 8),
+		CFrame.new(0, 21.9, 0),
+		Palette.Snow,
+		Enum.Material.Snow,
+		DECO
+	)
+	-- Corner posts holding the roof up off the deck (deck top 16.4, roof underside 20.5).
+	for _, x in { -5, 5 } do
+		for _, z in { -5, 5 } do
+			piece(ctx, "TowerPost", Vector3.new(0.6, 4.1, 0.6), CFrame.new(x, 18.45, z), main(ctx), wood)
+		end
+	end
 	for _, x in { -5, 5 } do
 		piece(ctx, "Rail", Vector3.new(0.4, 3, 11), CFrame.new(x, 17.9, 0), accent(ctx), wood)
 	end
@@ -203,6 +309,19 @@ TEMPLATES.Yard = function(ctx)
 	for _, side in { -1, 1 } do
 		piece(ctx, "FenceSide", Vector3.new(0.6, 4, 28), CFrame.new(side * 17, 2, 0), main(ctx), fence)
 		piece(ctx, "FenceFront", Vector3.new(11, 4, 0.6), CFrame.new(side * 11.5, 2, -14), main(ctx), fence)
+		-- Gate posts and corner posts, a voxel step taller than the fence boards.
+		for _, at in
+			{ Vector3.new(side * 6, 0, -14), Vector3.new(side * 17, 0, -14), Vector3.new(side * 17, 0, 14) }
+		do
+			piece(
+				ctx,
+				"FencePost",
+				Vector3.new(1, 5, 1),
+				CFrame.new(at.X, 2.5, at.Z),
+				Palette.DarkWood,
+				Enum.Material.Wood
+			)
+		end
 	end
 	hut(ctx, 9, 7, 12, 10, 8)
 	crateStack(ctx, -10, 8)
@@ -265,6 +384,19 @@ TEMPLATES.Hall = function(ctx)
 		)
 	end
 	piece(ctx, "HallLintel", Vector3.new(6, 3, 1), CFrame.new(0, height - 1.5, -depth / 2), main(ctx), wall)
+	cornerPosts(ctx, 0, 0, width, depth, height, 1)
+	doorFrame(ctx, 0, -depth / 2 - 0.5, 6, height - 3)
+	for _, side in { -1, 1 } do
+		piece(
+			ctx,
+			"WindowSill",
+			Vector3.new(4.8, 0.4, 0.7),
+			CFrame.new(side * 8, height * 0.6 - 1.7, -depth / 2 - 0.85),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			DECO
+		)
+	end
 	piece(
 		ctx,
 		"HallRoof",

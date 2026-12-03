@@ -2612,6 +2612,203 @@ end
 
 ------------------------------------------------------------------------------------------------------------
 
+------------------------------------------------------------------------------------------------------------
+-- Voxel accents: a few crisp blocky details layered on after each costume so silhouettes read at a glance
+-- (weapons, crowns, claws, badges). All are thin details (query = false), so hit boxes, head shots and the
+-- Krampus weak point are untouched, and each kind stays inside the NpcAnimation part budget (45 / 110 bosses).
+
+local ACCENTS: { [string]: (Ctx) -> () } = {}
+
+function ACCENTS.ElfZombie(c: Ctx)
+	-- A rusty workshop shiv in the right hand (one part: the Wrapper variant sits close to the budget).
+	piece(
+		c,
+		"Right Arm",
+		"Shiv",
+		Vector3.new(0.16, 0.22, 1.3),
+		CFrame.new(0, -1.05, -0.75),
+		Color3.fromRGB(150, 110, 80),
+		Enum.Material.CorrodedMetal,
+		{ query = false }
+	)
+end
+
+function ACCENTS.FrostWalker(c: Ctx)
+	local ice = Color3.fromRGB(190, 235, 255)
+	-- Stepped ice crown, a glowing frost core and blocky ice gauntlets.
+	for _, spec in { { 0, 0.85, 0.8 }, { -0.35, 0.72, 0.55 }, { 0.35, 0.72, 0.55 } } do
+		piece(
+			c,
+			"Head",
+			"IceCrown",
+			Vector3.new(0.28, spec[3], 0.28),
+			CFrame.new(spec[1], spec[2], 0.05),
+			ice,
+			Enum.Material.Ice,
+			{ transparency = 0.1, query = false }
+		)
+	end
+	piece(
+		c,
+		"Torso",
+		"FrostCore",
+		Vector3.new(0.5, 0.5, 0.08),
+		CFrame.new(0, 0.25, -0.54),
+		Color3.fromRGB(90, 240, 255),
+		Enum.Material.Neon,
+		{ query = false, shadow = false }
+	)
+	for _, arm in { "Left Arm", "Right Arm" } do
+		piece(
+			c,
+			arm,
+			"IceGauntlet",
+			Vector3.new(1.15, 0.6, 1.15),
+			CFrame.new(0, -0.65, 0),
+			ice,
+			Enum.Material.Ice,
+			{ transparency = 0.1, query = false }
+		)
+	end
+end
+
+function ACCENTS.Nutcracker(c: Ctx)
+	-- Gold badge on the shako and a sabre on the left hip.
+	piece(
+		c,
+		"Head",
+		"ShakoBadge",
+		Vector3.new(0.5, 0.5, 0.06),
+		CFrame.new(0, 0.75, -0.63),
+		Palette.Gold,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+	piece(
+		c,
+		"Torso",
+		"Scabbard",
+		Vector3.new(0.16, 1.6, 0.3),
+		CFrame.new(-1.08, -1.25, 0.1),
+		Palette.Black,
+		Enum.Material.SmoothPlastic,
+		{ query = false }
+	)
+	piece(
+		c,
+		"Torso",
+		"SabreGuard",
+		Vector3.new(0.3, 0.2, 0.45),
+		CFrame.new(-1.08, -0.4, 0.1),
+		Palette.Gold,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+end
+
+function ACCENTS.Yeti(c: Ctx)
+	-- Three blocky ice claws on each fist and two horn nubs on the crown.
+	local claw = Color3.fromRGB(225, 240, 255)
+	for _, arm in { "Left Arm", "Right Arm" } do
+		for _, x in { -0.35, 0, 0.35 } do
+			piece(
+				c,
+				arm,
+				"Claw",
+				Vector3.new(0.2, 0.2, 0.55),
+				CFrame.new(x, -1.6, -0.45) * CFrame.Angles(math.rad(-30), 0, 0),
+				claw,
+				Enum.Material.Ice,
+				{ query = false, shadow = false }
+			)
+		end
+	end
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Head",
+			"HornNub",
+			Vector3.new(0.3, 0.5, 0.3),
+			CFrame.new(side * 0.55, 0.95, 0.1),
+			claw,
+			Enum.Material.Ice,
+			{ query = false }
+		)
+	end
+end
+
+function ACCENTS.ToyDrummer(c: Ctx)
+	-- Gold tension pegs zig-zagging round the front of the drum.
+	local drum = CFrame.new(0.15, -1.05, -0.85)
+	for _, degrees in { 200, 245, 295, 340 } do
+		local a = math.rad(degrees)
+		piece(
+			c,
+			"Torso",
+			"DrumPeg",
+			Vector3.new(0.12, 0.6, 0.12),
+			drum * CFrame.new(math.cos(a) * 0.7, 0, math.sin(a) * 0.7),
+			Palette.Gold,
+			Enum.Material.Metal,
+			{ query = false, shadow = false }
+		)
+	end
+end
+
+function ACCENTS.ShadowElf(c: Ctx)
+	-- Crossguards on both daggers and two belt pouches.
+	for _, arm in { "Left Arm", "Right Arm" } do
+		piece(
+			c,
+			arm,
+			"DaggerGuard",
+			Vector3.new(0.4, 0.3, 0.1),
+			CFrame.new(0, -1.05, -0.42),
+			Color3.fromRGB(110, 70, 160),
+			Enum.Material.Metal,
+			{ query = false, shadow = false }
+		)
+	end
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Torso",
+			"Pouch",
+			Vector3.new(0.36, 0.36, 0.2),
+			CFrame.new(side * 0.6, -0.8, -0.58),
+			Color3.fromRGB(34, 30, 44),
+			Enum.Material.Fabric,
+			{ query = false, shadow = false }
+		)
+	end
+end
+
+function ACCENTS.NutcrackerKing(c: Ctx)
+	-- Blocky gold pauldrons and a big square belt buckle.
+	for _, side in { -1, 1 } do
+		piece(
+			c,
+			"Torso",
+			"Pauldron",
+			Vector3.new(1.1, 0.35, 1.2),
+			CFrame.new(side * 1.5, 1.15, 0),
+			Palette.Gold,
+			Enum.Material.Metal,
+			{ query = false }
+		)
+	end
+	piece(
+		c,
+		"Torso",
+		"KingBuckle",
+		Vector3.new(0.6, 0.45, 0.1),
+		CFrame.new(0, -0.75, -0.56),
+		Palette.Gold,
+		Enum.Material.Metal,
+		{ query = false, shadow = false }
+	)
+end
+
 -- Where Krampus' phase-2 weak point sits, relative to his Torso, and its diameter: the glowing tie of the sack on
 -- his back, scaled with his body. BossMechanics creates it; tests/NpcAnimation checks nothing queryable covers it.
 function EnemyModels.KrampusWeakPoint(_torso: BasePart, scale: number): (CFrame, number)
@@ -2634,7 +2831,12 @@ function EnemyModels.Costume(
 	for _, name in { "HumanoidRootPart", "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
 		parts[name] = model:FindFirstChild(name) :: BasePart
 	end
-	costume({ model = model, s = scale, parts = parts, look = look, variant = variant })
+	local ctx: Ctx = { model = model, s = scale, parts = parts, look = look, variant = variant }
+	costume(ctx)
+	local accent = ACCENTS[kind]
+	if accent then
+		accent(ctx)
+	end
 	model:SetAttribute("Costume", kind)
 	if variant then
 		model:SetAttribute("Variant", variant)
