@@ -127,6 +127,7 @@ type Fields = {
 	count: number,
 	ambushes: { [string]: Ambush },
 	spawnClock: number,
+	lastBounty: number,
 	pending: { { at: number, run: () -> () } }, -- timed lob impacts (stop when the run ends)
 	OnEnemyKilled: ((Enemy, Player?) -> ())?,
 	DamageFilter: ((Enemy, number, Instance?) -> number)?, -- boss armour / weak points
@@ -142,6 +143,7 @@ function EnemyService.new(run: RunUtil.Run): EnemyService
 			count = 0,
 			ambushes = {},
 			spawnClock = 0,
+			lastBounty = 0,
 			pending = {},
 			OnEnemyKilled = nil,
 			DamageFilter = nil,
@@ -486,10 +488,29 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 		if enemy.isBoss and run.presents then
 			run.presents:DropBossPresent(enemy.root.Position)
 		end
+		local function dropLoot(id: string)
+			local drop = ItemFactory.Spawn(run, id, CFrame.new(enemy.root.Position + Vector3.yAxis))
+			if drop then
+				drop.Anchored = false
+				drop.AssemblyLinearVelocity =
+					Vector3.new(run.rng:NextNumber(-4, 4), 8, run.rng:NextNumber(-4, 4))
+			end
+		end
+		if enemy.kind == "BountyOutlaw" then
+			dropLoot("CandyBond")
+			dropLoot("BanditRifle")
+			RunUtil.Toast(run, `Bounty claimed · {enemy.humanoid.DisplayName}`, "Good")
+		elseif
+			enemy.def.Ranged
+			and not enemy.isBoss
+			and run.rng:NextNumber() < ExpressConfig.Trail.RifleDropChance
+		then
+			dropLoot("BanditRifle")
+		end
 		if not enemy.isBoss and run.rng:NextNumber() < (if enemy.elite then 0.6 else 0.22) then
 			local drop = RunUtil.WeightedPick(run.rng, ExpressConfig.LootTables.EnemyDrop)
 			if drop then
-				ItemFactory.Spawn(run, drop, CFrame.new(enemy.root.Position + Vector3.new(0, 1, 0)))
+				dropLoot(drop)
 			end
 		end
 		if
@@ -503,7 +524,7 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 				)
 			)
 		then
-			ItemFactory.Spawn(run, "Coal", CFrame.new(enemy.root.Position + Vector3.new(0, 1, 0)))
+			dropLoot("Coal")
 		end
 		local onKilled = self.OnEnemyKilled
 		if onKilled then
@@ -579,6 +600,25 @@ function EnemyService._ambientSpawns(self: EnemyService, dt: number)
 				kind = "FrostWalker"
 			elseif nightEvent == "CrimsonAurora" and rng:NextNumber() < 0.35 then
 				kind = "ShadowElf"
+			end
+			local trail = ExpressConfig.Trail
+			local contract = math.floor((front - trail.BountyStart) / trail.BountySpacing) + 1
+			if contract > self.lastBounty then
+				local outlaw = self:Spawn("BountyOutlaw", cf, { elite = true })
+				if outlaw then
+					self.lastBounty = contract
+					local name = trail.BountyNames[(contract - 1) % #trail.BountyNames + 1]
+					local actor = self.enemies[outlaw]
+					actor.humanoid.DisplayName = name
+					RunUtil.Fx(run, {
+						kind = "FieldNote",
+						title = `WANTED · {name}`,
+						text = `Spotted ahead of the train. Reward: {actor.bounty} JB and a Candy Bond.`,
+					})
+				end
+				continue
+			elseif isNight and rng:NextNumber() < trail.BanditChance then
+				kind = "NightBandit"
 			end
 			local def = ExpressConfig.Enemies[kind]
 			local swarm = if def and def.Swarm then rng:NextInteger(def.Swarm[1], def.Swarm[2]) else 1
@@ -658,7 +698,12 @@ function EnemyService._chooseTarget(self: EnemyService, enemy: Enemy): Target?
 	local car, carDistance = run.train:GetNearestCar(origin)
 	if car and carDistance <= aggro then
 		local carTarget = car :: Model
-		if best == nil or carDistance + 10 < (best :: Target).distance then
+		if
+			enemy.kind == "NightBandit"
+			or enemy.kind == "BountyOutlaw"
+			or best == nil
+			or carDistance + 10 < (best :: Target).distance
+		then
 			local chassis = carTarget.PrimaryPart :: BasePart
 			local localPoint = chassis.CFrame:PointToObjectSpace(origin)
 			local half = (carTarget:GetAttribute("Length") :: number) / 2
@@ -670,10 +715,10 @@ function EnemyService._chooseTarget(self: EnemyService, enemy: Enemy): Target?
 	return best
 end
 
-function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, player: Player)
+function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, targetInfo: Target)
 	local run = self.run
-	local root = RunUtil.GetRoot(player)
-	if not root then
+	local player, car = targetInfo.player, targetInfo.car
+	if not player and not car then
 		return
 	end
 	local muzzlePoint = enemy.root.Position + Vector3.new(0, 1.5 * enemy.def.Scale, 0)
@@ -684,11 +729,16 @@ function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, player: Play
 	enemy.aimingUntil = os.clock() + 0.6
 	AnimSignal.PlayRole(enemy.model, "Shoot", 0.55)
 	task.delay(0.55, function()
-		if enemy.dead or run.ended or not RunUtil.IsUp(run, player) then
+		if
+			enemy.dead
+			or run.ended
+			or (player and not RunUtil.IsUp(run, player))
+			or (car and not car.Parent)
+		then
 			return
 		end
-		local target = RunUtil.GetRoot(player)
-		if not target then
+		local target = if player then RunUtil.GetRoot(player) elseif car then car.PrimaryPart else nil
+		if not target or (run.safeZones and run.safeZones:IsSafe(target.Position)) then
 			return
 		end
 		local from = enemy.root.Position + Vector3.new(0, 1.5 * enemy.def.Scale, 0)
@@ -704,9 +754,16 @@ function EnemyService._fireMusket(self: EnemyService, enemy: Enemy, player: Play
 		local result = workspace:Raycast(from, (to - from).Unit * (enemy.def.RangedRange or 75) * 1.2, params)
 		local hitPoint = if result then result.Position else to
 		RunUtil.Fx(run, { kind = "Tracer", from = from, to = hitPoint, weaponId = "Musket" })
-		local character = player.Character
-		if result and character and result.Instance:IsDescendantOf(character) then
+		local character = player and player.Character
+		if result and player and character and result.Instance:IsDescendantOf(character) then
 			CrewService.DamagePlayer(run, player, enemy.damage, from, enemy.def.DisplayName)
+		elseif result and car and result.Instance:IsDescendantOf(car) then
+			local hit = enemy.damage * enemy.auraDamage
+			local breached = run.train:DamageCar(car, hit)
+			RunUtil.Fx(run, { kind = "CarHit", position = hitPoint })
+			if breached and run.passengers then
+				run.passengers:DamageCar(car, hit * CombatConfig.BreachPassengerDamageFraction)
+			end
 		end
 	end)
 end
@@ -764,7 +821,7 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 				and self:_hasSight(enemy.root.Position, target.position, enemy.model)
 			then
 				enemy.lastAttack = now
-				self:_fireMusket(enemy, player)
+				self:_fireMusket(enemy, target)
 			end
 			return
 		end
@@ -786,6 +843,14 @@ function EnemyService._attack(self: EnemyService, enemy: Enemy, target: Target, 
 			end
 		end
 	elseif target.kind == "Car" and target.car then
+		if
+			(enemy.kind == "NightBandit" or enemy.kind == "BountyOutlaw")
+			and target.distance <= (enemy.def.RangedRange or 0)
+		then
+			enemy.lastAttack = now
+			self:_fireMusket(enemy, target)
+			return
+		end
 		local offset = target.position - enemy.root.Position
 		local flatDist = Vector3.new(offset.X, 0, offset.Z).Magnitude
 		if flatDist <= reach + 1.5 and math.abs(offset.Y) <= 6.5 then
@@ -1023,7 +1088,9 @@ function EnemyService.Step(self: EnemyService, dt: number)
 			end
 		end
 
-		local holdingFire = enemy.def.Ranged and chosen.kind == "Player" and chosen.distance < 30
+		local holdingFire = enemy.def.Ranged
+			and (chosen.kind == "Player" or enemy.kind == "NightBandit" or enemy.kind == "BountyOutlaw")
+			and chosen.distance < 30
 		if holdingFire or now < enemy.aimingUntil then
 			humanoid:MoveTo(position) -- hold position while aiming / shooting
 			enemy.progressAt = now

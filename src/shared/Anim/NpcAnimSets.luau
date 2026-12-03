@@ -29,6 +29,8 @@ local Sets: { [string]: AnimSet } = {
 	ElfZombie = { Idle = "ZombieIdle", Move = "Shamble", Attack = "Claw", Land = "Land" },
 	MimicHorror = { Idle = "ZombieIdle", Move = "Run", Attack = "Claw", Land = "Land" },
 	FrostWalker = { Idle = "Idle", Move = "Lumber", Attack = "Claw", Land = "Land" },
+	NightBandit = { Idle = "SoldierIdle", Move = "Run", Attack = "Chop", Shoot = "Shoot", Land = "Land" },
+	BountyOutlaw = { Idle = "SoldierIdle", Move = "Walk", Attack = "Chop", Shoot = "Shoot", Land = "Land" },
 	Nutcracker = { Idle = "SoldierIdle", Move = "March", Attack = "Chop", Shoot = "Shoot", Land = "Land" },
 	GingerbreadBrute = { Idle = "BruteIdle", Move = "Lumber", Attack = "Chop", Land = "Land" },
 	IcicleImp = { Idle = "Idle", Move = "Scurry", Attack = "Claw", Land = "Land" },
