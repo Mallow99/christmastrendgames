@@ -1,0 +1,64 @@
+--!nocheck
+-- Regression checks for car selection, actual damage feedback, and recoverable Sack cargo.
+local Engine = require("./support/ExpressEngine")
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+local game = Engine.newGame()
+Engine.game = game
+Engine.buildTree(game, require("@lune/process").cwd)
+
+local modules = game:GetService("ServerScriptService").Gameplay
+local manager = Engine.require(modules.RunManager)
+local crew = Engine.require(modules.CrewService)
+local drag = Engine.require(modules.ItemDragService)
+local factory = Engine.require(modules.ItemFactory)
+local combat = Engine.require(modules.CombatService)
+local p = Engine.newPlayer(game, 1250, "Conductor")
+local run = manager.GetRun(manager.StartRun({ p }, { difficulty = "Normal" }))
+assert(run, "crew starts")
+task.wait()
+
+local caboose = run.train:GetCars()[2]
+local wall = assert(caboose:FindFirstChild("EndWall"))
+local panel = factory.Spawn(run, "RepairPlanks", wall.CFrame * roblox.CFrame.new(0, 0, 0.6))
+p.Character:PivotTo(panel.CFrame)
+assert(drag.Weld(p, panel) and caboose:FindFirstChild("Fortification"), "planks select the car at a coupler")
+
+local enemy = assert(run.enemies:Spawn("ElfZombie", roblox.CFrame.new(run.laneX + 25, 4, 400), {
+	forced = true,
+	elite = false,
+}))
+run.enemies.DamageFilter = function(_, amount)
+	return amount / 4
+end
+local function lastHit()
+	for index = #Engine.fired.ExpressFx, 1, -1 do
+		local entry = Engine.fired.ExpressFx[index]
+		if entry.player == p and entry.payload.kind == "Hitmarker" then
+			return entry.payload
+		end
+	end
+	return nil
+end
+combat.DamageEnemy(run, p, enemy, 40, "CandyCaneRifle", enemy.PrimaryPart.Position)
+local impact = assert(lastHit(), "the shot reports a confirmed hit")
+assert(impact.amount == 10, "damage popup reflects enemy mitigation")
+run.enemies.DamageFilter = function()
+	return 0
+end
+combat.DamageEnemy(run, p, enemy, 40, "CandyCaneRifle", enemy.PrimaryPart.Position)
+assert(lastHit() == impact, "an immune enemy produces no damage popup")
+
+local cargo = factory.Spawn(run, "CoalCrate", p.Character.PrimaryPart.CFrame * roblox.CFrame.new(0, 0, -2))
+assert(drag.Grab(p, cargo) and p.Character.Humanoid.WalkSpeed < 16, "heavy crate slows its carrier")
+assert(drag.Store(p) and p:GetAttribute("SackContents") == "Coal Crate", "Sack publishes named cargo")
+local looseCount = #run.itemsFolder:GetChildren()
+crew.Eliminate(run, p, "test")
+assert(
+	#run.itemsFolder:GetChildren() == looseCount + 1 and p:GetAttribute("SackCount") == 0,
+	"death spills Sack contents"
+)
+crew.Eliminate(run, p, "again")
+assert(#run.itemsFolder:GetChildren() == looseCount + 1, "repeat elimination does not duplicate items")
+assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
+print("7 trail polish checks passed")

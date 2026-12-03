@@ -97,7 +97,8 @@ end
 
 local function syncWeight(player: Player)
 	local weight = 0
-	for _, id in sacks[player] or {} do
+	local cargo: { string } = sacks[player] or {}
+	for _, id in cargo do
 		weight += ExpressConfig.CargoWeight[id] or 1
 	end
 	local hold = holds[player]
@@ -122,7 +123,8 @@ local function syncSackTool(player: Player)
 	local count = if sack then #sack else 0
 	local counts: { [string]: number } = {}
 	local labels: { string } = {}
-	for _, id in sack or {} do
+	local contents: { string } = sack or {}
+	for _, id in contents do
 		counts[id] = (counts[id] or 0) + 1
 	end
 	for id, quantity in counts do
@@ -437,8 +439,8 @@ local function fortifyWall(run: RunUtil.Run, car: Model, item: BasePart, steel: 
 		if steel then Enum.Material.DiamondPlate else Enum.Material.Wood,
 		{ CanCollide = false }
 	)
-	car:SetAttribute("Fortifications", (car:GetAttribute("Fortifications") or 0) + 1)
-	car:SetAttribute("MaxHealth", (car:GetAttribute("MaxHealth") or 0) + bonus)
+	car:SetAttribute("Fortifications", ((car:GetAttribute("Fortifications") :: number?) or 0) + 1)
+	car:SetAttribute("MaxHealth", ((car:GetAttribute("MaxHealth") :: number?) or 0) + bonus)
 	run.train:HealCar(car, bonus)
 	item:Destroy()
 	RunUtil.Fx(run, { kind = "Weld", position = patch.Position })
@@ -471,8 +473,8 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	if not root or (root.Position - part.Position).Magnitude > DragConfig.HoldBreakRange then
 		return false
 	end
-	local car = run.train:GetCarAtPosition(part.Position, DragConfig.WeldSearchPadding)
-	if not car or not car.PrimaryPart then
+	local car, distance = run.train:GetNearestCar(part.Position)
+	if not car or distance > DragConfig.WeldSearchPadding or not car.PrimaryPart then
 		RunUtil.ToastTo(player, "Carry it aboard the train to weld it down.", "Warning")
 		return false
 	end
@@ -714,16 +716,18 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 		item:SetAttribute("Weight", weight)
 	end
 	local armor = ExpressConfig.Armor[itemId]
+	local isBandage = itemId == "Bandage"
+	local isCocoa = itemId == "HotCocoa"
 	if def.Heal or armor or itemId == "CandyBond" or itemId == "BanditRifle" or itemId == "OutlawBadge" then
 		local action = if armor
 			then "Wear"
 			elseif itemId == "CandyBond" then "Redeem"
 			elseif itemId == "OutlawBadge" then "Claim Bounty"
 			elseif itemId == "BanditRifle" then "Equip"
-			elseif itemId == "HotCocoa" then "Drink"
-			elseif itemId == "Bandage" then "Heal / Revive"
+			elseif isCocoa then "Drink"
+			elseif isBandage then "Heal / Revive"
 			else "Use"
-		local holdDuration = if itemId == "Bandage" then 1.6 else 0.5
+		local holdDuration = if isBandage then 1.6 else 0.5
 		local prompt = BuildUtil.Prompt(item, action, def.DisplayName, holdDuration, Enum.KeyCode.F, 8)
 		prompt.Name = "UsePrompt"
 		prompt.Triggered:Connect(function(player: Player)
