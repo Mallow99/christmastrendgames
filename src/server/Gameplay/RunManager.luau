@@ -37,6 +37,7 @@ local SideQuestService = require(script.Parent.SideQuestService)
 local RecoveryService = require(script.Parent.RecoveryService)
 local ReindeerMountService = require(script.Parent.ReindeerMountService)
 local RunUtil = require(script.Parent.RunUtil)
+local ShopShelfService = require(script.Parent.ShopShelfService)
 local TurretService = require(script.Parent.TurretService)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
 local ExtraCarManager = require(script.Parent.Parent.Train.ExtraCarManager)
@@ -405,6 +406,10 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	local reindeer = ReindeerMountService.new(run);
 	(run :: any).reindeer = reindeer
 	run.cleaner:Add(reindeer)
+	local shopShelves = ShopShelfService.new(run)
+	local anyRun: any = run
+	anyRun.shopShelves = shopShelves
+	run.cleaner:Add(shopShelves)
 	local siege = FinalSiegeService.new(run, ExpressConfig.Track.FinishZ - 350, {
 		onOpened = function()
 			RunUtil.AddBucks(run, 300)
@@ -414,6 +419,10 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	(run :: any).siege = siege
 	run.cleaner:Add(siege)
 	run.cleaner:Add(run.safeZones:OnDocked(function(station)
+		shopShelves:EnsureStationShelf(
+			station.index,
+			Vector3.new(run.laneX - 24, ExpressConfig.Track.GroundY, station.z)
+		)
 		RunUtil.Fx(run, {
 			kind = "StationArrival",
 			name = station.name,

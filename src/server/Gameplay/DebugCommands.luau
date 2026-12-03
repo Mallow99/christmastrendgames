@@ -20,6 +20,7 @@
 --   /reindeer  /rudolph    spawn a rideable mount beside you
 --   /armor  /bounty        equip full 3D armor set / spawn a wanted outlaw
 --   /storm  /siege         force CracklingStorm + rods / jump to the Frozen Drawbridge
+--   /shelf                 spawn a physical Outfitter shop shelf beside you
 --
 -- Anywhere, editing saves (Core/DevProfileCommands; end with @name or @all to target others):
 --   /data  /kit  /ornaments [set] <n>  /tokens  /carcredits  /tickets  /class [lock] <id|all>
@@ -467,6 +468,16 @@ register("siege", function(run)
 		else ExpressConfig.Track.FinishZ - 420
 	jumpTrain(run, gateZ)
 	return `Jumped to the Frozen Drawbridge ({math.round(gateZ / 100) / 10} km).`
+end)
+
+register("shelf", function(run, player)
+	local root = RunUtil.GetRoot(player)
+	local shelves = (run :: any).shopShelves
+	if not root or not shelves then
+		return "No character or shop shelf service."
+	end
+	shelves:EnsureStationShelf(0, root.Position + Vector3.new(10, 0, 0))
+	return "Spawned Outfitter supply shelf beside you!"
 end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.
