@@ -241,8 +241,7 @@ local function playMeleeSwing(tool: Tool, aimOrigin: Vector3, unit: Vector3)
 	end)
 end
 
--- Gun kick: the held weapon snaps up and back, then settles (shotguns kick harder and rack forward again).
-local function playGunKick(tool: Tool, strength: number)
+local function animateGrip(tool: Tool, duration: number, offsetAt: (alpha: number) -> CFrame)
 	local okGrip, currentGrip = pcall(function()
 		return tool.Grip
 	end)
@@ -251,26 +250,49 @@ local function playGunKick(tool: Tool, strength: number)
 	end
 	local baseGrip = restGrips[tool] or currentGrip
 	restGrips[tool] = baseGrip
-	local kickToken = (tool:GetAttribute("SwingToken") :: number? or 0) + 1
-	tool:SetAttribute("SwingToken", kickToken)
-	local duration = 0.12 + strength * 0.1
+	local token = (tool:GetAttribute("SwingToken") :: number? or 0) + 1
+	tool:SetAttribute("SwingToken", token)
 	local startedAt = os.clock()
 	local conn: RBXScriptConnection
 	conn = RunService.Heartbeat:Connect(function()
-		if tool:GetAttribute("SwingToken") ~= kickToken or not tool.Parent then
+		if tool:GetAttribute("SwingToken") ~= token or not tool.Parent then
 			conn:Disconnect()
 			return
 		end
 		local alpha = math.clamp((os.clock() - startedAt) / duration, 0, 1)
-		-- Fast rise (first 25%), eased settle.
-		local k = if alpha < 0.25 then alpha / 0.25 else (1 - (alpha - 0.25) / 0.75) ^ 2
-		tool.Grip = baseGrip
-			* CFrame.new(0, 0, 0.35 * strength * k)
-			* CFrame.Angles(math.rad(-14 * strength * k), 0, 0)
+		tool.Grip = baseGrip * offsetAt(alpha)
 		if alpha >= 1 then
 			tool.Grip = baseGrip
 			conn:Disconnect()
 		end
+	end)
+end
+
+local function playEquipRaise(tool: Tool)
+	animateGrip(tool, 0.16, function(alpha)
+		local rem = (1 - alpha) ^ 2
+		return CFrame.new(0, -0.32 * rem, 0.14 * rem) * CFrame.Angles(math.rad(-32 * rem), 0, 0)
+	end)
+end
+
+local function playThrowFlick(tool: Tool)
+	animateGrip(tool, 0.22, function(alpha)
+		local arc = math.sin(alpha * math.pi)
+		return CFrame.new(0, 0.12 * arc, -0.45 * arc) * CFrame.Angles(math.rad(-28 * arc), 0, 0)
+	end)
+end
+
+function WeaponClient.PlayToss(tool: Tool?)
+	if tool and tool:IsA("Tool") then
+		playThrowFlick(tool)
+	end
+end
+
+-- Gun kick: the held weapon snaps up and back, then settles (shotguns kick harder and rack forward again).
+local function playGunKick(tool: Tool, strength: number)
+	animateGrip(tool, 0.12 + strength * 0.1, function(alpha)
+		local k = if alpha < 0.25 then alpha / 0.25 else (1 - (alpha - 0.25) / 0.75) ^ 2
+		return CFrame.new(0, 0, 0.35 * strength * k) * CFrame.Angles(math.rad(-14 * strength * k), 0, 0)
 	end)
 end
 
@@ -428,6 +450,8 @@ local function fireOnce(tool: Tool)
 		else
 			WeaponClient.DrawTracer(origin, hit, color)
 		end
+	elseif kind == "Throwable" then
+		playThrowFlick(tool)
 	end
 	local onFired = WeaponClient.OnFired
 	if onFired then
@@ -446,6 +470,7 @@ local function bindTool(tool: Tool)
 	end
 	tool.Equipped:Connect(function()
 		equipped = tool
+		playEquipRaise(tool)
 		updateAmmo()
 	end)
 	tool.Unequipped:Connect(function()
@@ -465,31 +490,11 @@ local function bindTool(tool: Tool)
 	end)
 	tool.AttributeChanged:Connect(function(attrName)
 		if attrName == "Reloading" and tool:GetAttribute("Reloading") == true then
-			local okGrip, currentGrip = pcall(function()
-				return tool.Grip
+			animateGrip(tool, 0.45, function(alpha)
+				local spin = math.rad(360 * alpha)
+				local tilt = math.rad(-25 * math.sin(alpha * math.pi))
+				return CFrame.Angles(tilt, 0, spin)
 			end)
-			if okGrip and typeof(currentGrip) == "CFrame" then
-				local baseGrip = restGrips[tool] or currentGrip
-				restGrips[tool] = baseGrip
-				local reloadToken = (tool:GetAttribute("SwingToken") :: number? or 0) + 1
-				tool:SetAttribute("SwingToken", reloadToken)
-				local startedAt = os.clock()
-				local conn: RBXScriptConnection
-				conn = RunService.Heartbeat:Connect(function()
-					if tool:GetAttribute("SwingToken") ~= reloadToken or not tool.Parent then
-						conn:Disconnect()
-						return
-					end
-					local alpha = math.clamp((os.clock() - startedAt) / 0.45, 0, 1)
-					local spin = math.rad(360 * alpha)
-					local tilt = math.rad(-25 * math.sin(alpha * math.pi))
-					tool.Grip = baseGrip * CFrame.Angles(tilt, 0, spin)
-					if alpha >= 1 then
-						tool.Grip = baseGrip
-						conn:Disconnect()
-					end
-				end)
-			end
 		end
 		if equipped == tool then
 			updateAmmo()

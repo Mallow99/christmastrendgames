@@ -231,6 +231,7 @@ local function step(dt: number)
 	local downed = ClientRun.IsDowned()
 	downedTilt += ((if downed then 1 else 0) - downedTilt) * math.clamp(dt * 6, 0, 1)
 	local riding = false
+	local ridingMount = false
 	local sprinting = false
 	local speed = 0
 	if folder and humanoid and root then
@@ -238,14 +239,26 @@ local function step(dt: number)
 		local trainSpeed = folder:GetAttribute("TrainSpeed")
 		speed = if type(trainSpeed) == "number" then math.abs(trainSpeed) else 0
 		riding = train ~= nil and speed > 1 and standingOnTrain(train, root)
+		local seat = humanoid.SeatPart
+		ridingMount = seat ~= nil
+			and (seat.Name == "ReindeerSeat" or seat:GetAttribute("ReindeerMount") == true)
 	end
 	if humanoid then
 		local moveDir = humanoid.MoveDirection
 		local moving = typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1
-		sprinting = not downed and not riding and moving and humanoid.WalkSpeed > 20
+		sprinting = not downed and not riding and not ridingMount and moving and humanoid.WalkSpeed > 20
 		if downed then
 			humanoid.CameraOffset =
 				humanoid.CameraOffset:Lerp(Vector3.new(0, -1.65, 0), math.clamp(dt * 8, 0, 1))
+		elseif ridingMount then
+			local t = os.clock()
+			local seatVel = if humanoid.SeatPart
+					and typeof(humanoid.SeatPart.AssemblyLinearVelocity) == "Vector3"
+				then humanoid.SeatPart.AssemblyLinearVelocity.Magnitude
+				else 0
+			local gallop = math.clamp(seatVel / 60, 0, 1)
+			local stride = Vector3.new(math.sin(t * 7) * 0.06, math.abs(math.cos(t * 14)) * 0.11, 0) * gallop
+			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(stride, math.clamp(dt * 12, 0, 1))
 		elseif riding then
 			local t = os.clock()
 			local intensity = math.clamp(speed / 55, 0, 1)
@@ -315,7 +328,7 @@ local function applyCameraKick(dt: number)
 	if downedTilt > 0.01 then
 		camera.CFrame *= CFrame.Angles(math.rad(28 * downedTilt), 0, math.rad(-16 * downedTilt))
 	end
-	if recoilPitch > 0.01 then
+	if math.abs(recoilPitch) > 0.01 then
 		local applied = recoilPitch * math.clamp(dt * 18, 0, 1)
 		recoilPitch -= applied
 		camera.CFrame *= CFrame.Angles(math.rad(applied), 0, 0)
@@ -333,6 +346,13 @@ function CameraJuiceClient.Start()
 	started = true
 	WeaponClient.OnFired = onFired
 	TrainEffectsClient.FxHandlers.Damage = onDamage
+	TrainEffectsClient.FxHandlers.Brake = function()
+		shake = math.max(shake, 0.28)
+		recoilPitch -= 1.2
+	end
+	TrainEffectsClient.FxHandlers.Lightning = function()
+		shake = math.max(shake, 0.35)
+	end
 	TrainEffectsClient.FxHandlers.Explosion = function(payload)
 		local position = payload.position
 		local camera = workspace.CurrentCamera

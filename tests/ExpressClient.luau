@@ -605,6 +605,28 @@ Engine.clock += 3
 frames(5)
 check(camera.CameraSubject == chassis, "spectator camera follows the locomotive while dead")
 
+-- Sprint 3 weapon toss + camera brake/lightning juice checks.
+local WeaponClient = Engine.require(gameplay.WeaponClient)
+local TrainEffectsClient = Engine.require(gameplay.TrainEffectsClient)
+check(type(WeaponClient.PlayToss) == "function", "WeaponClient.PlayToss exported")
+check(
+	type(TrainEffectsClient.FxHandlers.Brake) == "function"
+		and type(TrainEffectsClient.FxHandlers.Lightning) == "function",
+	"CameraJuiceClient registers Brake and Lightning FX handlers"
+)
+TrainEffectsClient.FxHandlers.Brake({})
+TrainEffectsClient.FxHandlers.Lightning({})
+local sackTool = new("Tool", "Sack")
+sackTool:SetAttribute("ExpressWeapon", true)
+sackTool:SetAttribute("WeaponId", "Sack")
+sackTool.Parent = player.Character
+pcall(function()
+	sackTool.Grip = CFrame.new(0, 0, 0)
+end)
+WeaponClient.PlayToss(sackTool)
+frames(10)
+sackTool:Destroy()
+
 print(("\n%d client checks passed. %d warnings."):format(passed, #Engine.warnings))
 for _, w in Engine.warnings do
 	print("  warn: " .. w)

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local WeaponClient = require(script.Parent.WeaponClient)
 local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
 local pixelColor = PixelStyle.Color
 
@@ -244,6 +245,7 @@ local function onInputBegan(input: InputObject, processed: boolean)
 		if not held then
 			if not tryGrab(nil) and isSackEquipped() and not ClientRun.IsDowned() then
 				send("Unstore", nil)
+				WeaponClient.PlayToss(ClientRun.EquippedTool())
 			end
 		end
 	end
