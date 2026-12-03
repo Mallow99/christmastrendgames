@@ -131,6 +131,7 @@ function LightningStormService._divertToRod(self: LightningStormService, rod: Ba
 	self.strikesDiverted += 1
 	spawnBoltVisual(run.folder, rod.Position, true)
 	RunUtil.Fx(run, { kind = "Explosion", position = rod.Position, radius = 8 })
+	RunUtil.Fx(run, { kind = "Lightning", position = rod.Position, diverted = true })
 	local charged = 0
 	if run.turrets then
 		charged = (run.turrets :: any):Supercharge(
@@ -215,6 +216,7 @@ function LightningStormService._impact(self: LightningStormService, impactPos: V
 	self.strikesLanded += 1
 	spawnBoltVisual(run.folder, impactPos, false)
 	RunUtil.Fx(run, { kind = "Explosion", position = impactPos, radius = STRIKE_RADIUS })
+	RunUtil.Fx(run, { kind = "Lightning", position = impactPos, diverted = false })
 	for player in run.players do
 		local root = RunUtil.GetRoot(player)
 		if

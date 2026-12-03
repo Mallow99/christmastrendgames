@@ -12,11 +12,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BarricadeService = require(script.Parent.BarricadeService)
 local BossMechanics = require(script.Parent.BossMechanics)
 local BossService = require(script.Parent.BossService)
 local Cleaner = require(script.Parent.Cleaner)
 local BetaRunReport = require(script.Parent.BetaRunReport)
 local Arsenal = require(ReplicatedStorage.Contracts.ArsenalConfig)
+local FinalSiegeService = require(script.Parent.FinalSiegeService)
+local LightningStormService = require(script.Parent.LightningStormService)
 local SurvivalTools = require(script.Parent.SurvivalTools)
 local LoreNoteService = require(script.Parent.LoreNoteService)
 local CombatService = require(script.Parent.CombatService)
@@ -32,6 +35,7 @@ local PresentService = require(script.Parent.PresentService)
 local HiredHandService = require(script.Parent.HiredHandService)
 local SideQuestService = require(script.Parent.SideQuestService)
 local RecoveryService = require(script.Parent.RecoveryService)
+local ReindeerMountService = require(script.Parent.ReindeerMountService)
 local RunUtil = require(script.Parent.RunUtil)
 local TurretService = require(script.Parent.TurretService)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
@@ -276,9 +280,23 @@ local function stepRun(run: Run, dt: number)
 			run.rareFinds:Step(elapsed)
 		end
 	end)
+	if (run :: any).reindeer then
+		safeStep(run, "Reindeer", function()
+			(run :: any).reindeer:Step(dt)
+		end)
+	end
 	every("Hazards", 0.25, function(elapsed)
 		if run.hazards then
 			run.hazards:Step(elapsed)
+		end
+		if (run :: any).barricades then
+			(run :: any).barricades:Step(elapsed)
+		end
+		if (run :: any).lightning then
+			(run :: any).lightning:Step(elapsed)
+		end
+		if (run :: any).siege then
+			(run :: any).siege:Step(elapsed)
 		end
 	end)
 	every("Hints", 1, function(elapsed)
@@ -378,6 +396,30 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.cleaner:Add(run.recovery)
 	run.hints = HintService.new(run)
 	run.cleaner:Add(run.hints)
+	local barricades = BarricadeService.new(run);
+	(run :: any).barricades = barricades
+	run.cleaner:Add(barricades)
+	local lightning = LightningStormService.new(run);
+	(run :: any).lightning = lightning
+	run.cleaner:Add(lightning)
+	local reindeer = ReindeerMountService.new(run);
+	(run :: any).reindeer = reindeer
+	run.cleaner:Add(reindeer)
+	local siege = FinalSiegeService.new(run, ExpressConfig.Track.FinishZ - 350, {
+		onOpened = function()
+			RunUtil.AddBucks(run, 300)
+			RunUtil.AddOrnaments(run, 25)
+		end,
+	});
+	(run :: any).siege = siege
+	run.cleaner:Add(siege)
+	run.cleaner:Add(run.safeZones:OnDocked(function(station)
+		RunUtil.Fx(run, {
+			kind = "StationArrival",
+			name = station.name,
+			position = Vector3.new(run.laneX, ExpressConfig.Track.GroundY + 5, station.z),
+		})
+	end))
 	run.train.OnStoke = function(player: Player)
 		ItemDragService.Fuel(player, nil)
 	end
@@ -680,6 +722,9 @@ function RunManager.EndRun(runId: string, victory: boolean, reason: string?): bo
 	summary.ornamentsEarned = run.ornaments
 	summary.presentsDelivered = run.presentsDelivered
 	summary.housesCompleted = run.housesCompleted
+	summary.enemiesKilled = run.enemiesKilled
+	summary.candyBonds = (run :: any).candyBonds or 0
+	summary.bountiesCollected = (run :: any).bountiesCollected or 0
 	local remote = ContractFallback.GetRemote("RunEnded")
 	local finish = run.hooks.finish
 	local playerList = {}

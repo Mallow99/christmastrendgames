@@ -193,6 +193,7 @@ function FinalSiegeService._spawnWave(self: FinalSiegeService)
 		)
 	end
 	RunUtil.Fx(run, { kind = "Horn", position = self.gatePos })
+	RunUtil.Fx(run, { kind = "SiegeAlarm", position = self.gatePos })
 end
 
 function FinalSiegeService._crewHolding(self: FinalSiegeService): boolean

@@ -14,7 +14,7 @@ gamble on, risky stops, night pressure, flashy guns). Status: `[x]` done, `[~]` 
    ejection, shovel swing arc, sack toss), screen shake on shotgun, hit sparks.
 4. `[~]` **Better snowfall** (done: near flake layer, wind gusts, heavier nights; to do: cowcatcher puffs): layered near/far snow, wind gusts that lean the flakes, heavier blizzard at night,
    snow puffs on the cowcatcher.
-5. `[~]` **A real, bigger train** (done: cars 1.4x wider, 1.3x longer, 8-stud gauge; Blender locomotive mesh exported, waiting on upload): wider and longer cars (current cars are 10 studs wide; Dead Rails' feel
+5. `[x]` **A real, bigger train — now Santa's sleigh** (cars 1.4x wider, 1.3x longer; uploaded Blender meshes: locomotive, Santa's sleigh + reindeer team, sled carriages; `ExpressConfig.Vehicle.Kind` switches Sleigh/Train): wider and longer cars (current cars are 10 studs wide; Dead Rails' feel
    needs ~14), a proper locomotive silhouette (long boiler, big drivers, tender), and room to fight inside.
 6. `[x]` **Bigger, more detailed houses** with interiors (stairs, rooms, fireplace), **real punishment for
    being seen** (alarm, lights on, residents chase, wanted timer, lose carried presents), and **going down

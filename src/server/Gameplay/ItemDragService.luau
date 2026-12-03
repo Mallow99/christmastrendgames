@@ -494,6 +494,18 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	part.Anchored = false
 	BuildUtil.Weld(car.PrimaryPart :: BasePart, part, "ItemWeld")
 	part:SetAttribute("Welded", true)
+	local barricades = (run :: any).barricades
+	if barricades and type(itemId) == "string" then
+		local barricadeKind = if itemId == "BarbedWire"
+			then "BarbedWire"
+			elseif itemId == "RepairPlanks" then "Plank"
+			elseif itemId == "SteelShutter" then "SheetMetal"
+			elseif itemId == "GiftCrate" then "Crate"
+			else nil
+		if barricadeKind then
+			barricades:Register(part, car, barricadeKind)
+		end
+	end
 	RunUtil.ToastTo(player, `Welded the {itemName(part)} to the train.`, "Good")
 	RunUtil.Fx(run, { kind = "Weld", position = part.Position })
 	return true

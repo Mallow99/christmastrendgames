@@ -605,6 +605,40 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 		)
 	end
 
+	-- Far mountain silhouettes beyond the boundary walls so the horizon is never empty: one snow-capped ridge per
+	-- side per chunk, built from back-to-back wedges. They use their own Random (seeded by run + chunk), so the
+	-- scenery rng stream above is untouched.
+	local far = Random.new(run.seed * 977 + index * 101)
+	for _, side in { -1, 1 } do
+		local height = far:NextNumber(70, 150)
+		local width = far:NextNumber(120, 200)
+		local x = laneX + side * (Track.WorldHalfWidth + 60 + far:NextNumber(0, 90))
+		local z = zMid + far:NextNumber(-40, 40)
+		local rock = Color3.fromRGB(96, 108, 132):Lerp(Color3.fromRGB(70, 78, 98), far:NextNumber())
+		for _, face in { -1, 1 } do
+			BuildUtil.Static(
+				folder,
+				"FarMountain",
+				Vector3.new(L * 1.1, height, width / 2),
+				CFrame.new(x + face * width / 4, height / 2 - 2, z) * CFrame.Angles(0, -face * math.pi / 2, 0),
+				rock,
+				Enum.Material.Slate,
+				{ ClassName = "WedgePart", CanCollide = false, CanQuery = false, CastShadow = false }
+			)
+			local cap = height * 0.32
+			BuildUtil.Static(
+				folder,
+				"FarMountainSnow",
+				Vector3.new(L * 1.1 - 4, cap, width / 2 * 0.32),
+				CFrame.new(x + face * width / 4 * 0.32, height - cap / 2 - 1.9, z)
+					* CFrame.Angles(0, -face * math.pi / 2, 0),
+				Palette.Snow,
+				Enum.Material.Snow,
+				{ ClassName = "WedgePart", CanCollide = false, CanQuery = false, CastShadow = false }
+			)
+		end
+	end
+
 	folder.Parent = self.chunksFolder
 	self.chunks[index] = folder
 	self.clearedTerrain[index] = nil

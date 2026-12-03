@@ -78,6 +78,18 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 		)
 		wide(
 			card,
+			string.format(
+				"%d enemies defeated  ·  %d revives  ·  %d Candy Bonds  ·  %d bounties",
+				result.enemiesKilled or 0,
+				result.revives or 0,
+				result.candyBonds or 0,
+				result.bountiesCollected or 0
+			),
+			14,
+			Ui.Color.Paper
+		)
+		wide(
+			card,
 			if recorded
 				then string.format("+%d Ornaments earned", result.ornamentsEarned)
 				else "Run rewards unavailable",

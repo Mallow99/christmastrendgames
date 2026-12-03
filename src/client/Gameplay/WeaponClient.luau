@@ -463,7 +463,34 @@ local function bindTool(tool: Tool)
 	tool.Deactivated:Connect(function()
 		triggerHeld = false
 	end)
-	tool.AttributeChanged:Connect(function()
+	tool.AttributeChanged:Connect(function(attrName)
+		if attrName == "Reloading" and tool:GetAttribute("Reloading") == true then
+			local okGrip, currentGrip = pcall(function()
+				return tool.Grip
+			end)
+			if okGrip and typeof(currentGrip) == "CFrame" then
+				local baseGrip = restGrips[tool] or currentGrip
+				restGrips[tool] = baseGrip
+				local reloadToken = (tool:GetAttribute("SwingToken") :: number? or 0) + 1
+				tool:SetAttribute("SwingToken", reloadToken)
+				local startedAt = os.clock()
+				local conn: RBXScriptConnection
+				conn = RunService.Heartbeat:Connect(function()
+					if tool:GetAttribute("SwingToken") ~= reloadToken or not tool.Parent then
+						conn:Disconnect()
+						return
+					end
+					local alpha = math.clamp((os.clock() - startedAt) / 0.45, 0, 1)
+					local spin = math.rad(360 * alpha)
+					local tilt = math.rad(-25 * math.sin(alpha * math.pi))
+					tool.Grip = baseGrip * CFrame.Angles(tilt, 0, spin)
+					if alpha >= 1 then
+						tool.Grip = baseGrip
+						conn:Disconnect()
+					end
+				end)
+			end
+		end
 		if equipped == tool then
 			updateAmmo()
 		end

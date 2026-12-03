@@ -290,6 +290,13 @@ function TrainController._applyThrottle(self: TrainController, level: string, pl
 	end
 	self.throttle = level
 	self.run.folder:SetAttribute("Throttle", level)
+	if level == "STOP" and math.abs(self.speed) > 18 then
+		local loco = self.cars[1]
+		local chassis = loco and loco.PrimaryPart
+		if chassis then
+			RunUtil.Fx(self.run, { kind = "Brake", position = chassis.Position })
+		end
+	end
 	local who = if player then player.DisplayName else "The crew"
 	if self.fuel <= 0 and level ~= "STOP" then
 		RunUtil.Toast(self.run, "The furnace is out of fuel — shovel in coal or wood!", "Warning")
@@ -568,6 +575,9 @@ function TrainController._publish(self: TrainController)
 	folder:SetAttribute("Throttle", self.throttle)
 	folder:SetAttribute("Headlight", self.headlightOn)
 	folder:SetAttribute("CarCount", #self.cars)
+	folder:SetAttribute("VehicleKind", ExpressConfig.Vehicle.Kind)
+	folder:SetAttribute("VehicleNoun", ExpressConfig.Vehicle.Nouns.Vehicle)
+	folder:SetAttribute("FuelNoun", ExpressConfig.Vehicle.Nouns.Fuel)
 end
 
 function TrainController._updateVisuals(self: TrainController)

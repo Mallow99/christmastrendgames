@@ -22,14 +22,19 @@ local started = false
 local rng = Random.new()
 
 local RECOIL: { [string]: number } = {
-	CandyCaneRifle = 0.7,
-	IcicleShotgun = 3,
+	CandyCaneRifle = 0.85,
+	IcicleShotgun = 3.6,
+	PeppermintRevolver = 1.6,
+	FrostbiteCarbine = 0.9,
 	SnowShovel = 0.4,
 	PresentBomb = 0.6,
 }
 local SHAKE: { [string]: number } = {
-	IcicleShotgun = 0.25,
-	CandyCaneRifle = 0.05,
+	IcicleShotgun = 0.42,
+	CandyCaneRifle = 0.08,
+	PeppermintRevolver = 0.14,
+	FurnaceFlamer = 0.14,
+	TinselGatling = 0.12,
 }
 
 local recoilPitch = 0 -- degrees still to apply

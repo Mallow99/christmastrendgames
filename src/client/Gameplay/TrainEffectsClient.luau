@@ -19,6 +19,37 @@ local NpcAnimator = require(script.Parent.NpcAnimator)
 local BiomeLighting = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomeLighting"))
 local WeaponClient = require(script.Parent.WeaponClient)
 
+local AssetIds: { Sounds: { [string]: number } } = { Sounds = {} }
+do
+	local contracts = ReplicatedStorage:FindFirstChild("Contracts")
+	local assetMod = contracts and contracts:FindFirstChild("AssetIds")
+	if assetMod and assetMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, assetMod)
+		if ok and type(loaded) == "table" and type(loaded.Sounds) == "table" then
+			AssetIds = loaded
+		end
+	end
+end
+
+local function playSound(id: number?, volume: number?, pitch: number?, duration: number?)
+	if type(id) ~= "number" or id <= 0 then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	pcall(function()
+		local sound = Instance.new("Sound")
+		sound.SoundId = `rbxassetid://{id}`
+		sound.Volume = volume or 0.5
+		sound.PlaybackSpeed = pitch or 1
+		sound.Parent = camera
+		sound:Play()
+		Debris:AddItem(sound, duration or 3.5)
+	end)
+end
+
 local TrainEffectsClient = {}
 
 local localPlayer = Players.LocalPlayer
@@ -347,6 +378,9 @@ local function onFx(payload: any)
 		flashScreen(Color3.fromRGB(200, 20, 20), math.clamp(amount / 120, 0.08, 0.3))
 	elseif kind == "Hitmarker" then
 		showHitmarker(payload.killed == true)
+		if position then
+			burst(position, Color3.fromRGB(255, 200, 90), 2.5, 0.22)
+		end
 		if position and type(payload.amount) == "number" then
 			popupText(
 				position,
@@ -540,6 +574,35 @@ local function onFx(payload: any)
 		end)
 	elseif kind == "BossIntro" and type(payload.name) == "string" then
 		TrainEffectsClient.Toast(`⚠ {payload.name} ⚠`, "Danger")
+	elseif kind == "StationArrival" then
+		playSound(AssetIds.Sounds.StationBell, 0.55, 1, 4)
+		if position then
+			burst(position, Color3.fromRGB(255, 236, 175), 14, 0.7)
+		end
+		if type(payload.name) == "string" then
+			TrainEffectsClient.Toast(`★ SAFE ZONE · {payload.name} ★`, "Good")
+		end
+	elseif kind == "Brake" then
+		playSound(AssetIds.Sounds.BrakeSqueal, 0.42, 1, 2.5)
+		if position then
+			for index = 1, 6 do
+				local angle = index * math.pi / 3
+				local spark = effectPart("BrakeSpark", Vector3.new(0.28, 0.18, 0.55), CFrame.new(position), Color3.fromRGB(255, 170, 60))
+				TweenService:Create(spark, TweenInfo.new(0.32), {
+					CFrame = CFrame.new(position + Vector3.new(math.cos(angle) * 5, 1.8, math.sin(angle) * 5)),
+					Transparency = 1,
+				}):Play()
+				Debris:AddItem(spark, 0.35)
+			end
+		end
+	elseif kind == "Lightning" then
+		playSound(AssetIds.Sounds.ThunderCrack, 0.65, 1, 4)
+		flashScreen(Color3.fromRGB(210, 235, 255), 0.28)
+		if position then
+			burst(position, Color3.fromRGB(165, 230, 255), 14, 0.45)
+		end
+	elseif kind == "SiegeAlarm" then
+		playSound(AssetIds.Sounds.SiegeAlarm, 0.6, 1, 4)
 	elseif kind == "FieldNote" and type(payload.title) == "string" and type(payload.text) == "string" then
 		local screen = makeGui()
 		local prev = screen:FindFirstChild("FieldNoteCard")
@@ -907,6 +970,81 @@ local function layoutOverlays()
 	end
 end
 
+local lastCowcatcherAt = 0
+local lastStepAt = 0
+local travelSound: Sound? = nil
+local travelSoundId = 0
+
+local function stopTravelSound()
+	if travelSound then
+		pcall(function()
+			travelSound:Stop()
+			travelSound:Destroy()
+		end)
+		travelSound = nil
+		travelSoundId = 0
+	end
+end
+
+local function updateMotionFeel(folder: Folder)
+	local trainSpeed = folder:GetAttribute("TrainSpeed")
+	local speed = if type(trainSpeed) == "number" then math.abs(trainSpeed) else 0
+	local kind = folder:GetAttribute("VehicleKind")
+	local desiredId = if kind == "Sleigh" then AssetIds.Sounds.SleighBells else AssetIds.Sounds.SteamChuff
+	if type(desiredId) == "number" and desiredId > 0 and speed > 2 then
+		local camera = workspace.CurrentCamera
+		if camera then
+			if not travelSound or travelSoundId ~= desiredId or not travelSound.Parent then
+				stopTravelSound()
+				local ok, created = pcall(function()
+					local s = Instance.new("Sound")
+					s.Name = "ExpressTravelLoop"
+					s.SoundId = `rbxassetid://{desiredId}`
+					s.Looped = true
+					s.Parent = camera
+					s:Play()
+					return s
+				end)
+				if ok then
+					travelSound = created
+					travelSoundId = desiredId
+				end
+			end
+			if travelSound then
+				pcall(function()
+					local factor = math.clamp(speed / 55, 0, 1)
+					(travelSound :: Sound).Volume = 0.08 + factor * 0.22
+					(travelSound :: Sound).PlaybackSpeed = 0.65 + factor * 0.9
+				end)
+			end
+		end
+	elseif travelSound then
+		stopTravelSound()
+	end
+
+	local now = os.clock()
+	if speed > 12 and now - lastCowcatcherAt >= 0.18 then
+		lastCowcatcherAt = now
+		local frontZ = folder:GetAttribute("TrainZ")
+		local laneX = folder:GetAttribute("LaneX")
+		if type(frontZ) == "number" and type(laneX) == "number" then
+			burst(Vector3.new(laneX, 1.4, frontZ + 1.5), Color3.fromRGB(242, 248, 255), 3.5, 0.35)
+		end
+	end
+
+	local _, humanoid, root = ClientRun.GetCharacterParts()
+	if humanoid and root and not ClientRun.IsDowned() and not localPlayer:GetAttribute("MountedReindeer") then
+		local moveDir = humanoid.MoveDirection
+		if typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1 then
+			local interval = if humanoid.WalkSpeed > 20 then 0.26 else 0.4
+			if now - lastStepAt >= interval then
+				lastStepAt = now
+				playSound(AssetIds.Sounds.SnowCrunch, 0.22, 0.92 + math.random() * 0.16, 0.6)
+			end
+		end
+	end
+end
+
 local function step(dt: number)
 	if gui then
 		gui.Enabled = not PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui"))
@@ -914,6 +1052,7 @@ local function step(dt: number)
 	updateNotice()
 	local folder = ClientRun.GetRunFolder()
 	if not folder then
+		stopTravelSound()
 		local note = gui and gui:FindFirstChild("FieldNoteCard")
 		if note then
 			note:Destroy()
@@ -939,6 +1078,7 @@ local function step(dt: number)
 	end
 	updateLighting(folder, dt)
 	updateBossBar(folder)
+	updateMotionFeel(folder)
 	layoutOverlays()
 	updateSpectator(folder)
 	local serverNow = workspace:GetServerTimeNow()

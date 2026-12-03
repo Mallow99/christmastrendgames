@@ -1559,4 +1559,32 @@ do
 	ExpressConfig.Enemies = table.freeze(enemies)
 end
 
+ExpressConfig.DefenseSupplies = table.freeze({
+	LightningRod = {
+		DisplayName = "Lightning Rod",
+		Fuel = 0,
+		Sell = 45,
+		Size = Vector3.new(0.8, 4.5, 0.8),
+	},
+	BarbedWire = {
+		DisplayName = "Barbed Wire Coil",
+		Fuel = 0,
+		Sell = 22,
+		Size = Vector3.new(2.6, 1.1, 1.4),
+	},
+})
+do
+	local items = table.clone(ExpressConfig.Items)
+	for id, def in ExpressConfig.DefenseSupplies do
+		items[id] = table.freeze(def)
+	end
+	ExpressConfig.Items = table.freeze(items)
+end
+ExpressConfig.StormDefenses = table.freeze({
+	LightningRodCost = 85,
+	BarbedWireCost = 35,
+	RudolphBounty = 450,
+	RudolphOrnaments = 30,
+})
+
 return ExpressConfig
