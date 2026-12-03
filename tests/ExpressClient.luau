@@ -744,6 +744,24 @@ check(
 )
 run:SetAttribute("TownAheadName", nil)
 run:SetAttribute("TownAheadMetres", nil)
+run:SetAttribute("CrossingName", "Frostwater Creek")
+run:SetAttribute("CrossingMetres", 0)
+run:SetAttribute("CrossingKind", "River")
+check(
+	string.find(RouteTrackerClient.Compose(run), "On bridge", 1, true),
+	"route tracker marks an active river crossing"
+)
+run:SetAttribute("CrossingName", "Icefang Tunnel")
+run:SetAttribute("CrossingMetres", 175)
+run:SetAttribute("CrossingKind", "Tunnel")
+local approach = RouteTrackerClient.Compose(run)
+check(
+	string.find(approach, "Icefang Tunnel", 1, true) and string.find(approach, "175 m ahead", 1, true),
+	"route tracker shows an approaching tunnel"
+)
+run:SetAttribute("CrossingName", nil)
+run:SetAttribute("CrossingMetres", nil)
+run:SetAttribute("CrossingKind", nil)
 run:SetAttribute("NightEvent", "CracklingStorm")
 check(
 	string.find(RouteTrackerClient.Compose(run), "Crackling Storm", 1, true) ~= nil,

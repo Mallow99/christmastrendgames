@@ -82,5 +82,24 @@ assert(
 )
 crew.Eliminate(run, p, "again")
 assert(#run.itemsFolder:GetChildren() == looseCount + 1, "repeat elimination does not duplicate items")
+local heartbeat = game:GetService("RunService").Heartbeat
+local function advanceTo(front)
+	run.train.z = front
+	run.train:_layout(true)
+	for _ = 1, 3 do
+		Engine.clock += 0.1
+		heartbeat:Fire(0.1)
+	end
+end
+advanceTo(4400)
+assert(
+	run.folder:GetAttribute("CrossingName") == "Frostwater Creek"
+		and run.folder:GetAttribute("CrossingMetres") > 0,
+	"run publishes the approaching bridge"
+)
+advanceTo(4700)
+assert(run.folder:GetAttribute("CrossingMetres") == 0, "crossing is active over the river")
+advanceTo(4900)
+assert(run.folder:GetAttribute("CrossingName") == nil, "crossing clears after the bridge")
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
-print("10 trail polish checks passed")
+print("13 trail polish checks passed")

@@ -178,12 +178,12 @@ local function buildHud(run: Run): { [string]: any }
 	}
 end
 
-local function updateTownTracker(run: Run)
+local function updateRouteTracker(run: Run)
+	local front = run.train:FrontZ()
 	local towns = (run :: any).towns :: TownService.TownService?
 	local name: string? = nil
 	local metres: number? = nil
 	if towns then
-		local front = run.train:FrontZ()
 		for _, town in towns:GetTowns() do
 			local offset = town.site.z - front
 			if
@@ -198,10 +198,25 @@ local function updateTownTracker(run: Run)
 	end
 	run.folder:SetAttribute("TownAheadName", name)
 	run.folder:SetAttribute("TownAheadMetres", metres)
+
+	local crossing: WorldStreamer.Feature? = nil
+	local distance = ExpressConfig.Track.FeatureSpawnAhead
+	for _, feature in (run :: any)._routeCrossings :: { WorldStreamer.Feature } do
+		local bounds = feature.footprint
+		if front <= bounds.zMax then
+			local gap = math.max(0, bounds.zMin - front)
+			if gap < distance then
+				crossing, distance = feature, gap
+			end
+		end
+	end
+	run.folder:SetAttribute("CrossingName", if crossing then crossing.data.name else nil)
+	run.folder:SetAttribute("CrossingKind", if crossing then crossing.kind else nil)
+	run.folder:SetAttribute("CrossingMetres", if crossing then math.ceil(distance / 25) * 25 else nil)
 end
 
 local function sendHud(run: Run)
-	updateTownTracker(run)
+	updateRouteTracker(run)
 	local payload = buildHud(run)
 	local remote = ContractFallback.GetRemote("RunHudUpdate")
 	for player in run.players do
@@ -378,6 +393,13 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.cleaner:Add(run.dayNight)
 	run.world = WorldStreamer.new(run)
 	run.cleaner:Add(run.world)
+	local crossings: { WorldStreamer.Feature } = {}
+	for _, feature in run.world:GetFeatures() :: { WorldStreamer.Feature } do
+		if feature.kind == "River" or feature.kind == "Tunnel" then
+			table.insert(crossings, feature)
+		end
+	end
+	(run :: any)._routeCrossings = crossings
 	-- Feature planners register in priority order: stations first, then POIs avoid them.
 	run.safeZones = SafeZoneService.new(run)
 	run.cleaner:Add(run.safeZones)

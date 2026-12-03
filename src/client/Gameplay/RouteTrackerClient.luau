@@ -3,6 +3,7 @@
 -- what they are working on. Reads the run folder attributes published by the server:
 --   RouteLeg, RouteLegName      (WorldStreamer)
 --   TownAheadName, TownAheadMetres (RunManager)
+--   CrossingName, CrossingKind, CrossingMetres (RunManager)
 --   SideQuests                  (SideQuestService, one quest per line)
 --   HiredHands                  (HiredHandService, comma-separated)
 --   VaultTimer, VaultPaused     (RareFindService, while a vault alarm runs)
@@ -119,6 +120,16 @@ function RouteTrackerClient.Compose(folder: Instance): string
 	if type(town) == "string" and type(metres) == "number" then
 		local detail = if metres <= 50 then "Trackside" else string.format("%d m ahead", metres)
 		table.insert(lines, `<b>{escape(town)}</b> · {detail}`)
+	end
+	local crossing = folder:GetAttribute("CrossingName")
+	local kind = folder:GetAttribute("CrossingKind")
+	local gap = folder:GetAttribute("CrossingMetres")
+	if type(crossing) == "string" and type(gap) == "number" then
+		local detail = if gap > 0
+			then string.format("%d m ahead", gap)
+			elseif kind == "Tunnel" then "In tunnel"
+			else "On bridge"
+		table.insert(lines, `<b>{escape(crossing)}</b> · {detail}`)
 	end
 	local nightEvent = folder:GetAttribute("NightEvent")
 	if type(nightEvent) == "string" and nightEvent ~= "" and nightEvent ~= "None" then
