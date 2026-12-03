@@ -47,6 +47,7 @@ local RunManager = Engine.require(SSS.Gameplay.RunManager)
 local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
 local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
 local CrewService = Engine.require(SSS.Gameplay.CrewService)
+local DebugCommands = Engine.require(SSS.Gameplay.DebugCommands)
 
 RunManager.Start()
 check(ExpressConfig.Items.FrostChestplate ~= nil, "FrostChestplate defined in ExpressConfig.Items")
@@ -131,6 +132,20 @@ for index = fxBefore + 1, #(Engine.fired.ExpressFx or {}) do
 	end
 end
 check(sawTracer and sawTelegraph, "NightBandit _fireMusket emits sightline Tracer + Telegraph")
+
+-- Sprint 10 Dead Rails dev commands (/armor, /reindeer, /rudolph, /bounty, /storm).
+Engine.method("IsStudio", function()
+	return true
+end, "RunService")
+for _, cmd in { "/armor", "/reindeer", "/rudolph", "/bounty", "/storm" } do
+	local res = DebugCommands.Execute(teammate, cmd)
+	check(type(res) == "string" and string.find(res, "failed", 1, true) == nil, `{cmd} succeeds: {res}`)
+end
+check(teammate:GetAttribute("FrostChestplate") == true, "/armor equips FrostChestplate")
+check(
+	teammate.Character:FindFirstChild("ExpressArmor_FrostChestplate") ~= nil,
+	"/armor attaches 3D FrostChestplate"
+)
 
 RunManager.EndRun(runId2, true, "sprint 5 complete")
 task.wait(8.5)

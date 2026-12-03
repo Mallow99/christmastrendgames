@@ -17,6 +17,9 @@
 --   /hire <hand>           hire a hand for free     /quest <kind>      take a side quest of that kind
 --   /rare                  jump to the next rare find or Santa's Lost Vault
 --   /give <gear> [n]       put a weapon or tool in your backpack (e.g. snowglobe)
+--   /reindeer  /rudolph    spawn a rideable mount beside you
+--   /armor  /bounty        equip full 3D armor set / spawn a wanted outlaw
+--   /storm  /siege         force CracklingStorm + rods / jump to the Frozen Drawbridge
 --
 -- Anywhere, editing saves (Core/DevProfileCommands; end with @name or @all to target others):
 --   /data  /kit  /ornaments [set] <n>  /tokens  /carcredits  /tickets  /class [lock] <id|all>
@@ -404,6 +407,66 @@ register("lose", function(run)
 		endRun(run.id, false, "Debug defeat.")
 	end
 	return nil
+end)
+
+local function spawnMountCommand(run: RunUtil.Run, player: Player, rudolph: boolean): string
+	local root = RunUtil.GetRoot(player)
+	if not root or not run.reindeer then
+		return "No character or mount service."
+	end
+	local feet = CFrame.new(root.Position.X + 12, ExpressConfig.Track.GroundY, root.Position.Z)
+	run.reindeer:SpawnAt(feet, rudolph)
+	return if rudolph then "Spawned Rare Rudolph!" else "Spawned Reindeer mount!"
+end
+
+register("reindeer", function(run, player)
+	return spawnMountCommand(run, player, false)
+end)
+
+register("rudolph", function(run, player)
+	return spawnMountCommand(run, player, true)
+end)
+
+register("armor", function(_run, player)
+	for slot in ExpressConfig.Armor do
+		player:SetAttribute(slot, true)
+		CrewService.AttachArmorVisual(player, slot)
+	end
+	return "Equipped full armor set (55% protection)."
+end)
+
+register("storm", function(run, player)
+	if run.dayNight and not run.dayNight:IsNight() then
+		run.dayNight:Advance()
+	end
+	if run.lightning then
+		run.lightning:SetForceActive(true)
+	end
+	local root = RunUtil.GetRoot(player)
+	if root then
+		ItemFactory.Spawn(run, "LightningRod", root.CFrame * CFrame.new(-3, 0, -4))
+		ItemFactory.Spawn(run, "BarbedWire", root.CFrame * CFrame.new(3, 0, -4))
+	end
+	return "Crackling Storm forced with Lightning Rod & Barbed Wire!"
+end)
+
+register("bounty", function(run, player)
+	local root = RunUtil.GetRoot(player)
+	if not root or not run.enemies then
+		return "No character or enemy service."
+	end
+	local spawned = run.enemies:Spawn("BountyOutlaw", root.CFrame * CFrame.new(0, 0, -24), { elite = true })
+	return if spawned then "Spawned wanted Bounty Outlaw ahead!" else "Could not spawn outlaw."
+end)
+
+register("siege", function(run)
+	local bridge = run.folder:FindFirstChild("FrozenDrawbridge")
+	local crank = if bridge then bridge:FindFirstChild("GateCrank") else nil
+	local gateZ = if crank and crank:IsA("BasePart")
+		then crank.Position.Z - 35
+		else ExpressConfig.Track.FinishZ - 420
+	jumpTrain(run, gateZ)
+	return `Jumped to the Frozen Drawbridge ({math.round(gateZ / 100) / 10} km).`
 end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.

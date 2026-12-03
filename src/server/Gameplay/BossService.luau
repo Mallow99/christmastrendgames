@@ -7,6 +7,7 @@
 
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
+local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
 
 local Palette = BuildUtil.Palette
@@ -255,6 +256,22 @@ function BossService._onKilled(self: BossService, model: Model, killer: Player?)
 				encounter.gate = nil
 			end
 			RunUtil.AddOrnaments(run, RunUtil.Payout(run, 25))
+			local hoard = { "CandyBond", "OutlawBadge" }
+			if encounter.key == "NutcrackerKing" then
+				table.insert(hoard, "FrostChestplate")
+			end
+			local dropOrigin = if model.PrimaryPart
+				then model.PrimaryPart.Position + Vector3.new(0, 2, 0)
+				else Vector3.new(run.laneX, ExpressConfig.Track.GroundY + 2, encounter.gateZ - 8)
+			for idx, itemId in hoard do
+				local spreadX = (idx - (#hoard + 1) * 0.5) * 2.5
+				local drop =
+					ItemFactory.Spawn(run, itemId, CFrame.new(dropOrigin + Vector3.new(spreadX, 0, 0)))
+				if drop then
+					drop.Anchored = false
+					drop.AssemblyLinearVelocity = Vector3.new(spreadX * 2, 10, 0)
+				end
+			end
 			local def = ExpressConfig.Enemies[encounter.enemyKind]
 			local by = if killer then ` {killer.DisplayName} landed the final blow!` else ""
 			RunUtil.Toast(run, `{def.DisplayName} DEFEATED! The track is clear.{by}`, "Good")
