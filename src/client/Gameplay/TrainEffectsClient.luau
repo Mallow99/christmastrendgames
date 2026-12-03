@@ -17,6 +17,7 @@ local pixelColor = PixelStyle.Color
 local NpcAnimator = require(script.Parent.NpcAnimator)
 
 local BiomeLighting = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomeLighting"))
+local RunningGear = require(script.Parent.TrainRunningGearClient)
 local WeaponClient = require(script.Parent.WeaponClient)
 
 local AssetIds: { Sounds: { [string]: number } } = { Sounds = {} }
@@ -1181,6 +1182,7 @@ local function step(dt: number)
 	end
 	updateNotice()
 	local folder = ClientRun.GetRunFolder()
+	RunningGear.Step(folder, dt)
 	if not folder then
 		stopTravelSound()
 		updateCowcatcher(nil, 0)

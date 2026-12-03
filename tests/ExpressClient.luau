@@ -154,6 +154,29 @@ loco.PrimaryPart = chassis
 local cowcatcher = new("WedgePart", "Cowcatcher")
 cowcatcher.CFrame = CFrame.new(3000, 3, 40)
 cowcatcher.Parent = loco
+local driver = new("Part", "Wheel")
+driver.Size = Vector3.new(0.6, 3, 3)
+driver.CFrame = chassis.CFrame * CFrame.new(-4, -1, 0)
+driver.Parent = loco
+local hub = new("Part", "WheelHub")
+hub.CFrame = driver.CFrame + Vector3.new(-0.45, 0, 0)
+hub.CanCollide = false
+hub.Archivable = true
+hub.LocalTransparencyModifier = 0
+hub.Parent = loco
+local rod = new("Part", "CouplingRod")
+rod.CFrame = driver.CFrame + Vector3.new(0, -0.35, 0)
+rod.CanCollide = false
+rod.Archivable = true
+rod.LocalTransparencyModifier = 0
+rod.Parent = loco
+method("Clone", function(part)
+	local copy = new(part.ClassName, part.Name)
+	copy.CFrame = part.CFrame
+	copy.Size = part.Size
+	return copy
+end, "BasePart")
+run:SetAttribute("VehicleKind", "Train")
 local headlight = new("Part", "Headlight")
 headlight.CFrame = CFrame.new(3000, 10, 40)
 headlight.Parent = loco
@@ -244,6 +267,28 @@ check(
 	cowcatcher.CowcatcherSpray.ParticleEmitter.Rate > 0,
 	"moving vehicle emits front snow from the cowcatcher"
 )
+local gear = camera:FindFirstChild("TrainRunningGear")
+local spinningHub = gear and gear:FindFirstChild("WheelHub")
+check(
+	spinningHub and spinningHub.CFrame ~= hub.CFrame and hub.LocalTransparencyModifier == 1,
+	"train wheel hub spins on a client-only copy"
+)
+local movingRod = gear:FindFirstChild("CouplingRod")
+check(
+	movingRod and movingRod.CFrame ~= rod.CFrame and rod.LocalTransparencyModifier == 1,
+	"coupling rod follows the wheel phase"
+)
+local stoppedPose = spinningHub.CFrame
+run:SetAttribute("TrainSpeed", 0)
+frames(5)
+check(spinningHub.CFrame == stoppedPose, "wheel stops with the train")
+run:SetAttribute("TrainSpeed", -30)
+frames(12)
+check(spinningHub.CFrame ~= stoppedPose, "wheel responds to reverse speed")
+run:SetAttribute("TrainSpeed", 30)
+run:SetAttribute("VehicleKind", "Sleigh")
+frames(2)
+check(gear.Parent == nil and hub.LocalTransparencyModifier == 0, "sleigh mode restores the original parts")
 local effects = playerGui.ExpressEffects
 check(
 	effects.BossBar.Visible == true and string.find(effects.BossBar.TextLabel.Text, "PHASE 2"),
