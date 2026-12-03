@@ -263,6 +263,46 @@ for _, descendant in screen.Gui:GetDescendants() do
 		)
 	end
 end
+remotes.ShopAction.OnClientEvent:Fire({
+	kind = "RunResult",
+	rewardRecorded = true,
+	starterOffer = false,
+	result = {
+		victory = true,
+		distanceKm = 60,
+		enemiesKilled = 24,
+		candyBonds = 2,
+		ornamentsEarned = 66,
+		presentsDelivered = 3,
+		kidsRescued = 4,
+	},
+})
+assert(screen.Active() == "Results", "settlement opens the run card")
+local report = screen.Body.RunCard
+local metrics = {
+	Distance = "60.00 km",
+	["Enemies defeated"] = "24",
+	["Candy Bonds"] = "2",
+	["Ornaments earned"] = "+66",
+	["Presents delivered"] = "3",
+	["Passengers rescued"] = "4",
+}
+local found = 0
+for _, row in report:GetChildren() do
+	if row.Name == "StatRow" then
+		for _, tile in row:GetChildren() do
+			local expected = metrics[tile.Name]
+			assert(
+				expected and tile:FindFirstChildOfClass("TextLabel").Text == expected,
+				"run card renders settled stats"
+			)
+			found += 1
+		end
+	end
+end
+assert(found == 6, "run card shows six primary metrics")
+screen.Close()
+
 textService.__measuredHeight = 60
 screen.Notice("Conductor: The Sanctuary gates are open. Santa and the travelers are home.")
 local notice = screen.Gui.Notice

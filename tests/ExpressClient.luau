@@ -381,6 +381,7 @@ check(edgesTouched == 4, "directional damage vignette edges exist")
 
 -- Weapons: equip a rifle and fire.
 local tool = new("Tool", "Candy-Cane Rifle")
+tool.Grip = CFrame.new()
 tool:SetAttribute("ExpressWeapon", true)
 tool:SetAttribute("WeaponId", "CandyCaneRifle")
 tool:SetAttribute("Kind", "Hitscan")
@@ -423,6 +424,15 @@ for _, entry in sentToServer do
 end
 check(shots >= 2, "holding the trigger keeps an automatic weapon firing (" .. shots .. ")")
 tool.Deactivated:Fire()
+tool:SetAttribute("ReloadEndsAt", Engine.clock + 0.5)
+tool:SetAttribute("Reloading", true)
+frames(8)
+RunService.Heartbeat:Fire(1 / 60)
+check(tool.Grip ~= CFrame.new(), "reload moves the rifle while the server magazine is locked")
+frames(30)
+RunService.Heartbeat:Fire(1 / 60)
+tool:SetAttribute("Reloading", false)
+check(tool.Grip == CFrame.new(), "reload restores the held grip")
 check(playerGui.ExpressAmmo.Ammo.Text ~= "", "ammo readout shows while a magazine weapon is equipped")
 tool.Unequipped:Fire()
 tool.Parent = player:FindFirstChildOfClass("Backpack")

@@ -14,6 +14,22 @@ local function wide(parent: Instance, text: string, size: number, color: Color3?
 	return label
 end
 
+local function statRow(parent: Instance, stats: { { name: string, value: string, color: Color3? } })
+	local row = Ui.Frame(parent, "StatRow", UDim2.new(1, 0, 0, 60))
+	for index, stat in stats do
+		local tile = Ui.Frame(row, stat.name, UDim2.new(0.5, -3, 1, 0))
+		tile.Position = UDim2.new((index - 1) * 0.5, if index == 1 then 0 else 3, 0, 0)
+		tile.BackgroundColor3 = Ui.Color.Panel
+		tile.BackgroundTransparency = 0
+		Ui.Pad(tile, 5)
+		local value = Ui.Label(tile, stat.value, 26, 22, stat.color)
+		value.TextXAlignment = Enum.TextXAlignment.Center
+		local label = Ui.Label(tile, stat.name, 24, 12, Ui.Color.Muted)
+		label.Position = UDim2.fromOffset(0, 25)
+		label.TextXAlignment = Enum.TextXAlignment.Center
+	end
+end
+
 local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boolean, starterOffer: boolean)
 	local duration = result.durationSec or 0
 	local class = Classes.ById[result.classId or ""]
@@ -48,8 +64,7 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 		wide(
 			card,
 			string.format(
-				"%.2f km  ·  %d:%02d:%02d  ·  %s",
-				result.distanceKm,
+				"%d:%02d:%02d  ·  %s",
 				math.floor(duration / 3600),
 				math.floor(duration / 60) % 60,
 				duration % 60,
@@ -58,6 +73,25 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 			17,
 			Ui.Color.Ice
 		)
+		statRow(card, {
+			{ name = "Distance", value = string.format("%.2f km", result.distanceKm), color = Ui.Color.Ice },
+			{ name = "Enemies defeated", value = tostring(result.enemiesKilled or 0) },
+		})
+		statRow(card, {
+			{ name = "Candy Bonds", value = tostring(result.candyBonds or 0) },
+			{
+				name = "Ornaments earned",
+				value = if recorded then string.format("+%d", result.ornamentsEarned) else "—",
+				color = Ui.Color.Gold,
+			},
+		})
+		statRow(card, {
+			{ name = "Presents delivered", value = tostring(result.presentsDelivered or 0) },
+			{ name = "Passengers rescued", value = tostring(result.kidsRescued) },
+		})
+		if not recorded then
+			wide(card, "Run rewards unavailable", 15, Ui.Color.Gold)
+		end
 		wide(
 			card,
 			string.format(
@@ -69,32 +103,9 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 		)
 		wide(
 			card,
-			string.format(
-				"%d presents delivered  ·  %d passengers rescued",
-				result.presentsDelivered or 0,
-				result.kidsRescued
-			),
-			15
-		)
-		wide(
-			card,
-			string.format(
-				"%d enemies defeated  ·  %d revives  ·  %d Candy Bonds  ·  %d bounties",
-				result.enemiesKilled or 0,
-				result.revives or 0,
-				result.candyBonds or 0,
-				result.bountiesCollected or 0
-			),
+			string.format("%d revives  ·  %d bounties", result.revives or 0, result.bountiesCollected or 0),
 			14,
 			Ui.Color.Paper
-		)
-		wide(
-			card,
-			if recorded
-				then string.format("+%d Ornaments earned", result.ornamentsEarned)
-				else "Run rewards unavailable",
-			17,
-			Ui.Color.Gold
 		)
 		wide(
 			card,
