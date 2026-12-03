@@ -1,0 +1,37 @@
+{
+ "BrakeSqueal": {
+  "type": "Audio",
+  "id": 107243393749310,
+  "file": "BrakeSqueal.wav"
+ },
+ "SiegeAlarm": {
+  "type": "Audio",
+  "id": 86882754895149,
+  "file": "SiegeAlarm.wav"
+ },
+ "SleighBells": {
+  "type": "Audio",
+  "id": 121783738000951,
+  "file": "SleighBells.wav"
+ },
+ "SnowCrunch": {
+  "type": "Audio",
+  "id": 99110522461001,
+  "file": "SnowCrunch.wav"
+ },
+ "StationBell": {
+  "type": "Audio",
+  "id": 77388261801928,
+  "file": "StationBell.wav"
+ },
+ "SteamChuff": {
+  "type": "Audio",
+  "id": 93946976630019,
+  "file": "SteamChuff.wav"
+ },
+ "ThunderCrack": {
+  "type": "Audio",
+  "id": 93297354434915,
+  "file": "ThunderCrack.wav"
+ }
+}

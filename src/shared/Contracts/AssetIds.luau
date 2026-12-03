@@ -15,4 +15,15 @@ return table.freeze({
 		PassengerCar = 0,
 		Caboose = 0,
 	}) :: { [string]: number },
+	-- Original synthesized SFX (tools/audio/synth_sfx.py -> assets/Sounds/*.wav), uploaded Dec 3 by the owner's
+	-- account. New audio can sit in Roblox moderation for a while; the client should skip ids that fail to load.
+	Sounds = table.freeze({
+		StationBell = 77388261801928,
+		BrakeSqueal = 107243393749310,
+		SnowCrunch = 99110522461001,
+		SteamChuff = 93946976630019,
+		SleighBells = 121783738000951, -- sleigh-mode replacement for the chuff (Vehicle.Kind = "Sleigh")
+		ThunderCrack = 93297354434915,
+		SiegeAlarm = 86882754895149,
+	}) :: { [string]: number },
 })
