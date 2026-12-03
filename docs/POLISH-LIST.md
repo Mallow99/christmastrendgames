@@ -35,7 +35,7 @@ gamble on, risky stops, night pressure, flashy guns). Status: `[x]` done, `[~]` 
 16. `[ ]` Train mechanical juice: spinning drive wheels and piston rods tied to speed, smokestack steam puffs scaling with throttle, cowcatcher snow spray, brake sparks and squeal at `STOP`.
 17. `[ ]` Hit feedback on enemies: knockback, flinch, snow puff, pop-up damage numbers.
 18. `[ ]` `[owner]` Full soundscape: Christmas lobby music (`AssetIds.LobbyMusic` currently `0`), winter wind/storm ambience, speed-synced steam chuff, rail-joint wheel clack, footstep crunch in snow, firebox crackle, weld clanks, gunshots, and brass whistle.
-19. `[ ]` Distant silhouettes (far pines, mountains) so the horizon is never empty.
+19. `[x]` Distant silhouettes (far pines, mountains) so the horizon is never empty.
 20. `[ ]` First-30-second live starter checklist (yellow top-center prompts: sell starter gift -> bag coal `F` -> burn in firebox `G` -> pull throttle) + chunky visible 3D Sack viewmodel in first person.
 
 ## C. From Dead Rails (Christmas versions)
@@ -70,6 +70,6 @@ gamble on, risky stops, night pressure, flashy guns). Status: `[x]` done, `[~]` 
 
 ## F. Art pipeline (Blender → Roblox)
 
-42. `[~]` Install Blender (done: Blender 5.3 portable, `tools/blender/locomotive.py`), script the models (locomotive, weapon viewmodels, house kits, enemies, armor) and export FBX.
-43. `[owner]` Create an Open Cloud API key (assets read+write, your IP) so `tools/upload/upload_assets.py` can upload the FBX/PNG files; the returned ids go into `src/shared/Contracts/AssetIds.luau`.
+42. `[x]` Install Blender (Blender 5.3 portable; `tools/blender/{locomotive,sleigh,sled_cars}.py`), script the models (locomotive, weapon viewmodels, house kits, enemies, armor) and export FBX.
+43. `[x]` Create an Open Cloud API key (done Dec 3) (assets read+write, your IP) so `tools/upload/upload_assets.py` can upload the FBX/PNG files; the returned ids go into `src/shared/Contracts/AssetIds.luau`.
 44. `[ ]` Keep every Part-built model as the fallback until the uploaded mesh exists (no guessed ids).
