@@ -129,12 +129,15 @@ function CombatService.DamageEnemy(
 			or hitPart.Name == "WeakPoint"
 			or hitPart.Name == "WindUpKey"
 		)
-	local killed = run.enemies:Damage(model, amount, player, weaponId, hitPart)
+	local killed, dealt = run.enemies:Damage(model, amount, player, weaponId, hitPart)
+	if not dealt or dealt <= 0 then
+		return
+	end
 	RunUtil.FxTo(player, {
 		kind = "Hitmarker",
 		killed = killed,
 		position = hitPosition,
-		amount = math.floor(amount),
+		amount = math.max(1, math.round(dealt)),
 		crit = isCrit,
 	})
 end
@@ -202,8 +205,10 @@ local function startReload(run: RunUtil.Run, tool: Tool, def: ExpressConfig.Weap
 		RunUtil.FxTo(player, { kind = "Toast", text = "Out of ammo! Grab an Ammo Box.", tone = "Warning" })
 		return
 	end
+	local duration = def.ReloadTime or 1.5
+	tool:SetAttribute("ReloadEndsAt", workspace:GetServerTimeNow() + duration)
 	tool:SetAttribute("Reloading", true)
-	task.delay(def.ReloadTime or 1.5, function()
+	task.delay(duration, function()
 		if not tool.Parent or run.ended then
 			return
 		end

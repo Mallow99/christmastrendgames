@@ -587,6 +587,13 @@ local function onFx(payload: any)
 		TrainEffectsClient.Toast(`⚠ {payload.name} ⚠`, "Danger")
 	elseif kind == "StationArrival" then
 		playSound(AssetIds.Sounds.StationBell, 0.55, 1, 4)
+		local folder = ClientRun.GetRunFolder()
+		local train = folder and folder:FindFirstChild("Train")
+		local stack = train and train:FindFirstChild("StackTop", true)
+		local steam = stack and stack:FindFirstChildOfClass("ParticleEmitter")
+		if steam then
+			steam:Emit(20)
+		end
 		if position then
 			burst(position, Color3.fromRGB(255, 236, 175), 14, 0.7)
 			burst(position + Vector3.new(-14, 5, 0), Color3.fromRGB(255, 224, 145), 9, 0.85)
@@ -990,7 +997,47 @@ local function layoutOverlays()
 	end
 end
 
-local lastCowcatcherAt = 0
+local cowcatcherSpray: ParticleEmitter? = nil
+
+local function updateCowcatcher(loco: Instance?, speed: number)
+	local front = loco and loco:FindFirstChild("Cowcatcher")
+	local spray = cowcatcherSpray
+	if spray and (not spray.Parent or spray.Parent.Parent ~= front) then
+		local anchor = spray.Parent
+		if anchor then
+			anchor:Destroy()
+		end
+		cowcatcherSpray = nil
+		spray = nil
+	end
+	if not front or not front:IsA("BasePart") then
+		return
+	end
+	if not spray then
+		local anchor = Instance.new("Attachment")
+		anchor.Name = "CowcatcherSpray"
+		anchor.Position = Vector3.new(0, -front.Size.Y * 0.25, 0)
+		anchor.Parent = front
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(222, 238, 255), Color3.new(1, 1, 1))
+		emitter.LightInfluence = 0
+		emitter.Transparency = NumberSequence.new(0.38, 1)
+		emitter.Size = NumberSequence.new(0.5, 2.6)
+		emitter.Speed = NumberRange.new(6, 18)
+		emitter.Lifetime = NumberRange.new(0.2, 0.55)
+		emitter.SpreadAngle = Vector2.new(80, 70)
+		emitter.Acceleration = Vector3.new(0, -11, -12)
+		emitter.Parent = anchor
+		cowcatcherSpray = emitter
+		spray = emitter
+	end
+	local camera = workspace.CurrentCamera
+	local active = spray :: ParticleEmitter
+	active.Rate = if camera and (front.Position - camera.CFrame.Position).Magnitude <= 200
+		then math.clamp((speed - 7) * 0.55, 0, 27)
+		else 0
+end
 local lastStackAt = 0
 local lastStepAt = 0
 local travelSound: Sound? = nil
@@ -1045,21 +1092,14 @@ local function updateMotionFeel(folder: Folder)
 	end
 
 	local now = os.clock()
-	if speed > 12 and now - lastCowcatcherAt >= 0.18 then
-		lastCowcatcherAt = now
-		local frontZ = folder:GetAttribute("TrainZ")
-		local laneX = folder:GetAttribute("LaneX")
-		if type(frontZ) == "number" and type(laneX) == "number" then
-			burst(Vector3.new(laneX, 1.4, frontZ + 1.5), Color3.fromRGB(242, 248, 255), 3.5, 0.35)
-		end
-	end
+	local trainModel = folder:FindFirstChild("Train")
+	local loco = trainModel and trainModel:FindFirstChild("Locomotive")
+	updateCowcatcher(loco, if type(trainSpeed) == "number" then trainSpeed else 0)
 
 	local stackCadence = math.clamp(0.55 - (speed / 55) * 0.35, 0.16, 0.55)
 	if speed > 4 and now - lastStackAt >= stackCadence then
 		lastStackAt = now
 		local stackPos: Vector3? = nil
-		local trainModel = folder:FindFirstChild("Train")
-		local loco = if trainModel then trainModel:FindFirstChild("Locomotive") else nil
 		local stackPart = if loco
 			then loco:FindFirstChild("Smokestack") or loco:FindFirstChild("Chimney")
 			else nil
@@ -1101,6 +1141,7 @@ local function step(dt: number)
 	local folder = ClientRun.GetRunFolder()
 	if not folder then
 		stopTravelSound()
+		updateCowcatcher(nil, 0)
 		local note = gui and gui:FindFirstChild("FieldNoteCard")
 		if note then
 			note:Destroy()

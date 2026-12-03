@@ -148,6 +148,9 @@ chassis.Size = Vector3.new(10, 1, 26)
 chassis.CFrame = CFrame.new(3000, 3.4, 27)
 chassis.Parent = loco
 loco.PrimaryPart = chassis
+local cowcatcher = new("WedgePart", "Cowcatcher")
+cowcatcher.CFrame = CFrame.new(3000, 3, 40)
+cowcatcher.Parent = loco
 local headlight = new("Part", "Headlight")
 headlight.CFrame = CFrame.new(3000, 10, 40)
 headlight.Parent = loco
@@ -234,6 +237,10 @@ check(
 frames(30)
 check(lighting.ClockTime < 18, "day lighting drifts toward twilight values")
 check(camera:FindFirstChild("ExpressSnowfall"), "snowfall emitter follows the camera")
+check(
+	cowcatcher.CowcatcherSpray.ParticleEmitter.Rate > 0,
+	"moving vehicle emits front snow from the cowcatcher"
+)
 local effects = playerGui.ExpressEffects
 check(
 	effects.BossBar.Visible == true and string.find(effects.BossBar.TextLabel.Text, "PHASE 2"),
@@ -608,6 +615,7 @@ player:SetAttribute("ExpressRunId", nil)
 frames(5)
 check(lighting.ClockTime == 18 and lighting.FogEnd == 1000, "lighting restored after the run")
 check(camera:FindFirstChild("ExpressSnowfall") == nil, "snowfall removed after the run")
+check(cowcatcher:FindFirstChild("CowcatcherSpray") == nil, "cowcatcher spray removed after the run")
 check(effects:FindFirstChild("FieldNoteCard") == nil, "field notes clear when returning to the lobby")
 
 -- Spectator camera when dead.

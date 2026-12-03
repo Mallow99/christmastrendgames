@@ -334,10 +334,10 @@ function EnemyService.Damage(
 	attacker: Player?,
 	weaponId: string?,
 	hitPart: Instance?
-): boolean
+): (boolean, number)
 	local enemy = self.enemies[model]
 	if not enemy or enemy.dead or amount ~= amount or amount <= 0 then
-		return false
+		return false, 0
 	end
 	if attacker then
 		enemy.lastAttacker = attacker
@@ -346,13 +346,15 @@ function EnemyService.Damage(
 	if filter then
 		amount = filter(enemy, amount, hitPart)
 		if amount <= 0 then
-			return false
+			return false, 0
 		end
 	end
 	if os.clock() < enemy.frozenUntil then
 		amount *= enemy.frozenMultiplier -- frozen solid: brittle
 	end
+	local before = enemy.humanoid.Health
 	enemy.humanoid:TakeDamage(amount)
+	local dealt = math.max(0, before - enemy.humanoid.Health)
 	local killed = enemy.humanoid.Health <= 0
 	if enemy.hpBar and enemy.hpFill then
 		local ratio = math.clamp(enemy.humanoid.Health / math.max(1, enemy.humanoid.MaxHealth), 0, 1)
@@ -363,7 +365,7 @@ function EnemyService.Damage(
 			elseif ratio > 0.25 then Color3.fromRGB(238, 178, 56)
 			else Color3.fromRGB(224, 62, 68)
 	end
-	if not killed then
+	if not killed and dealt > 0 then
 		AnimSignal.Hit(model) -- clients flash, hitstop and flinch
 		if not enemy.isBoss then
 			self:Slow(model, 0.35, ExpressConfig.HitFeel.StaggerSeconds)
@@ -385,7 +387,7 @@ function EnemyService.Damage(
 			end
 		end
 	end
-	return killed
+	return killed, dealt
 end
 
 -- Snow Globe: ordinary enemies freeze solid (no moving or attacking) for `seconds` and take `multiplier` damage;

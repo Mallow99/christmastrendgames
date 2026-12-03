@@ -28,7 +28,7 @@ local zoomCamera: Camera? = nil
 local recoil = 0
 local ammoLabel: TextLabel? = nil
 local spyglassLabel: TextLabel? = nil
-local restGrips: { [Tool]: CFrame } = {}
+local restGrips = setmetatable({} :: { [Tool]: CFrame }, { __mode = "k" })
 
 -- Hooks so the juice module can add recoil/camera kick without a require cycle.
 WeaponClient.OnFired = nil :: ((weaponId: string, kind: string, origin: Vector3, hit: Vector3) -> ())?
@@ -530,13 +530,39 @@ local function isAutomatic(tool: Tool): boolean
 	return tool:GetAttribute("Kind") == "Hitscan" and type(cooldown) == "number" and cooldown <= 0.3
 end
 
+local function playReload(tool: Tool)
+	if tool:GetAttribute("Reloading") ~= true then
+		return
+	end
+	local endsAt = tool:GetAttribute("ReloadEndsAt")
+	local remaining = if type(endsAt) == "number" then endsAt - workspace:GetServerTimeNow() else 0.45
+	if remaining <= 0.04 then
+		return
+	end
+	local shotgun = tool:GetAttribute("WeaponId") == "IcicleShotgun"
+	animateGrip(tool, remaining, function(progress)
+		local dip = math.sin(math.pi * progress)
+		if shotgun then
+			local pump = math.sin(math.pi * math.clamp((progress - 0.45) / 0.45, 0, 1))
+			return CFrame.new(0, -0.25 * dip, 0.48 * pump)
+				* CFrame.Angles(math.rad(-34 * dip + 15 * pump), 0, -0.4 * dip)
+		end
+		local eased = progress * progress * (3 - 2 * progress)
+		return CFrame.Angles(math.rad(-28 * dip), 0, 2 * math.pi * eased)
+	end)
+end
+
 local function bindTool(tool: Tool)
 	if not tool:GetAttribute("ExpressWeapon") then
 		return
 	end
 	tool.Equipped:Connect(function()
 		equipped = tool
-		playEquipRaise(tool)
+		if tool:GetAttribute("Reloading") == true then
+			playReload(tool)
+		else
+			playEquipRaise(tool)
+		end
 		updateAmmo()
 	end)
 	tool.Unequipped:Connect(function()
@@ -555,14 +581,10 @@ local function bindTool(tool: Tool)
 		triggerHeld = false
 	end)
 	tool.AttributeChanged:Connect(function(attrName)
-		if attrName == "Reloading" and tool:GetAttribute("Reloading") == true then
-			animateGrip(tool, 0.45, function(alpha)
-				local spin = math.rad(360 * alpha)
-				local tilt = math.rad(-25 * math.sin(alpha * math.pi))
-				return CFrame.Angles(tilt, 0, spin)
-			end)
-		end
 		if equipped == tool then
+			if attrName == "Reloading" then
+				playReload(tool)
+			end
 			updateAmmo()
 		end
 	end)
