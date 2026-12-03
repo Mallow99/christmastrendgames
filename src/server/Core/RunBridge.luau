@@ -33,7 +33,7 @@ type GameplayOptions = {
 }
 type EndDetail = Types.RunEnded & {
 	players: { Player },
-	stats: { [number]: { className: string } }?,
+	stats: { [number]: { className: string, kills: number?, revives: number? } }?,
 }
 type Manager = {
 	Start: () -> (),
@@ -92,6 +92,12 @@ local function retireRun(current: Manager, runId: string, detail: EndDetail, lob
 				local stats = detail.stats and detail.stats[player.UserId]
 				if stats then
 					result.classId = stats.className
+					if result.enemiesKilled == nil and stats.kills ~= nil then
+						result.enemiesKilled = stats.kills
+					end
+					if result.revives == nil and stats.revives ~= nil then
+						result.revives = stats.revives
+					end
 				end
 				RunSettlement.Finish(player, runId, receiptId, result)
 				current.RemovePlayer(player)

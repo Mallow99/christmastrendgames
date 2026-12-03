@@ -195,6 +195,9 @@ wreath.rotation_euler = (math.pi / 2, 0, 0)
 finish(wreath, "Wreath", "Wood")
 wreath.data.materials[0] = material("Red")
 
+# The design origin (chassis centre). MeshLoader pivots the uploaded model on this part and hides it.
+box("Pivot", "Black", (0.2, 0.2, 0.2), (0, 0, 0), bevel=0.0)
+
 # ---------------------------------------------------------------- export + preview
 os.makedirs(os.path.join(ROOT, "assets", "Meshes"), exist_ok=True)
 os.makedirs(os.path.join(ROOT, "docs", "preview"), exist_ok=True)

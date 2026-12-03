@@ -21,6 +21,9 @@ type Turret = {
 	health: number,
 	cooldown: number,
 	mounted: boolean,
+	superchargedUntil: number,
+	chargeLight: PointLight?,
+	repairPrompt: ProximityPrompt?,
 }
 
 type Fields = {
@@ -60,7 +63,18 @@ function TurretService.Deploy(self: TurretService, cf: CFrame, weldTo: BasePart?
 		base.Anchored = false
 	end
 	local swivel = base:FindFirstChild("Swivel")
-	table.insert(self.turrets, {
+	local chargeLight = Instance.new("PointLight")
+	chargeLight.Name = "SuperchargeLight"
+	chargeLight.Color = BuildUtil.Palette.Gold
+	chargeLight.Brightness = 0
+	chargeLight.Range = 14
+	chargeLight.Enabled = false
+	chargeLight.Parent = barrel
+	local repairPrompt =
+		BuildUtil.Prompt(base, "Repair Turret (+40 HP)", "Snowball Turret", 0.6, Enum.KeyCode.E, 10)
+	repairPrompt.Name = "RepairPrompt"
+	repairPrompt.Enabled = false
+	local entry: Turret = {
 		model = model,
 		base = base,
 		barrel = barrel,
@@ -69,8 +83,61 @@ function TurretService.Deploy(self: TurretService, cf: CFrame, weldTo: BasePart?
 		health = TurretConfig.MaxHealth,
 		cooldown = 0,
 		mounted = weldTo ~= nil,
-	})
+		superchargedUntil = 0,
+		chargeLight = chargeLight,
+		repairPrompt = repairPrompt,
+	}
+	repairPrompt.Triggered:Connect(function(player)
+		if RunUtil.IsUp(self.run, player) then
+			self:RepairTurret(model, 40)
+		end
+	end)
+	table.insert(self.turrets, entry)
 	return model
+end
+
+function TurretService.Supercharge(
+	self: TurretService,
+	position: Vector3,
+	radius: number,
+	duration: number
+): number
+	local untilTime = os.clock() + duration
+	local count = 0
+	for _, turret in self.turrets do
+		if turret.model.Parent and (turret.base.Position - position).Magnitude <= radius then
+			turret.superchargedUntil = math.max(turret.superchargedUntil, untilTime)
+			turret.model:SetAttribute("Supercharged", true)
+			if turret.chargeLight then
+				turret.chargeLight.Brightness = 2.4
+				turret.chargeLight.Enabled = true
+			end
+			RunUtil.Fx(self.run, { kind = "Weld", position = turret.barrel.Position })
+			count += 1
+		end
+	end
+	return count
+end
+
+function TurretService.RepairTurret(self: TurretService, model: Model, amount: number): boolean
+	if amount <= 0 then
+		return false
+	end
+	for _, turret in self.turrets do
+		if turret.model == model then
+			if turret.health >= TurretConfig.MaxHealth then
+				return false
+			end
+			turret.health = math.min(TurretConfig.MaxHealth, turret.health + amount)
+			model:SetAttribute("Health", turret.health)
+			if turret.repairPrompt then
+				turret.repairPrompt.Enabled = turret.health < TurretConfig.MaxHealth
+			end
+			RunUtil.Fx(self.run, { kind = "Heal", position = turret.base.Position })
+			return true
+		end
+	end
+	return false
 end
 
 function TurretService.DamageTurret(self: TurretService, model: Model, amount: number)
@@ -78,6 +145,9 @@ function TurretService.DamageTurret(self: TurretService, model: Model, amount: n
 		if turret.model == model then
 			turret.health -= amount
 			model:SetAttribute("Health", math.max(0, turret.health))
+			if turret.repairPrompt then
+				turret.repairPrompt.Enabled = turret.health > 0 and turret.health < TurretConfig.MaxHealth
+			end
 			if turret.health <= 0 then
 				table.remove(self.turrets, index)
 				RunUtil.Fx(self.run, { kind = "Explosion", position = turret.base.Position, radius = 6 })
@@ -102,11 +172,20 @@ function TurretService.Step(self: TurretService, dt: number)
 	if run.ended or not run.enemies then
 		return
 	end
+	local now = os.clock()
 	for index = #self.turrets, 1, -1 do
 		local turret = self.turrets[index]
 		if not turret.model.Parent then
 			table.remove(self.turrets, index)
 			continue
+		end
+		local charged = now < turret.superchargedUntil
+		if not charged and turret.model:GetAttribute("Supercharged") then
+			turret.model:SetAttribute("Supercharged", nil)
+			if turret.chargeLight then
+				turret.chargeLight.Brightness = 0
+				turret.chargeLight.Enabled = false
+			end
 		end
 		turret.cooldown -= dt
 		if turret.cooldown > 0 then
@@ -115,7 +194,7 @@ function TurretService.Step(self: TurretService, dt: number)
 		local origin = turret.barrel.Position
 		local target, targetPart = run.enemies:FindNearest(origin, TurretConfig.Range, true)
 		if target and targetPart then
-			turret.cooldown = TurretConfig.FireInterval
+			turret.cooldown = if charged then TurretConfig.FireInterval * 0.5 else TurretConfig.FireInterval
 			local aimPoint = targetPart.Position
 			if turret.swivel then
 				local localTarget = turret.base.CFrame:PointToObjectSpace(aimPoint)
@@ -123,7 +202,9 @@ function TurretService.Step(self: TurretService, dt: number)
 				turret.swivel.C0 = CFrame.new(0, 1.8, 0) * CFrame.Angles(0, yaw, 0)
 			end
 			local ownerState = if turret.owner then run.players[turret.owner] else nil
-			local damage = TurretConfig.Damage * (if ownerState then ownerState.perks.TurretDamage else 1)
+			local damage = TurretConfig.Damage
+				* (if ownerState then ownerState.perks.TurretDamage else 1)
+				* (if charged then 1.35 else 1)
 			run.enemies:Damage(target, damage, turret.owner, "SnowballTurret")
 			run.enemies:Slow(target, TurretConfig.SlowFactor, TurretConfig.SlowSeconds)
 			RunUtil.Fx(run, { kind = "Tracer", from = origin, to = aimPoint, weaponId = "SnowballTurret" })

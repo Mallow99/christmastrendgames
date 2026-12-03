@@ -62,3 +62,28 @@ two agents never edit the same file at once.
 | New item look (bond, ingot, armor, bandage) | ChatGPT → Claude | add the item to `ExpressConfig.Items`, message the id; Claude adds `DRESS.<id>` |
 | Sounds / images | ChatGPT → Claude | list what you need; Claude uploads and fills `AssetIds` |
 | Reindeer model | Claude → ChatGPT | Claude ships `ReindeerModel.Build(cf)`; ChatGPT does riding |
+
+## Gemini owns (content, route data, QA)
+
+- `src/server/Gameplay/RouteConfig.luau` (legs, biome variants, place rosters, loot/place data)
+- `src/shared/Contracts/{LoreConfig,QuestConfig,ClassConfig,ArsenalConfig,CarUpgradeConfig}.luau` (data only)
+- `src/server/Gameplay/{LoreNoteService,SideQuestService}.luau`
+- `scripts/export-wiki.luau`, `docs/WIKI-DATA.md`, `docs/PLAYTEST.md`
+- New test files only: `tests/ExpressContent*.luau`, `tests/ExpressSoak*.luau` (never edit `ExpressRun.luau`)
+- Work:
+  - **Content depth** (AGENTS.md wiki standard): more side quests, lore notes, rare finds, biome variants and
+    named places per leg, all data-driven so the wiki exporter picks them up.
+  - **Dead Rails-style towns (item 21)** as data: a `Town` place kind in RouteConfig (gun store, bank vault,
+    sheriff's office, wanted posters) — Claude builds the template in `PlaceBuilder` from your data; message the
+    kind and the rooms you want.
+  - **QA soak**: a Lune suite that plays a whole 60 km run headless at several seeds/difficulties and asserts no
+    errors, no stuck train, loot/houses/stations all spawn and despawn, and pacing stays inside `docs/PACING.md`.
+  - **Playtest checklist** in `docs/PLAYTEST.md` for every item ticked in `docs/POLISH-LIST.md`.
+- Gemini's `ExpressConfig` access is the same as ChatGPT's: append-only new tables.
+
+## Vehicle theme switch (Dec 3)
+
+`ExpressConfig.Vehicle.Kind` = `"Train"` or `"Sleigh"` (owner is considering Santa's big sleigh instead of a
+steam train). It is a look swap only: TrainController, cars, fuel, furnace, HUD and tests don't change. Client text
+that says "train"/"locomotive" should read from `ExpressConfig.Vehicle.Nouns` (ChatGPT: please route UI strings
+through it when you touch them).

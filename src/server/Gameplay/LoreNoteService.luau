@@ -127,4 +127,59 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 	end
 end
 
-return table.freeze({ Attach = attach })
+local function spawnVaultClue(run: RunUtil.Run, position: Vector3, code: string, bankName: string?): BasePart
+	local title = if bankName and bankName ~= "" then `{bankName} Vault Code` else "Bank Vault Code"
+	local notePart = BuildUtil.Part({
+		Name = "VaultClueNote",
+		Size = Vector3.new(1.5, 0.18, 1.1),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(255, 224, 148),
+		Material = Enum.Material.Neon,
+		Anchored = true,
+		CanCollide = false,
+		Parent = if run.world then run.world:GetFeatureFolder() else run.folder,
+	})
+	notePart:SetAttribute("Placeholder", true)
+	notePart:SetAttribute("VaultCode", code)
+	BuildUtil.PointLight(notePart, Color3.fromRGB(255, 209, 118), 1.1, 10)
+	BuildUtil.Billboard(notePart, "Vault Code", 1.3, BuildUtil.Palette.Gold, 28)
+	local pageGui = Instance.new("SurfaceGui")
+	pageGui.Name = "PageText"
+	pageGui.Face = Enum.NormalId.Top
+	pageGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	pageGui.PixelsPerStud = 60
+	local pageLabel = Instance.new("TextLabel")
+	pageLabel.Size = UDim2.fromScale(1, 1)
+	pageLabel.BackgroundColor3 = Color3.fromRGB(244, 232, 204)
+	pageLabel.TextColor3 = Color3.fromRGB(48, 34, 24)
+	pageLabel.Font = Enum.Font.GothamMedium
+	pageLabel.TextScaled = true
+	pageLabel.TextWrapped = true
+	pageLabel.Text = `{title}\nCODE: {code}`
+	pageLabel.Parent = pageGui
+	pageGui.Parent = notePart
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Read vault code"
+	prompt.ObjectText = title
+	prompt.MaxActivationDistance = 10
+	prompt.Parent = notePart
+	prompt.Triggered:Connect(function(player)
+		local root = RunUtil.GetRoot(player)
+		if
+			run.ended
+			or not RunUtil.IsUp(run, player)
+			or not root
+			or (root.Position - notePart.Position).Magnitude > prompt.MaxActivationDistance
+		then
+			return
+		end
+		RunUtil.FxTo(player, {
+			kind = "FieldNote",
+			title = title,
+			text = `Combination: {code} — dial this into the bank vault door.`,
+		})
+	end)
+	return notePart
+end
+
+return table.freeze({ Attach = attach, SpawnVaultClue = spawnVaultClue })

@@ -12,6 +12,9 @@
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
+local MeshLoader = require(script.Parent.Parent.Gameplay.MeshLoader)
+
+MeshLoader.Preload() -- background fetch of any uploaded car meshes (no-op while AssetIds.Meshes are 0)
 
 local Palette = BuildUtil.Palette
 
@@ -1512,6 +1515,8 @@ function TrainBuilder.Build(carType: string, cf: CFrame, parent: Instance?): Mod
 	local model = if builder then builder(cf) else buildSpecialCar(carType, cf)
 	festoon(model, carType)
 	voxelTrim(model, carType)
+	-- An uploaded Blender body replaces the look (not the gameplay parts) once it has loaded.
+	MeshLoader.Apply(model, carType)
 	if parent then
 		model.Parent = parent
 	end
