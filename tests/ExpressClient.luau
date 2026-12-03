@@ -290,6 +290,26 @@ run:SetAttribute("VehicleKind", "Sleigh")
 frames(2)
 check(gear.Parent == nil and hub.LocalTransparencyModifier == 0, "sleigh mode restores the original parts")
 local effects = playerGui.ExpressEffects
+local starter = playerGui.ExpressFirstPerson.StarterObjective
+run:SetAttribute("BossName", nil)
+run:SetAttribute("StarterStep", "Sell")
+UIS.PreferredInput = roblox.Enum.PreferredInput.Touch
+frames(2)
+check(
+	starter.Visible and string.find(starter.Text, "tap Sell", 1, true),
+	"starter objective uses touch instructions"
+)
+run:SetAttribute("StarterStep", "Burn")
+UIS.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
+frames(2)
+check(
+	starter.Visible and string.find(starter.Text, "[G]", 1, true),
+	"starter objective follows the server fuel step"
+)
+run:SetAttribute("StarterStep", nil)
+run:SetAttribute("BossName", "Krampus")
+frames(2)
+check(not starter.Visible, "starter objective clears with the walkthrough")
 check(
 	effects.BossBar.Visible == true and string.find(effects.BossBar.TextLabel.Text, "PHASE 2"),
 	"boss bar shows phase"
@@ -507,11 +527,17 @@ spyglass.Parent = player:FindFirstChildOfClass("Backpack")
 
 -- Sack readout and the first-person cursor modal contract survive the style overhaul.
 local sack = new("Tool", "Sack")
+sack.Grip = CFrame.new()
 sack:SetAttribute("WeaponId", "Sack")
 sack:SetAttribute("SackCount", 3)
 sack:SetAttribute("SackCapacity", 10)
 local sackHandle = new("Part", "Handle")
+sackHandle.Archivable = true
 sackHandle.Parent = sack
+local sackBelly = new("Part", "SackBelly")
+sackBelly.Archivable = true
+sackBelly.Size = Vector3.new(1.5, 1.1, 1.3)
+sackBelly.Parent = sack
 pcall(function()
 	sackHandle.LocalTransparencyModifier = 1
 end)
@@ -524,7 +550,23 @@ check(
 		and string.find(firstPerson.SackCount.Text, "[###-------]", 1, true),
 	"pixel Sack counter renders equipped count and capacity bar"
 )
-check(sackHandle.LocalTransparencyModifier == 0, "first person keeps held tool Handle visible")
+local sackView = camera:FindFirstChild("SackView")
+check(
+	sackView
+		and sackView.Handle.Anchored
+		and not sackView.Handle.CanQuery
+		and sackHandle.LocalTransparencyModifier == 1,
+	"the Sack uses a non-interactive camera model"
+)
+local packedWidth = sackView.SackBelly.Size.X
+local beforeToss = sackView.Handle.CFrame
+sack:SetAttribute("SackCount", 10)
+sack.Grip *= CFrame.new(0, 0.2, -0.4)
+frames(2)
+check(
+	sackView.SackBelly.Size.X > packedWidth and sackView.Handle.CFrame ~= beforeToss,
+	"the Sack model shows fill and responds to the held grip"
+)
 local main = new("ScreenGui", "NorthPoleExpress")
 main.Parent = playerGui
 local modal = new("Frame", "ModalLayer")
@@ -536,6 +578,10 @@ check(
 	"opening a modal unlocks the camera and hides first-person overlays"
 )
 check(not effects.Enabled, "effects step aside for a modal")
+check(
+	not camera:FindFirstChild("SackView") and sackHandle.LocalTransparencyModifier == 0,
+	"the modal clears the first-person Sack model"
+)
 main:Destroy()
 sack:Destroy()
 frames(2)

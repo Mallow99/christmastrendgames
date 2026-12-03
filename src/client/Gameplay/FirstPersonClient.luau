@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ClientRun = require(script.Parent.ClientRun)
+local SackViewClient = require(script.Parent.SackViewClient)
 local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
 local pixelColor = PixelStyle.Color
 
@@ -21,6 +22,7 @@ local stamina = 100
 local lastSprintAt = -math.huge
 local baseWalkSpeed: number? = nil
 local lastCharacter: Model? = nil
+local displaySack: Tool? = nil
 
 local MAX_STAMINA = 100
 local DRAIN_RATE = 24
@@ -36,7 +38,6 @@ local legendFrame: Frame? = nil
 local legendLabel: TextLabel? = nil
 local sackLabel: TextLabel? = nil
 local starterLabel: TextLabel? = nil
-local starterDone = false
 local lastLegendText = ""
 
 local function modalOpen(): boolean
@@ -146,9 +147,9 @@ local function ensureGui()
 
 	local starter = Instance.new("TextLabel")
 	starter.Name = "StarterObjective"
-	starter.AnchorPoint = Vector2.new(0, 0)
-	starter.Position = UDim2.fromOffset(12, 12)
-	starter.Size = UDim2.fromOffset(280, 0)
+	starter.AnchorPoint = Vector2.new(0.5, 0)
+	starter.Position = UDim2.new(0.5, 0, 0, 10)
+	starter.Size = UDim2.fromOffset(250, 0)
 	starter.AutomaticSize = Enum.AutomaticSize.Y
 	starter.BackgroundColor3 = pixelColor.Night
 	starter.BackgroundTransparency = 0
@@ -158,7 +159,7 @@ local function ensureGui()
 	starter.TextSize = 13
 	starter.TextColor3 = pixelColor.Gold
 	starter.TextStrokeTransparency = 1
-	starter.TextXAlignment = Enum.TextXAlignment.Left
+	starter.TextXAlignment = Enum.TextXAlignment.Center
 	starter.Text = ""
 	starter.Visible = false
 	starter.Parent = screen
@@ -168,6 +169,10 @@ local function ensureGui()
 		if typeof(viewport) ~= "Vector2" or viewport.X <= 0 then
 			return
 		end
+		local layout = PixelStyle.Layout(viewport.X, viewport.Y, UserInputService.TouchEnabled)
+		local lane = layout.Boss
+		starter.Position = UDim2.fromOffset(lane.X + lane.Width / 2, lane.Y)
+		starter.Size = UDim2.fromOffset(math.min(lane.Width, 330), 0)
 		-- Stamina sits just above the hotbar / touch controls.
 		back.Position = UDim2.new(
 			0.5,
@@ -194,34 +199,37 @@ local function updateStarterObjective(inRun: boolean)
 		return
 	end
 	local folder = ClientRun.GetRunFolder()
-	if not inRun or not folder then
-		starterDone = false
+	local step = if folder then folder:GetAttribute("StarterStep") else nil
+	local boss = if folder then folder:GetAttribute("BossName") else nil
+	if
+		not inRun
+		or not step
+		or (type(boss) == "string" and boss ~= "")
+		or modalOpen()
+		or ClientRun.IsDowned()
+	then
 		starterLabel.Visible = false
 		return
 	end
-	local speed = folder:GetAttribute("TrainSpeed")
-	if type(speed) == "number" and math.abs(speed) > 15 then
-		starterDone = true
-	end
-	local viewport = if gui then gui.AbsoluteSize else nil
-	local compact = typeof(viewport) == "Vector2"
-		and not PixelStyle.Layout(viewport.X, viewport.Y, UserInputService.TouchEnabled).ShowLegend
-	if starterDone or modalOpen() or UserInputService.TouchEnabled or compact then
-		starterLabel.Visible = false
-		return
-	end
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local vehicleNoun = nounFor("VehicleNoun", "Sleigh")
 	local fuelNoun = nounFor("FuelNoun", "Magic Stove")
-	local sackCount = (localPlayer:GetAttribute("SackCount") :: number?) or 0
-	local fuel = (folder:GetAttribute("Fuel") :: number?) or 0
-	if sackCount == 0 and fuel <= 55 then
-		starterLabel.Text = `GOAL: Pack fuel in Sack [F] or grab [LMB]`
-	elseif sackCount > 0 then
-		starterLabel.Text = `GOAL: Dump fuel in {fuelNoun} [F/G]`
-	else
-		starterLabel.Text = `GOAL: Sit & drive {vehicleNoun} [W] to depart!`
+	local instruction = if step == "Sell"
+		then (if touch then "Sell the starter gift · tap Sell" else "Sell the starter gift · [E]")
+		elseif step == "Pack" then (if touch
+			then "Grab the coal, then tap Pack"
+			else "Pack the coal in your Sack · [F]")
+		elseif step == "Burn" then (if touch
+			then `Tap Fuel at the {fuelNoun}`
+			else `Burn the coal at the {fuelNoun} · [G]`)
+		elseif step == "Drive" then (if touch
+			then `Tap Throttle to drive the {vehicleNoun}`
+			else `Drive the {vehicleNoun} · driver seat [W]`)
+		else nil
+	starterLabel.Visible = instruction ~= nil
+	if instruction and starterLabel.Text ~= instruction then
+		starterLabel.Text = instruction
 	end
-	starterLabel.Visible = true
 end
 
 local function updateLegend(inRun: boolean, humanoid: Humanoid?)
@@ -283,6 +291,7 @@ local function step(dt: number)
 		baseWalkSpeed = nil
 	end
 	if not inRun then
+		displaySack = nil
 		unlockedByAlt = false
 		sprinting = false
 		stamina = MAX_STAMINA
@@ -324,7 +333,12 @@ local function step(dt: number)
 	local down = ClientRun.IsDowned() or not humanoid or humanoid.Health <= 0
 	local firstPerson = not unlockedByAlt and not modalOpen() and not down
 	setCameraMode(firstPerson)
-	keepHeldToolVisible(equippedTool, firstPerson)
+	displaySack = if firstPerson
+			and equippedTool
+			and equippedTool:GetAttribute("WeaponId") == "Sack"
+		then equippedTool
+		else nil
+	keepHeldToolVisible(equippedTool, firstPerson and displaySack == nil)
 
 	if humanoid and not down then
 		local frosted = localPlayer:GetAttribute("Frosted") == true
@@ -396,6 +410,9 @@ function FirstPersonClient.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(step)
+	RunService:BindToRenderStep("ExpressSackView", Enum.RenderPriority.Last.Value + 2, function()
+		SackViewClient.Step(displaySack, workspace.CurrentCamera)
+	end)
 end
 
 return FirstPersonClient

@@ -21,6 +21,7 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local PresentService = require(script.Parent.PresentService)
 local RunUtil = require(script.Parent.RunUtil)
+local StarterGuide = require(script.Parent.StarterGuide)
 
 local DragConfig = ExpressConfig.Drag
 
@@ -283,7 +284,15 @@ function ItemDragService.Grab(player: Player, item: any): boolean
 	end)
 	holds[player] = { run = run, item = part, attachment = attachment, align = align, orient = orient }
 	syncWeight(player)
+	StarterGuide.RecordPickup(run, part:GetAttribute("ItemId"))
 	return true
+end
+
+local function burnFuel(run: RunUtil.Run, fuel: number, position: Vector3)
+	local pct = run.train:AddFuel(fuel)
+	StarterGuide.RecordBurn(run)
+	RunUtil.Fx(run, { kind = "Burn", position = position })
+	RunUtil.Toast(run, `+{fuel}% fuel (furnace at {math.floor(pct + 0.5)}%)`, "Good")
 end
 
 function ItemDragService.Burn(run: RunUtil.Run, item: BasePart, player: Player?): boolean
@@ -303,9 +312,7 @@ function ItemDragService.Burn(run: RunUtil.Run, item: BasePart, player: Player?)
 	end
 	local position = item.Position
 	item:Destroy()
-	local pct = run.train:AddFuel(fuel)
-	RunUtil.Fx(run, { kind = "Burn", position = position })
-	RunUtil.Toast(run, `+{fuel}% fuel (furnace at {math.floor(pct + 0.5)}%)`, "Good")
+	burnFuel(run, fuel, position)
 	return true
 end
 
@@ -374,12 +381,25 @@ function ItemDragService.Fuel(player: Player, target: any?): boolean
 	if not item and isRunItem(run, target) then
 		item = target :: BasePart
 	end
+	local root = RunUtil.GetRoot(player)
+	local mouth = run.train:GetFurnaceMouth()
+	local playerAtFurnace = root ~= nil and nearFurnace(run, root.Position, 4)
 	if not item then
+		local sack = sacks[player]
+		if playerAtFurnace and mouth and sack then
+			for index = #sack, 1, -1 do
+				local def = ExpressConfig.Items[sack[index].itemId]
+				if def and def.Fuel > 0 and not def.Deliver then
+					table.remove(sack, index)
+					syncSackTool(player)
+					burnFuel(run, def.Fuel, mouth.Position)
+					return true
+				end
+			end
+		end
 		RunUtil.ToastTo(player, "Carry coal or firewood to the furnace first.", "Info")
 		return false
 	end
-	local root = RunUtil.GetRoot(player)
-	local playerAtFurnace = root ~= nil and nearFurnace(run, root.Position, 4)
 	if not nearFurnace(run, item.Position, 4) and not playerAtFurnace then
 		RunUtil.ToastTo(player, "Bring it to the Coal Furnace in the locomotive cab!", "Warning")
 		return false
@@ -676,6 +696,7 @@ function ItemDragService.Store(player: Player, target: any?): boolean
 	table.insert(sack, { itemId = itemId, coverHealth = if type(hp) == "number" then hp else nil })
 	part:Destroy()
 	syncSackTool(player)
+	StarterGuide.RecordPickup(run, itemId)
 	RunUtil.ToastTo(player, `Stored {label} ({#sack}/{SACK_CAPACITY})`, "Info")
 	return true
 end

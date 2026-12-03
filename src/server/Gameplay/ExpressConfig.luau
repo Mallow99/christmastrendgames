@@ -1763,4 +1763,11 @@ do
 	ExpressConfig.CargoWeight = table.freeze(weights)
 end
 
+ExpressConfig.StarterGuide = table.freeze({
+	Duration = 30,
+	SaleReach = 9,
+	DepartureSpeed = 5,
+	FuelItem = "Coal",
+})
+
 return ExpressConfig

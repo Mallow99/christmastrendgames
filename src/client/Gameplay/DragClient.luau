@@ -429,7 +429,7 @@ function DragClient.Start()
 	ContextActionService:BindAction(ACTION_FUEL, function(_, state)
 		if state == Enum.UserInputState.Begin and ClientRun.GetRunId() then
 			local target = actionTarget()
-			if target then
+			if target or isSackEquipped() then
 				send("Fuel", target)
 				return Enum.ContextActionResult.Sink
 			end

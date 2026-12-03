@@ -39,6 +39,7 @@ local SideQuestService = require(script.Parent.SideQuestService)
 local RecoveryService = require(script.Parent.RecoveryService)
 local ReindeerMountService = require(script.Parent.ReindeerMountService)
 local RunUtil = require(script.Parent.RunUtil)
+local StarterGuide = require(script.Parent.StarterGuide)
 local ShopShelfService = require(script.Parent.ShopShelfService)
 local TurretService = require(script.Parent.TurretService)
 local TrainController = require(script.Parent.Parent.Train.TrainController)
@@ -216,6 +217,7 @@ local function updateRouteTracker(run: Run)
 end
 
 local function sendHud(run: Run)
+	StarterGuide.Step(run)
 	updateRouteTracker(run)
 	local payload = buildHud(run)
 	local remote = ContractFallback.GetRemote("RunHudUpdate")
@@ -646,6 +648,7 @@ function RunManager.StartRun(players: { Player }, options: any): string
 		end
 	end
 	run.presents:LoadCargo(#eligible)
+	StarterGuide.Start(run)
 	-- Quest hook: every dawn counts a survived night for each crew member still in the fight.
 	local nights = 0
 	run.cleaner:Add(run.dayNight:OnPhaseChanged(function(isNight: boolean)
