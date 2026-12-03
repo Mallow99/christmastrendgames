@@ -1664,4 +1664,69 @@ do
 	ExpressConfig.Items = table.freeze(items)
 end
 
+-- Snow Towns (World/TownService): one loot table per building, looked up as `Town<key>`. The Toy Bank's lobby
+-- holds only a little; the vault itself (BankVaultService) is where the gold is.
+ExpressConfig.TownLoot = table.freeze({
+	TownBank = table.freeze({ GoldenGift = 2, CandyBond = 2, GiftCrate = 1, AmmoBox = 1 }),
+	TownPostOffice = table.freeze({ GiftCrate = 5, GoldenGift = 2, CandyBond = 1, HotCocoa = 1 }),
+	TownSheriff = table.freeze({
+		AmmoBox = 4,
+		OutlawBadge = 1,
+		KnitHelmet = 2,
+		PaddedCoat = 1,
+		CandyBond = 1,
+		BarbedWire = 1,
+	}),
+	TownStore = table.freeze({
+		Coal = 4,
+		Firewood = 3,
+		RepairPlanks = 3,
+		GiftCrate = 2,
+		HotCocoa = 2,
+		LightningRod = 1,
+	}),
+	TownGunsmith = table.freeze({
+		AmmoBox = 6,
+		BanditRifle = 2,
+		SteelShutter = 1,
+		BarbedWire = 1,
+		FrostChestplate = 1,
+	}),
+	TownClinic = table.freeze({ Bandage = 4, Medkit = 4, HotCocoa = 3 }),
+	TownSaloon = table.freeze({
+		GiftCrate = 3,
+		GoldenGift = 1,
+		CandyBond = 2,
+		HotCocoa = 2,
+		StarlightCoal = 1,
+		Coal = 2,
+	}),
+}) :: { [string]: { [string]: number } }
+ExpressConfig.TownLootCounts = table.freeze({
+	TownBank = table.freeze({ 2, 3 }),
+	TownPostOffice = table.freeze({ 3, 5 }),
+	TownSheriff = table.freeze({ 3, 4 }),
+	TownStore = table.freeze({ 4, 6 }),
+	TownGunsmith = table.freeze({ 3, 5 }),
+	TownClinic = table.freeze({ 3, 5 }),
+	TownSaloon = table.freeze({ 4, 6 }),
+}) :: { [string]: { number } }
+do
+	local merged = table.clone(ExpressConfig.LootTables)
+	local counts = table.clone(ExpressConfig.LootCounts)
+	for name, weights in ExpressConfig.TownLoot do
+		local present: { [string]: number } = {}
+		for itemId, weight in weights do
+			-- Skip any item another lane renames or drops, rather than spawning nothing.
+			if ExpressConfig.Items[itemId] then
+				present[itemId] = weight
+			end
+		end
+		merged[name] = table.freeze(present)
+		counts[name] = ExpressConfig.TownLootCounts[name]
+	end
+	ExpressConfig.LootTables = table.freeze(merged)
+	ExpressConfig.LootCounts = table.freeze(counts)
+end
+
 return ExpressConfig

@@ -50,6 +50,7 @@ local PoiFactory = require(script.Parent.Parent.World.PoiFactory)
 require(script.Parent.Parent.World.PlaceBuilder) -- registers every templated place with PoiFactory
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local SafeZoneService = require(script.Parent.Parent.World.SafeZoneService)
+local TownService = require(script.Parent.Parent.World.TownService)
 local TrackHazardService = require(script.Parent.Parent.World.TrackHazardService)
 local WorldStreamer = require(script.Parent.Parent.World.WorldStreamer)
 
@@ -360,6 +361,10 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	run.safeZones.OnVictory = function()
 		RunManager.EndRun(run.id, true, "Reached the North Pole Sanctuary.")
 	end
+	-- Snow Towns claim their ground next, so POIs, houses and stops plan around them.
+	local towns = TownService.new(run);
+	(run :: any).towns = towns
+	run.cleaner:Add(towns)
 	run.enemies = EnemyService.new(run)
 	run.cleaner:Add(run.enemies)
 	run.turrets = TurretService.new(run)
