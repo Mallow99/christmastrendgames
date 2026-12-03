@@ -16,6 +16,7 @@ local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local BiomeProps = require(script.Parent.BiomeProps)
+local CrossingBuilder = require(script.Parent.CrossingBuilder)
 local RouteGenerator = require(script.Parent.RouteGenerator)
 
 local Track = ExpressConfig.Track
@@ -99,7 +100,74 @@ function WorldStreamer.new(run: RunUtil.Run): WorldStreamer
 	)
 	self:_buildDepot()
 	self:_planLegMarkers()
+	self:_planCrossings()
 	return self
+end
+
+-- Rivers and tunnels (World/CrossingBuilder) claim their ground first, as features with no handler: the chunk
+-- that holds each one builds it, and everything planned later sees its full-width footprint and stays out.
+function WorldStreamer._planCrossings(self: WorldStreamer)
+	for _, site in CrossingBuilder.Sites do
+		self:AddFeature(site.kind, site.z, 0, { name = site.name }, CrossingBuilder.Footprint(site))
+	end
+end
+
+-- True if a ground-level world position is inside a tunnel ridge's rock (enemy spawns skip those).
+function WorldStreamer.IsInsideRock(self: WorldStreamer, position: Vector3): boolean
+	local x = position.X - self.run.laneX
+	for _, site in CrossingBuilder.Sites do
+		if CrossingBuilder.InRock(site, x, position.Z) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The river gaps (z ranges, bank top to bank top) that overlap [z0, z1].
+local function riverGapsIn(z0: number, z1: number): { { number } }
+	local gaps = {}
+	for _, site in CrossingBuilder.Sites do
+		local g0, g1 = CrossingBuilder.RiverGap(site)
+		if g0 and g1 and g1 > z0 and g0 < z1 then
+			table.insert(gaps, { math.max(g0, z0), math.min(g1, z1) })
+		end
+	end
+	return gaps
+end
+
+-- [z0, z1] minus every river gap: the stretches that still have ground (and drifts, banks, stakes) on them.
+local function landSpans(z0: number, z1: number): { { number } }
+	local spans = { { z0, z1 } }
+	for _, gap in riverGapsIn(z0, z1) do
+		local nextSpans = {}
+		for _, span in spans do
+			if gap[2] <= span[1] or gap[1] >= span[2] then
+				table.insert(nextSpans, span)
+			else
+				if gap[1] > span[1] then
+					table.insert(nextSpans, { span[1], gap[1] })
+				end
+				if gap[2] < span[2] then
+					table.insert(nextSpans, { gap[2], span[2] })
+				end
+			end
+		end
+		spans = nextSpans
+	end
+	return spans
+end
+
+local function onLand(z: number): boolean
+	return #riverGapsIn(z - 0.5, z + 0.5) == 0
+end
+
+local function tunnelAt(z: number): boolean
+	for _, site in CrossingBuilder.Sites do
+		if site.kind == "Tunnel" and math.abs(z - site.z) <= CrossingBuilder.RIDGE_HALF then
+			return true
+		end
+	end
+	return false
 end
 
 function WorldStreamer.RegisterHandler(self: WorldStreamer, kind: string, handler: Handler)
@@ -372,14 +440,33 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	-- Ground: exact Y=0 snow plane above subsurface terrain so tracks, floors, and NPCs never sink.
 	local regionCF, regionSize = chunkRegion(run, index)
 	workspace.Terrain:FillBlock(regionCF, regionSize, biome.Terrain)
-	BuildUtil.Static(
-		folder,
-		"SnowGround",
-		Vector3.new(Track.WorldHalfWidth * 2, 1, L),
-		CFrame.new(laneX, Track.GroundY - 0.5, zMid),
-		Palette.Snow,
-		Enum.Material.Snow
-	)
+	-- A river cuts the ground: snow only on the land either side, and the terrain cleared down to the ice.
+	for _, span in landSpans(zMin, zMin + L) do
+		BuildUtil.Static(
+			folder,
+			"SnowGround",
+			Vector3.new(Track.WorldHalfWidth * 2, 1, span[2] - span[1]),
+			CFrame.new(laneX, Track.GroundY - 0.5, (span[1] + span[2]) / 2),
+			Palette.Snow,
+			Enum.Material.Snow
+		)
+	end
+	for _, gap in riverGapsIn(zMin, zMin + L) do
+		workspace.Terrain:FillBlock(
+			CFrame.new(
+				laneX,
+				Track.GroundY - (CrossingBuilder.RIVER_DEPTH + 1) / 2 - 1,
+				(gap[1] + gap[2]) / 2
+			),
+			Vector3.new(Track.WorldHalfWidth * 2, CrossingBuilder.RIVER_DEPTH + 3, gap[2] - gap[1]),
+			Enum.Material.Air
+		)
+	end
+	for _, site in CrossingBuilder.Sites do
+		if site.z >= zMin and site.z < zMin + L then
+			CrossingBuilder.Build(folder, laneX, site)
+		end
+	end
 
 	-- Track bed (beyond the Sanctuary buffer there is no more rail). Stepped voxel profile, bottom to top:
 	-- dark gravel shoulder (0 → 0.35), light ballast crown (0.35 → 0.7), two-tone sleepers (0.7 → 1.0),
@@ -408,16 +495,22 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 				Enum.Material.Ice,
 				trim
 			)
-			BuildUtil.Static(
-				folder,
-				"TrailBank",
-				Vector3.new(2.2, 0.7, L),
-				CFrame.new(laneX + side * 9.1, 0.35, zMid),
-				Palette.Snow,
-				Enum.Material.Snow,
-				trim
-			)
+			-- Banks and stakes stop at a river's edge; the bridge's own trusses line the crossing.
+			for _, span in landSpans(zMin, zMin + L) do
+				BuildUtil.Static(
+					folder,
+					"TrailBank",
+					Vector3.new(2.2, 0.7, span[2] - span[1]),
+					CFrame.new(laneX + side * 9.1, 0.35, (span[1] + span[2]) / 2),
+					Palette.Snow,
+					Enum.Material.Snow,
+					trim
+				)
+			end
 			for z = zMin + 10, zMin + L - 1, 20 do
+				if not onLand(z) then
+					continue
+				end
 				for band = 0, 2 do
 					BuildUtil.Static(
 						folder,
@@ -453,15 +546,17 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 		)
 		-- Snow drifts banked against the shoulder: one voxel step that sinks into the white ground.
 		for _, side in { -1, 1 } do
-			BuildUtil.Static(
-				folder,
-				"TrackDrift",
-				Vector3.new(1.6, 0.2, railLength),
-				CFrame.new(laneX + side * 9.8, 0.1, railMid),
-				Palette.Snow,
-				Enum.Material.Snow,
-				trim
-			)
+			for _, span in landSpans(zMin, zMin + L) do
+				BuildUtil.Static(
+					folder,
+					"TrackDrift",
+					Vector3.new(1.6, 0.2, span[2] - span[1]),
+					CFrame.new(laneX + side * 9.8, 0.1, (span[1] + span[2]) / 2),
+					Palette.Snow,
+					Enum.Material.Snow,
+					trim
+				)
+			end
 		end
 		local sleeperIndex = 0
 		for z = zMin + 2, zMin + L - 1, 4 do
@@ -508,13 +603,32 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 		return laneX - 24
 	end
 	for z = zMin, zMin + L - 1, 100 do
+		-- No pole inside a tunnel ridge, and no wire running into one.
+		if tunnelAt(z) then
+			continue
+		end
+		local strung = not tunnelAt(z + 100)
 		local x0 = poleXAt(z)
 		local x1 = poleXAt(z + 100)
+		local footingY = 0.4
+		if not onLand(z) then
+			-- Over a river the pole stands on a stilt down to the ice.
+			local depth = CrossingBuilder.RIVER_DEPTH
+			footingY = -depth + 0.4
+			BuildUtil.Static(
+				folder,
+				"PoleStilt",
+				Vector3.new(0.8, depth, 0.8),
+				CFrame.new(x0, -depth / 2, z),
+				Palette.DarkWood,
+				Enum.Material.Wood
+			)
+		end
 		BuildUtil.Static(
 			folder,
 			"PoleFooting",
 			Vector3.new(1.6, 0.8, 1.6),
-			CFrame.new(x0, 0.4, z),
+			CFrame.new(x0, footingY, z),
 			Palette.Stone,
 			Enum.Material.Slate
 		)
@@ -566,18 +680,20 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 				Enum.Material.Glass,
 				{ CanCollide = false, CanQuery = false }
 			)
-			local startPos = Vector3.new(x0 + offset, WIRE_Y, z)
-			local endPos = Vector3.new(x1 + offset, WIRE_Y, z + 100)
-			local span = endPos - startPos
-			BuildUtil.Static(
-				folder,
-				"Wire",
-				Vector3.new(0.12, 0.12, span.Magnitude),
-				CFrame.lookAt((startPos + endPos) * 0.5, endPos),
-				Palette.Black,
-				Enum.Material.SmoothPlastic,
-				{ CanCollide = false, CanQuery = false, CastShadow = false }
-			)
+			if strung then
+				local startPos = Vector3.new(x0 + offset, WIRE_Y, z)
+				local endPos = Vector3.new(x1 + offset, WIRE_Y, z + 100)
+				local span = endPos - startPos
+				BuildUtil.Static(
+					folder,
+					"Wire",
+					Vector3.new(0.12, 0.12, span.Magnitude),
+					CFrame.lookAt((startPos + endPos) * 0.5, endPos),
+					Palette.Black,
+					Enum.Material.SmoothPlastic,
+					{ CanCollide = false, CanQuery = false, CastShadow = false }
+				)
+			end
 		end
 	end
 

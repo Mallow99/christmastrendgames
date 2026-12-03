@@ -607,6 +607,10 @@ function EnemyService._spawnPoint(self: EnemyService): CFrame?
 	if z > ExpressConfig.Track.EndZ or (run.safeZones and run.safeZones:IsSafe(position)) then
 		return nil
 	end
+	-- Not inside a tunnel ridge's rock (World/CrossingBuilder).
+	if run.world and run.world:IsInsideRock(position) then
+		return nil
+	end
 	return CFrame.new(position)
 end
 

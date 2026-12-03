@@ -60,7 +60,7 @@ gamble on, risky stops, night pressure, flashy guns). Status: `[x]` done, `[~]` 
 ## D. World
 
 37. `[~]` (town Saloon has a second floor; POIs still single-storey) Bigger POIs with second floors and basements; more loot spots per building.
-38. `[ ]` Bridges over frozen rivers and tunnels through ridges (the track should change scenery).
+38. `[x]` (World/CrossingBuilder: 4 frozen rivers with trestle bridges, 2 ridge tunnels) Bridges over frozen rivers and tunnels through ridges (the track should change scenery).
 39. `[x]` (DerailmentService) Abandoned trains on side tracks/spurs to loot.
 
 ## E. Systems
