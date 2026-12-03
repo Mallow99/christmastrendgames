@@ -984,6 +984,7 @@ local function layoutOverlays()
 end
 
 local lastCowcatcherAt = 0
+local lastStackAt = 0
 local lastStepAt = 0
 local travelSound: Sound? = nil
 local travelSoundId = 0
@@ -1043,6 +1044,32 @@ local function updateMotionFeel(folder: Folder)
 		local laneX = folder:GetAttribute("LaneX")
 		if type(frontZ) == "number" and type(laneX) == "number" then
 			burst(Vector3.new(laneX, 1.4, frontZ + 1.5), Color3.fromRGB(242, 248, 255), 3.5, 0.35)
+		end
+	end
+
+	local stackCadence = math.clamp(0.55 - (speed / 55) * 0.35, 0.16, 0.55)
+	if speed > 4 and now - lastStackAt >= stackCadence then
+		lastStackAt = now
+		local stackPos: Vector3? = nil
+		local trainModel = folder:FindFirstChild("Train")
+		local loco = if trainModel then trainModel:FindFirstChild("Locomotive") else nil
+		local stackPart = if loco
+			then loco:FindFirstChild("Smokestack") or loco:FindFirstChild("Chimney")
+			else nil
+		if stackPart and stackPart:IsA("BasePart") then
+			stackPos = stackPart.Position + Vector3.new(0, stackPart.Size.Y * 0.5 + 0.5, 0)
+		else
+			local frontZ = folder:GetAttribute("TrainZ")
+			local laneX = folder:GetAttribute("LaneX")
+			if type(frontZ) == "number" and type(laneX) == "number" then
+				stackPos = Vector3.new(laneX, 11.5, frontZ - 5)
+			end
+		end
+		if stackPos then
+			local puffColor = if kind == "Sleigh"
+				then Color3.fromRGB(255, 238, 195)
+				else Color3.fromRGB(238, 244, 252)
+			burst(stackPos, puffColor, 2.2 + (speed / 55) * 2.2, 0.55)
 		end
 	end
 

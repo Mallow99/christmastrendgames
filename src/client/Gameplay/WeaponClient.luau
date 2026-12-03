@@ -27,6 +27,7 @@ local zoomFrom: number? = nil
 local zoomCamera: Camera? = nil
 local recoil = 0
 local ammoLabel: TextLabel? = nil
+local spyglassLabel: TextLabel? = nil
 local restGrips: { [Tool]: CFrame } = {}
 
 -- Hooks so the juice module can add recoil/camera kick without a require cycle.
@@ -80,6 +81,68 @@ local function ensureAmmoLabel(): TextLabel
 	refreshLayout()
 	ammoLabel = label
 	return label
+end
+
+local function ensureSpyglassLabel(): TextLabel
+	if spyglassLabel and spyglassLabel.Parent then
+		return spyglassLabel
+	end
+	local ammo = ensureAmmoLabel()
+	local label = Instance.new("TextLabel")
+	label.Name = "SpyglassReadout"
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 0.72)
+	label.Size = UDim2.fromOffset(260, 26)
+	label.BackgroundTransparency = 0
+	label.BackgroundColor3 = pixelColor.Night
+	PixelStyle.Outline(label, pixelColor.Ice)
+	label.TextColor3 = pixelColor.Ice
+	label.TextStrokeTransparency = 1
+	label.TextSize = 14
+	label.TextScaled = false
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.Font = Enum.Font.Arcade
+	label.Text = ""
+	label.Visible = false
+	label.Parent = ammo.Parent
+	spyglassLabel = label
+	return label
+end
+
+local function updateSpyglass()
+	if not zoomCamera then
+		if spyglassLabel then
+			spyglassLabel.Visible = false
+		end
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local label = ensureSpyglassLabel()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude: { Instance } = {}
+	if localPlayer.Character then
+		table.insert(exclude, localPlayer.Character)
+	end
+	params.FilterDescendantsInstances = exclude
+	local camCF = camera.CFrame
+	local result = workspace:Raycast(camCF.Position, camCF.LookVector * 600, params)
+	if result and result.Instance then
+		local dist = math.round((result.Position - camCF.Position).Magnitude)
+		local targetName = "TERRAIN"
+		local model = result.Instance:FindFirstAncestorOfClass("Model")
+		if model and model.Name ~= "" then
+			local kind = model:GetAttribute("Kind")
+			targetName = if type(kind) == "string" and kind ~= "" then kind else model.Name
+		end
+		label.Text = string.format("SPYGLASS · %dm · %s", dist, targetName)
+	else
+		label.Text = "SPYGLASS · >600m · CLEAR"
+	end
+	label.Visible = true
 end
 
 local function updateAmmo()
@@ -360,6 +423,9 @@ local function clearZoom()
 		zoomCamera.FieldOfView = zoomFrom
 	end
 	zoomCamera, zoomFrom = nil, nil
+	if spyglassLabel then
+		spyglassLabel.Visible = false
+	end
 end
 
 local function fireOnce(tool: Tool)
@@ -561,7 +627,10 @@ function WeaponClient.Start()
 				clearZoom()
 			else
 				camera.FieldOfView = Arsenal.SpyglassFieldOfView
+				updateSpyglass()
 			end
+		elseif spyglassLabel then
+			spyglassLabel.Visible = false
 		end
 		if recoil > 0.01 then
 			camera.CFrame *= CFrame.Angles(math.rad(recoil), 0, 0)

@@ -22,6 +22,10 @@ HintService.Tips = table.freeze({
 	Revive = "Tip: a teammate is down! Hold E (or tap) on them to revive before time runs out.",
 	Weld = "Tip: press Z (or tap Weld) on loot inside a car to bolt it down so it rides safely.",
 	Reload = "Tip: running low? Switch to another weapon and back to reload early.",
+	Storm = "Tip: Crackling Storm! Weld a Lightning Rod aboard to divert bolts and supercharge nearby turrets.",
+	Reindeer = "Tip: Wild Reindeer nearby! Mount with [E] to scout off-line, or press [G] to tether it to your ride.",
+	Siege = "Tip: Frozen Drawbridge ahead! Crank the gate and hold the line until it lowers.",
+	CorpseFuel = "Tip: Running low on coal? Bag Frozen Remains from fallen foes [F] and burn them [G] for emergency fuel.",
 }) :: { [string]: string }
 
 type Fields = {
@@ -88,6 +92,38 @@ function HintService.Step(self: HintService, dt: number)
 	end
 	if run.train:GetFuelPercent() <= 40 then
 		self:ShowAll("Fuel")
+	end
+	if run.train:GetFuelPercent() <= 30 then
+		self:ShowAll("CorpseFuel")
+	end
+	if run.dayNight and run.dayNight:GetNightEvent() == "CracklingStorm" then
+		self:ShowAll("Storm")
+	end
+	if run.reindeer and run.reindeer.folder then
+		for player in run.players do
+			if RunUtil.IsUp(run, player) then
+				local root = RunUtil.GetRoot(player)
+				if root then
+					for _, mount in run.reindeer.folder:GetChildren() do
+						if mount:IsA("Model") and mount.PrimaryPart then
+							if (mount.PrimaryPart.Position - root.Position).Magnitude <= 130 then
+								self:Show(player, "Reindeer")
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if run.siege and not run.siege:IsOpened() then
+		local bridge = run.folder:FindFirstChild("FrozenDrawbridge")
+		local crank = if bridge then bridge:FindFirstChild("GateCrank") else nil
+		if crank and crank:IsA("BasePart") then
+			if crank.Position.Z - run.train:FrontZ() <= 350 then
+				self:ShowAll("Siege")
+			end
+		end
 	end
 	if featureAhead(run, "PassengerStop", 300) then
 		self:ShowAll("Passengers")

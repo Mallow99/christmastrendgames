@@ -409,8 +409,14 @@ local priorView = camera.FieldOfView
 spyglass.Activated:Fire()
 RunService.__bound.ExpressGearCamera(1 / 60)
 check(camera.FieldOfView == 28, "Spyglass activation zooms the camera")
+local spyReadout = playerGui.ExpressAmmo:FindFirstChild("SpyglassReadout")
+check(
+	spyReadout ~= nil and spyReadout.Visible and string.find(spyReadout.Text, "SPYGLASS", 1, true),
+	"Spyglass displays live rangefinder readout while zoomed"
+)
 spyglass.Unequipped:Fire()
 check(camera.FieldOfView == priorView, "unequipping Spyglass restores the camera")
+check(not spyReadout.Visible, "unequipping Spyglass hides rangefinder readout")
 spyglass.Parent = player:FindFirstChildOfClass("Backpack")
 
 -- Sack readout and the first-person cursor modal contract survive the style overhaul.
@@ -418,13 +424,21 @@ local sack = new("Tool", "Sack")
 sack:SetAttribute("WeaponId", "Sack")
 sack:SetAttribute("SackCount", 3)
 sack:SetAttribute("SackCapacity", 10)
+local sackHandle = new("Part", "Handle")
+sackHandle.Parent = sack
+pcall(function()
+	sackHandle.LocalTransparencyModifier = 1
+end)
 sack.Parent = player.Character
 frames(2)
 local firstPerson = playerGui.ExpressFirstPerson
 check(
-	firstPerson.SackCount.Visible and string.find(firstPerson.SackCount.Text, "3/10", 1, true),
-	"pixel Sack counter still reads the equipped tool"
+	firstPerson.SackCount.Visible
+		and string.find(firstPerson.SackCount.Text, "3/10", 1, true)
+		and string.find(firstPerson.SackCount.Text, "[###-------]", 1, true),
+	"pixel Sack counter renders equipped count and capacity bar"
 )
+check(sackHandle.LocalTransparencyModifier == 0, "first person keeps held tool Handle visible")
 local main = new("ScreenGui", "NorthPoleExpress")
 main.Parent = playerGui
 local modal = new("Frame", "ModalLayer")

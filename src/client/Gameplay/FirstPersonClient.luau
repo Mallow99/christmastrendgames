@@ -261,6 +261,19 @@ local function setCameraMode(firstPerson: boolean)
 	end)
 end
 
+local function keepHeldToolVisible(tool: Tool?, visible: boolean)
+	if not tool or not visible then
+		return
+	end
+	for _, descendant in tool:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			pcall(function()
+				descendant.LocalTransparencyModifier = 0
+			end)
+		end
+	end
+end
+
 local function step(dt: number)
 	ensureGui()
 	local inRun = ClientRun.GetRunId() ~= nil
@@ -286,20 +299,24 @@ local function step(dt: number)
 	end
 	updateStarterObjective(true)
 
+	local equippedTool = ClientRun.EquippedTool()
 	if sackLabel then
-		local equipped = ClientRun.EquippedTool()
-		local holdingSack = equipped ~= nil
-			and equipped:GetAttribute("WeaponId") == "Sack"
+		local holdingSack = equippedTool ~= nil
+			and equippedTool:GetAttribute("WeaponId") == "Sack"
 			and not modalOpen()
 		sackLabel.Visible = holdingSack
 		if holdingSack then
-			local count = (equipped :: Tool):GetAttribute("SackCount")
+			local count = (equippedTool :: Tool):GetAttribute("SackCount")
 				or localPlayer:GetAttribute("SackCount")
 				or 0
-			local cap = (equipped :: Tool):GetAttribute("SackCapacity") or 10
+			local cap = (equippedTool :: Tool):GetAttribute("SackCapacity") or 10
 			local contents = localPlayer:GetAttribute("SackContents")
 			local weight = localPlayer:GetAttribute("CargoWeight") or 0
-			sackLabel.Text = `SACK {count}/{cap} · {weight} lb`
+			local numCount = if type(count) == "number" then count else 0
+			local numCap = if type(cap) == "number" and cap > 0 then cap else 10
+			local filled = math.clamp(math.round((numCount / numCap) * 10), 0, 10)
+			local bar = string.rep("#", filled) .. string.rep("-", 10 - filled)
+			sackLabel.Text = `SACK {count}/{cap} · {weight} lb\n[{bar}]`
 				.. (if type(contents) == "string" and contents ~= "" then "\n" .. contents else "")
 		end
 	end
@@ -307,6 +324,7 @@ local function step(dt: number)
 	local down = ClientRun.IsDowned() or not humanoid or humanoid.Health <= 0
 	local firstPerson = not unlockedByAlt and not modalOpen() and not down
 	setCameraMode(firstPerson)
+	keepHeldToolVisible(equippedTool, firstPerson)
 
 	if humanoid and not down then
 		local frosted = localPlayer:GetAttribute("Frosted") == true
