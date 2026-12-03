@@ -47,8 +47,8 @@ local KEEP_VISIBLE: { [string]: boolean } = {
 local AUTHORED_LENGTH: { [string]: number } = {
 	Locomotive = 36.3,
 	SantaSleigh = 41.96, -- sleigh + reindeer team (tools/blender/sleigh.py prints SLEIGH_LENGTH)
-	PassengerCar = 29.6,
-	Caboose = 21.8,
+	Sleigh_PassengerCar = 30.55,
+	Sleigh_Caboose = 22.33,
 }
 
 -- Where each model's bounding-box centre sits along the car (local Z, + = front) as authored. The sleigh's

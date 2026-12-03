@@ -8,5 +8,15 @@
   "type": "Model",
   "id": 109736986526301,
   "file": "SantaSleigh.fbx"
+ },
+ "Sleigh_Caboose": {
+  "type": "Model",
+  "id": 118046507619357,
+  "file": "Sleigh_Caboose.fbx"
+ },
+ "Sleigh_PassengerCar": {
+  "type": "Model",
+  "id": 80623112649910,
+  "file": "Sleigh_PassengerCar.fbx"
  }
 }

@@ -12,8 +12,8 @@ return table.freeze({
 	Meshes = table.freeze({
 		Locomotive = 135904323013716, -- tools/blender/locomotive.py, uploaded Dec 3
 		SantaSleigh = 109736986526301, -- tools/blender/sleigh.py (sleigh + reindeer team), uploaded Dec 3
-		PassengerCar = 0,
-		Caboose = 0,
+		Sleigh_PassengerCar = 80623112649910, -- tools/blender/sled_cars.py, covered sled carriage, Dec 3
+		Sleigh_Caboose = 118046507619357, -- tools/blender/sled_cars.py, Dec 3
 	}) :: { [string]: number },
 	-- Original synthesized SFX (tools/audio/synth_sfx.py -> assets/Sounds/*.wav), uploaded Dec 3 by the owner's
 	-- account. New audio can sit in Roblox moderation for a while; the client should skip ids that fail to load.
