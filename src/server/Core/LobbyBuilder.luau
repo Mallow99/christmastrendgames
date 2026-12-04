@@ -901,6 +901,8 @@ local function lamp(parent: Instance, position: Vector3, radius: number)
 	light.Parent = bulb
 end
 
+-- A board with its text on the Back face, brass trim behind it and optional posts. `yaw` turns the whole sign
+-- about Y: 0 reads from +Z, math.pi from -Z, math.pi / 2 from +X.
 local function sign(
 	parent: Instance,
 	name: string,
@@ -909,37 +911,36 @@ local function sign(
 	width: number,
 	height: number,
 	withPosts: boolean?,
-	facesNegZ: boolean?
+	yaw: number?
 ): Part
-	-- The text is on the board's Back face (+Z) and the trim sits behind it; `facesNegZ` turns both round.
-	local facing = if facesNegZ then -1 else 1
+	local turn = CFrame.new(origin + position) * CFrame.Angles(0, yaw or 0, 0)
 	local board = part(parent, name, Vector3.new(width, height, 0.45), position, iron)
-	if facesNegZ then
-		board.CFrame *= CFrame.Angles(0, math.pi, 0)
-	end
-	decor(
+	board.CFrame = turn
+	local trim = decor(
 		part(
 			parent,
 			"Sign Brass Trim",
 			Vector3.new(width + 0.32, height + 0.28, 0.2),
-			position - Vector3.new(0, 0, 0.22 * facing),
+			position,
 			gold,
 			Enum.Material.Metal
 		)
 	)
+	trim.CFrame = turn * CFrame.new(0, 0, -0.22)
 	local bottomY = position.Y - height / 2
 	if withPosts and bottomY > 0.1 then
 		local postHeight = bottomY + 0.25
 		local offsetX = math.max(width * 0.36, 1.1)
 		for _, side in { -1, 1 } do
-			part(
+			local post = part(
 				parent,
 				"Sign Post",
 				Vector3.new(0.42, postHeight, 0.42),
-				Vector3.new(position.X + side * offsetX, postHeight / 2 - 0.05, position.Z - 0.18 * facing),
+				position,
 				darkWood,
 				Enum.Material.Wood
 			)
+			post.CFrame = turn * CFrame.new(side * offsetX, postHeight / 2 - 0.05 - position.Y, -0.18)
 		end
 	end
 	LobbyBuilder.Sign(board, text)
@@ -982,7 +983,7 @@ local function window(parent: Instance, position: Vector3)
 		part(
 			parent,
 			"Frosted Sill",
-			Vector3.new(4.42, 0.26, 1.35),
+			Vector3.new(4.42, 0.26, 0.8),
 			position + Vector3.new(0, -2.8, 0.41),
 			snow,
 			Enum.Material.Snow
@@ -996,7 +997,7 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 	part(
 		shop,
 		"Rear Wall",
-		Vector3.new(24, 10.5, 0.65),
+		Vector3.new(22.75, 10.5, 0.65),
 		center + Vector3.new(0, 5.25, -8.2),
 		color,
 		Enum.Material.WoodPlanks
@@ -1013,13 +1014,13 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 		part(
 			shop,
 			"Front Window Wall",
-			Vector3.new(8.3, 10.5, 0.65),
-			center + Vector3.new(side * 7.8, 5.25, 8.2),
+			Vector3.new(7.725, 10.5, 0.65),
+			center + Vector3.new(side * 7.5125, 5.25, 8.2),
 			color,
 			Enum.Material.WoodPlanks
 		)
 		window(shop, center + Vector3.new(side * 7.8, 5.3, 8.64))
-		lamp(shop, center + Vector3.new(side * 4, 6.9, 9.05), 11)
+		lamp(shop, center + Vector3.new(side * 10.55, 6.9, 9.05), 11)
 		stringLights(
 			shop,
 			center + Vector3.new(side * 12.5, 9.75, 9.08),
@@ -1149,8 +1150,8 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 	part(
 		group,
 		"Trunk",
-		Vector3.new(1.25, height * 0.84, 1.25),
-		position + Vector3.new(0, height * 0.42, 0),
+		Vector3.new(1.25, height * 0.8, 1.25), -- ends inside the top tier, under the topper
+		position + Vector3.new(0, height * 0.4, 0),
 		darkWood,
 		Enum.Material.Wood
 	)
@@ -1236,7 +1237,11 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 		star.CanCollide = false
 		star.CFrame *= CFrame.Angles(0, 0, math.pi / 4)
 		star.CastShadow = false
-		lamp(group, position + Vector3.new(0, height * 0.79, 0), 17)
+		local starLight = Instance.new("PointLight")
+		starLight.Color = Color3.fromRGB(255, 186, 108)
+		starLight.Brightness = 1.6
+		starLight.Range = 17
+		starLight.Parent = star
 	end
 end
 
@@ -1285,7 +1290,7 @@ local function buildLodge(town: Model): SpawnLocation
 	part(
 		lodge,
 		"Lodge Back",
-		Vector3.new(34, 9.5, 0.6),
+		Vector3.new(32.9, 9.5, 0.6),
 		Vector3.new(0, 4.75, 53.3),
 		darkWood,
 		Enum.Material.WoodPlanks
@@ -1302,17 +1307,18 @@ local function buildLodge(town: Model): SpawnLocation
 		part(
 			lodge,
 			"Canopy Post",
-			Vector3.new(0.88, 9.8, 0.88),
-			Vector3.new(side * 13.7, 4.9, 34.7),
+			Vector3.new(0.88, 8.1, 0.88),
+			Vector3.new(side * 13.7, 4.05, 34.7),
 			wood,
 			Enum.Material.Wood
 		)
-		lamp(lodge, Vector3.new(side * 13.7, 5.7, 34.1), 17)
+		-- High on the post, clear of the Welcome Notice Board standing in front of the east one.
+		lamp(lodge, Vector3.new(side * 13.7, 6.6, 33.6), 17)
 	end
 	part(
 		lodge,
 		"Lodge Eave",
-		Vector3.new(33.9, 1.45, 0.8),
+		Vector3.new(32.9, 1.45, 0.8),
 		Vector3.new(0, 8.85, 34.5),
 		wood,
 		Enum.Material.Wood
@@ -1328,8 +1334,7 @@ local function buildLodge(town: Model): SpawnLocation
 		Enum.Material.Fabric
 	)
 	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 3.4), Vector3.new(0, 0.1, 33.7), slate)
-	-- On the front gable, facing the plaza (-Z): text on the board's back face, so turn it round and keep the
-	-- brass trim behind it.
+	-- On the front gable, turned to read from the plaza (-Z).
 	sign(
 		lodge,
 		"Warming Lodge Sign",
@@ -1338,7 +1343,7 @@ local function buildLodge(town: Model): SpawnLocation
 		13,
 		2.3,
 		false,
-		true
+		math.pi
 	)
 	local hearth = part(
 		lodge,
@@ -1360,8 +1365,8 @@ local function buildLodge(town: Model): SpawnLocation
 		part(
 			lodge,
 			"Hearth Stone",
-			Vector3.new(0.9, 2.8, 1.1),
-			Vector3.new(x, 1.6, 51.8),
+			Vector3.new(0.9, 1.975, 1.1),
+			Vector3.new(x, 1.7625, 51.8),
 			slate,
 			Enum.Material.Brick
 		)
@@ -1370,7 +1375,8 @@ local function buildLodge(town: Model): SpawnLocation
 	fire.Size = 3
 	fire.Heat = 5
 	fire.Parent = hearth
-	lamp(lodge, Vector3.new(-10.2, 2.4, 51), 14)
+	-- On the mantel's west end, clear of the wreath above the fire.
+	lamp(lodge, Vector3.new(-12.7, 4.35, 52), 14)
 	wreath(lodge, Vector3.new(-10.2, 6.3, 52.66), 1.2, -1)
 	local guide = sign(
 		lodge,
@@ -1407,10 +1413,10 @@ local function buildStation(town: Model): (Part, { QueuePad })
 		wood,
 		Enum.Material.WoodPlanks
 	)
-	part(station, "Platform Step", Vector3.new(59, 0.28, 3), Vector3.new(0, 0.1, -39), slate)
+	part(station, "Platform Step", Vector3.new(59, 0.28, 2), Vector3.new(0, 0.1, -38.5), slate)
 	decor(part(station, "Platform Edge", Vector3.new(60.6, 0.14, 0.45), Vector3.new(0, 0.63, -50.25), gold))
 	for _, x in { -28, -12, 12, 28 } do
-		part(station, "Canopy Column", Vector3.new(1, 9, 1), Vector3.new(x, 4.85, -42.1), iron)
+		part(station, "Canopy Column", Vector3.new(1, 8.4, 1), Vector3.new(x, 4.55, -42.1), iron)
 		lamp(station, Vector3.new(x, 6.8, -41.2), 14)
 	end
 	local canopy = part(
@@ -1575,16 +1581,16 @@ local function buildStation(town: Model): (Part, { QueuePad })
 	part(
 		station,
 		"Gate Post",
-		Vector3.new(0.6, 6.2, 0.62),
-		Vector3.new(-5.8, 3.32, -40),
+		Vector3.new(0.6, 5.84, 0.62),
+		Vector3.new(-5.8, 3.5, -40),
 		iron,
 		Enum.Material.Metal
 	)
 	part(
 		station,
 		"Gate Post",
-		Vector3.new(0.6, 6.2, 0.62),
-		Vector3.new(5.8, 3.32, -40),
+		Vector3.new(0.6, 5.84, 0.62),
+		Vector3.new(5.8, 3.5, -40),
 		iron,
 		Enum.Material.Metal
 	)
@@ -1593,8 +1599,8 @@ local function buildStation(town: Model): (Part, { QueuePad })
 		part(
 			station,
 			"Platform Fence",
-			Vector3.new(26, 2.45, 0.48),
-			Vector3.new(x, 1.42, -40),
+			Vector3.new(26, 2.065, 0.48),
+			Vector3.new(x, 1.6125, -40),
 			iron,
 			Enum.Material.Metal
 		)
@@ -1951,6 +1957,17 @@ local function buildDonationSpot(town: Model): TextLabel
 	local spot = model(town, "Donation Spot")
 	local center = Vector3.new(36, 0, 38.2)
 	sign(spot, "Donation Banner", "DONATIONS & GOALS", center + Vector3.new(0, 7.7, 0), 24, 2.3)
+	-- The banner hangs between two posts behind its trim (clear of the goals board to the west).
+	for _, side in { -1, 1 } do
+		part(
+			spot,
+			"Banner Post",
+			Vector3.new(0.42, 9, 0.42),
+			center + Vector3.new(side * 12.4, 4.5, -0.53),
+			darkWood,
+			Enum.Material.Wood
+		)
+	end
 
 	-- Centerpiece Donation Kiosk / Tip Jar Stand
 	part(
@@ -1999,11 +2016,21 @@ local function buildDonationSpot(town: Model): TextLabel
 		spot,
 		"Donation Stand Sign",
 		"SUPPORT THE EXPRESS\nDonate Robux",
-		center + Vector3.new(0, 5.55, 0),
+		center + Vector3.new(0, 5.85, 0),
 		6.8,
-		1.9,
-		true
+		1.9
 	)
+	-- Its posts stand on the counter top (2.66) rather than through the pedestal.
+	for _, side in { -1, 1 } do
+		part(
+			spot,
+			"Sign Post",
+			Vector3.new(0.42, 2.24, 0.42),
+			center + Vector3.new(side * 2.45, 2.66 + 1.12, -0.18),
+			darkWood,
+			Enum.Material.Wood
+		)
+	end
 	prompt(standSign, "ExpressDonations", "Donate", "Donation Spot")
 
 	-- Left side: Donation Goals Board
@@ -2024,12 +2051,12 @@ local function buildBaseLobbyExtras(town: Model)
 		part(
 			extras,
 			"Welcome Arch Post",
-			Vector3.new(0.95, 10.6, 0.95),
-			Vector3.new(side * 6.8, 5.3, 27.5),
+			Vector3.new(0.95, 10.1, 0.95),
+			Vector3.new(side * 6.8, 5.05, 27.5),
 			darkWood,
 			Enum.Material.Wood
 		)
-		lamp(extras, Vector3.new(side * 6.8, 9.6, 26.6), 14)
+		lamp(extras, Vector3.new(side * 6.8, 8.2, 26.4), 14)
 	end
 	part(
 		extras,
@@ -2067,10 +2094,11 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Roblox Group Perk Stand",
 		string.format("ROBLOX GROUP\n+%g%% RUN ORNAMENTS", SocialConfig.GroupOrnamentsBonus * 100),
-		Vector3.new(-18.5, 3.7, 52),
+		Vector3.new(-16, 4.2, 46),
 		8.4,
 		3.4,
-		true
+		false,
+		math.pi / 2
 	)
 	prompt(groupStand, "ExpressGroupPerk", "View perk", "Roblox Group")
 
@@ -2083,19 +2111,20 @@ local function buildBaseLobbyExtras(town: Model)
 	prompt(dailySign, "ExpressDaily", "Open calendar", "Holiday Calendar")
 	local fireworks: { ParticleEmitter } = {}
 	for side = -1, 1, 2 do
-		local post = calendarPosition + Vector3.new(side * 4.65, -1.35, -0.15)
-		part(calendar, "Calendar Oak Post", Vector3.new(0.45, 4.7, 0.55), post, darkWood, Enum.Material.Wood)
+		-- Posts outside the board's trim, tall enough that the lamps on them clear the board top.
+		local post = calendarPosition + Vector3.new(side * 4.85, -0.95, -0.15)
+		part(calendar, "Calendar Oak Post", Vector3.new(0.45, 5.5, 0.55), post, darkWood, Enum.Material.Wood)
 		decor(
 			part(
 				calendar,
 				"Calendar Brass Cap",
 				Vector3.new(0.67, 0.24, 0.75),
-				post + Vector3.new(0, 2.42, 0),
+				post + Vector3.new(0, 2.87, 0),
 				gold,
 				Enum.Material.Metal
 			)
 		)
-		lamp(calendar, post + Vector3.new(0, 3.05, 0), 13)
+		lamp(calendar, post + Vector3.new(0, 3.86, 0), 13)
 		local fixture = decor(
 			part(
 				calendar,
