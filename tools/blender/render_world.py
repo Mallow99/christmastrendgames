@@ -1,11 +1,15 @@
 """Render tools/preview/dump_world.luau output in Blender, headless (no window):
 
-    blender -b -P tools/blender/render_world.py -- world.json outdir [model names, comma list] [--wide]
+    blender -b -P tools/blender/render_world.py -- world.json outdir [model names, comma list] [--wide] [--cpu]
 
 Each model is framed automatically from two angles (front three-quarter and rear high three-quarter); --wide
 adds a far ground-level view for checking what surrounds a scene (the lobby). Roblox space (Y up, -Z front) is
 converted to Blender (Z up). WedgePart uses Roblox's wedge: full-height face at local +Z (Back), slope down
 toward -Z (Front). Output: outdir/<model>_<view>.png
+
+--cpu renders with Cycles on the CPU instead of EEVEE, for machines with no GPU (cloud containers). There the
+Blender module works without a Blender install: `python3 -m venv bpyenv && bpyenv/bin/pip install bpy==5.3.0`, then
+`bpyenv/bin/python tools/blender/render_world.py -- ... --cpu` (about 25 s a view on 4 cores).
 """
 
 import json
@@ -20,6 +24,7 @@ argv = sys.argv[sys.argv.index("--") + 1 :]
 json_path, out_dir = argv[0], argv[1]
 names = set(argv[2].split(",")) if len(argv) > 2 and not argv[2].startswith("--") else None
 wide = "--wide" in argv
+cycles = "--cpu" in argv  # not --cycles: the bpy module claims --cycles-* itself
 # --cam=x,y,z:tx,ty,tz[:label] in Roblox coordinates, repeatable: eye-level shots from a given spot.
 cams = []
 for arg in argv:
@@ -37,9 +42,15 @@ P = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [
-        e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
-    ] else "BLENDER_EEVEE"
+    if cycles:
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = 24
+        scene.cycles.use_denoising = True
+    else:
+        scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [
+            e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+        ] else "BLENDER_EEVEE"
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
     world = bpy.data.worlds.new("Sky")

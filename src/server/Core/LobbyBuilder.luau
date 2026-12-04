@@ -1335,12 +1335,12 @@ local function buildLodge(town: Model): SpawnLocation
 		Enum.Material.Fabric
 	)
 	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 2.5), Vector3.new(0, 0.1, 33.25), slate)
-	-- On the front gable, turned to read from the plaza (-Z).
+	-- High on the front gable (above the welcome arch, seen from the plaza), turned to read from -Z.
 	sign(
 		lodge,
 		"Warming Lodge Sign",
 		"WARMING LODGE",
-		Vector3.new(0, 9.6 + 2.6, 44.3 - 10.5 - 0.6),
+		Vector3.new(0, 9.6 + 5, 44.3 - 10.5 - 0.6),
 		13,
 		2.3,
 		false,
