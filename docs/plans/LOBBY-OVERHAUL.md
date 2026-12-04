@@ -15,6 +15,7 @@ including a local model, can do it one step at a time. Run the checks after ever
 | 5 Backdrop | done | `717c12d` | Hills keep off the track corridor and pines keep out of hills. |
 | 6 Clip test | done | `ea0f928` | Characters are skipped by `HumanoidRootPart` ancestry, not a name list; posts may stand in a `...Floor` as well as `Snowfield`. Mutation-checked. |
 | 7 Previews | partly | `24d55bb` | Renders in `docs/preview/lobby_*.png`. The owner still needs to look in Studio. |
+| Re-layout (owner, Dec 4) | done | `9d0a3b1` | Bigger open plaza (220 x 174), lodge 24 studs further back, shops at x ±52, leaderboards and donation spot in front of the lodge facing it. **Coordinates in the Rules section below are now out of date:** spawn (0, 0.85, 68.5), shops (±52, 0, 2), lodge roof centre z 68.3. `docs/preview/lobby_top.png`, `lobby_lodge_door_out.png`. |
 
 Rendering without a GPU (cloud): `python3 -m venv bpyenv && bpyenv/bin/pip install bpy==5.3.0`, then
 `bpyenv/bin/python tools/blender/render_world.py -- lobby.json out "Midnight Dream Town" --cam=... --cpu`.

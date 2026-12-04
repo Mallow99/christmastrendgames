@@ -11,4 +11,8 @@ roofs, building shells, lamps and signs out of each other, fuller backdrop, and 
 the cloud. Checks: selene, stylua, rojo build, 77/77 Lune suites pass; `luau-lsp` has 554 errors from before this
 work (`docs/plans/NEXT-STEPS.md` §1b).
 
+**Dec 4 evening:** lobby re-layout (`9d0a3b1`): bigger open plaza, leaderboards and donations face players.
+ChatGPT has the stops overhaul (stations + Snow Towns, defenders, stop frequency) on `feat/stops-overhaul`; do not
+touch SafeZoneService, StationDecor or TownService.
+
 **Handoff:** step 4 (plaza dressing, ~39 parts of budget left) and the owner's Studio look. Then NEXT-STEPS §1b.
