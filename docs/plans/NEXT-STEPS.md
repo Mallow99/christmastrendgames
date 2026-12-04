@@ -5,9 +5,20 @@ Everything still open for North Pole Express, in priority order. The full featur
 
 All work lands on `main` (owner's rule). Before every commit run the checks in "How to verify" below, and push.
 
-## 1. Lobby overhaul (approved, not started)
+## 1. Lobby overhaul (steps 1-3, 5, 6 done Dec 4; step 4 open)
 
-See `docs/plans/LOBBY-OVERHAUL.md`. Biggest visible problem: clipping props and roofs with no underside.
+See `docs/plans/LOBBY-OVERHAUL.md` (Progress table at the top). Roofs are solid, the 213 clipping pairs are down to
+composites only, and `DreamTown` now fails on any new clip. Left: step 4 plaza dressing (39 parts of budget left)
+and the owner's look in Studio.
+
+## 1b. Strict type check is red (found Dec 4)
+
+`bash scripts/check.sh` stops at `luau-lsp analyze`: 554 strict-mode errors, none in the lobby files. 468 are in
+`src/server/Gameplay/ExpressConfig.luau` (mostly "Expected this to be 'ItemDef', but got 'unknown'"), the rest in
+`Train/TrainBuilder`, `Gameplay/{ReindeerModel,LightningStormService,FinalSiegeService,HintService,MeshLoader,
+DebugCommands,DerailmentService,ShopShelfService}`. It was 0 on Dec 2, so Dec 3 work added them (the local checks
+above skip luau-lsp). Selene, StyLua, the Rojo build and all 77 Lune suites pass. Fix by giving the config tables
+their declared types; no behaviour change expected. Run `luau-lsp` locally too (it is in `rokit.toml`).
 
 ## 2. Things only the owner can check in Studio
 
@@ -57,7 +68,8 @@ These are built and pass headless tests, but nobody has seen them in the real en
 ## How to verify
 
 Tools: `%USERPROFILE%\.rokit\bin\{stylua,selene,lune,rojo}.exe`; Blender 5.3 portable at
-`%LOCALAPPDATA%\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`; Python is `py -3`.
+`%LOCALAPPDATA%\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`; Python is `py -3`. In a cloud container:
+`bash scripts/setup-agent-env.sh` for the toolchain, and the `bpy` module with `render_world.py --cpu` for renders.
 
 ```
 stylua src tests                 # format
@@ -67,7 +79,7 @@ rojo build -o build/polish-preview.rbxl   # place file to open in Studio
 ```
 
 Full check: `bash scripts/check.sh`, or run every `tests/*.luau` and `src/server/Core/tests/*.luau` with
-`lune run`. 77 suites passed at commit `e54851a`.
+`lune run`. Every suite passed at the end of the Dec 4 lobby session (see `board/status/claude.md`).
 
 Known gotchas:
 

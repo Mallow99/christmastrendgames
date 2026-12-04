@@ -132,28 +132,23 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: playtest day (Claude, Dec 2). Owner does a solo Studio walkthrough, sends notes and screenshots,
-  agents fix, then a friends run in a published private test copy, then fixes again. Before that: NPC models and
-  animation, giant bosses, lobby/player animation, the variety pass (elf outfits, Frost Wolf, Snow Globe, real
-  gear/item/train/lobby models), and progression dev commands.
-Branch / commit and active Studio test version: main. On Dec 2 the owner had main absorb every open Express
-  branch: claude/friendly-fermat-on7l0l, base/express-playtest-polish, docs/factory-plan,
-  feat/express-aurora-cosmetics and feat/express-visual-polish. The Gift Wrap Rush branches stay unmerged
-  (archive/old-game). Owner's first 12-minute Studio pass ran on the downloaded place; notes incoming.
-Changes made this session (latest): Core/DevProfileCommands (save-editing chat commands: /data /kit /ornaments
-  /tokens /carcredits /tickets /class /livery /pass /calendar /time /quests /milestones /lore /codes /onboarding
-  /starterpack /runs /stat /reset, @name/@all targets, work in the lodge); DebugCommands (lodge commands, grouped
-  /help, owner access in a published copy via Debug.CreatorCommands, /allow and /deny for the session);
-  shared Utils/DevClock (server-wide date offset read by calendar, quests, codes and their UIs);
-  tests/DevCommands.luau; CommerceStress DevClock stub; docs/PLAYTEST.md rewritten for today's loop.
-How to see the change in a fresh play session: docs/PLAYTEST.md "Dev commands" table; /help in chat.
-Checks run with expected and observed results: see the commit; DevCommands 42/42.
-Known bugs and decisions that still matter: unverified in Studio: tool grip orientation, wolf ground contact,
-  giant bosses in arenas, phone frame rate, riding at speed. Studio saves are mock (fresh every session).
-  LAUNCH: set ExpressConfig.Debug.CreatorCommands = false and keep AllowedUserIds empty.
-Next task, file ownership, and done condition: fix the owner's solo-walkthrough notes, then the friends-run notes.
-Owner steps needed: solo pass in Studio; publish a separate private test experience for friends (PLAYTEST §3);
-  audio IDs; Creator Hub IDs.
+Milestone and task: lobby overhaul (docs/plans/LOBBY-OVERHAUL.md), cloud Claude, Dec 4. Steps 1-3, 5, 6 done.
+Branch / commit and active Studio test version: claude/inspiring-johnson-0f6i7h at the head of the draft PR to
+  main (from fe466cd). No Studio test yet.
+Changes made and files touched: src/server/Core/LobbyBuilder.luau (VoxelRoof roofs; shells; sign() yaw; lamps,
+  signs, posts moved out of each other; lodge sign on the gable facing the plaza; perk stand on the lodge's inner
+  west wall; 6-course mountains, 8 hills, 60 pines); src/server/Core/tests/DreamTown.luau (clipping test, budget
+  1800); tools/blender/render_world.py (--cpu); docs/preview/lobby_*.png; docs/plans/*, docs/PLAN.md, board.
+How to see the change in a fresh play session: spawn in the lodge, look up (solid ceiling), walk to the plaza
+  (stepped roofs, lodge sign on the gable), check the shops' fronts and the hearth; or open docs/preview/lobby_*.png.
+Checks run with expected and observed results: selene 0/0, stylua clean, rojo build OK, 77/77 Lune suites pass
+  (DreamTown: 1761 parts, 0 clips). luau-lsp: 554 errors, all in files this work did not touch (NEXT-STEPS §1b).
+Known bugs and decisions that still matter: several plaza signs read from +Z, so the plaza sees their backs (ask
+  the owner). Part budget 1761/1800 leaves step 4 little room. Plan deviations are in its Progress table.
+Next task, file ownership, and done condition: step 4 plaza dressing in LobbyBuilder.luau; done when DreamTown
+  passes under 1800 parts and the renders show paths, drifts and lit corners. Then fix the luau-lsp errors.
+Owner steps needed (Studio, Creator Hub, publishing, testers): look at the lobby in Studio (roofs, signs, perk
+  stand prompt on the west wall, donation spot); merge the PR to main when happy.
 ```
 
 Merged in from `base/express-playtest-polish` (December 3 friends playtest candidate):

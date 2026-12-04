@@ -1,7 +1,23 @@
 # Lobby overhaul plan
 
-Status: **approved by the owner, not started** (Dec 3, 2026). Written so any agent, including a local model, can
-do it one step at a time. Do the steps in order. Run the checks after every step and commit to `main` when green.
+Status (Dec 4, 2026): **steps 1, 2, 3, 5 and 6 done** (cloud Claude, branch `claude/inspiring-johnson-0f6i7h`,
+draft PR to `main`). **Open: step 4 (plaza dressing) and the owner's Studio look (step 7).** Written so any agent,
+including a local model, can do it one step at a time. Run the checks after every step and commit when green.
+
+### Progress (Dec 4)
+
+| Step | State | Commit | Where it differs from the plan below |
+| --- | --- | --- | --- |
+| 1 Roofs | done | `a5bcc43` | Lodge sign is turned to face the plaza (`sign()` put text on +Z, so it read from inside the lodge) and sits higher on the gable, y 14.6 (`24d55bb`): at 12.2 the welcome arch hid it. |
+| 2 Shells | done | `01498af` | Hearth lamp stands on the mantel's west end (-12.7, 4.35, 52): the plan's spot was inside the wreath bow. Station canopy columns and arch posts also end under what they hold up. |
+| 3 Lamps/signs | done | `01498af`, `ea0f928` | `sign()` takes a `yaw` and turns board, trim and posts together. Perk stand hangs on the lodge's inner west wall at (-16, 4.2, 46) facing +X (the plan's spot ran into the back wall). The donation clip was the Stand Sign's posts; they now stand on the counter top, and the banner got two Banner Posts. Lodge canopy lamps went up to y 6.6 (they were the lamps hitting the notice board). Shop lamps at x ±10.55, shop signs 11.1 wide (the trim cut into the windows). |
+| 4 Plaza | **open** | | See the budget note in step 4. |
+| 5 Backdrop | done | `717c12d` | Hills keep off the track corridor and pines keep out of hills. |
+| 6 Clip test | done | `ea0f928` | Characters are skipped by `HumanoidRootPart` ancestry, not a name list; posts may stand in a `...Floor` as well as `Snowfield`. Mutation-checked. |
+| 7 Previews | partly | `24d55bb` | Renders in `docs/preview/lobby_*.png`. The owner still needs to look in Studio. |
+
+Rendering without a GPU (cloud): `python3 -m venv bpyenv && bpyenv/bin/pip install bpy==5.3.0`, then
+`bpyenv/bin/python tools/blender/render_world.py -- lobby.json out "Midnight Dream Town" --cam=... --cpu`.
 
 ## Why
 
@@ -134,7 +150,14 @@ of these so the lamp hangs in front of, not inside, its neighbour:
 
 ### Step 4: make it a place (plaza dressing)
 
-Keep the part budget in mind (≤ 1800 total).
+Keep the part budget in mind (≤ 1800 total). **After step 5 the town is at 1761 parts, so step 4 has about 39.**
+Paths (5 strips) and a few drifts fit; benches and new light posts may not. Either keep step 4 small, take parts
+back from the backdrop (each `voxelPine` is 5 parts; 60 pines = 300), or ask the owner to raise the budget.
+The DreamTown clip test now runs on every check: new dressing must not overlap other parts by more than 0.3.
+
+Seen in the renders, worth asking the owner about: the Codes & Updates Board, Welcome Notice Board, welcome arch
+sign and the donation signs all read from +Z (toward the lodge), so from the plaza you see their backs. That may
+be on purpose (read when you leave the lodge); check before turning any of them.
 
 - Paths: thin slate "Plaza Path" strips (0.1 tall, on top of the Snowfield, CanQuery = false) from the lodge porch to
   the arch, arch to station gate, and from the plaza centre (0, 13) to each shop step at (±36, 11.5).
