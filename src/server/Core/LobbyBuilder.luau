@@ -2405,18 +2405,67 @@ local function buildSurroundings(town: Model)
 		end
 	end
 
-	-- A ring of snowy pines outside the fence, clear of the track corridor.
+	-- A closer ring of low two-step hills (radius 250-320) that hides where the snowfield meets the haze, kept off
+	-- the track corridor (z -55).
 	local rng = Random.new(1225)
+	local rock = Color3.fromRGB(86, 98, 126)
+	type Hill = { centre: Vector3, reach: number }
+	local hills: { Hill } = {}
+	for i = 0, 7 do
+		local angle = (i + 0.5) * math.pi / 4 + rng:NextNumber(-0.12, 0.12)
+		local radius = rng:NextNumber(250, 320)
+		local width = rng:NextNumber(90, 130)
+		local depth = width * 0.7
+		local height = rng:NextNumber(18, 30)
+		local reach = math.sqrt(width * width + depth * depth) / 2
+		local centre = Vector3.new(math.cos(angle) * radius, 0, -11 + math.sin(angle) * radius)
+		local clearance = reach + 8 - math.abs(centre.Z + 55)
+		if clearance > 0 then
+			centre += Vector3.new(0, 0, if centre.Z > -55 then clearance else -clearance)
+		end
+		table.insert(hills, { centre = centre, reach = reach })
+		for k = 0, 1 do
+			local scale = 1 - k * 0.35
+			local piece = backdrop(
+				part(
+					around,
+					if k == 1 then "Hill Snowcap" else "Hill",
+					Vector3.new(width * scale, height / 2, depth * scale),
+					centre + Vector3.new(0, height / 2 * (k + 0.5), 0),
+					if k == 1 then snow else rock:Lerp(snow, 0.55),
+					if k == 1 then Enum.Material.Snow else Enum.Material.Slate
+				)
+			)
+			piece.CFrame *= CFrame.Angles(0, -angle + k * 0.25, 0)
+			piece.CastShadow = false
+		end
+	end
+
+	-- Snowy pines outside the fence, clear of the track corridor and the hills: the first 25 crowd close round the
+	-- fence (100-180 studs from the plaza), the rest scatter further out.
 	local placed: { Vector3 } = {}
 	local attempts = 0
-	while #placed < 40 and attempts < 2000 do
+	while #placed < 60 and attempts < 4000 do
 		attempts += 1
-		local p = Vector3.new(rng:NextNumber(-280, 280), 0, rng:NextNumber(-290, 270))
+		local p
+		if #placed < 25 then
+			local angle = rng:NextNumber(0, 2 * math.pi)
+			local radius = rng:NextNumber(100, 180)
+			p = Vector3.new(math.cos(angle) * radius, 0, -11 + math.sin(angle) * radius)
+		else
+			p = Vector3.new(rng:NextNumber(-280, 280), 0, rng:NextNumber(-290, 270))
+		end
 		local insideLobby = p.X > x0 - 18 and p.X < x1 + 18 and p.Z > z0 - 18 and p.Z < z1 + 18
 		local onTrack = math.abs(p.Z + 55) < 16
 		local crowded = false
 		for _, other in placed do
 			if (other - p).Magnitude < 16 then
+				crowded = true
+				break
+			end
+		end
+		for _, hill in hills do
+			if (hill.centre - p).Magnitude < hill.reach + 6 then
 				crowded = true
 				break
 			end
@@ -2427,28 +2476,29 @@ local function buildSurroundings(town: Model)
 		end
 	end
 
-	-- Snow-capped stepped mountains in the haze all the way round.
-	local rock = Color3.fromRGB(86, 98, 126)
+	-- Snow-capped stepped mountains in the haze all the way round: six courses, each narrower and turned a little
+	-- further, the top two snow.
 	for i = 0, 11 do
 		local angle = i * math.pi / 6 + rng:NextNumber(-0.15, 0.15)
 		local radius = rng:NextNumber(390, 470)
 		local centre = Vector3.new(math.cos(angle) * radius, 0, -11 + math.sin(angle) * radius)
 		local width = rng:NextNumber(150, 230)
 		local height = rng:NextNumber(90, 150)
-		local layer = height / 4
-		for k = 0, 3 do
-			local scale = 1 - k * 0.22
+		local layer = height / 6
+		for k = 0, 5 do
+			local scale = 1 - k * 0.16
+			local snowy = k >= 4
 			local piece = backdrop(
 				part(
 					around,
-					if k == 3 then "Mountain Snowcap" else "Mountain",
+					if snowy then "Mountain Snowcap" else "Mountain",
 					Vector3.new(width * scale, layer, width * scale * 0.8),
 					centre + Vector3.new(0, layer * (k + 0.5), 0),
-					if k == 3 then snow elseif k == 2 then rock:Lerp(snow, 0.35) else rock,
-					if k == 3 then Enum.Material.Snow else Enum.Material.Slate
+					if snowy then snow elseif k == 3 then rock:Lerp(snow, 0.35) else rock,
+					if snowy then Enum.Material.Snow else Enum.Material.Slate
 				)
 			)
-			piece.CFrame *= CFrame.Angles(0, angle + k * 0.2, 0)
+			piece.CFrame *= CFrame.Angles(0, angle + k * 0.28, 0)
 			piece.CastShadow = false
 		end
 	end
