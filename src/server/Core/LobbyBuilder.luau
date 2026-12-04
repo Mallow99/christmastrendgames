@@ -1284,7 +1284,7 @@ local function buildLodge(town: Model): SpawnLocation
 		lodge,
 		"Lodge Floor",
 		Vector3.new(34, 0.5, 19),
-		Vector3.new(0, 0.04, 44),
+		Vector3.new(0, 0.04, 68),
 		wood,
 		Enum.Material.WoodPlanks
 	)
@@ -1292,7 +1292,7 @@ local function buildLodge(town: Model): SpawnLocation
 		lodge,
 		"Lodge Back",
 		Vector3.new(32.9, 9.5, 0.6),
-		Vector3.new(0, 4.75, 53.3),
+		Vector3.new(0, 4.75, 77.3),
 		darkWood,
 		Enum.Material.WoodPlanks
 	)
@@ -1301,7 +1301,7 @@ local function buildLodge(town: Model): SpawnLocation
 			lodge,
 			"Lodge Side",
 			Vector3.new(0.6, 9.5, 19),
-			Vector3.new(side * 16.75, 4.75, 44),
+			Vector3.new(side * 16.75, 4.75, 68),
 			wood,
 			Enum.Material.WoodPlanks
 		)
@@ -1309,38 +1309,38 @@ local function buildLodge(town: Model): SpawnLocation
 			lodge,
 			"Canopy Post",
 			Vector3.new(0.88, 8.1, 0.88),
-			Vector3.new(side * 13.7, 4.05, 34.7),
+			Vector3.new(side * 13.7, 4.05, 58.7),
 			wood,
 			Enum.Material.Wood
 		)
 		-- High on the post, clear of the Welcome Notice Board standing in front of the east one.
-		lamp(lodge, Vector3.new(side * 13.7, 6.6, 33.6), 17)
+		lamp(lodge, Vector3.new(side * 13.7, 6.6, 57.6), 17)
 	end
 	part(
 		lodge,
 		"Lodge Eave",
 		Vector3.new(32.9, 1.45, 0.8),
-		Vector3.new(0, 8.85, 34.5),
+		Vector3.new(0, 8.85, 58.5),
 		wood,
 		Enum.Material.Wood
 	)
-	roof(lodge, Vector3.new(0, 9.6, 44.3), 37, 21, 10)
-	stringLights(lodge, Vector3.new(-13.7, 8.24, 35.04), Vector3.new(13.7, 8.24, 35.04), 0.85, 12)
+	roof(lodge, Vector3.new(0, 9.6, 68.3), 37, 21, 10)
+	stringLights(lodge, Vector3.new(-13.7, 8.24, 59.04), Vector3.new(13.7, 8.24, 59.04), 0.85, 12)
 	part(
 		lodge,
 		"Lodge Runner",
 		Vector3.new(8.25, 0.1, 17),
-		Vector3.new(0, 0.34, 44),
+		Vector3.new(0, 0.34, 68),
 		burgundy,
 		Enum.Material.Fabric
 	)
-	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 2.5), Vector3.new(0, 0.1, 33.25), slate)
+	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 2.5), Vector3.new(0, 0.1, 57.25), slate)
 	-- High on the front gable (above the welcome arch, seen from the plaza), turned to read from -Z.
 	sign(
 		lodge,
 		"Warming Lodge Sign",
 		"WARMING LODGE",
-		Vector3.new(0, 9.6 + 5, 44.3 - 10.5 - 0.6),
+		Vector3.new(0, 9.6 + 5, 68.3 - 10.5 - 0.6),
 		13,
 		2.3,
 		false,
@@ -1350,7 +1350,7 @@ local function buildLodge(town: Model): SpawnLocation
 		lodge,
 		"Hearth",
 		Vector3.new(5.6, 0.55, 3.3),
-		Vector3.new(-10.2, 0.5, 50.5),
+		Vector3.new(-10.2, 0.5, 74.5),
 		slate,
 		Enum.Material.Brick
 	)
@@ -1358,7 +1358,7 @@ local function buildLodge(town: Model): SpawnLocation
 		lodge,
 		"Hearth Mantel",
 		Vector3.new(6.4, 0.7, 2),
-		Vector3.new(-10.2, 3.1, 51.8),
+		Vector3.new(-10.2, 3.1, 75.8),
 		wood,
 		Enum.Material.Wood
 	)
@@ -1367,7 +1367,7 @@ local function buildLodge(town: Model): SpawnLocation
 			lodge,
 			"Hearth Stone",
 			Vector3.new(0.9, 1.975, 1.1),
-			Vector3.new(x, 1.7625, 51.8),
+			Vector3.new(x, 1.7625, 75.8),
 			slate,
 			Enum.Material.Brick
 		)
@@ -1377,13 +1377,13 @@ local function buildLodge(town: Model): SpawnLocation
 	fire.Heat = 5
 	fire.Parent = hearth
 	-- On the mantel's west end, clear of the wreath above the fire.
-	lamp(lodge, Vector3.new(-12.7, 4.35, 52), 14)
-	wreath(lodge, Vector3.new(-10.2, 6.3, 52.66), 1.2, -1)
+	lamp(lodge, Vector3.new(-12.7, 4.35, 76), 14)
+	wreath(lodge, Vector3.new(-10.2, 6.3, 76.66), 1.2, -1)
 	local guide = sign(
 		lodge,
 		"Travel Guide",
 		"FIRST TRIP?\nRead the travel guide",
-		Vector3.new(9.6, 3.7, 45),
+		Vector3.new(9.6, 3.7, 69),
 		7,
 		3.25,
 		true
@@ -1399,7 +1399,7 @@ local function buildLodge(town: Model): SpawnLocation
 	spawn.CanQuery = false
 	spawn.Transparency = 1
 	spawn.Size = Vector3.new(6, 0.8, 4)
-	spawn.CFrame = CFrame.new(origin + Vector3.new(0, 0.85, 44.5))
+	spawn.CFrame = CFrame.new(origin + Vector3.new(0, 0.85, 68.5))
 	spawn.Parent = lodge
 	return spawn
 end
@@ -1659,7 +1659,7 @@ local function buildScenery(town: Model)
 	local scenery = model(town, "Town Scenery")
 	for _, side in { -1, 1 } do
 		for _, z in { 26, -9, -30 } do
-			local caneX = if z == -30 then 23 elseif z == -9 then 14 else 12
+			local caneX = if z == -30 then 23 elseif z == -9 then 22 else 16
 			local caneZ = if z == -30 then -28 else z
 			candyCane(
 				scenery,
@@ -1668,10 +1668,10 @@ local function buildScenery(town: Model)
 				-side
 			)
 		end
-		for _, z in { 39, 0, -19, -37, -67 } do
+		for _, z in { 70, 39, 0, -19, -37, -67 } do
 			fir(
 				scenery,
-				Vector3.new(side * (if z == -67 then 51 else 67), 0, z),
+				Vector3.new(side * (if z == -67 then 51 else 92), 0, z),
 				if z % 2 == 0 then 16 else 22
 			)
 		end
@@ -1693,7 +1693,7 @@ local function buildScenery(town: Model)
 					scenery,
 					"Snowdrift",
 					Vector3.new(8 + i, 1.75, 6 + i),
-					Vector3.new(side * (60 + i * 3.4), 0.2, -38 + 21 * i),
+					Vector3.new(side * (88 + i * 3.4), 0.2, -38 + 25 * i),
 					snow,
 					Enum.Material.Snow
 				)
@@ -1704,10 +1704,10 @@ local function buildScenery(town: Model)
 	for _, z in { 20, -16 } do
 		stringLights(scenery, Vector3.new(-7.4, 8.56, z), Vector3.new(7.4, 8.56, z), 1.25, 10)
 	end
-	local townTree = Vector3.new(-11.6, 0, -2.5)
+	local townTree = Vector3.new(-24, 0, -2.5)
 	fir(scenery, townTree, 22, true)
 	presents(scenery, townTree)
-	fir(scenery, Vector3.new(22.5, 0, -23.5), 16, true)
+	fir(scenery, Vector3.new(28, 0, -12), 16, true)
 
 	local skyline = model(town, "Dream Skyline")
 	aurora(skyline)
@@ -1899,7 +1899,7 @@ end
 
 local function buildClassesElf(town: Model)
 	-- Stands right beside the Crew Classes entrance facing the Shop Walk so players see the Elf immediately.
-	local base = Vector3.new(-31.2, 0.12, 11.8)
+	local base = Vector3.new(-47.2, 0.12, 11.8)
 	local elfGreen = Color3.fromRGB(32, 132, 72)
 	local elf, torso, head = lobbyNpc(town, "Classes Elf", base, "LobbyElf", {
 		skin = Color3.fromRGB(248, 206, 178),
@@ -1928,7 +1928,7 @@ end
 
 local function buildTrainConductor(town: Model)
 	-- Mirrors the Elf Quartermaster on the Train Shop side facing the Shop Walk.
-	local base = Vector3.new(31.2, 0.12, 11.8)
+	local base = Vector3.new(47.2, 0.12, 11.8)
 	local navy = Color3.fromRGB(28, 44, 72)
 	local npc, torso, head = lobbyNpc(town, "Train Shop Conductor", base, "LobbyConductor", {
 		skin = Color3.fromRGB(242, 198, 170),
@@ -1956,7 +1956,7 @@ end
 
 local function buildDonationSpot(town: Model): TextLabel
 	local spot = model(town, "Donation Spot")
-	local center = Vector3.new(36, 0, 38.2)
+	local center = Vector3.new(35.5, 0, 34)
 	sign(spot, "Donation Banner", "DONATIONS & GOALS", center + Vector3.new(0, 7.7, 0), 24, 2.3)
 	-- The banner hangs between two posts behind its trim (clear of the goals board to the west).
 	for _, side in { -1, 1 } do
@@ -2038,7 +2038,7 @@ local function buildDonationSpot(town: Model): TextLabel
 	local goalLabel = LobbyBuilder.Board(
 		spot,
 		"DonationGoalsBoard",
-		Vector3.new(26.5, 3.7, 38.2),
+		Vector3.new(26, 3.7, 34),
 		"DONATION GOALS\n\n0 / 100 R$\nNext: Warm Hearth"
 	)
 	return goalLabel
@@ -2053,28 +2053,28 @@ local function buildBaseLobbyExtras(town: Model)
 			extras,
 			"Welcome Arch Post",
 			Vector3.new(0.95, 10.1, 0.95),
-			Vector3.new(side * 6.8, 5.05, 27.5),
+			Vector3.new(side * 6.8, 5.05, 51.5),
 			darkWood,
 			Enum.Material.Wood
 		)
-		lamp(extras, Vector3.new(side * 6.8, 8.2, 26.4), 14)
+		lamp(extras, Vector3.new(side * 6.8, 8.2, 50.4), 14)
 	end
 	part(
 		extras,
 		"Welcome Arch Beam",
 		Vector3.new(15.2, 1.2, 1.1),
-		Vector3.new(0, 10.7, 27.5),
+		Vector3.new(0, 10.7, 51.5),
 		darkWood,
 		Enum.Material.Wood
 	)
-	sign(extras, "Welcome Arch Sign", "NORTH POLE EXPRESS", Vector3.new(0, 10.7, 28.2), 13.6, 2.2)
+	sign(extras, "Welcome Arch Sign", "NORTH POLE EXPRESS", Vector3.new(0, 10.7, 52.2), 13.6, 2.2)
 
 	-- What's New / Quick Guide Board outside Warming Lodge
 	sign(
 		extras,
 		"Welcome Notice Board",
 		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Deliver presents and break the Frost Seals",
-		Vector3.new(11.2, 3.7, 33.8),
+		Vector3.new(11.2, 3.7, 57.8),
 		7.6,
 		3.5,
 		true
@@ -2084,7 +2084,7 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Codes & Updates Board",
 		"CODES & UPDATES\n" .. PromoCodes.Update .. "\nOpen the board for active codes",
-		Vector3.new(-13, 3.7, 32),
+		Vector3.new(-13, 3.7, 56),
 		8.4,
 		3.5,
 		true
@@ -2095,7 +2095,7 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Roblox Group Perk Stand",
 		string.format("ROBLOX GROUP\n+%g%% RUN ORNAMENTS", SocialConfig.GroupOrnamentsBonus * 100),
-		Vector3.new(-16, 4.2, 46),
+		Vector3.new(-16, 4.2, 70),
 		8.4,
 		3.4,
 		false,
@@ -2105,7 +2105,7 @@ local function buildBaseLobbyExtras(town: Model)
 
 	-- Holiday timetable near the Christmas tree, faced in enamel and aged brass.
 	local calendar = model(extras, "Holiday Calendar")
-	local calendarPosition = Vector3.new(-15.2, 3.7, 5.2)
+	local calendarPosition = Vector3.new(-24, 3.7, 12)
 	local dailySign =
 		sign(calendar, "Holiday Calendar Board", "CHRISTMAS ADVENT", calendarPosition, 8.8, 3.65)
 	dailySign.Material = Enum.Material.Metal
@@ -2152,7 +2152,7 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Quests Board",
 		"DAILY QUESTS\n& MILESTONES",
-		Vector3.new(-15.5, 3.6, 23.2),
+		Vector3.new(-22, 3.6, 23.2),
 		6.8,
 		2.8,
 		true
@@ -2164,7 +2164,7 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Holiday Shop Booth",
 		"HOLIDAY SHOP\n& PROMO CODES",
-		Vector3.new(15.5, 3.6, 23.2),
+		Vector3.new(22, 3.6, 23.2),
 		6.8,
 		2.8,
 		true
@@ -2174,7 +2174,7 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Gift Postbox",
 		Vector3.new(2.2, 3.8, 2.2),
-		Vector3.new(15.5, 1.9, 5.2),
+		Vector3.new(24, 1.9, 8),
 		hollyRed,
 		Enum.Material.Metal
 	)
@@ -2182,7 +2182,7 @@ local function buildBaseLobbyExtras(town: Model)
 		extras,
 		"Postbox Cap",
 		Vector3.new(2.6, 0.55, 2.6),
-		Vector3.new(15.5, 4, 5.2),
+		Vector3.new(24, 4, 8),
 		gold,
 		Enum.Material.Metal
 	)
@@ -2191,7 +2191,7 @@ local function buildBaseLobbyExtras(town: Model)
 
 	-- Cozy Benches along the plaza
 	for _, side in { -1, 1 } do
-		local bx = side * 9.5
+		local bx = side * 12
 		local seat = Instance.new("Seat")
 		seat.Name = "Plaza Bench Seat"
 		seat.Anchored = true
@@ -2224,7 +2224,7 @@ local function buildBaseLobbyExtras(town: Model)
 	end
 
 	-- Friendly Snowman near the north-west lawn (the lobby client rocks it gently: Wobble degrees)
-	local sm = Vector3.new(-17, 0, -16)
+	local sm = Vector3.new(-30, 0, -20)
 	local lawnSnowman = model(extras, "Lobby Snowman")
 	lawnSnowman:SetAttribute("Wobble", 3)
 	festiveProp(
@@ -2337,8 +2337,8 @@ end
 local function buildSurroundings(town: Model)
 	local around = model(town, "Lobby Surroundings")
 	local R = SURROUND_RADIUS
-	-- The lobby's Snowfield covers x -83..83, z -82..60 (centred on z -11); these four slabs fill the rest.
-	local x0, x1, z0, z1 = -83, 83, -82, 60
+	-- The lobby's Snowfield covers x -110..110, z -82..92; these four slabs fill the rest.
+	local x0, x1, z0, z1 = -110, 110, -82, 92
 	local groundY = -0.53
 	backdrop(
 		part(
@@ -2380,7 +2380,7 @@ local function buildSurroundings(town: Model)
 	-- Track 01 carries on out of the station both ways (rails at z -52.5 / -57.5 on a sleeper bed at z -55).
 	local runOut = 340
 	for _, side in { -1, 1 } do
-		local x = side * (82 + runOut / 2)
+		local x = side * (82 + runOut / 2) -- from the station rails' ends, through the fence
 		backdrop(
 			part(
 				around,
@@ -2405,7 +2405,7 @@ local function buildSurroundings(town: Model)
 		end
 	end
 
-	-- A closer ring of low two-step hills (radius 250-320) that hides where the snowfield meets the haze, kept off
+	-- A closer ring of low two-step hills (radius 280-340) that hides where the snowfield meets the haze, kept off
 	-- the track corridor (z -55).
 	local rng = Random.new(1225)
 	local rock = Color3.fromRGB(86, 98, 126)
@@ -2413,7 +2413,7 @@ local function buildSurroundings(town: Model)
 	local hills: { Hill } = {}
 	for i = 0, 7 do
 		local angle = (i + 0.5) * math.pi / 4 + rng:NextNumber(-0.12, 0.12)
-		local radius = rng:NextNumber(250, 320)
+		local radius = rng:NextNumber(280, 340)
 		local width = rng:NextNumber(90, 130)
 		local depth = width * 0.7
 		local height = rng:NextNumber(18, 30)
@@ -2442,7 +2442,7 @@ local function buildSurroundings(town: Model)
 	end
 
 	-- Snowy pines outside the fence, clear of the track corridor and the hills: the first 25 crowd close round the
-	-- fence (100-180 studs from the plaza), the rest scatter further out.
+	-- fence (130-200 studs from the plaza), the rest scatter further out.
 	local placed: { Vector3 } = {}
 	local attempts = 0
 	while #placed < 60 and attempts < 4000 do
@@ -2450,7 +2450,7 @@ local function buildSurroundings(town: Model)
 		local p
 		if #placed < 25 then
 			local angle = rng:NextNumber(0, 2 * math.pi)
-			local radius = rng:NextNumber(100, 180)
+			local radius = rng:NextNumber(130, 200)
 			p = Vector3.new(math.cos(angle) * radius, 0, -11 + math.sin(angle) * radius)
 		else
 			p = Vector3.new(rng:NextNumber(-280, 280), 0, rng:NextNumber(-290, 270))
@@ -2507,14 +2507,15 @@ end
 function LobbyBuilder.Build()
 	setupLighting()
 	local town = model(workspace, "Midnight Dream Town")
-	part(town, "Snowfield", Vector3.new(166, 1, 142), Vector3.new(0, -0.53, -11), snow, Enum.Material.Snow)
+	-- Lobby ground: x -110..110, z -82..92 (station and track to the south, the lodge to the north).
+	part(town, "Snowfield", Vector3.new(220, 1, 174), Vector3.new(0, -0.53, 5), snow, Enum.Material.Snow)
 	local walk = Color3.fromRGB(132, 149, 175)
 	decor(
 		part(
 			town,
 			"Station Walk",
-			Vector3.new(11.6, 0.09, 74),
-			Vector3.new(0, 0.02, -3),
+			Vector3.new(11.6, 0.09, 98),
+			Vector3.new(0, 0.02, 9),
 			walk,
 			Enum.Material.Cobblestone
 		)
@@ -2523,7 +2524,7 @@ function LobbyBuilder.Build()
 		part(
 			town,
 			"Shop Walk",
-			Vector3.new(88, 0.09, 8.4),
+			Vector3.new(120, 0.09, 8.4),
 			Vector3.new(0, 0.03, 13),
 			walk,
 			Enum.Material.Cobblestone
@@ -2533,8 +2534,8 @@ function LobbyBuilder.Build()
 		part(
 			town,
 			"Leaderboard Walk",
-			Vector3.new(45, 0.09, 5),
-			Vector3.new(-27, 0.03, 42),
+			Vector3.new(50, 0.09, 5),
+			Vector3.new(-31, 0.03, 38.5),
 			walk,
 			Enum.Material.Cobblestone
 		)
@@ -2543,59 +2544,59 @@ function LobbyBuilder.Build()
 		part(
 			town,
 			"Donation Walk",
-			Vector3.new(42, 0.09, 5),
-			Vector3.new(31, 0.03, 42),
+			Vector3.new(50, 0.09, 5),
+			Vector3.new(31, 0.03, 38.5),
 			walk,
 			Enum.Material.Cobblestone
 		)
 	)
 	for _, side in { -1, 1 } do
 		local edge =
-			part(town, "Town Boundary", Vector3.new(1, 60, 142), Vector3.new(side * 82.7, 29.5, -11), snow)
+			part(town, "Town Boundary", Vector3.new(1, 60, 174), Vector3.new(side * 110.7, 29.5, 5), snow)
 		edge.Transparency = 1
 		edge.CanQuery = false
 		edge.CanTouch = false
 		-- Visible wooden perimeter rails (split north/south of Track 01)
-		for _, span in { { z = -69, len = 24 }, { z = 9, len = 98 } } do
+		for _, span in { { z = -69, len = 24 }, { z = 25, len = 130 } } do
 			for _, railY in { 1.4, 2.8 } do
 				part(
 					town,
 					"Perimeter Fence Rail",
 					Vector3.new(0.28, 0.28, span.len),
-					Vector3.new(side * 81.2, railY, span.z),
+					Vector3.new(side * 108.2, railY, span.z),
 					darkWood,
 					Enum.Material.Wood
 				)
 			end
 		end
-		for _, pz in { -80, -58, -40, -16, 8, 33, 58 } do
+		for _, pz in { -80, -58, -40, -16, 8, 33, 58, 83 } do
 			part(
 				town,
 				"Perimeter Fence Post",
 				Vector3.new(0.45, 3.8, 0.45),
-				Vector3.new(side * 81.2, 1.85, pz),
+				Vector3.new(side * 108.2, 1.85, pz),
 				darkWood,
 				Enum.Material.Wood
 			)
 		end
 	end
-	for _, z in { -81.7, 59.7 } do
-		local edge = part(town, "Town Boundary", Vector3.new(166, 60, 1), Vector3.new(0, 29.5, z), snow)
+	for _, z in { -81.7, 91.7 } do
+		local edge = part(town, "Town Boundary", Vector3.new(222, 60, 1), Vector3.new(0, 29.5, z), snow)
 		edge.Transparency = 1
 		edge.CanQuery = false
 		edge.CanTouch = false
-		local fenceZ = if z < 0 then -80.2 else 58.2
+		local fenceZ = if z < 0 then -80.2 else 90.2
 		for _, railY in { 1.4, 2.8 } do
 			part(
 				town,
 				"Perimeter Fence Rail",
-				Vector3.new(162, 0.28, 0.28),
+				Vector3.new(217, 0.28, 0.28),
 				Vector3.new(0, railY, fenceZ),
 				darkWood,
 				Enum.Material.Wood
 			)
 		end
-		for px = -64, 64, 32 do
+		for px = -96, 96, 32 do
 			part(
 				town,
 				"Perimeter Fence Post",
@@ -2608,13 +2609,25 @@ function LobbyBuilder.Build()
 	end
 
 	local spawn = buildLodge(town)
-	storefront(town, Vector3.new(-36, 0, 2), "Crew Classes", pine, "Classes")
-	storefront(town, Vector3.new(36, 0, 2), "Train Shop", burgundy, "TrainShop")
+	storefront(town, Vector3.new(-52, 0, 2), "Crew Classes", pine, "Classes")
+	storefront(town, Vector3.new(52, 0, 2), "Train Shop", burgundy, "TrainShop")
 	buildClassesElf(town)
 	buildTrainConductor(town)
 	sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2, true)
 	sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2, true)
-	sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-39.5, 7.7, 38.2), 24, 2.3)
+	-- Records row west of the walk and the donation spot east of it, both in front of the lodge and facing it, so
+	-- they are read on the way out; the Leaderboard and Donation Walks run along their fronts.
+	sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-35.5, 7.7, 34), 24, 2.3)
+	for _, side in { -1, 1 } do
+		part(
+			town,
+			"Banner Post",
+			Vector3.new(0.42, 9, 0.42),
+			Vector3.new(-35.5 + side * 12.4, 4.5, 34 - 0.53),
+			darkWood,
+			Enum.Material.Wood
+		)
+	end
 	local donationGoalLabel = buildDonationSpot(town)
 	local gate, pads = buildStation(town)
 	buildScenery(town)

@@ -158,7 +158,7 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 			sign = LobbyBuilder.Board(
 				lobby.Model,
 				key,
-				Vector3.new(x, 3.7, 38.2),
+				Vector3.new(x, 3.7, 34),
 				title .. "\n\nNo scores yet"
 			),
 			title = title,
@@ -185,18 +185,18 @@ function LeaderboardService.Start(lobby: LobbyBuilder.Lobby)
 	lobby.DonationGoalLabel.Text = formatDonationGoals(0)
 
 	local boards = {
-		create("RescueLeaders", "Most Kids Rescued", -49, function(stats)
+		create("RescueLeaders", "Most Kids Rescued", -45, function(stats)
 			return stats.kidsRescued
 		end),
-		create("DistanceLeaders", "Farthest Distance", -39.5, function(stats)
+		create("DistanceLeaders", "Farthest Distance", -35.5, function(stats)
 			return math.round(stats.farthestKm * 1000)
 		end, function(metres)
 			return string.format("%.2f km", metres / 1000)
 		end),
-		create("SanctuaryLeaders", "Most Sanctuary Wins", -30, function(stats)
+		create("SanctuaryLeaders", "Most Sanctuary Wins", -26, function(stats)
 			return stats.sanctuaryWins
 		end),
-		create("TopDonors", "Top Donors", 45.5, function(_stats, donatedRobux)
+		create("TopDonors", "Top Donors", 45, function(_stats, donatedRobux)
 			return donatedRobux
 		end, function(robux)
 			return string.format("%d R$", robux)

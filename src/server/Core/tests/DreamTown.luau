@@ -256,7 +256,7 @@ local function characterOf(instance: any): any
 end
 type Box = { name: string, part: any, cf: any, half: any, reach: number, character: any }
 local boxes: { Box } = {}
-local plaza = roblox.Vector3.new(-240, 0, -191)
+local plaza = roblox.Vector3.new(-240, 0, -175)
 for _, descendant in town:GetDescendants() do
 	if
 		descendant:IsA("BasePart")
@@ -268,7 +268,7 @@ for _, descendant in town:GetDescendants() do
 	then
 		local position = descendant.Position
 		local flat = roblox.Vector3.new(position.X - plaza.X, 0, position.Z - plaza.Z)
-		if flat.Magnitude <= 140 then
+		if flat.Magnitude <= 160 then
 			local half = descendant.Size / 2
 			table.insert(boxes, {
 				name = descendant.Name,
@@ -416,8 +416,8 @@ local function clearRoute(start: Vector3, destination: Vector3, name: string)
 end
 local eye = lobby.Spawn.CFrame.Position + roblox.Vector3.new(0, 2.7, 0)
 clearRoute(eye, at(0, 8.4, -38.9), "station sightline")
-clearRoute(at(0, 1.5, 44.5), at(0, 1.5, -36), "walk to the station")
-for _, x in { -36, 36 } do
+clearRoute(at(0, 1.5, 68.5), at(0, 1.5, -36), "walk to the station")
+for _, x in { -52, 52 } do
 	clearRoute(at(0, 1.5, 13), at(x, 1.5, 13), "walk toward the storefront")
 	clearRoute(at(x, 1.5, 13), at(x, 1.5, 4), "walk into the storefront")
 end
