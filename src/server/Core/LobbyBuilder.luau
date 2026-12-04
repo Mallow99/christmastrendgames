@@ -1039,7 +1039,8 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 	)
 	part(shop, "Shop Step", Vector3.new(8, 0.26, 3), center + Vector3.new(0, 0.05, 9.5), slate)
 	roof(shop, center + Vector3.new(0, 10.5, 0), 27, 19.5, 10.4)
-	sign(shop, "Storefront Sign", string.upper(stock), center + Vector3.new(0, 8.55, 8.95), 13.5, 2.65)
+	-- 11.1 wide: the trim stops just inside the two window frames.
+	sign(shop, "Storefront Sign", string.upper(stock), center + Vector3.new(0, 8.55, 8.95), 11.1, 2.65)
 	-- On the front gable, just proud of the stepped gable boards.
 	wreath(shop, center + Vector3.new(0, 10.5 + 3.2, 19.5 / 2 + 0.7), 1.15, 1)
 	local counter = part(
@@ -1333,7 +1334,7 @@ local function buildLodge(town: Model): SpawnLocation
 		burgundy,
 		Enum.Material.Fabric
 	)
-	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 3.4), Vector3.new(0, 0.1, 33.7), slate)
+	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 2.5), Vector3.new(0, 0.1, 33.25), slate)
 	-- On the front gable, turned to read from the plaza (-Z).
 	sign(
 		lodge,
@@ -2660,7 +2661,7 @@ function LobbyBuilder.Board(parent: Model, name: string, offset: Vector3, text: 
 			parent,
 			"Leaderboard Post",
 			Vector3.new(0.45, 7.4, 0.58),
-			offset + Vector3.new(side * 4.15, -0.76, -0.23),
+			offset + Vector3.new(side * 4.15, -0.76, -0.54), -- behind the board
 			darkWood,
 			Enum.Material.Wood
 		)
