@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-01  
 **Applies to:** `integrate/express` (and `feat/lobby-monetization-ui` once merged)
 
-This document defines **everything needed beyond the 60 km route/enemy/quest overhaul (`docs/HANDOFF-CHATGPT-ROUTE.md`) to turn North Pole Express into a finished, replayable, community-building beta game**.
+This document defines **everything needed beyond the 60 km route/enemy/quest overhaul (`docs/handoffs/HANDOFF-CHATGPT-ROUTE.md`) to turn North Pole Express into a finished, replayable, community-building beta game**.
 
 ---
 
@@ -25,13 +25,13 @@ Why this matters for Roblox growth and monetization:
 | Trello Column / Wiki Category | Target Beta Count | Status / Notes |
 |---|---|---|
 | **Classes (Common → Mythic)** | **22 classes** | Already built in `ExpressConfig.Classes` (`78b0d6d`)! Needs to be surfaced in Core's `ClassConfig.luau` & Lobby shop. |
-| **Route Legs & Biome Variants** | **6 legs / 14+ biome variants** | Covered in `HANDOFF-CHATGPT-ROUTE.md` (Tasks 1–2). |
+| **Route Legs & Biome Variants** | **6 legs / 14+ biome variants** | Covered in `docs/handoffs/HANDOFF-CHATGPT-ROUTE.md` (Tasks 1–2). |
 | **Unique Places (POIs) & Safe Zones** | **20+ POIs + themed Safe Zones** | Core POIs + variant-exclusive landmarks + themed stations. |
 | **Rare Finds & Secrets** | **4–5 Rare Finds** | *Santa's Lost Vault*, *Gilded Steam Wreck*, *Aurora Shrine*, plus 1–2 secret encounters (e.g., *Phantom Caboose*, *Frozen Workshop*). |
 | **Enemies, Elites & Bosses** | **9–10 enemies, 3+ elite affixes, 3 bosses** | Abominable Snowman (20 km), Nutcracker King (40 km), Krampus (60 km). |
 | **Weapons & Tools** | **11–12 weapons + 5–6 utility tools** | Currently only 6 tools — needs expansion below so a 2-hour run has a real gear progression curve. |
 | **Train Cars & Upgrades** | **6–7 car types + upgrades** | Currently 4 cars + Shutters/Planks — needs specialized late-run cars/gimmicks below. |
-| **Hired Hands & Passengers** | **5 Hired Hands + 5 Passenger archetypes + 5 Mimic tells** | Passengers/Mimics exist; Hired Hands in `HANDOFF-CHATGPT-ROUTE.md` Task 5. |
+| **Hired Hands & Passengers** | **5 Hired Hands + 5 Passenger archetypes + 5 Mimic tells** | Passengers/Mimics exist; Hired Hands in `docs/handoffs/HANDOFF-CHATGPT-ROUTE.md` Task 5. |
 | **Side Quests & Weather/Rail Events** | **5–6 quest types + 3–4 rail/weather events** | Whiteouts & Blockades exist; add Rail Switches, Black Ice, Krampus-Bell Nights. |
 | **Lore Notes, Badges & Promo Codes** | **8–12 collectible notes + 10+ Badges + live Codes** | Fuels wiki lore pages and Discord code hunting. |
 
@@ -47,7 +47,7 @@ The owner plans to build a **Discord server** to gather players and carry that c
 
 ## What Else Is Needed to Make It a Finished Beta Game
 
-Ordered by **highest player-impact per engineering hour** (after `HANDOFF-CHATGPT-ROUTE.md` Tasks 1–6).
+Ordered by **highest player-impact per engineering hour** (after `docs/handoffs/HANDOFF-CHATGPT-ROUTE.md` Tasks 1–6).
 
 ### Priority 1 — Unify Core Lobby & Gameplay (Massive Immediate Win)
 1. **Merge `feat/lobby-monetization-ui` (`87cf5cb`) into `integrate/express`:** Brings Midnight Dream Town lighting, looping Christmas music, Train Shop Conductor NPC, Elf NPC, Donation Spot & Goals, base kiosks, and auto-depart Boarding Pads into the live gameplay build.
@@ -103,7 +103,7 @@ Make the **train itself** evolve over the 2-hour journey and create memorable co
 ### Priority 5 — Audio, Juice & Beta Launch Gate
 Before opening a public beta, complete these concrete polish & owner steps:
 1. **Audio Pass:** Populate `ExpressConfig.Sounds` (train horn, chug/furnace loop, rifle/shotgun/revolver/flamer shots, shovel/pickaxe swing, explosion, boss roar, bell toll, vault crack, station bell) and `src/shared/Contracts/AssetIds.luau` with licensed Roblox audio IDs.
-2. **Studio Phone & Co-op Playtest (`CLAUDE_HANDOFF_REPORT.md` / `CHATGPT_HANDOFF_REPORT.md`):**
+2. **Studio Phone & Co-op Playtest (`docs/handoffs/CLAUDE_HANDOFF_REPORT.md` / `docs/handoffs/CHATGPT_HANDOFF_REPORT.md`):**
    - Verify `ExpressConfig.Train.CarryMode` (`Conveyor` vs `ClientDelta`) on a moving train with 2+ players.
    - Audit mobile landscape/portrait HUD for overlaps between Core HUD (`HudClient`) and Gameplay overlays (`TrainEffectsClient` toasts, boss bar, ammo, quest tracker).
    - Verify custom R15 enemy/boss rigs and terrain `FillBlock` frame time on low-end mobile emulation.
@@ -118,7 +118,7 @@ Before opening a public beta, complete these concrete polish & owner steps:
 
 ## Recommended Build Sequence for Next Sessions
 
-1. **Session A (ChatGPT — `docs/HANDOFF-CHATGPT-ROUTE.md`):** Recover/finish Claude's 60 km route, 6 legs, biome variants, themed safe zones, expanded enemies + elites + Nutcracker King, hired hands, side quests, rare finds, 2h pacing, client tracker, and `scripts/check.sh`.
+1. **Session A (ChatGPT — `docs/handoffs/HANDOFF-CHATGPT-ROUTE.md`):** Recover/finish Claude's 60 km route, 6 legs, biome variants, themed safe zones, expanded enemies + elites + Nutcracker King, hired hands, side quests, rare finds, 2h pacing, client tracker, and `scripts/check.sh`.
 2. **Session B (Lobby & Class Unification):** Merge `feat/lobby-monetization-ui` into `integrate/express`, expose all **22 Elf Classes** in `ClassConfig.luau` & `ClassShopUiClient.luau`, add Lobby Codes/Community board + upgraded End-of-Run Share Card, and sync 60 km quests/milestones.
 3. **Session C (Story, Weapons, Tools & Gimmicks):** Add the unified *Last Midnight Express* story dispatches & collectible Field Notes/Codex, the 5 new weapons + 5 utility tools, the 3 new train cars (including the Mimic Quarantine Car), Rail Switches / Blood-Bell Nights, and `scripts/export-wiki.luau` (`docs/WIKI-DATA.md`).
 4. **Session D (Studio Playtest & Beta Launch):** Owner Studio phone + 2-player playtest, audio IDs, Creator Hub IDs, Roblox Group & Discord/Trello setup, and public beta launch.

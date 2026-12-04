@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-01  
 **Base branch:** `integrate/express` (create a feature branch, e.g. `feat/beta-content-and-lobby`, off `integrate/express`)  
-**Parallel lane rule:** **Claude** will resume the 60 km route / biome variants / themed safe zones / enemy roster / hired hands / side quests / rare finds work (`docs/HANDOFF-CHATGPT-ROUTE.md`) once its usage resets. **Do NOT edit Claude's route/world/enemy files** so both branches merge cleanly with zero wasted work.
+**Parallel lane rule:** **Claude** will resume the 60 km route / biome variants / themed safe zones / enemy roster / hired hands / side quests / rare finds work (`docs/handoffs/HANDOFF-CHATGPT-ROUTE.md`) once its usage resets. **Do NOT edit Claude's route/world/enemy files** so both branches merge cleanly with zero wasted work.
 
 ---
 

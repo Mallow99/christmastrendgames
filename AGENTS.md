@@ -14,7 +14,7 @@ A Roblox game business built for **maximum profit for minimum owner time**. The 
 
 ## Current phase (update this line whenever the phase changes)
 
-**North Pole Express — Consolidated on `main`, first Studio playtest (Dec 2, 2026).** `main` now carries everything from Dec 1: Claude's 60 km / 6-leg route with hired hands, side quests and rare finds, plus ChatGPT's beta lane (22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, Advent/New Year calendar, Wiki exporter). Both parallel lanes are merged; the HANDOFF-CHATGPT-* docs are history. Boarding pads now treat player count as a maximum. Next: the owner's Studio pass and friends run (`docs/PLAYTEST.md`).
+**North Pole Express — Consolidated on `main`, first Studio playtest (Dec 2, 2026).** `main` now carries everything from Dec 1: Claude's 60 km / 6-leg route with hired hands, side quests and rare finds, plus ChatGPT's beta lane (22 classes, story and Journal, gear, specialty cars, community fixtures, run reports, Advent/New Year calendar, Wiki exporter). Both parallel lanes are merged; the docs/handoffs/HANDOFF-CHATGPT-* docs are history. Boarding pads now treat player count as a maximum. Next: the owner's Studio pass and friends run (`docs/PLAYTEST.md`).
 
 `feat/express-holiday-calendar` builds on `feat/express-advent-and-offers` with dated Christmas and New Year rewards, missed-date tickets, and seasonal art. The starter offer, gifting, and creator codes carry forward.
 
@@ -28,11 +28,11 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 
 1. `AGENTS.md` (this file)
 2. `docs/PLAYTEST.md` — **Studio playtest checklist** (solo pass, phone pass, friends run, what the headless playtest covers)
-3. `docs/HANDOFF-CHATGPT-BETA.md` — ChatGPT's beta lane (done, merged) (parallel beta content lane: lobby merge, 22-class sync, story/lore, weapons/tools, new train cars, community hooks, Wiki/Trello auto-export)
-4. `docs/HANDOFF-CHATGPT-ROUTE.md` — Claude's route lane (done, merged) (60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, rare finds)
+3. `docs/handoffs/HANDOFF-CHATGPT-BETA.md` — ChatGPT's beta lane (done, merged) (parallel beta content lane: lobby merge, 22-class sync, story/lore, weapons/tools, new train cars, community hooks, Wiki/Trello auto-export)
+4. `docs/handoffs/HANDOFF-CHATGPT-ROUTE.md` — Claude's route lane (done, merged) (60 km / 2-hour route, variant legs, themed safe zones, enemies/elites/Nutcracker King, hired hands, side quests, rare finds)
 5. `docs/BETA-ROADMAP.md` — **finished-beta roadmap**, **Wiki/Trello content standard**, and Discord community strategy
 6. `docs/ROUTE.md` — current route spine, slot rolling, limits, and pacing notes
-7. `CLAUDE_HANDOFF_REPORT.md` & `CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
+7. `docs/handoffs/CLAUDE_HANDOFF_REPORT.md` & `docs/handoffs/CHATGPT_HANDOFF_REPORT.md` — gameplay & core/lobby architecture, verification harnesses, and Studio playtest checklist
 8. `docs/ASSETS.md` & `docs/TOOLS.md` — placeholder-art rules and toolchain setup
 9. `docs/MODELING.md` & `docs/QUALITY-BAR.md` — **before any art, animation, lighting, VFX or launch work**: the mesh/animation pipeline (with the NPC rig decision) and the ship bar with the Express gap audit
 

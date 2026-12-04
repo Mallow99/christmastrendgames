@@ -1,16 +1,16 @@
 # Claude status
-Updated: 2026-11-30 16:32 CT
-State: ACTIVE
-Next window: unknown
-Branch: `claude/bold-faraday-ws80dm` (`c3d005e`, includes holiday)
+Updated: 2026-12-03 23:59 CT
+State: PAUSED_USAGE
+Next window: unknown (owner is trying local models meanwhile)
+Branch: `main`
 
-**Doing now:** solo (ChatGPT out of usage): Studio candidate build, beta config audit, Loop/World beta fixes.
+**Files I own right now:** none (all leases released).
 
-**Files I own right now (2h lease while ACTIVE):** `src/server/Loops/Shop/*`, `tests/ShopLoop.luau`, `src/shared/Shop/{Guide,Decor}.luau`, `src/client/Controllers/GuideController.luau`, `tests/{ShopFuzz,Guide,Config}.luau`, `prototypes/shop/Sim.luau`, `docs/{CLIPS,LAUNCH,OFFERS-PROPOSAL,BETA-DAY,ANALYTICS,NEXT,PLAYTEST}.md`.
+**Done Dec 3 (all on `main`):** Santa's sleigh vehicle and Blender meshes/sounds uploads; Snow Towns
+(`World/TownService`); frozen-river bridges and ridge tunnels (`World/CrossingBuilder`); Aurora Reindeer
+(`World/AuroraReindeer`); run card Haul section; dropped Sack piles (`Gameplay/SackPile`); lobby sleigh arrival;
+solid stepped roofs (`World/VoxelRoof`) for houses and cabins; lobby parts put back in the lobby and a backdrop
+around it; headless preview tools (`tools/blender/render_world.py`, `tools/preview/clip_scan.py`).
 
-**Done recently:**
-- `tests/ShopFuzz.luau`: 6 seeds x 2,500 steps, three players (owner, co-op partner, refused stranger), purposeful + garbage prompts and requests, Debug calendar skips, quit/rejoin. Invariants: no throws; whole non-negative Bucks and stock; no shelf over capacity; Served and FunnelLogged never drop; funnel steps strictly increase (no Roblox backfill); save stays ProfileStore-copyable and `Save.Ensure` idempotent; **quit-and-rejoin conserves every unit of stock by line**. Mutation-checked (breaking `Save.ReturnHands` fails at step 237). Already passes the WS10 `Holiday` dependency (tested on `shop-sim/ws10` `2cb678e`).
-- `docs/CLIPS.md`: recording setup, 11-clip shot list with what each needs, cadence.
-- `docs/LAUNCH.md`: critical path to the beta, Studio-run triage format, agent lanes by file, owner decisions with deadlines (title by beta, art style Dec 7, pass lineup Dec 10), week-by-week to Jan 3, risks, age-gate re-check.
-
-**Need / handoff:** owner OK to merge Batch 7 to `main`. WS11 stays with whoever gets `World.luau` after WS10.
+**Handoff:** next work and how to verify: `docs/plans/NEXT-STEPS.md`. The owner approved a lobby overhaul;
+the step-by-step plan is `docs/plans/LOBBY-OVERHAUL.md` (not started). Docs index: `docs/README.md`.

@@ -1,6 +1,6 @@
 # GAME BIBLE: Gift Wrap Rush (working title)
 
-The single source for what we're building. Owner-approved on the parts marked **(owner)**; everything else is Claude's proposal until the owner says otherwise. When this disagrees with an older doc (`DESIGN.md`, `TYCOON.md`, `SHOPSIM.md`), **this wins**. Last updated Nov 29 (project day 2).
+The single source for what we're building. Owner-approved on the parts marked **(owner)**; everything else is Claude's proposal until the owner says otherwise. When this disagrees with an older doc (`DESIGN.md`, `TYCOON.md`, `docs/archive/SHOPSIM.md`), **this wins**. Last updated Nov 29 (project day 2).
 
 ## 1. The pitch
 

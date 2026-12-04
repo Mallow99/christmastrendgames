@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-01  
 **Owner lane:** **Claude** resumes this 60 km route/world/enemy/quest branch when usage resets (so none of its completed Tasks 2–3 are remade).  
-**Parallel lane:** **ChatGPT** is executing `docs/HANDOFF-CHATGPT-BETA.md` (22-class lobby sync, story/lore notes, weapons/tools, new train cars, community/Discord hooks, and Wiki/Trello exporter) in non-overlapping files.  
+**Parallel lane:** **ChatGPT** is executing `docs/handoffs/HANDOFF-CHATGPT-BETA.md` (22-class lobby sync, story/lore notes, weapons/tools, new train cars, community/Discord hooks, and Wiki/Trello exporter) in non-overlapping files.  
 **Base branch:** `integrate/express` (base `7cd4506`, combining `claude/dreamy-faraday-w991gx` `a8eb1f2` and `feat/train-world-core` `f6d8c05`)  
 **Previous Claude session:** `https://claude.ai/code/cshk_017CZHfaunzKShbdxP2MJ2AKDnVQ5NQVQ4HcSD3bjR8YFZ`
 

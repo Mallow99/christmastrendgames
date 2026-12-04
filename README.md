@@ -1,5 +1,9 @@
 # Gift Wrap Rush
 
+> **North Pole Express** (the active game) starts at [docs/README.md](docs/README.md): open work and how to verify
+> are in [docs/plans/NEXT-STEPS.md](docs/plans/NEXT-STEPS.md), the approved lobby rebuild in
+> [docs/plans/LOBBY-OVERHAUL.md](docs/plans/LOBBY-OVERHAUL.md). The text below describes the earlier gift-shop game.
+
 A phone-first Roblox wrapping game set in a Christmas shop. The server owns the ticket, checks the paper and ribbon, and pays Coins once per successful wrap. The final spec and ordered backlog are in [DESIGN.md](docs/DESIGN.md) and [TASKS.md](docs/TASKS.md). Agents start with [AGENTS.md](AGENTS.md).
 
 ## Build and check

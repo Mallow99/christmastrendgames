@@ -201,7 +201,7 @@ src/client/Gameplay/   ExpressClient.client.luau, ClientRun, DragClient, WeaponC
                        CameraJuiceClient, TrainRideClient
 tests/                 ExpressRun, ExpressClient, ExpressBridge, ExpressPacing, support/ExpressEngine,
                        support/RunSettlementStub   (added with the owner's OK on Dec 1)
-CLAUDE_HANDOFF_REPORT.md
+docs/handoffs/CLAUDE_HANDOFF_REPORT.md
 ```
 
 On `integrate/express` only: `scripts/check.sh` + `scripts/project-ignores.luau` (analysis honours the project's
@@ -349,7 +349,7 @@ before anyone arrived, so they despawned unseen (now he waits for the crew).
 Milestone and task: North Pole Express Agent 1 — core tasks 1-5 and stretch 1-6 all complete.
 Branch / commit and active Studio test version: feat/train-world-core (mirrored to claude/kind-newton-8umuvh);
   old game on archive/old-game. No Studio run yet.
-Changes made and files touched: src/server/{Train,World,Gameplay}, src/client/Gameplay, CLAUDE_HANDOFF_REPORT.md only.
+Changes made and files touched: src/server/{Train,World,Gameplay}, src/client/Gameplay, docs/handoffs/CLAUDE_HANDOFF_REPORT.md only.
 How to see the change in a fresh play session: rojo build; with no ServerScriptService.Core the standalone lobby
   starts a run 5 s after joining. With Core, call RunManager.StartRun(players, {difficulty, extraCars, classMap}).
 Checks run with expected and observed results: selene 0/0, stylua clean, luau-lsp strict 0 errors, rojo build +
