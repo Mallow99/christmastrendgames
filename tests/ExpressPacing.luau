@@ -181,6 +181,9 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 			table.insert(events, { z = placement.z, kind = "Blockade" })
 		end
 	end
+	for _, site in C.Stops.TownSites do
+		table.insert(events, { z = site.z, kind = "Town" })
+	end
 	for _, station in C.SafeZones.Stations do
 		table.insert(events, { z = station.Z, kind = "Station" })
 	end
@@ -244,6 +247,8 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 					state.left += 1
 				end
 			end
+		elseif event.kind == "Town" then
+			wait(C.Stops.TownVisitSeconds)
 		elseif event.kind == "Station" then
 			wait(A.stationSeconds)
 			local real = state.onboard - state.mimics
@@ -388,6 +393,25 @@ target(row("Hard", false).win >= 0.7, "Hard win rate below 70%")
 target(row("Nightmare", false).win >= 0.35, "Nightmare win rate below 35%")
 local m = row("Normal", false).minutes
 target(m >= 100 and m <= 140, ("Normal run length %.1f min outside 100-140"):format(m))
+local stops = { 0, C.Track.FinishZ }
+for _, station in C.SafeZones.Stations do
+	table.insert(stops, station.Z)
+end
+for _, site in C.Stops.TownSites do
+	table.insert(stops, site.z)
+	for _, boss in C.Bosses do
+		target(math.abs(boss.GateZ - site.z) >= 600, "town near boss gate")
+	end
+	for _, station in C.SafeZones.Stations do
+		target(math.abs(station.Z - site.z) >= 600, "town near station")
+	end
+end
+table.sort(stops)
+for i = 2, #stops do
+	local gap = stops[i] - stops[i - 1]
+	local minutes = gap * m / C.Track.FinishZ
+	target(gap >= 2500 and minutes <= 12.5, `service gap ending at {stops[i]} is {minutes} min`)
+end
 if #failures > 0 then
 	print("\nPacing targets missed:\n  " .. table.concat(failures, "\n  "))
 	error("pacing targets missed")

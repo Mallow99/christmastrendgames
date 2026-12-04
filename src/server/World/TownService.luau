@@ -7,7 +7,7 @@
 --
 -- The Toy Bank is built as a shell around BankVaultService's 5-digit vault, which that service spawns on its own
 -- at (laneX + 38, siteZ) with its door facing -Z: the bank's front door opens onto the vault door. Town sites
--- with a vault use the vault's z (VAULT_SITES, checked against BankVaultService by tests/ExpressTowns); the
+-- with a vault use the vault's z (Stops.TownSites, checked against BankVaultService by tests/ExpressTowns); the
 -- others put a Post Office in the bank's slot.
 --
 -- Coordinates: x is lane-relative (+ away from the track on side +1), z is along the line relative to the site.
@@ -27,12 +27,7 @@ local Palette = BuildUtil.Palette
 export type TownSite = { z: number, name: string, bankName: string? }
 
 -- Sites with a Toy Bank vault match BankVaultService's DEFAULT_SITES; the rest get a Post Office.
-local SITES: { TownSite } = {
-	{ z = 12400, name = "Frostbite", bankName = "Frostbite Toy Bank" },
-	{ z = 23200, name = "Hollyhock" },
-	{ z = 33800, name = "North Star", bankName = "North Star Mint" },
-	{ z = 45200, name = "Tinseltown" },
-}
+local SITES: { TownSite } = ExpressConfig.Stops.TownSites
 
 local STREET_Z = -32 -- street centre line, relative to the site
 local NORTH_FRONT = -15 -- north-row fronts face -Z (the bank's front wall sits just ahead of the vault door)

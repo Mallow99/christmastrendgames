@@ -121,6 +121,16 @@ register("km", function(run, _player, args)
 	return `Jumped to {string.format("%.2f", km)} km.`
 end)
 
+register("town", function(run, _player, args)
+	local index = tonumber(args[1] or "")
+	local site = if index then ExpressConfig.Stops.TownSites[index] else nil
+	if not site then
+		return `Usage: /town <1-{#ExpressConfig.Stops.TownSites}>`
+	end
+	jumpTrain(run, site.z)
+	return `Arrived at {site.name}.`
+end)
+
 register("station", function(run)
 	local front = run.train:FrontZ()
 	for _, station in ExpressConfig.SafeZones.Stations do

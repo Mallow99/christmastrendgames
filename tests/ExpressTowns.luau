@@ -104,7 +104,7 @@ end
 
 -- 2. A standalone town: six buildings with titles, a two-storey saloon with stairs, signs, arch and tree.
 local origin = CFrame.new(0, 0, 0)
-local bankSite = TownService.Sites[1]
+local bankSite = TownService.Sites[2]
 local town, built = TownService.Build(bankSite, origin)
 check(town:GetAttribute("TownName") == bankSite.name, "town model carries its name")
 check(#built == 6, "town has six buildings")
@@ -132,7 +132,7 @@ check(
 	town:FindFirstChild("ArchSign") ~= nil and town:FindFirstChild("TreeStar") ~= nil,
 	"welcome arch and town tree"
 )
-local post, postBuilt = TownService.Build(TownService.Sites[2], origin)
+local post, postBuilt = TownService.Build(TownService.Sites[1], origin)
 check(
 	post:FindFirstChild("PostOffice") ~= nil and post:FindFirstChild("Bank") == nil,
 	"bankless town gets a post office"
@@ -209,7 +209,7 @@ frames(5)
 
 local towns = run.towns
 check(towns ~= nil, "TownService attached to run")
-check(#towns:GetTowns() >= 2, "at least the two vault towns are planned")
+check(#towns:GetTowns() == #ExpressConfig.Stops.TownSites, "all six service towns are planned")
 check(#run.world:GetFeatures("Town") == #towns:GetTowns(), "each town registered as a world feature")
 
 local vaultZs = {}
@@ -245,8 +245,8 @@ for _, townFeature in run.world:GetFeatures("Town") do
 end
 
 -- 6. The Toy Bank wraps the vault: vault parts inside the bank, none clipping the bank's own solid parts.
-local firstTown = towns:GetTowns()[1]
-check(firstTown.site.bankName ~= nil, "first town is a vault town")
+local firstTown = towns:GetTowns()[2]
+check(firstTown.site.bankName ~= nil, "Frostbite is the first vault town")
 run.train.z = firstTown.site.z - 450 -- inside both the town (900) and vault (500) spawn ranges
 run.train:_layout(true)
 frames(10)

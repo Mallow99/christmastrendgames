@@ -7,9 +7,34 @@ local RouteConfig = require(script.Parent.RouteConfig)
 local ExpressConfig = {}
 
 ExpressConfig.Stops = {
+	TownSites = {
+		{ z = 4000, name = "Pinebell" },
+		{ z = 12400, name = "Frostbite", bankName = "Frostbite Toy Bank" },
+		{ z = 23200, name = "Hollyhock" },
+		{ z = 33800, name = "North Star", bankName = "North Star Mint" },
+		{ z = 45200, name = "Tinseltown" },
+		{ z = 55000, name = "Last Lantern" },
+	} :: { { z: number, name: string, bankName: string? } },
+	TownVisitSeconds = 40,
 	Defenders = {
-		Station = { Name = "Station Guard", Count = 3, Range = 80, Damage = 26, Interval = 1.6, Killable = false, HP = 100 },
-		Town = { Name = "Town Deputy", Count = 2, Range = 55, Damage = 14, Interval = 2.4, Killable = true, HP = 65 },
+		Station = {
+			Name = "Station Guard",
+			Count = 3,
+			Range = 80,
+			Damage = 26,
+			Interval = 1.6,
+			Killable = false,
+			HP = 100,
+		},
+		Town = {
+			Name = "Town Deputy",
+			Count = 2,
+			Range = 55,
+			Damage = 14,
+			Interval = 2.4,
+			Killable = true,
+			HP = 65,
+		},
 	},
 	DefenderRetry = 0.3,
 	DeputyThreatRange = 8,
