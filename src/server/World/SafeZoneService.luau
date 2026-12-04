@@ -16,6 +16,8 @@ local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local StationDecor = require(script.Parent.StationDecor)
 
+local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
+local AssetRegistry = require(game:GetService("ReplicatedStorage").AssetRegistry)
 local VoxelRoof = require(script.Parent.VoxelRoof)
 local Palette = BuildUtil.Palette
 local ZoneConfig = ExpressConfig.SafeZones
@@ -181,7 +183,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		index = #self.stations + 1,
 		name = ZoneConfig.SanctuaryName,
 		theme = "Junction",
-		hires = {},
+		hires = table.clone(run.route.stations[#run.route.stations].hires),
 		z = finish,
 		isSanctuary = true,
 		model = nil,
@@ -561,6 +563,29 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 		Palette.Wood,
 		Enum.Material.WoodPlanks
 	)
+	local feet = origin * CFrame.new(10, 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	local template = AssetRegistry.Find("Characters", "StationShopkeeper")
+	local keeper: Model
+	if template then
+		keeper = template:Clone()
+		keeper:PivotTo(feet * CFrame.new(0, NpcBuilder.PivotHeight(1), 0))
+	else
+		keeper = NpcBuilder.Build(
+			{
+				name = "Station Shopkeeper",
+				scale = 1,
+				skin = Palette.Skin,
+				shirt = Palette.DeepGreen,
+				pants = Palette.DarkWood,
+				hat = "ElfHat",
+				hatColor = Palette.Red,
+				humanoid = false,
+			},
+			feet
+		)
+	end
+	keeper.Name = "Station Shopkeeper"
+	keeper.Parent = model
 	local entries = SafeZoneService.ShopEntries
 	for index, entry in entries do
 		local spacing = math.min(4.6, 44 / math.max(1, #entries - 1)) -- stays on the 48-stud counter
@@ -716,28 +741,23 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 		model,
 		"GateArch",
 		Vector3.new(14, 6, 6),
-		CFrame.new(laneX, 31, gateZ),
+		CFrame.new(laneX, 31, gateZ) * CFrame.Angles(0, math.pi, 0),
 		Palette.DeepRed,
 		Enum.Material.Brick
 	)
-	BuildUtil.Sign(arch, "NORTH POLE SANCTUARY", Enum.NormalId.Front, Palette.Gold)
+	BuildUtil.Sign(arch, "NORTH POLE SANCTUARY", Enum.NormalId.Back, Palette.Gold)
 	local sign = station_piece(
 		model,
 		"SanctuarySign",
 		Vector3.new(30, 6, 1),
-		CFrame.new(laneX, 40, gateZ - 2),
+		CFrame.new(laneX, 40, gateZ - 2) * CFrame.Angles(0, math.pi, 0),
 		Palette.DeepGreen,
 		Enum.Material.Wood,
 		{
 			CanCollide = false,
 		}
 	)
-	BuildUtil.Sign(
-		sign,
-		"NORTH POLE SANCTUARY — LAST LIGHT OF CHRISTMAS",
-		Enum.NormalId.Front,
-		Palette.Gold
-	)
+	BuildUtil.Sign(sign, "NORTH POLE SANCTUARY — LAST LIGHT OF CHRISTMAS", Enum.NormalId.Back, Palette.Gold)
 
 	station_piece(
 		model,

@@ -268,21 +268,36 @@ function SideQuestService._offerPrompt(self: SideQuestService, parent: BasePart,
 end
 
 function SideQuestService._buildBoard(self: SideQuestService, station: any, model: Model, anchor: CFrame)
-	if self.boardsOffered[station.index] or station.isSanctuary then
-		return
-	end
-	self.boardsOffered[station.index] = true
 	local run = self.run
 	local boardCF = anchor * CFrame.new(0, 0, 100)
 	local board = BuildUtil.Static(
 		model,
 		"QuestBoard",
-		Vector3.new(0.5, 5, 10),
-		boardCF * CFrame.new(0, 4.5, 0),
+		Vector3.new(10, 5, 0.5),
+		boardCF * CFrame.new(0, 4.5, 0) * CFrame.Angles(0, -math.pi / 2, 0),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
 	)
-	BuildUtil.Sign(board, "QUEST BOARD", Enum.NormalId.Left, Palette.Gold)
+	BuildUtil.Sign(
+		board,
+		if station.isSanctuary then "QUEST BOARD · ROUTE COMPLETE" else "QUEST BOARD",
+		Enum.NormalId.Back,
+		Palette.Gold
+	)
+	for _, side in { -1, 1 } do
+		BuildUtil.Static(
+			model,
+			"BoardPost",
+			Vector3.new(0.6, 2, 0.6),
+			boardCF * CFrame.new(0, 1, side * 4),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
+	if station.isSanctuary or self.boardsOffered[station.index] then
+		return
+	end
+	self.boardsOffered[station.index] = true
 	local rng = Random.new(run.seed + 7000 + station.index)
 	local kinds = table.clone(KINDS)
 	local offered = 0

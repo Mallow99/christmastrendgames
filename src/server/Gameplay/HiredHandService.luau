@@ -432,24 +432,31 @@ function HiredHandService.SpawnStableHand(self: HiredHandService, key: string, f
 end
 
 function HiredHandService._buildBoard(self: HiredHandService, station: any, model: Model, anchor: CFrame)
-	if #station.hires == 0 then
-		return
-	end
 	local boardCF = anchor * CFrame.new(0, 0, -80)
 	local board = BuildUtil.Static(
 		model,
 		"HiringBoard",
-		Vector3.new(0.5, 5, 10),
-		boardCF * CFrame.new(0, 4.5, 0),
+		Vector3.new(10, 5, 0.5),
+		boardCF * CFrame.new(0, 4.5, 0) * CFrame.Angles(0, -math.pi / 2, 0),
 		Palette.Wood,
 		Enum.Material.WoodPlanks
 	)
-	BuildUtil.Sign(board, "HIRING BOARD", Enum.NormalId.Left, Palette.Gold)
+	BuildUtil.Sign(board, "HIRING BOARD", Enum.NormalId.Back, Palette.Gold)
+	for _, side in { -1, 1 } do
+		BuildUtil.Static(
+			model,
+			"BoardPost",
+			Vector3.new(0.6, 2, 0.6),
+			boardCF * CFrame.new(0, 1, side * 4),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
 	for index, key in station.hires do
 		local def = ExpressConfig.Hands[key]
 		if def and not self:IsHired(key) then
 			local spot = boardCF * CFrame.new(-3, 0, (index - 1.5) * 5)
-			local npc = recruitNpc(def, spot * CFrame.new(0, NpcBuilder.PivotHeight(1), 0), model)
+			local npc = recruitNpc(def, spot * CFrame.Angles(0, math.pi / 2, 0), model)
 			local root = npc.PrimaryPart
 			if root then
 				self:Offer(root, key, def.Cost)
