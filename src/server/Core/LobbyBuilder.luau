@@ -17,6 +17,8 @@ export type QueuePad = {
 local PromoCodes = require(ReplicatedStorage.Contracts.PromoCodesConfig)
 local SeasonalLobby = require("./SeasonalLobby")
 local EnemyModels = require(script.Parent.Parent.Gameplay.EnemyModels)
+-- Already loaded through EnemyModels, so reading the vehicle kind here changes no load order.
+local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 
@@ -497,6 +499,303 @@ local function buildTrain(parent: Model): (Model, Sound?, SpotLight, CFrame)
 	local arrival = base.CFrame + Vector3.new(0, 0, -29)
 	model:PivotTo(arrival + Vector3.new(-36, 0, 0))
 	return model, horn, beam, arrival
+end
+
+-- Where the sleigh waits before a run boards: high above and behind the station, so Arrival() swoops it down
+-- onto Track 01 instead of rolling it in along the rails.
+local SLEIGH_WAIT = Vector3.new(-120, 46, 0)
+
+-- Santa's sleigh for Vehicle.Kind == "Sleigh": a red, gold-trimmed sleigh on curled runners with a velvet bench and
+-- Santa's sack, pulled by two pairs of reindeer and Rudolph out front, built along +X like the train (same
+-- return values, so Arrival() glides it by its pivot, the sleigh floor). Anchored decoration, never collides.
+local function buildSleigh(parent: Model): (Model, Sound?, SpotLight, CFrame)
+	local model = Instance.new("Model")
+	model.Name = "Midnight Arrival Sleigh"
+	model.Parent = parent
+	local Z = -26
+	local RUNNER_Y = 0.5
+	local sleighRed = Color3.fromRGB(196, 32, 42)
+	local fur = Color3.fromRGB(122, 82, 52)
+	local tan = Color3.fromRGB(214, 180, 136)
+	local antler = Color3.fromRGB(226, 206, 168)
+	local function block(
+		name: string,
+		size: Vector3,
+		x: number,
+		y: number,
+		z: number,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		return part(model, name, size, Vector3.new(x, y, Z + z), color, material)
+	end
+	local function ball(
+		name: string,
+		diameter: number,
+		x: number,
+		y: number,
+		z: number,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		local piece = block(name, Vector3.one * diameter, x, y, z, color, material)
+		piece.Shape = Enum.PartType.Ball
+		return piece
+	end
+	-- A thin rod between two lobby-relative points (reins, traces).
+	local function rod(name: string, a: Vector3, b: Vector3, thickness: number, color: Color3): Part
+		local from = Vector3.new(a.X, a.Y, Z + a.Z)
+		local to = Vector3.new(b.X, b.Y, Z + b.Z)
+		local piece = part(
+			model,
+			name,
+			Vector3.new(thickness, thickness, (to - from).Magnitude),
+			(from + to) / 2,
+			color,
+			Enum.Material.Metal
+		)
+		piece.CFrame = CFrame.lookAt(origin + (from + to) / 2, origin + to)
+		return piece
+	end
+
+	-- Floor (the pivot), runners with struts and a front curl.
+	local base = block("Sleigh", Vector3.new(9, 0.6, 4.4), 0, 1.9, 0, darkWood, Enum.Material.WoodPlanks)
+	model.PrimaryPart = base
+	for _, side in { -1, 1 } do
+		local z = side * 1.9
+		block("Runner", Vector3.new(11, 0.3, 0.35), 0.5, RUNNER_Y, z, gold, Enum.Material.Metal)
+		for _, x in { -3, 0, 3 } do
+			block("Runner Strut", Vector3.new(0.3, 1.2, 0.3), x, 1.1, z, gold, Enum.Material.Metal)
+		end
+		for index, curl in
+			{
+				Vector2.new(6.2, 0.85),
+				Vector2.new(6.75, 1.45),
+				Vector2.new(6.95, 2.2),
+				Vector2.new(6.6, 2.85),
+			}
+		do
+			block("Runner Curl", Vector3.new(0.6, 0.6, 0.35), curl.X, curl.Y, z, gold, Enum.Material.Metal).CFrame *= CFrame.Angles(
+				0,
+				0,
+				math.rad(index * 25)
+			)
+		end
+		-- Red body sides with a gold rail along the top.
+		block(
+			"Side Panel",
+			Vector3.new(9, 1.7, 0.35),
+			0,
+			3.05,
+			side * 2.05,
+			sleighRed,
+			Enum.Material.SmoothPlastic
+		)
+		block("Side Trim", Vector3.new(9.2, 0.25, 0.5), 0, 4.0, side * 2.05, gold, Enum.Material.Metal)
+	end
+	block("Back Panel", Vector3.new(0.4, 3.6, 4.4), -4.3, 3.9, 0, sleighRed, Enum.Material.SmoothPlastic)
+	block("Back Trim", Vector3.new(0.5, 0.3, 4.6), -4.3, 5.8, 0, gold, Enum.Material.Metal)
+	block("Dash", Vector3.new(0.4, 2.0, 4.4), 4.3, 3.0, 0, sleighRed, Enum.Material.SmoothPlastic)
+	block("Front Scroll", Vector3.new(0.5, 1.3, 4.0), 4.7, 4.3, 0, sleighRed, Enum.Material.SmoothPlastic)
+	block("Scroll Cap", Vector3.new(0.7, 0.3, 4.2), 4.7, 5.05, 0, gold, Enum.Material.Metal)
+	-- Velvet bench facing forward, and Santa's sack bulging over the back with toys poking out.
+	block("Bench", Vector3.new(2.4, 0.8, 4.0), 1.2, 2.6, 0, burgundy, Enum.Material.Fabric)
+	block("Bench Back", Vector3.new(0.4, 1.5, 3.8), 0.1, 3.55, 0, burgundy, Enum.Material.Fabric)
+	ball("Santa's Sack", 3.4, -2.5, 3.7, 0, Color3.fromRGB(150, 112, 72), Enum.Material.Fabric)
+	block("Sack Tie", Vector3.new(0.5, 0.35, 0.5), -2.5, 5.45, 0, hollyRed, Enum.Material.SmoothPlastic)
+	for index, toy in
+		{
+			{ x = -3.1, z = 0.8, color = lightColors[1] },
+			{ x = -2.0, z = -0.7, color = lightColors[2] },
+			{ x = -2.7, z = -1.1, color = lightColors[3] },
+		}
+	do
+		block(
+			"Toy",
+			Vector3.new(0.8, 0.8, 0.8),
+			toy.x,
+			5.3 + index * 0.1,
+			toy.z,
+			toy.color,
+			Enum.Material.SmoothPlastic
+		).CFrame *= CFrame.Angles(
+			0,
+			math.rad(index * 30),
+			math.rad(15)
+		)
+	end
+	-- Lanterns on the dash corners and a garland of bulbs along both rails.
+	for _, side in { -1, 1 } do
+		block("Lantern Post", Vector3.new(0.2, 1.4, 0.2), 4.6, 5.6, side * 2.1, iron, Enum.Material.Metal)
+		block("Lantern", Vector3.new(0.5, 0.7, 0.5), 4.6, 6.55, side * 2.1, gold, Enum.Material.Neon)
+		for i = 0, 5 do
+			local bulb = ball(
+				"Bulb",
+				0.3,
+				-3.8 + i * 1.5,
+				4.25,
+				side * 2.3,
+				lightColors[i % #lightColors + 1],
+				Enum.Material.Neon
+			)
+			bulb.CastShadow = false
+		end
+	end
+	for i = 0, 7 do
+		local angle = i / 8 * math.pi * 2
+		ball(
+			"Wreath",
+			0.55,
+			-4.6,
+			3.9 + math.sin(angle) * 0.75,
+			math.cos(angle) * 0.75,
+			if i % 4 == 0 then hollyRed else needleGreen,
+			Enum.Material.Grass
+		)
+	end
+	-- The beam points down the line from a headlamp under the scroll (the arrival tests look for it).
+	local headlamp = block("Headlamp", Vector3.new(0.4, 0.6, 0.8), 5.0, 3.3, 0, gold, Enum.Material.Neon)
+
+	-- The team: two pairs and Rudolph leading, on a gold trace pole, with reins back to the dash.
+	local function reindeer(x: number, z: number, rudolph: boolean)
+		block("Reindeer Body", Vector3.new(2.6, 1.2, 1.1), x, 2.45, z, fur, Enum.Material.Fabric)
+		block("Reindeer Belly", Vector3.new(2.0, 0.5, 1.0), x, 1.85, z, tan, Enum.Material.Fabric)
+		for _, dx in { -0.9, 0.9 } do
+			for _, dz in { -0.35, 0.35 } do
+				block(
+					"Reindeer Leg",
+					Vector3.new(0.28, 1.6, 0.28),
+					x + dx,
+					0.95,
+					z + dz,
+					fur,
+					Enum.Material.Fabric
+				)
+				block(
+					"Hoof",
+					Vector3.new(0.34, 0.22, 0.34),
+					x + dx,
+					0.11,
+					z + dz,
+					darkWood,
+					Enum.Material.SmoothPlastic
+				)
+			end
+		end
+		block("Reindeer Neck", Vector3.new(0.6, 1.0, 0.6), x + 1.3, 3.1, z, fur, Enum.Material.Fabric)
+		block("Reindeer Head", Vector3.new(0.9, 0.7, 0.7), x + 1.75, 3.7, z, fur, Enum.Material.Fabric)
+		block("Snout", Vector3.new(0.5, 0.45, 0.5), x + 2.25, 3.6, z, tan, Enum.Material.Fabric)
+		local nose = ball(
+			"Nose",
+			if rudolph then 0.42 else 0.28,
+			x + 2.55,
+			3.65,
+			z,
+			if rudolph then Color3.fromRGB(255, 40, 30) else Color3.fromRGB(30, 22, 20),
+			if rudolph then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		)
+		if rudolph then
+			local glow = Instance.new("PointLight")
+			glow.Color = Color3.fromRGB(255, 60, 40)
+			glow.Range = 12
+			glow.Brightness = 2
+			glow.Parent = nose
+		end
+		for _, side in { -1, 1 } do
+			block(
+				"Ear",
+				Vector3.new(0.12, 0.35, 0.25),
+				x + 1.55,
+				4.05,
+				z + side * 0.38,
+				fur,
+				Enum.Material.Fabric
+			)
+			block(
+				"Antler",
+				Vector3.new(0.14, 1.0, 0.14),
+				x + 1.6,
+				4.5,
+				z + side * 0.3,
+				antler,
+				Enum.Material.SmoothPlastic
+			)
+			block(
+				"Antler Tine",
+				Vector3.new(0.12, 0.5, 0.12),
+				x + 1.85,
+				4.75,
+				z + side * 0.5,
+				antler,
+				Enum.Material.SmoothPlastic
+			)
+		end
+		block("Reindeer Tail", Vector3.new(0.25, 0.3, 0.25), x - 1.35, 2.75, z, snow, Enum.Material.Fabric)
+		block("Harness", Vector3.new(0.3, 0.12, 1.15), x, 3.08, z, hollyRed, Enum.Material.Fabric)
+		block("Collar", Vector3.new(0.5, 0.25, 0.75), x + 1.15, 2.85, z, hollyRed, Enum.Material.Fabric)
+		ball("Bell", 0.25, x + 1.35, 2.6, z, gold, Enum.Material.Metal)
+	end
+	for _, pair in { 9.5, 13.5 } do
+		reindeer(pair, -1.1, false)
+		reindeer(pair, 1.1, false)
+	end
+	reindeer(17.5, 0, true)
+	rod("Trace", Vector3.new(4.9, 2.4, 0), Vector3.new(16.6, 2.4, 0), 0.18, gold)
+	for _, side in { -1, 1 } do
+		rod("Rein", Vector3.new(4.6, 3.6, side * 1.4), Vector3.new(18.6, 2.9, side * 0.4), 0.08, hollyRed)
+	end
+
+	local beam = Instance.new("SpotLight")
+	beam.Face = Enum.NormalId.Right -- +X, the way the sleigh flies
+	beam.Color = Color3.fromRGB(255, 218, 145)
+	beam.Angle = 70
+	beam.Range = 48
+	beam.Brightness = 8
+	beam.Enabled = false
+	beam.Parent = headlamp
+	local seatGlow = Instance.new("PointLight")
+	seatGlow.Color = Color3.fromRGB(255, 196, 120)
+	seatGlow.Range = 14
+	seatGlow.Brightness = 1.2
+	seatGlow.Parent = base
+	-- Gold magic dust trailing off the runners.
+	for _, runner in model:GetChildren() do
+		if runner.Name == "Runner" then
+			local dust = Instance.new("ParticleEmitter")
+			dust.Name = "Magic Dust"
+			dust.Color = ColorSequence.new(gold, cream)
+			dust.LightEmission = 1
+			dust.Rate = 18
+			dust.Lifetime = NumberRange.new(0.8, 1.6)
+			dust.Speed = NumberRange.new(0.5, 1.5)
+			dust.Size = NumberSequence.new(0.3, 0)
+			dust.Parent = runner
+		end
+	end
+	local bells: Sound? = nil
+	local bellsId = (AssetIds :: any).Sounds and (AssetIds :: any).Sounds.SleighBells or 0
+	if type(bellsId) == "number" and bellsId > 0 then
+		local sound = Instance.new("Sound")
+		sound.Name = "Sleigh Bells"
+		sound.SoundId = "rbxassetid://" .. bellsId
+		sound.RollOffMaxDistance = 150
+		sound.Parent = base
+		bells = sound
+	end
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") then
+			child.CanCollide = false
+			child.CanTouch = false
+			child.CanQuery = false
+			if child.Material == Enum.Material.Neon or child.Name == "Wreath" or child.Name == "Bulb" then
+				child.CastShadow = false
+			end
+		end
+	end
+	-- Lands on Track 01 like the train, runners just above the rails.
+	local arrival = base.CFrame + Vector3.new(0, 0, -29)
+	model:PivotTo(arrival + SLEIGH_WAIT)
+	return model, bells, beam, arrival
 end
 
 local function model(parent: Instance, name: string): Model
@@ -2107,7 +2406,13 @@ function LobbyBuilder.Build()
 	buildBaseLobbyExtras(town)
 	buildSnowfall(town)
 
-	local train, horn, beam, arrived = buildTrain(town)
+	-- Santa's sleigh swoops in when the run vehicle is the sleigh (ExpressConfig.Vehicle.Kind); otherwise the train.
+	local train: Model, horn: Sound?, beam: SpotLight, arrived: CFrame
+	if ExpressConfig.Vehicle.Kind == "Sleigh" then
+		train, horn, beam, arrived = buildSleigh(town)
+	else
+		train, horn, beam, arrived = buildTrain(town)
+	end
 	local parked = train:GetPivot()
 	local closedGate = gate.CFrame
 	local pivot: CFrameValue? = nil

@@ -289,8 +289,13 @@ local function own(player: any): any
 end
 local station = town:FindFirstChild("Boarding Station")
 local gate = station:FindFirstChild("Boarding Gate")
-local train = town:FindFirstChild("Midnight Arrival Train")
+-- Santa's sleigh in the default sleigh mode, the midnight train when Vehicle.Kind is "Train".
+local train = town:FindFirstChild("Midnight Arrival Sleigh") or town:FindFirstChild("Midnight Arrival Train")
+assert(train, "the lobby builds an arrival vehicle")
 local parked = train:GetPivot()
+if train.Name == "Midnight Arrival Sleigh" then
+	assert(parked.Position.Y > 30, "the sleigh waits up in the sky before a run boards")
+end
 
 create(solo, 1, false)
 create(lead, 2, true)
@@ -312,6 +317,9 @@ assert(own(lead).departureBlocker == "Platform", "full crew should see that the 
 send(lead, { action = "Depart" })
 advance(3.5)
 assert(not gate.CanCollide and train:GetPivot() ~= parked, "train should reach the station and open the gate")
+if train.Name == "Midnight Arrival Sleigh" then
+	assert(train:GetPivot().Position.Y < 5, "the sleigh lands on Track 01")
+end
 assert(#launches == 0, "departure must wait until the arrival finishes")
 advance(1.25)
 assert(#launches == 1 and #launches[1].crew == 1, "the competing request must not depart")

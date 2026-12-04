@@ -471,8 +471,15 @@ do
 	end
 	check(standsOn(elf, "Elf Mat"), "lobby: the Elf stands on its mat")
 	check(standsOn(conductor, "Conductor Mat"), "lobby: the Conductor stands on its mat")
-	local train = town and town:FindFirstChild("Midnight Arrival Train", true)
-	check(train ~= nil and train.PrimaryPart ~= nil, "lobby: the arrival train is built with a pivot")
+	-- The arrival vehicle follows ExpressConfig.Vehicle.Kind: Santa's sleigh (default) or the midnight train.
+	local sleighMode = Engine.require(game:GetService("ServerScriptService").Gameplay.ExpressConfig).Vehicle.Kind
+		== "Sleigh"
+	local train = town
+		and town:FindFirstChild(
+			if sleighMode then "Midnight Arrival Sleigh" else "Midnight Arrival Train",
+			true
+		)
+	check(train ~= nil and train.PrimaryPart ~= nil, "lobby: the arrival vehicle is built with a pivot")
 	if train then
 		local trainParts, queryable, beam = 0, 0, nil
 		for _, d in train:GetDescendants() do
@@ -491,12 +498,28 @@ do
 			beam ~= nil and string.find(tostring(beam.Face), "Right") ~= nil,
 			"lobby: the headlight beam points down the line"
 		)
-		check(
-			train:FindFirstChild("Locomotive")
-				and train:FindFirstChild("Tender")
-				and train:FindFirstChild("Coach"),
-			"lobby: locomotive, tender and coach"
-		)
+		if sleighMode then
+			local reindeer, rudolph = 0, false
+			for _, d in train:GetChildren() do
+				if d.Name == "Reindeer Body" then
+					reindeer += 1
+				elseif d.Name == "Nose" and d:FindFirstChildOfClass("PointLight") then
+					rudolph = true
+				end
+			end
+			check(
+				train.PrimaryPart.Name == "Sleigh" and train:FindFirstChild("Santa's Sack") ~= nil,
+				"lobby: Santa's sleigh with his sack"
+			)
+			check(reindeer == 5 and rudolph, "lobby: four reindeer and Rudolph's glowing nose")
+		else
+			check(
+				train:FindFirstChild("Locomotive")
+					and train:FindFirstChild("Tender")
+					and train:FindFirstChild("Coach"),
+				"lobby: locomotive, tender and coach"
+			)
+		end
 	end
 	check(elf and hasPrompt(elf, "ExpressClasses"), "lobby: the Elf keeps its Crew Classes prompt")
 	check(
