@@ -570,19 +570,16 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 		keeper = template:Clone()
 		keeper:PivotTo(feet * CFrame.new(0, NpcBuilder.PivotHeight(1), 0))
 	else
-		keeper = NpcBuilder.Build(
-			{
-				name = "Station Shopkeeper",
-				scale = 1,
-				skin = Palette.Skin,
-				shirt = Palette.DeepGreen,
-				pants = Palette.DarkWood,
-				hat = "ElfHat",
-				hatColor = Palette.Red,
-				humanoid = false,
-			},
-			feet
-		)
+		keeper = NpcBuilder.Build({
+			name = "Station Shopkeeper",
+			scale = 1,
+			skin = Palette.Skin,
+			shirt = Palette.DeepGreen,
+			pants = Palette.DarkWood,
+			hat = "ElfHat",
+			hatColor = Palette.Red,
+			humanoid = false,
+		}, feet)
 	end
 	keeper.Name = "Station Shopkeeper"
 	keeper.Parent = model
@@ -602,19 +599,45 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 			}
 		)
 		stand.Transparency = 0.2
-		local prompt = BuildUtil.Prompt(
-			stand,
-			`Buy ({SafeZoneService.PriceOf(entry)} JB)`,
-			entry.label,
-			0.3,
-			Enum.KeyCode.E,
-			8
-		)
-		prompt.Name = "ShopPrompt"
-		prompt.Triggered:Connect(function(player: Player)
-			self:Purchase(player, entry)
-		end)
+		self:BindShopStand(stand, entry)
 	end
+end
+
+function SafeZoneService.CanUse(self: SafeZoneService, player: Player, stand: BasePart): boolean
+	local root = RunUtil.GetRoot(player)
+	return root ~= nil
+		and stand:IsDescendantOf(self.run.folder)
+		and RunUtil.GetRunForPlayer(player) == self.run
+		and RunUtil.IsUp(self.run, player)
+		and (root.Position - stand.Position).Magnitude <= ExpressConfig.Stops.ServiceRange
+end
+
+function SafeZoneService.BindShopStand(
+	self: SafeZoneService,
+	stand: BasePart,
+	entry: ShopEntry,
+	stock: { [string]: number }?
+)
+	local prompt = BuildUtil.Prompt(
+		stand,
+		"Buy",
+		entry.label,
+		ExpressConfig.Stops.PromptHold,
+		Enum.KeyCode.E,
+		ExpressConfig.Stops.ServiceRange
+	)
+	prompt.Name = "ShopPrompt"
+	local function refresh()
+		local cost = self:_price(entry, stock ~= nil)
+		prompt.ActionText = if stock then `Buy ({cost} JB · {stock[entry.key]} left)` else `Buy ({cost} JB)`
+		prompt.Enabled = not stock or (stock[entry.key] or 0) > 0
+	end
+	refresh()
+	prompt.Triggered:Connect(function(player)
+		if self:Purchase(player, entry, stand, stock) then
+			refresh()
+		end
+	end)
 end
 
 -- Prices are read at use time so a host (Core) can override ExpressConfig.Shop / Cars after this module loads.
@@ -626,15 +649,27 @@ function SafeZoneService.PriceOf(entry: ShopEntry): number
 	return ExpressConfig.Shop[entry.key] or entry.cost
 end
 
-function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: ShopEntry): boolean
+function SafeZoneService._price(self: SafeZoneService, entry: ShopEntry, town: boolean): number
+	local ratio = if town then ExpressConfig.Stops.TownPriceRatio else 1
+	local discount = if entry.kind == "Car" then 1 else RunUtil.Modifier(self.run, "ShopPrice")
+	return math.floor(SafeZoneService.PriceOf(entry) * ratio * discount + 0.5)
+end
+
+function SafeZoneService.Purchase(
+	self: SafeZoneService,
+	player: Player,
+	entry: ShopEntry,
+	stand: BasePart,
+	stock: { [string]: number }?
+): boolean
 	local run = self.run
 	-- Hired hands (Quartermaster Bertie) discount shop items; cars are charged by ExtraCarManager at list price.
-	local cost = math.floor(SafeZoneService.PriceOf(entry) * RunUtil.Modifier(run, "ShopPrice") + 0.5)
-	if RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+	local cost = self:_price(entry, stock ~= nil)
+	if not self:CanUse(player, stand) or (stock and (stock[entry.key] or 0) <= 0) then
 		return false
 	end
 	local now = os.clock()
-	if now - (self.lastPurchase[player] or -math.huge) < 0.6 then
+	if now - (self.lastPurchase[player] or -math.huge) < ExpressConfig.Stops.PurchaseCooldown then
 		return false
 	end
 	self.lastPurchase[player] = now
@@ -660,6 +695,9 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 	else
 		if not RunUtil.SpendBucks(run, cost) then
 			return false
+		end
+		if stock then
+			stock[entry.key] -= 1
 		end
 		local root = RunUtil.GetRoot(player)
 		local spawnAt = if root then root.CFrame * CFrame.new(0, 1, -4) else self.stations[1].spawnCFrame
@@ -840,15 +878,11 @@ function SafeZoneService._onUndock(self: SafeZoneService, station: Station)
 	end
 end
 
-function SafeZoneService._sellItems(self: SafeZoneService, station: Station)
-	local region = station.sellRegion
-	if not region then
-		return
-	end
+function SafeZoneService._sellItems(self: SafeZoneService, region: CFrame, size: Vector3, ratio: number)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { self.run.itemsFolder }
-	local parts = workspace:GetPartBoundsInBox(region, ZoneConfig.SellPadSize + Vector3.new(0, 5, 0), params)
+	local parts = workspace:GetPartBoundsInBox(region, size + Vector3.new(0, 5, 0), params)
 	local total, count = 0, 0
 	local bonus = 1
 	for _, state in self.run.players do
@@ -865,7 +899,7 @@ function SafeZoneService._sellItems(self: SafeZoneService, station: Station)
 		end
 	end
 	if count > 0 then
-		local payout = RunUtil.Payout(self.run, total * bonus * RunUtil.Modifier(self.run, "Sell"))
+		local payout = RunUtil.Payout(self.run, total * ratio * bonus * RunUtil.Modifier(self.run, "Sell"))
 		RunUtil.AddBucks(self.run, payout)
 		RunUtil.Toast(self.run, `Sold {count} item(s) for {payout} Jingle Bucks!`, "Good")
 		RunUtil.Fx(self.run, { kind = "Sold", position = region.Position, amount = payout })
@@ -890,7 +924,7 @@ function SafeZoneService.Step(self: SafeZoneService, _dt: number)
 
 	for _, candidate in self.stations do
 		if candidate.model and candidate.model.Parent and candidate.sellRegion then
-			self:_sellItems(candidate)
+			self:_sellItems(candidate.sellRegion, ZoneConfig.SellPadSize, 1)
 		end
 	end
 

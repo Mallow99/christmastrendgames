@@ -306,6 +306,41 @@ end
 check(packs == 7, `six building packs and a street pack registered ({packs})`)
 check((run.folder:GetAttribute("TownsVisited") or 0) >= 1, "the run card counts the town as reached")
 
+local store = townModel.Store
+local coal = store.Stand_Coal
+local root = RunUtil.GetRoot(player)
+local cost = math.floor(ExpressConfig.Shop.Coal * ExpressConfig.Stops.TownPriceRatio + 0.5)
+run.jingleBucks = cost * 10
+root.CFrame = coal.CFrame * CFrame.new(50, 0, 0)
+coal.ShopPrompt.Triggered:Fire(player)
+check(run.jingleBucks == cost * 10, "distant purchase rejected")
+root.CFrame = coal.CFrame * CFrame.new(0, 0, -2)
+for _ = 1, ExpressConfig.Stops.Stock.Coal + 1 do
+	Engine.clock += 1
+	coal.ShopPrompt.Triggered:Fire(player)
+end
+check(
+	firstTown.stock.Coal == 0 and run.jingleBucks == cost * (10 - ExpressConfig.Stops.Stock.Coal),
+	"town price and finite stock enforced"
+)
+local patient = RunUtil.GetHumanoid(player)
+local bed = townModel.Clinic:FindFirstChild("SickBed")
+root.CFrame = bed.CFrame
+patient.Health = 1
+local before = run.jingleBucks
+bed.ClinicHeal.Triggered:Fire(player)
+check(
+	patient.Health == patient.MaxHealth and run.jingleBucks == before - ExpressConfig.Stops.ClinicHeal,
+	"clinic charges for full healing"
+)
+bed.ClinicHeal.Triggered:Fire(player)
+check(run.jingleBucks == before - ExpressConfig.Stops.ClinicHeal, "healthy crew pays nothing")
+local itemFactory = Engine.require(SSS.Gameplay.ItemFactory)
+local gift = itemFactory.Spawn(run, "GoldenGift", store.TownSellPad.CFrame * CFrame.new(0, 1, 0))
+local payout = RunUtil.Payout(run, gift:GetAttribute("SellValue") * ExpressConfig.Stops.TownSellRatio)
+before = run.jingleBucks
+towns:Step()
+check(gift.Parent == nil and run.jingleBucks == before + payout, "town sell pad uses the town multiplier")
 RunManager.EndRun(runId, true, "towns visited")
 task.wait(8.5)
 frames(2)

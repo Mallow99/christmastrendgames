@@ -18,6 +18,8 @@ local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RouteGenerator = require(script.Parent.RouteGenerator)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 
+local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
+local SafeZoneService = require(script.Parent.SafeZoneService)
 local VoxelRoof = require(script.Parent.VoxelRoof)
 
 local Palette = BuildUtil.Palette
@@ -100,6 +102,9 @@ type Town = {
 	site: TownSite,
 	index: number,
 	feature: any,
+	stock: { [string]: number },
+	coalLoaded: boolean,
+	sellPad: BasePart?,
 }
 
 type Fields = {
@@ -1156,6 +1161,38 @@ function TownService.Build(
 	town:SetAttribute("HasBank", site.bankName ~= nil)
 	local ctx: Ctx = { model = town, origin = origin, loot = {}, guards = {} }
 	streetscape(ctx, site)
+	local yard = origin * CFrame.new(14, 0, -9)
+	part(
+		ctx,
+		yard,
+		"CoalYard",
+		Vector3.new(9, 0.6, 12),
+		CFrame.new(0, 0.3, 0),
+		COLORS.Boardwalk,
+		Enum.Material.WoodPlanks
+	)
+	local board = part(
+		ctx,
+		yard,
+		"CoalYardSign",
+		Vector3.new(9, 2, 0.3),
+		CFrame.new(0, 3, 6) * CFrame.Angles(0, math.pi, 0),
+		COLORS.Trim,
+		Enum.Material.Wood,
+		DECO
+	)
+	BuildUtil.Sign(board, "COAL YARD", Enum.NormalId.Back, Palette.Gold)
+	for _, x in { -4, 4 } do
+		part(
+			ctx,
+			yard,
+			"YardPost",
+			Vector3.new(0.5, 2, 0.5),
+			CFrame.new(x, 1, 6.3),
+			COLORS.Trim,
+			Enum.Material.Wood
+		)
+	end
 	local built = {}
 	for _, spec in specsFor(site, 0) do
 		-- Each building gets its own sub-model, so it reads as one in the explorer (and tests can find it).
@@ -1165,6 +1202,31 @@ function TownService.Build(
 		group.Parent = town
 		ctx.model = group
 		local frame, loot, guards = building(ctx, spec)
+		if spec.key == "Store" then
+			local pad = part(
+				ctx,
+				frame,
+				"TownSellPad",
+				Vector3.new(6, 0.2, 5),
+				CFrame.new(9, 0.7, 5),
+				Palette.DeepGreen,
+				Enum.Material.Neon,
+				DECO
+			)
+			BuildUtil.Billboard(pad, "Sell loot", 2, Palette.Gold, 35)
+			for index, key in { "Coal", "AmmoBox", "Medkit" } do
+				part(
+					ctx,
+					frame,
+					"Stand_" .. key,
+					Vector3.new(1.2, 1, 1.2),
+					CFrame.new((index - 2) * 5, 4.8, spec.depth * 0.55),
+					Palette.Gold,
+					Enum.Material.Neon,
+					DECO
+				)
+			end
+		end
 		local dress = DRESS[spec.key]
 		if dress then
 			dress(ctx, frame, spec)
@@ -1189,7 +1251,16 @@ function TownService.new(run: RunUtil.Run): TownService
 		local safe = run.safeZones and run.safeZones:IsSafeZoneNearby(site.z, 260)
 		if site.bankName or (not safe and world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 10)) then
 			local feature = world:AddFeature("Town", site.z, 1, { index = index }, fp)
-			table.insert(self.towns, { site = site, index = index, feature = feature })
+			table.insert(
+				self.towns,
+				{
+					site = site,
+					index = index,
+					feature = feature,
+					stock = table.clone(ExpressConfig.Stops.Stock),
+					coalLoaded = false,
+				}
+			)
 		end
 	end
 	world:RegisterHandler("Town", {
@@ -1204,6 +1275,62 @@ function TownService.GetTowns(self: TownService): { Town }
 	return self.towns
 end
 
+function TownService.Step(self: TownService)
+	for _, town in self.towns do
+		local pad = town.sellPad
+		if pad and pad.Parent then
+			self.run.safeZones:_sellItems(
+				pad.CFrame * CFrame.new(0, 2.5, 0),
+				pad.Size,
+				ExpressConfig.Stops.TownSellRatio
+			)
+		end
+	end
+end
+
+local function clinic(run: RunUtil.Run, stand: BasePart, revive: boolean)
+	local cost = if revive then ExpressConfig.Stops.ClinicRevive else ExpressConfig.Stops.ClinicHeal
+	local action = if revive then "Revive crewmate" else "Full heal"
+	local prompt = BuildUtil.Prompt(
+		stand,
+		`{action} ({cost} JB)`,
+		"Elf Clinic",
+		ExpressConfig.Stops.PromptHold,
+		Enum.KeyCode.E,
+		ExpressConfig.Stops.ServiceRange
+	)
+	prompt.Name = if revive then "ClinicRevive" else "ClinicHeal"
+	prompt.Triggered:Connect(function(player)
+		if not run.safeZones:CanUse(player, stand) then
+			return
+		end
+		local target: Player? = nil
+		if revive then
+			for member, state in run.players do
+				if state.state == "Eliminated" and (not target or member.UserId < target.UserId) then
+					target = member
+				end
+			end
+			if not target then
+				RunUtil.ToastTo(player, "No crewmate needs recovery.", "Info")
+				return
+			end
+		end
+		if not RunUtil.SpendBucks(run, cost) then
+			RunUtil.ToastTo(player, "Not enough Jingle Bucks.", "Warning")
+			return
+		end
+		local success = if target
+			then CrewService.RespawnPlayer(run, target, stand.CFrame * CFrame.new(0, 1.5, -4))
+			else CrewService.Heal(run, player, math.huge)
+		if not success then
+			RunUtil.AddBucks(run, cost)
+		else
+			RunUtil.Toast(run, `{action} at the Elf Clinic ({cost} JB).`, "Good")
+		end
+	end)
+end
+
 function TownService._spawn(self: TownService, feature: any): Instance?
 	local run = self.run
 	local site = SITES[feature.data.index :: number]
@@ -1211,6 +1338,31 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 	local model, buildings = TownService.Build(site, origin)
 	model.Parent = run.world:GetFeatureFolder()
 
+	local town: Town? = nil
+	for _, candidate in self.towns do
+		if candidate.feature == feature then
+			town = candidate
+			break
+		end
+	end
+	assert(town, "unregistered town")
+	local store = model:FindFirstChild("Store") :: Model
+	town.sellPad = store:FindFirstChild("TownSellPad") :: BasePart
+	for _, entry in SafeZoneService.ShopEntries do
+		local stand = store:FindFirstChild("Stand_" .. entry.key)
+		if stand and stand:IsA("BasePart") then
+			run.safeZones:BindShopStand(stand, entry, town.stock)
+		end
+	end
+	local hospital = model:FindFirstChild("Clinic") :: Model
+	clinic(run, hospital:FindFirstChild("Counter") :: BasePart, true)
+	clinic(run, hospital:FindFirstChild("SickBed") :: BasePart, false)
+	if not town.coalLoaded then
+		town.coalLoaded = true
+		for i = 1, ExpressConfig.Stops.YardCoal do
+			ItemFactory.Spawn(run, "Coal", origin * CFrame.new(14, 2, -15 + i * 3))
+		end
+	end
 	local rng = Random.new(run.seed + math.floor(site.z) + 7)
 	local bonus = RunUtil.CrewPerk(run, "LootFind", "max")
 	for _, entry in buildings do

@@ -302,7 +302,8 @@ local function stepRun(run: Run, dt: number)
 	end)
 	every("SafeZones", 0.25, function(elapsed)
 		if run.safeZones then
-			run.safeZones:Step(elapsed)
+			run.safeZones:Step(elapsed);
+			(run :: any).towns:Step()
 		end
 	end)
 	every("Bosses", 0.1, function(elapsed)

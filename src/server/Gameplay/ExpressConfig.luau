@@ -6,6 +6,18 @@ local RouteConfig = require(script.Parent.RouteConfig)
 
 local ExpressConfig = {}
 
+ExpressConfig.Stops = {
+	TownPriceRatio = 1.25,
+	TownSellRatio = 0.8,
+	Stock = { Coal = 4, AmmoBox = 3, Medkit = 2 } :: { [string]: number },
+	ClinicHeal = 35,
+	ClinicRevive = 95,
+	YardCoal = 3,
+	ServiceRange = 9,
+	PurchaseCooldown = 0.6,
+	PromptHold = 0.3,
+}
+
 ExpressConfig.Track = table.freeze({
 	StartZ = 40, -- locomotive front at run start
 	FinishZ = 60000, -- 60.0 km: North Pole Sanctuary

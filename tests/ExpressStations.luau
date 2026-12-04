@@ -9,11 +9,16 @@ local config = Engine.require(server.Gameplay.ExpressConfig)
 local service = Engine.require(server.World.SafeZoneService)
 local folder = game:GetService("Workspace")
 local zones = setmetatable({
-	run = { laneX = 920, seed = 41, world = {
-		GetFeatureFolder = function()
-			return folder
-		end,
-	} },
+	run = {
+		modifiers = {},
+		laneX = 920,
+		seed = 41,
+		world = {
+			GetFeatureFolder = function()
+				return folder
+			end,
+		},
+	},
 	builtListeners = {},
 }, service)
 for theme in config.StationThemes do
