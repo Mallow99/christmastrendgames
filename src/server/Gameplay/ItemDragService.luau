@@ -21,6 +21,7 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local PresentService = require(script.Parent.PresentService)
 local RunUtil = require(script.Parent.RunUtil)
+local SackPile = require(script.Parent.SackPile)
 local StarterGuide = require(script.Parent.StarterGuide)
 
 local DragConfig = ExpressConfig.Drag
@@ -990,17 +991,10 @@ function ItemDragService.Start()
 		if not cargo or run.ended then
 			return
 		end
-		local root = RunUtil.GetRoot(player)
-		local center = if root then root.CFrame else run.train:GetSpawnCFrames()[1]
-		for index, entry in cargo do
-			local angle = index * 2 * math.pi / #cargo
-			local offset = Vector3.new(math.cos(angle), 0.5, math.sin(angle)) * 2.5
-			local drop = spawnSackItem(run, entry, center + offset)
-			if drop then
-				drop.Anchored = false
-				drop.AssemblyLinearVelocity = offset * 2
-			end
-		end
+		-- One marked, recoverable heap where they fell (riding the car if they fell aboard): SackPile.
+		SackPile.Drop(run, player, cargo, function(entry, cf)
+			return spawnSackItem(run, entry, cf)
+		end)
 	end
 	ItemFactory.OnSpawned = onItemSpawned
 	CrewService.Hooks.ReleaseHeld = function(player: Player)

@@ -66,7 +66,7 @@ gamble on, risky stops, night pressure, flashy guns). Status: `[x]` done, `[~]` 
 ## E. Systems
 
 40. `[x]` Weight: heavy items slow you while carried (ingots, crates, turrets) like Dead Rails.
-41. `[ ]` Sack shows its contents on the HUD and drops everything as a recoverable pile when you die.
+41. `[x]` (HUD contents: ChatGPT; drop pile: Gameplay/SackPile, marked heap that rides the car if you fall aboard) Sack shows its contents on the HUD and drops everything as a recoverable pile when you die.
 
 ## F. Art pipeline (Blender → Roblox)
 

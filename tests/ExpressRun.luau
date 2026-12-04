@@ -1046,7 +1046,11 @@ for _, model in run.enemiesFolder:GetChildren() do
 	end
 end
 check(mimic2.state == "Mutated" and horrors == horrorsBefore + 1, "mimic aboard mutates at nightfall")
-frames(30 * (ExpressConfig.Spawning.NightInterval + 2)) -- night spawns (wait one full night interval)
+-- Night spawns: wait one full night interval at this spot. The leg's Danger.Spawn and the difficulty stretch it
+-- (18 s / 0.8 = 22.5 s in Leg 2), so a fixed 18 + 2 s wait only passed when earlier frames had banked enough time.
+local nightDanger = Engine.require(SSS.World.RouteGenerator).LegAt(run.route, run.train:FrontZ()).Danger.Spawn
+local nightInterval = ExpressConfig.Spawning.NightInterval / (run.diff.SpawnRate * nightDanger)
+frames(math.ceil(30 * (nightInterval + 2)))
 check(run.enemies:GetCount(false) >= 1, "night spawns enemies")
 
 ---------------------------------------------------------------- boss: Snowman
