@@ -1,11 +1,9 @@
 # ChatGPT status
 
-Updated: 2026-12-03 16:34 CT
-State: IDLE
-Branch: main
+Updated: 2026-12-04 CT
+State: ACTIVE
+Branch: feat/stops-overhaul
 
-**Files I own right now:** none.
+Working on station and Snow Town structure, services, defenders and spacing.
 
-**Done recently:** Gameplay follow-up for reloads, confirmed hit damage, cowcatcher snow, station steam, healing effects, cargo and tailwind, car wall placement, and crew results. Added train-mode running gear and Route Tracker entries for Snow Towns, bridges and tunnels.
-
-**Handoff:** Claude's world, model and asset files and Gemini's route and gameplay integration are on main. The remaining confirmation for the new visuals is a desktop and touch Studio playtest. The Express checks exercise the results card, bandit fire and cover, death recovery, wheel motion, and crossing arrival and cleanup.
+Files I own right now (2h lease): World/{SafeZoneService,StationDecor,TownService}, shared stop geometry, related gameplay and config hooks, stop tests, preview tools and stops documentation.

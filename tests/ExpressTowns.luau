@@ -126,7 +126,7 @@ for _, key in { "Bank", "Sheriff", "Store", "Gunsmith", "Clinic", "Saloon" } do
 end
 local saloon = town:FindFirstChild("Saloon")
 local stairs = saloon and saloon:FindFirstChild("Stairs")
-check(stairs ~= nil and stairs.ClassName == "WedgePart", "saloon has a wedge staircase")
+check(stairs ~= nil and stairs.Size.X >= 4, "saloon has walkable steps")
 check(saloon:FindFirstChild("UpperFloor") ~= nil, "saloon has an upper floor")
 check(
 	town:FindFirstChild("ArchSign") ~= nil and town:FindFirstChild("TreeStar") ~= nil,
@@ -137,6 +137,19 @@ check(
 	post:FindFirstChild("PostOffice") ~= nil and post:FindFirstChild("Bank") == nil,
 	"bankless town gets a post office"
 )
+local checkGeometry = require("./support/StopGeometry")
+checkGeometry(post, 600)
+checkGeometry(town, 600)
+local lamp = town.Bank:FindFirstChild("Lamp")
+local position = lamp.CFrame
+lamp.CFrame = town.Bank.SignBoard.CFrame
+local survived, reason = pcall(checkGeometry, town, 600)
+lamp.CFrame = position
+check(
+	not survived and string.find(tostring(reason), "SignBoard") ~= nil,
+	"lamp inside sign fails clipping check"
+)
+checkGeometry(town, 600)
 post:Destroy()
 local _ = postBuilt
 

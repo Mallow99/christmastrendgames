@@ -9,6 +9,7 @@
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 
+local VoxelRoof = require(script.Parent.VoxelRoof)
 local Palette = BuildUtil.Palette
 
 local StationDecor = {}
@@ -54,7 +55,7 @@ BUILDERS.Trees = function(model, base, theme, _rng)
 				base,
 				"TreeTier",
 				Vector3.new(width, 3.6, width),
-				CFrame.new(x, 2.5 + tier * 2.8, z) * CFrame.Angles(0, tier * math.pi / 4, 0),
+				CFrame.new(x, 2.2 + tier * 3.6, z) * CFrame.Angles(0, tier * math.pi / 4, 0),
 				theme.DecorColor,
 				Enum.Material.Grass
 			)
@@ -64,7 +65,7 @@ BUILDERS.Trees = function(model, base, theme, _rng)
 			base,
 			"Star",
 			Vector3.new(1.6, 1.6, 1.6),
-			CFrame.new(x, 16, z),
+			CFrame.new(x, 19.2, z),
 			theme.DecorColor2,
 			Enum.Material.Neon,
 			{
@@ -149,14 +150,10 @@ BUILDERS.Huts = function(model, base, theme, _rng)
 			theme.DecorColor,
 			Enum.Material.WoodPlanks
 		)
-		part(
+		VoxelRoof.Build(
 			model,
-			base,
-			"HutRoof",
-			Vector3.new(11.5, 1, 11.5),
-			CFrame.new(x, 8.5, z),
-			Palette.Snow,
-			Enum.Material.Snow
+			base * CFrame.new(x, 0, z),
+			{ width = 10, depth = 10, base = 8, rise = 3, shingle = theme.Roof }
 		)
 		local window = part(
 			model,
@@ -173,30 +170,6 @@ BUILDERS.Huts = function(model, base, theme, _rng)
 		light(window, theme.DecorColor2, 0.8, 12)
 		-- Voxel trim: corner posts, a stepped snow cap, and a door beside the window.
 		local deco = { CanCollide = false, CanQuery = false }
-		for _, sx in { -1, 1 } do
-			for _, sz in { -1, 1 } do
-				part(
-					model,
-					base,
-					"HutPost",
-					Vector3.new(1, 8, 1),
-					CFrame.new(x + sx * 4.8, 4, z + sz * 4.8),
-					Palette.DarkWood,
-					Enum.Material.Wood,
-					deco
-				)
-			end
-		end
-		part(
-			model,
-			base,
-			"HutRoofCap",
-			Vector3.new(8, 0.8, 8),
-			CFrame.new(x, 9.4, z),
-			Palette.Snow,
-			Enum.Material.Snow,
-			deco
-		)
 		part(
 			model,
 			base,
@@ -220,7 +193,7 @@ BUILDERS.Crystals = function(model, base, theme, rng)
 				base,
 				"Crystal",
 				Vector3.new(2, rng:NextNumber(6, 14), 2),
-				CFrame.new(x + shard * 1.5, 4, z)
+				CFrame.new(x + shard * 5, 4, z)
 					* CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)),
 				if shard % 2 == 0 then theme.DecorColor else theme.DecorColor2,
 				Enum.Material.Neon,
@@ -239,7 +212,7 @@ BUILDERS.Walls = function(model, base, theme, _rng)
 		model,
 		base,
 		"StationWall",
-		Vector3.new(3, 9, 280),
+		Vector3.new(3, 9, 272),
 		CFrame.new(76, 4.5, 0),
 		theme.DecorColor,
 		Enum.Material.Cobblestone
@@ -300,36 +273,28 @@ end
 
 BUILDERS.Tents = function(model, base, theme, _rng)
 	for index, z in { -120, -90, 95, 125 } do
-		-- A-frame: two wedges meeting at a ridge pole.
-		local tentCF = CFrame.new(60, 0, z) * CFrame.Angles(0, index * 0.6, 0)
-		for _, s in { -1, 1 } do
-			part(
+		local tentCF = base * CFrame.new(60, 0, z) * CFrame.Angles(0, index * 0.6, 0)
+		for _, side in { -1, 1 } do
+			BuildUtil.Static(
 				model,
-				base,
 				"Tent",
-				Vector3.new(10, 8, 5),
-				tentCF * CFrame.new(s * 2.5, 4, 0) * CFrame.Angles(0, -s * math.pi / 2, 0),
+				Vector3.new(0.6, 8, 12),
+				tentCF * CFrame.new(side * 5, 4, 0),
 				theme.DecorColor,
-				Enum.Material.Fabric,
-				{ ClassName = "WedgePart" }
+				Enum.Material.Fabric
 			)
 		end
-		part(
+		VoxelRoof.Build(
 			model,
-			base,
-			"TentPole",
-			Vector3.new(0.4, 0.4, 10.8),
-			tentCF * CFrame.new(0, 8.05, 0),
-			Palette.DarkWood,
-			Enum.Material.Wood,
-			{ CanCollide = false, CanQuery = false }
+			tentCF,
+			{ width = 10.6, depth = 12, base = 8, rise = 3, shingle = theme.DecorColor }
 		)
 		local glow = part(
 			model,
 			base,
 			"TentGlow",
 			Vector3.new(1, 1, 1),
-			CFrame.new(54, 2, z),
+			CFrame.new(60, 7.5, z),
 			theme.DecorColor2,
 			Enum.Material.Neon,
 			{
@@ -346,8 +311,8 @@ BUILDERS.Lanterns = function(model, base, theme, _rng)
 			model,
 			base,
 			"LanternPost",
-			Vector3.new(0.5, 8, 0.5),
-			CFrame.new(30, 4, z),
+			Vector3.new(0.5, 7.4, 0.5),
+			CFrame.new(30, 4.3, z),
 			Palette.DarkWood,
 			Enum.Material.Wood
 		)
@@ -390,6 +355,9 @@ end
 
 BUILDERS.Tombstones = function(model, base, theme, rng)
 	for index = 1, 14 do
+		if index == 4 then
+			continue
+		end
 		-- Every stone is planted 0.3 deep so none floats; a narrower voxel cap block sits on top.
 		local height = rng:NextNumber(2.5, 4)
 		local stoneCF = CFrame.new(rng:NextNumber(50, 82), height / 2 - 0.3, -140 + index * 20)
@@ -507,10 +475,10 @@ BUILDERS.Tower = function(model, base, theme, _rng)
 end
 
 function StationDecor.Build(model: Model, base: CFrame, theme: Theme, rng: Random)
-	for _, name in theme.Decor do
+	for index, name in theme.Decor do
 		local builder = BUILDERS[name]
 		assert(builder, `[StationDecor] unknown decor {name}`)
-		builder(model, base, theme, rng)
+		builder(model, base * CFrame.new(if index == 1 then 42 else 115, 0, 0), theme, rng)
 	end
 end
 

@@ -16,6 +16,7 @@ local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local StationDecor = require(script.Parent.StationDecor)
 
+local VoxelRoof = require(script.Parent.VoxelRoof)
 local Palette = BuildUtil.Palette
 local ZoneConfig = ExpressConfig.SafeZones
 
@@ -170,9 +171,9 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		table.insert(self.stations, station)
 		world:AddFeature("SafeZone", config.Z, 1, { stationIndex = index }, {
 			xMin = 5,
-			xMax = 90, -- room for the theme's decor behind the station house
-			zMin = config.Z - 130,
-			zMax = config.Z + 130,
+			xMax = 208, -- room for the theme's decor behind the station house
+			zMin = config.Z - 168,
+			zMax = config.Z + 168,
 		}, true)
 	end
 	local finish = ExpressConfig.Track.FinishZ
@@ -275,409 +276,229 @@ local function station_piece(
 	return BuildUtil.Static(model, name, size, cf, color, material, options)
 end
 
-local function christmasTree(model: Model, base: Vector3, scale: number)
-	station_piece(
-		model,
-		"TreeTrunk",
-		Vector3.new(1.6, 4, 1.6) * scale,
-		CFrame.new(base + Vector3.new(0, 2 * scale, 0)),
-		Palette.DarkWood,
-		Enum.Material.Wood
-	)
-	local y = 3 * scale
-	for tier = 1, 4 do
-		local width = (10 - tier * 2) * scale
-		station_piece(
-			model,
-			"TreeTier",
-			Vector3.new(width, 3.4 * scale, width),
-			CFrame.new(base + Vector3.new(0, y + 1.7 * scale, 0)) * CFrame.Angles(0, tier * math.pi / 4, 0),
-			Palette.Pine,
-			Enum.Material.Grass
-		)
-		for bauble = 1, 4 do
-			local angle = bauble * math.pi / 2 + tier
-			local radius = width / 2
-			local ball = station_piece(
-				model,
-				"Bauble",
-				Vector3.new(0.9, 0.9, 0.9) * scale,
-				CFrame.new(
-					base + Vector3.new(math.cos(angle) * radius, y + 0.6 * scale, math.sin(angle) * radius)
-				),
-				if (bauble + tier) % 2 == 0 then Palette.Red else Palette.Gold,
-				Enum.Material.Neon,
-				{ Shape = Enum.PartType.Ball, CanCollide = false }
-			)
-			ball.CastShadow = false
-		end
-		y += 2.6 * scale
-	end
-	local star = station_piece(
-		model,
-		"Star",
-		Vector3.new(1.6, 1.6, 1.6) * scale,
-		CFrame.new(base + Vector3.new(0, y + 1.4 * scale, 0)) * CFrame.Angles(0, 0, math.pi / 4),
-		Palette.Gold,
-		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
-	)
-	BuildUtil.PointLight(star, Palette.Gold, 3, 30)
-end
+local deco = table.freeze({ CanCollide = false, CanQuery = false })
 
--- Voxel dressing for the 14 x 12 x 36 station house whose ground centre is `base` (its -X face looks at
--- the platform): stone plinth, dark corner pilasters, a lit window row with sills and lintels, a framed
--- door with a step, a stepped snow roof and a brick chimney. Trim is CanQuery-off and never coplanar.
-local function dressStationHouse(model: Model, base: CFrame, theme: any)
-	local deco = { CanCollide = false, CanQuery = false }
-	local dark = (theme.House :: Color3):Lerp(Color3.new(0, 0, 0), 0.4)
-	local face = -7 -- local X of the platform-facing wall
-	station_piece(
+local function platformSign(
+	model: Model,
+	origin: CFrame,
+	name: string,
+	label: string,
+	width: number,
+	color: Color3
+)
+	-- Local +Z faces the platform (-X in the station frame).
+	local board = station_piece(
 		model,
-		"HousePlinth",
-		Vector3.new(14.8, 1.2, 36.8),
-		base * CFrame.new(0, 0.6, 0),
-		Palette.Stone,
-		Enum.Material.Slate
-	)
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			station_piece(
-				model,
-				"HousePilaster",
-				Vector3.new(1.4, 11.9, 1.4),
-				base * CFrame.new(sx * 7, 6.05, sz * 18),
-				dark,
-				Enum.Material.Wood,
-				deco
-			)
-		end
-	end
-	for _, dz in { -13, -7, 7, 13 } do
-		station_piece(
-			model,
-			"HouseWindow",
-			Vector3.new(0.2, 4, 3),
-			base * CFrame.new(face - 0.1, 6.5, dz),
-			Palette.Warm,
-			Enum.Material.Neon,
-			deco
-		)
-		station_piece(
-			model,
-			"HouseWindowSill",
-			Vector3.new(0.7, 0.4, 3.8),
-			base * CFrame.new(face - 0.35, 4.3, dz),
-			dark,
-			Enum.Material.Wood,
-			deco
-		)
-		station_piece(
-			model,
-			"HouseWindowLintel",
-			Vector3.new(0.5, 0.5, 3.8),
-			base * CFrame.new(face - 0.25, 8.75, dz),
-			dark,
-			Enum.Material.Wood,
-			deco
-		)
-	end
-	station_piece(
-		model,
-		"HouseDoor",
-		Vector3.new(0.2, 7, 4),
-		base * CFrame.new(face - 0.1, 4.7, 0),
-		Palette.DarkWood,
-		Enum.Material.WoodPlanks,
-		deco
-	)
-	for _, dz in { -2.3, 2.3 } do
-		station_piece(
-			model,
-			"HouseDoorFrame",
-			Vector3.new(0.4, 7.5, 0.6),
-			base * CFrame.new(face - 0.2, 4.95, dz),
-			dark,
-			Enum.Material.Wood,
-			deco
-		)
-	end
-	station_piece(
-		model,
-		"HouseDoorFrame",
-		Vector3.new(0.4, 0.6, 5.2),
-		base * CFrame.new(face - 0.2, 8.5, 0),
-		dark,
+		name,
+		Vector3.new(width, 2.4, 0.4),
+		origin * CFrame.Angles(0, -math.pi / 2, 0),
+		color,
 		Enum.Material.Wood,
 		deco
 	)
-	station_piece(
-		model,
-		"HouseStep",
-		Vector3.new(2, 0.6, 6),
-		base * CFrame.new(face - 1.4, 0.3, 0),
-		Palette.Stone,
-		Enum.Material.Slate
-	)
-	-- Stepped snow roof on top of the StationRoof slab (12 → 13).
-	station_piece(
-		model,
-		"HouseRoofStep",
-		Vector3.new(12, 0.8, 34),
-		base * CFrame.new(0, 13.4, 0),
-		Palette.Snow,
-		Enum.Material.Snow,
-		deco
-	)
-	station_piece(
-		model,
-		"HouseRoofStep",
-		Vector3.new(6, 0.8, 30),
-		base * CFrame.new(0, 14.2, 0),
-		theme.Roof,
-		Enum.Material.Slate,
-		deco
-	)
-	station_piece(
-		model,
-		"HouseChimney",
-		Vector3.new(2.4, 5, 2.4),
-		base * CFrame.new(4, 15.5, 10),
-		Palette.Stone,
-		Enum.Material.Brick,
-		deco
-	)
+	BuildUtil.Sign(board, label, Enum.NormalId.Back, Palette.Gold)
 end
 
-function SafeZoneService._buildStation(self: SafeZoneService, station: Station): Instance
-	local run = self.run
-	local laneX = run.laneX
-	local z = station.z
-	local model = BuildUtil.Model(`Station_{station.index}`, run.world:GetFeatureFolder())
-	model:SetAttribute("SafeZone", true)
-	model:SetAttribute("StationName", station.name)
-	model:SetAttribute("StationTheme", station.theme)
-	local theme = ExpressConfig.StationThemes[station.theme] or ExpressConfig.StationThemes.Junction
-
-	local platformLength = ZoneConfig.StationHalfLength * 2 - 40
+local function hall(model: Model, floor: CFrame, length: number, theme: ExpressConfig.StationTheme)
 	station_piece(
 		model,
-		"Platform",
-		Vector3.new(PLATFORM_WIDTH, PLATFORM_HEIGHT, platformLength),
-		CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, z),
+		"HallFoundation",
+		Vector3.new(25, PLATFORM_HEIGHT, length),
+		floor * CFrame.new(12.5, -PLATFORM_HEIGHT / 2, 0),
 		theme.Platform,
 		theme.PlatformMaterial
 	)
 	station_piece(
 		model,
-		"PlatformEdge",
-		Vector3.new(0.6, 0.2, platformLength),
-		CFrame.new(laneX + PLATFORM_X - PLATFORM_WIDTH / 2 + 0.6, PLATFORM_HEIGHT + 0.1, z),
-		Palette.Gold,
-		Enum.Material.Neon,
-		{ CanCollide = false }
+		"HallBack",
+		Vector3.new(1, 11, length),
+		floor * CFrame.new(24.5, 5.5, 0),
+		theme.House,
+		theme.HouseMaterial
 	)
-	-- Ramps at both ends so the crew can walk up from the snow.
-	for _, dir in { -1, 1 } do
+	for _, side in { -1, 1 } do
 		station_piece(
 			model,
-			"Ramp",
-			Vector3.new(PLATFORM_WIDTH, 0.8, 14),
-			CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, z + dir * (platformLength / 2 + 6))
-				* CFrame.Angles(math.rad(dir * 16), 0, 0),
-			theme.Platform,
-			theme.PlatformMaterial
-		)
-	end
-	-- Canopy.
-	for offset = -60, 60, 30 do
-		station_piece(
-			model,
-			"CanopyPost",
-			Vector3.new(0.8, 10, 0.8),
-			CFrame.new(laneX + PLATFORM_X + 6, PLATFORM_HEIGHT + 5, z + offset),
-			theme.Canopy,
-			Enum.Material.Metal
+			"HallSide",
+			Vector3.new(24, 11, 1),
+			floor * CFrame.new(12, 5.5, side * (length / 2 - 0.5)),
+			theme.House,
+			theme.HouseMaterial
 		)
 		local lamp = station_piece(
 			model,
 			"Lamp",
-			Vector3.new(1.2, 1, 1.2),
-			CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT + 9, z + offset),
+			Vector3.new(1.2, 1.5, 1.2),
+			floor * CFrame.new(1, 8.5, side * (length / 2 - 1.6)),
 			theme.Lamp,
 			Enum.Material.Neon,
-			{
-				CanCollide = false,
-			}
+			deco
 		)
-		BuildUtil.PointLight(lamp, theme.Lamp, 2, 30)
+		BuildUtil.PointLight(lamp, theme.Lamp, 1.5, 24)
 	end
+	VoxelRoof.Build(
+		model,
+		floor * CFrame.new(12.5, 0, 0),
+		{ width = 25, depth = length, base = 11, rise = 5, shingle = theme.Roof, gable = theme.House }
+	)
+end
+
+function SafeZoneService._buildStation(self: SafeZoneService, station: Station): Model
+	local run = self.run
+	local base = CFrame.new(run.laneX, 0, station.z)
+	local model = BuildUtil.Model(
+		if station.isSanctuary then "NorthPoleSanctuary" else `Station_{station.index}`,
+		run.world:GetFeatureFolder()
+	)
+	model:SetAttribute("SafeZone", true)
+	model:SetAttribute("StationName", station.name)
+	model:SetAttribute("StationTheme", station.theme)
+	local theme = ExpressConfig.StationThemes[station.theme] or ExpressConfig.StationThemes.Junction
+	local platform = base * CFrame.new(PLATFORM_X, PLATFORM_HEIGHT, 0)
+	local back = platform * CFrame.new(PLATFORM_WIDTH / 2, 0, 0)
+	local length = ZoneConfig.StationHalfLength * 2 - 40
 	station_piece(
 		model,
-		"Canopy",
-		Vector3.new(16, 0.6, 140),
-		CFrame.new(laneX + PLATFORM_X + 3, PLATFORM_HEIGHT + 10.3, z),
+		"Platform",
+		Vector3.new(PLATFORM_WIDTH, PLATFORM_HEIGHT, length),
+		platform * CFrame.new(0, -PLATFORM_HEIGHT / 2, 0),
+		theme.Platform,
+		theme.PlatformMaterial
+	)
+	for _, side in { -1, 1 } do
+		for i = 1, 4 do
+			local height = PLATFORM_HEIGHT * (5 - i) / 5
+			station_piece(
+				model,
+				"PlatformStep",
+				Vector3.new(PLATFORM_WIDTH, height, 2),
+				base * CFrame.new(PLATFORM_X, height / 2, side * (length / 2 + 2 * i - 1)),
+				theme.Platform,
+				theme.PlatformMaterial
+			)
+		end
+	end
+	local shop = back * CFrame.new(0, 0, 45)
+	hall(model, shop, 56, theme)
+	self:_buildShop(model, shop * CFrame.new(6, 0, 0))
+	platformSign(
+		model,
+		shop * CFrame.new(-1.4, 12.3, 0),
+		"NameBoard",
+		station.name .. " · SUPPLY SHOP",
+		36,
+		theme.Canopy
+	)
+	local clinic = back * CFrame.new(0, 0, -28)
+	hall(model, clinic, 24, theme)
+	platformSign(
+		model,
+		clinic * CFrame.new(-1.4, 12.3, 0),
+		"InfirmarySign",
+		"INFIRMARY · CREW RECOVERY",
+		22,
+		theme.Canopy
+	)
+	for _, side in { -1, 1 } do
+		station_piece(
+			model,
+			"RecoveryBed",
+			Vector3.new(6, 2, 3),
+			clinic * CFrame.new(17, 1, side * 8),
+			Palette.White,
+			Enum.Material.Fabric
+		)
+	end
+	station.spawnCFrame = clinic * CFrame.new(6, 0, 0)
+	local sell = platform * CFrame.new(0, 0.15, -54)
+	local pad = station_piece(
+		model,
+		"SellPad",
+		Vector3.new(ZoneConfig.SellPadSize.X, 0.3, ZoneConfig.SellPadSize.Z),
+		sell,
+		Palette.DeepGreen,
+		Enum.Material.Neon,
+		deco
+	)
+	pad.Transparency = 0.35
+	station.sellRegion = sell * CFrame.new(0, 2.5, 0)
+	local function gate(z: number, label: string, name: string, width: number)
+		local cf = back * CFrame.new(-1, 0, z)
+		for _, side in { -1, 1 } do
+			station_piece(
+				model,
+				"GatePost",
+				Vector3.new(0.7, 8, 0.7),
+				cf * CFrame.new(0, 4, side * (width / 2 - 0.5)),
+				Palette.DarkWood,
+				Enum.Material.Wood
+			)
+		end
+		platformSign(model, cf * CFrame.new(0, 9.2, 0), name, label, width, theme.Canopy)
+	end
+	gate(-54, "SELL · LOADING DOCK", "SellSign", 16)
+	local delivery = platform * CFrame.new(0, 0.15, 0)
+	station_piece(
+		model,
+		"KidDeliveryZone",
+		Vector3.new(16, 0.3, 20),
+		delivery,
+		Palette.Gold,
+		Enum.Material.Neon,
+		deco
+	).Transparency =
+		0.4
+	gate(0, "PASSENGER ARRIVALS", "DeliverySign", 18)
+	station.deliveryCFrame = delivery
+	self:_buildPresentPile(model, station, back * CFrame.new(-4, 0, 14))
+	local yard = back * CFrame.new(0, -PLATFORM_HEIGHT, -104)
+	station_piece(
+		model,
+		"CoalBunker",
+		Vector3.new(12, 5, 14),
+		yard * CFrame.new(6, 2.5, 0),
+		Palette.Stone,
+		Enum.Material.Brick
+	)
+	station_piece(
+		model,
+		"BunkerCoal",
+		Vector3.new(10, 1.2, 12),
+		yard * CFrame.new(6, 5.6, 0),
+		Palette.Black,
+		Enum.Material.Slate
+	)
+	platformSign(model, yard * CFrame.new(-0.2, 5.25, 0), "CoalSign", "LOCOMOTIVE COAL", 12, theme.Canopy)
+	station_piece(
+		model,
+		"RepairCrane",
+		Vector3.new(3, 17, 3),
+		yard * CFrame.new(5, 8.5, 16),
 		theme.Canopy,
 		Enum.Material.Metal
 	)
 	station_piece(
 		model,
-		"CanopySnow",
-		Vector3.new(15, 0.5, 138),
-		CFrame.new(laneX + PLATFORM_X + 3, PLATFORM_HEIGHT + 10.9, z),
-		Palette.Snow,
-		Enum.Material.Snow,
-		{
-			CanCollide = false,
-		}
-	)
-
-	-- Station house with the name board.
-	station_piece(
-		model,
-		"StationHouse",
-		Vector3.new(14, 12, 36),
-		CFrame.new(laneX + 40, 6, z + 10),
-		theme.House,
-		theme.HouseMaterial
-	)
-	station_piece(
-		model,
-		"StationRoof",
-		Vector3.new(16, 1, 38),
-		CFrame.new(laneX + 40, 12.5, z + 10),
-		theme.Roof,
-		Enum.Material.Slate
-	)
-	dressStationHouse(model, CFrame.new(laneX + 40, 0, z + 10), theme)
-	-- Platform canopy fascia with alternating red/white voxel bunting along the track edge.
-	local deco = { CanCollide = false, CanQuery = false }
-	station_piece(
-		model,
-		"CanopyFascia",
-		Vector3.new(0.4, 1, 140),
-		CFrame.new(laneX + PLATFORM_X - 5.2, PLATFORM_HEIGHT + 10.1, z),
+		"CraneJib",
+		Vector3.new(18, 2, 2),
+		yard * CFrame.new(-2, 18, 16),
 		theme.Canopy,
-		Enum.Material.Metal,
-		deco
+		Enum.Material.Metal
 	)
-	local flag = 0
-	for dz = -66.5, 66.5, 7 do
-		flag += 1
-		station_piece(
-			model,
-			"Bunting",
-			Vector3.new(0.2, 1, 1.2),
-			CFrame.new(laneX + PLATFORM_X - 5.5, PLATFORM_HEIGHT + 9.1, z + dz),
-			if flag % 2 == 0 then Palette.White else Palette.Red,
-			Enum.Material.Fabric,
-			deco
-		)
+	station_piece(
+		model,
+		"CraneCable",
+		Vector3.new(0.4, 6, 0.4),
+		yard * CFrame.new(-10, 14, 16),
+		Palette.Black,
+		Enum.Material.Metal
+	)
+	if not station.isSanctuary then
+		StationDecor.Build(model, base, theme, Random.new(run.seed + station.index * 31))
 	end
-	local board = station_piece(
-		model,
-		"NameBoard",
-		Vector3.new(0.6, 4, 24),
-		CFrame.new(laneX + 32.7, 14.5, z + 10),
-		theme.Canopy,
-		Enum.Material.Wood
-	)
-	BuildUtil.Sign(board, `{station.name} — SAFE ZONE`, Enum.NormalId.Left, Palette.Gold)
-	christmasTree(model, Vector3.new(laneX + 40, 0, z - 40), 1.4)
-	StationDecor.Build(model, CFrame.new(laneX, 0, z), theme, Random.new(self.run.seed + station.index * 31))
-
-	-- Sell pad.
-	local sellCF = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT + 0.15, z - 45)
-	local sellPad = station_piece(
-		model,
-		"SellPad",
-		Vector3.new(ZoneConfig.SellPadSize.X, 0.3, ZoneConfig.SellPadSize.Z),
-		sellCF,
-		Color3.fromRGB(60, 220, 120),
-		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
-	)
-	sellPad.Transparency = 0.35
-	local sellSign = station_piece(
-		model,
-		"SellSign",
-		Vector3.new(0.4, 3, 10),
-		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 4.5, z - 45),
-		Palette.DeepGreen,
-		Enum.Material.Wood,
-		{
-			CanCollide = true,
-		}
-	)
-	for _, dz in { -4, 4 } do
-		station_piece(
-			model,
-			"SellSignPost",
-			Vector3.new(0.45, 4.5, 0.45),
-			CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 2.25, z - 45 + dz),
-			Palette.DarkWood,
-			Enum.Material.Wood
-		)
-	end
-	BuildUtil.Sign(sellSign, "SELL PAD — loot & found presents", Enum.NormalId.Left, Palette.White)
-	self:_buildPresentPile(model, station, CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT, z - 22))
-	station.sellRegion = sellCF * CFrame.new(0, 2.5, 0)
-
-	-- Kid delivery zone.
-	local deliveryCF = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT + 0.15, z + 20)
-	local deliveryPad = station_piece(
-		model,
-		"KidDeliveryZone",
-		Vector3.new(16, 0.3, 24),
-		deliveryCF,
-		Palette.Gold,
-		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
-	)
-	deliveryPad.Transparency = 0.4
-	local deliverySign = station_piece(
-		model,
-		"DeliverySign",
-		Vector3.new(0.4, 3, 12),
-		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 4.5, z + 20),
-		Palette.DeepRed,
-		Enum.Material.Wood,
-		{
-			CanCollide = true,
-		}
-	)
-	for _, dz in { -5, 5 } do
-		station_piece(
-			model,
-			"DeliverySignPost",
-			Vector3.new(0.45, 4.5, 0.45),
-			CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 2.25, z + 20 + dz),
-			Palette.DarkWood,
-			Enum.Material.Wood
-		)
-	end
-	BuildUtil.Sign(deliverySign, "KID DELIVERY — stop the train here", Enum.NormalId.Left, Palette.Gold)
-	station.deliveryCFrame = deliveryCF
-
-	self:_buildShop(model, CFrame.new(laneX + PLATFORM_X + 6, PLATFORM_HEIGHT, z + 62))
-
 	station.model = model
-	station.spawnCFrame = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT, z)
-	-- Boards (Hiring, Quests) stand along the back edge of the platform, facing the track.
-	local anchor = CFrame.new(laneX + PLATFORM_X + PLATFORM_WIDTH / 2 - 2, PLATFORM_HEIGHT, z)
 	for _, listener in self.builtListeners do
-		local ok, message = pcall(function()
-			listener(station, model, anchor)
-		end)
-		if not ok then
-			warn(`[SafeZoneService] station listener failed: {message}`)
-		end
+		listener(station, model, back * CFrame.new(-2, 0, 0))
 	end
 	return model
 end
@@ -740,30 +561,6 @@ function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin:
 		Palette.Wood,
 		Enum.Material.WoodPlanks
 	)
-	local awning = station_piece(
-		model,
-		"ShopAwning",
-		Vector3.new(8, 0.4, 50),
-		origin * CFrame.new(1, 8, 0),
-		Palette.Red,
-		Enum.Material.Fabric,
-		{
-			CanCollide = false,
-		}
-	)
-	awning:SetAttribute("Placeholder", true)
-	local header = station_piece(
-		model,
-		"ShopHeader",
-		Vector3.new(0.4, 2.4, 14),
-		origin * CFrame.new(-2.9, 9.5, 0),
-		Palette.DeepGreen,
-		Enum.Material.Wood,
-		{
-			CanCollide = false,
-		}
-	)
-	BuildUtil.Sign(header, "SANTA'S SUPPLY SHOP", Enum.NormalId.Left, Palette.Gold)
 	local entries = SafeZoneService.ShopEntries
 	for index, entry in entries do
 		local spacing = math.min(4.6, 44 / math.max(1, #entries - 1)) -- stays on the 48-stud counter
@@ -858,7 +655,7 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 	local laneX = run.laneX
 	local finish = station.z
 	local gateZ = ExpressConfig.Bosses.Krampus.GateZ
-	local model = BuildUtil.Model("NorthPoleSanctuary", run.world:GetFeatureFolder())
+	local model = self:_buildStation(station)
 	model:SetAttribute("SafeZone", true)
 
 	-- Fortified walls on both sides from the gate to beyond the buffer stop.
@@ -883,8 +680,8 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 		station_piece(
 			model,
 			"GateWall",
-			Vector3.new(50, 22, 4),
-			CFrame.new(laneX + side * 45, 11, gateZ),
+			Vector3.new(47, 22, 4),
+			CFrame.new(laneX + side * 44.5, 11, gateZ),
 			Palette.Ice,
 			Enum.Material.Ice
 		)
@@ -903,7 +700,7 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 				)
 			end
 		end
-		for mx = 23, 68, 5 do
+		for mx = 23, 63, 5 do
 			station_piece(
 				model,
 				"Merlon",
@@ -914,21 +711,11 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 				merlon
 			)
 		end
-		-- Brass band around each tower at wall height.
-		station_piece(
-			model,
-			"TowerBand",
-			Vector3.new(14.6, 1.2, 14.6),
-			CFrame.new(laneX + side * 14, 22.6, gateZ),
-			Palette.Gold,
-			Enum.Material.Metal,
-			{ CanCollide = false, CanQuery = false }
-		)
 	end
 	local arch = station_piece(
 		model,
 		"GateArch",
-		Vector3.new(16, 6, 6),
+		Vector3.new(14, 6, 6),
 		CFrame.new(laneX, 31, gateZ),
 		Palette.DeepRed,
 		Enum.Material.Brick
@@ -952,15 +739,6 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 		Palette.Gold
 	)
 
-	-- Arrival platform and plaza.
-	station_piece(
-		model,
-		"Platform",
-		Vector3.new(PLATFORM_WIDTH, PLATFORM_HEIGHT, 240),
-		CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, finish),
-		Palette.Stone,
-		Enum.Material.Concrete
-	)
 	station_piece(
 		model,
 		"Plaza",
@@ -969,12 +747,11 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 		Palette.Snow,
 		Enum.Material.Snow
 	)
-	christmasTree(model, Vector3.new(laneX + 45, 0, finish + 60), 3.2)
 	local beacon = station_piece(
 		model,
 		"Beacon",
 		Vector3.new(4, 60, 4),
-		CFrame.new(laneX - 40, 30, finish + 80),
+		CFrame.new(laneX - 40, 31, finish + 80),
 		Palette.Gold,
 		Enum.Material.Neon,
 		{
@@ -991,21 +768,6 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 		Palette.Red,
 		Enum.Material.Metal
 	)
-	local deliveryCF = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT + 0.15, finish + 20)
-	local pad = station_piece(
-		model,
-		"KidDeliveryZone",
-		Vector3.new(16, 0.3, 30),
-		deliveryCF,
-		Palette.Gold,
-		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
-	)
-	pad.Transparency = 0.4
-	station.deliveryCFrame = deliveryCF
-	station.model = model
 	return model
 end
 

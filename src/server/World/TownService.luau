@@ -18,6 +18,8 @@ local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RouteGenerator = require(script.Parent.RouteGenerator)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 
+local VoxelRoof = require(script.Parent.VoxelRoof)
+
 local Palette = BuildUtil.Palette
 
 export type TownSite = { z: number, name: string, bankName: string? }
@@ -30,12 +32,12 @@ local SITES: { TownSite } = {
 	{ z = 45200, name = "Tinseltown" },
 }
 
-local STREET_Z = -25 -- street centre line, relative to the site
+local STREET_Z = -32 -- street centre line, relative to the site
 local NORTH_FRONT = -15 -- north-row fronts face -Z (the bank's front wall sits just ahead of the vault door)
-local SOUTH_FRONT = -35 -- south-row fronts face +Z
+local SOUTH_FRONT = -49 -- south-row fronts face +Z
 local STREET_X0 = 12
 local STREET_X1 = 132
-local FOOTPRINT = table.freeze({ xMin = 8, xMax = 150, zMin = -64, zMax = 18 })
+local FOOTPRINT = table.freeze({ xMin = 8, xMax = 150, zMin = -84, zMax = 18 })
 
 local GUARD_RADIUS = 46
 
@@ -144,14 +146,14 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		* CFrame.new(spec.x, 0, spec.front)
 		* (if spec.dir < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
 	local wall, mat = spec.color, spec.material
-	local doorW, doorH = 6, 9
+	local doorW, doorH = 7, 9
 
 	-- Floor, walls (front split around the door), corner posts.
 	part(
 		ctx,
 		frame,
 		"Floor",
-		Vector3.new(w, 0.6, d),
+		Vector3.new(w - 2, 0.6, d - 2),
 		CFrame.new(0, 0.3, d / 2),
 		COLORS.Boardwalk,
 		Enum.Material.WoodPlanks
@@ -162,7 +164,7 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 			ctx,
 			frame,
 			"SideWall",
-			Vector3.new(1, h, d),
+			Vector3.new(1, h, d - 2),
 			CFrame.new(side * (w / 2 - 0.5), h / 2, d / 2),
 			wall,
 			mat
@@ -177,18 +179,6 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 			wall,
 			mat
 		)
-		for _, z in { 0.5, d - 0.5 } do
-			part(
-				ctx,
-				frame,
-				"CornerPost",
-				Vector3.new(1.4, h + 0.4, 1.4),
-				CFrame.new(side * (w / 2 - 0.5), (h + 0.4) / 2, z),
-				COLORS.Trim,
-				Enum.Material.Wood,
-				DECO
-			)
-		end
 		-- Lit windows either side of the door, and on the upper storey of a two-storey building.
 		for storey = 1, spec.storeys do
 			local wy = 5 + (storey - 1) * 10
@@ -223,39 +213,17 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		wall,
 		mat
 	)
-	part(
-		ctx,
-		frame,
-		"DoorFrame",
-		Vector3.new(doorW + 1, 0.8, 1.3),
-		CFrame.new(0, doorH + 0.4, 0.5),
-		COLORS.Trim,
-		Enum.Material.Wood,
-		DECO
-	)
-
-	-- Flat roof with snow, and the tall false front above it carrying the sign.
-	part(
-		ctx,
-		frame,
-		"Roof",
-		Vector3.new(w, 1, d - 1),
-		CFrame.new(0, h + 0.5, (d + 1) / 2),
-		COLORS.Trim,
-		Enum.Material.WoodPlanks
-	)
-	part(
-		ctx,
-		frame,
-		"RoofSnow",
-		Vector3.new(w + 0.4, 0.6, d - 0.6),
-		CFrame.new(0, h + 1.3, (d + 1) / 2),
-		Palette.Snow,
-		Enum.Material.Snow,
-		DECO
-	)
+	VoxelRoof.Build(ctx.model, frame * CFrame.new(0, 0, (d + 1) / 2), {
+		width = w,
+		depth = d - 1,
+		base = h,
+		rise = 4,
+		gableOverhang = 0,
+		shingle = COLORS.Trim,
+		snow = Palette.Snow,
+	})
 	part(ctx, frame, "FalseFront", Vector3.new(w, 6, 1), CFrame.new(0, h + 3, 0.5), wall, mat)
-	part(ctx, frame, "FalseFrontCap", Vector3.new(w * 0.5, 2, 1.2), CFrame.new(0, h + 7, 0.5), wall, mat)
+	part(ctx, frame, "FalseFrontCap", Vector3.new(w * 0.5, 2, 1.2), CFrame.new(0, h + 7.6, 0.5), wall, mat)
 	part(
 		ctx,
 		frame,
@@ -271,7 +239,7 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		frame,
 		"FacadeSnow",
 		Vector3.new(w * 0.5 + 0.3, 0.5, 1.5),
-		CFrame.new(0, h + 8.2, 0.5),
+		CFrame.new(0, h + 8.85, 0.5),
 		Palette.Snow,
 		Enum.Material.Snow,
 		DECO
@@ -281,12 +249,12 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		frame,
 		"SignBoard",
 		Vector3.new(w * 0.72, 3.4, 0.3),
-		CFrame.new(0, h + 3, -0.15),
+		CFrame.new(0, h + 3, -0.15) * CFrame.Angles(0, math.pi, 0),
 		Palette.Black,
 		Enum.Material.Wood,
 		DECO
 	)
-	BuildUtil.Sign(board, spec.title, Enum.NormalId.Front, Palette.Gold, Palette.Black)
+	BuildUtil.Sign(board, spec.title, Enum.NormalId.Back, Palette.Gold, Palette.Black)
 
 	-- Boardwalk porch with an awning on posts (a two-storey building's balcony is its awning).
 	part(
@@ -319,14 +287,14 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 			DECO
 		)
 	end
-	for index = 0, 2 do
-		local px = (index - 1) * (w / 2 - 0.6)
+	for _, side in { -1, 1 } do
+		local px = side * (w / 2 - 0.6)
 		part(
 			ctx,
 			frame,
 			"PorchPost",
-			Vector3.new(0.8, 9.6, 0.8),
-			CFrame.new(px, 5.2, -4.8),
+			Vector3.new(0.8, if spec.storeys == 1 then 9.15 else 10.2, 0.8),
+			CFrame.new(px, if spec.storeys == 1 then 5.375 else 5.9, -4.6),
 			COLORS.Trim,
 			Enum.Material.Wood
 		)
@@ -351,7 +319,7 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		ctx,
 		frame,
 		"Counter",
-		Vector3.new(w * 0.5, 3.4, 1.6),
+		Vector3.new(w - 15, 3.4, 1.6),
 		CFrame.new(0, 2.3, d * 0.55),
 		COLORS.Trim,
 		Enum.Material.WoodPlanks
@@ -360,7 +328,7 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		ctx,
 		frame,
 		"CounterTop",
-		Vector3.new(w * 0.5 + 0.4, 0.3, 2),
+		Vector3.new(w - 14.6, 0.3, 2),
 		CFrame.new(0, 4.15, d * 0.55),
 		COLORS.Boardwalk,
 		Enum.Material.Wood,
@@ -383,7 +351,7 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 		table.insert(loot, frame * CFrame.new(local_))
 	end
 	-- Back shelves along the rear wall.
-	for _, y in { 3, 6 } do
+	for _, y in if spec.key == "Gunsmith" then {} else { 3, 6 } do
 		part(
 			ctx,
 			frame,
@@ -416,16 +384,20 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 			Enum.Material.WoodPlanks
 		)
 		local rise = floorY - 0.6
-		part(
-			ctx,
-			frame,
-			"Stairs",
-			Vector3.new(4, rise, rampZ1 - rampZ0),
-			CFrame.new(-w / 2 + 3, 0.6 + rise / 2, (rampZ0 + rampZ1) / 2),
-			COLORS.Boardwalk,
-			Enum.Material.WoodPlanks,
-			{ ClassName = "WedgePart" }
-		)
+		local steps = math.ceil(rise)
+		local tread = (rampZ1 - rampZ0) / steps
+		for i = 1, steps do
+			local height = rise * i / steps
+			part(
+				ctx,
+				frame,
+				"Stairs",
+				Vector3.new(5, height, tread),
+				CFrame.new(-w / 2 + 3.5, 0.6 + height / 2, rampZ0 + (i - 0.5) * tread),
+				COLORS.Boardwalk,
+				Enum.Material.WoodPlanks
+			)
+		end
 		-- Rail along the landing's open edge, leaving the stair head (x -w/2+1 .. -w/2+5) clear.
 		part(
 			ctx,
@@ -446,8 +418,8 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 			ctx,
 			frame,
 			"Balcony",
-			Vector3.new(w - 4, 0.6, 4),
-			CFrame.new(0, floorY + 0.3, -2.4),
+			Vector3.new(w, 0.6, 5),
+			CFrame.new(0, floorY + 0.3, -2.5),
 			COLORS.Boardwalk,
 			Enum.Material.WoodPlanks,
 			DECO
@@ -486,7 +458,7 @@ local function dressSheriff(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 		frame,
 		"JailBarTop",
 		Vector3.new(8.4, 0.4, 0.4),
-		CFrame.new(w / 2 - 5.1, 9.4, d - 7),
+		CFrame.new(w / 2 - 5.1, 9.8, d - 7),
 		Palette.Iron,
 		Enum.Material.Metal
 	)
@@ -525,7 +497,7 @@ local function dressSheriff(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 		frame,
 		"SheriffStar",
 		Vector3.new(0.4, 2.4, 2.4),
-		CFrame.new(0, spec.height + 7, -0.25) * CFrame.Angles(0, math.pi / 2, 0),
+		CFrame.new(0, spec.height + 7.6, -0.25) * CFrame.Angles(0, math.pi / 2, 0),
 		Palette.Gold,
 		Enum.Material.Neon,
 		DECO_CYLINDER
@@ -573,7 +545,7 @@ local function dressGunsmith(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 		frame,
 		"SignGunGrip",
 		Vector3.new(1.2, 2.4, 1),
-		CFrame.new(w / 2 - 1.6, 12.6, -3.6) * CFrame.Angles(0, 0, math.rad(-15)),
+		CFrame.new(w / 2 - 1.3, 12.6, -3.6) * CFrame.Angles(0, 0, math.rad(-15)),
 		COLORS.Trim,
 		Enum.Material.Wood,
 		DECO
@@ -781,7 +753,7 @@ local function dressBank(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 			frame,
 			"Pillar",
 			Vector3.new(1.8, 8.6, 1.8),
-			CFrame.new(side * 4.6, 5.1, -0.6),
+			CFrame.new(side * 5.8, 5.1, -1.1),
 			Palette.Stone,
 			Enum.Material.Marble,
 			DECO
@@ -791,7 +763,7 @@ local function dressBank(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 			frame,
 			"PillarCap",
 			Vector3.new(2.4, 0.5, 2.4),
-			CFrame.new(side * 4.6, 9.65, -0.6),
+			CFrame.new(side * 5.8, 9.65, -1.2),
 			Palette.Gold,
 			Enum.Material.Metal,
 			DECO
@@ -801,8 +773,8 @@ local function dressBank(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 		ctx,
 		frame,
 		"GoldBand",
-		Vector3.new(w + 0.3, 0.5, 1.3),
-		CFrame.new(0, spec.height - 1, 0.5),
+		Vector3.new(w, 0.5, 0.25),
+		CFrame.new(0, spec.height - 1, -0.13),
 		Palette.Gold,
 		Enum.Material.Metal,
 		DECO
@@ -875,14 +847,14 @@ local function streetscape(ctx: Ctx, site: TownSite)
 	end
 
 	-- Welcome arch over the street's trackside end.
-	local archX = STREET_X0 + 6
-	for _, dz in { -7, 7 } do
+	local archX = STREET_X0 + 1
+	for _, dz in { -13, 13 } do
 		part(
 			ctx,
 			o,
 			"ArchPost",
-			Vector3.new(1.6, 16, 1.6),
-			CFrame.new(archX, 8, STREET_Z + dz),
+			Vector3.new(1.6, 14.8, 1.6),
+			CFrame.new(archX, 8.6, STREET_Z + dz),
 			COLORS.Trim,
 			Enum.Material.Wood
 		)
@@ -910,7 +882,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		ctx,
 		o,
 		"ArchBeam",
-		Vector3.new(1.2, 1.2, 16),
+		Vector3.new(1.2, 1.2, 24.4),
 		CFrame.new(archX, 15.4, STREET_Z),
 		COLORS.Trim,
 		Enum.Material.Wood
@@ -919,8 +891,8 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		ctx,
 		o,
 		"ArchSign",
-		Vector3.new(0.4, 3.4, 12),
-		CFrame.new(archX - 0.6, 13, STREET_Z),
+		Vector3.new(12, 3.4, 0.4),
+		CFrame.new(archX - 0.6, 13.1, STREET_Z) * CFrame.Angles(0, -math.pi / 2, 0),
 		Palette.Black,
 		Enum.Material.Wood,
 		DECO
@@ -929,7 +901,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 	BuildUtil.Sign(
 		archSign,
 		`Welcome to {string.upper(site.name)}`,
-		Enum.NormalId.Left,
+		Enum.NormalId.Back,
 		Palette.Gold,
 		Palette.Black
 	)
@@ -999,8 +971,8 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		ctx,
 		o,
 		"TreeTrunk",
-		Vector3.new(2, 5, 2),
-		CFrame.new(treeX, 3, STREET_Z),
+		Vector3.new(2, 3.4, 2),
+		CFrame.new(treeX, 2.3, STREET_Z),
 		COLORS.Trim,
 		Enum.Material.Wood
 	)
@@ -1011,7 +983,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 			o,
 			"TreeTier",
 			Vector3.new(size, 4, size),
-			CFrame.new(treeX, 6 + tier * 3.6, STREET_Z),
+			CFrame.new(treeX, 6 + tier * 4.5, STREET_Z),
 			Palette.Pine,
 			Enum.Material.Grass
 		)
@@ -1020,7 +992,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 			o,
 			"TreeSnow",
 			Vector3.new(size * 0.8, 0.5, size * 0.8),
-			CFrame.new(treeX, 8.2 + tier * 3.6, STREET_Z),
+			CFrame.new(treeX, 8.2 + tier * 4.5, STREET_Z),
 			Palette.Snow,
 			Enum.Material.Snow,
 			DECO
@@ -1033,7 +1005,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 				Vector3.new(0.9, 0.9, 0.9),
 				CFrame.new(
 					treeX + corner.X * size / 2,
-					5.2 + tier * 3.6,
+					5.2 + tier * 4.5,
 					STREET_Z + corner.Y * size / 2 * (if tier % 2 == 0 then 1 else -1)
 				),
 				if tier % 2 == 0 then Palette.Red else Palette.Gold,
@@ -1047,7 +1019,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		o,
 		"TreeStar",
 		Vector3.new(1.8, 1.8, 1.8),
-		CFrame.new(treeX, 20.6, STREET_Z),
+		CFrame.new(treeX, 23.9, STREET_Z),
 		Palette.Gold,
 		Enum.Material.Neon,
 		DECO
@@ -1065,7 +1037,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 			x = 39,
 			front = NORTH_FRONT,
 			dir = 1,
-			width = 34,
+			width = 38,
 			depth = 27,
 			height = 14,
 			color = if hasBank then COLORS.BankStone else COLORS.Post,
@@ -1077,10 +1049,10 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Sheriff",
 			title = "Sheriff",
-			x = 73,
+			x = 82,
 			front = NORTH_FRONT,
 			dir = 1,
-			width = 22,
+			width = 30,
 			depth = 20,
 			height = 12,
 			color = COLORS.Sheriff,
@@ -1091,10 +1063,10 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Store",
 			title = "Mercantile",
-			x = 103,
+			x = 119,
 			front = NORTH_FRONT,
 			dir = 1,
-			width = 26,
+			width = 32,
 			depth = 22,
 			height = 13,
 			color = COLORS.Store,
@@ -1108,7 +1080,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 			x = 33,
 			front = SOUTH_FRONT,
 			dir = -1,
-			width = 22,
+			width = 30,
 			depth = 20,
 			height = 12,
 			color = COLORS.Gunsmith,
@@ -1119,11 +1091,11 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Clinic",
 			title = "Elf Clinic",
-			x = 60,
+			x = 69,
 			front = SOUTH_FRONT,
 			dir = -1,
-			width = 20,
-			depth = 18,
+			width = 32,
+			depth = 26,
 			height = 12,
 			color = COLORS.Clinic,
 			material = Enum.Material.WoodPlanks,
@@ -1133,11 +1105,11 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Saloon",
 			title = "Cocoa Saloon",
-			x = 92,
+			x = 111,
 			front = SOUTH_FRONT,
 			dir = -1,
-			width = 28,
-			depth = 24,
+			width = 36,
+			depth = 32,
 			height = 22,
 			color = COLORS.Saloon,
 			material = Enum.Material.WoodPlanks,
