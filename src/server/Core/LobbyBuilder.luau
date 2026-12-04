@@ -21,6 +21,7 @@ local EnemyModels = require(script.Parent.Parent.Gameplay.EnemyModels)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
+local VoxelRoof = require(script.Parent.Parent.World.VoxelRoof)
 
 local LobbyBuilder = {}
 local origin = Vector3.new(GameConfig.LobbyX, 0, GameConfig.LobbyZ)
@@ -907,15 +908,21 @@ local function sign(
 	position: Vector3,
 	width: number,
 	height: number,
-	withPosts: boolean?
+	withPosts: boolean?,
+	facesNegZ: boolean?
 ): Part
+	-- The text is on the board's Back face (+Z) and the trim sits behind it; `facesNegZ` turns both round.
+	local facing = if facesNegZ then -1 else 1
 	local board = part(parent, name, Vector3.new(width, height, 0.45), position, iron)
+	if facesNegZ then
+		board.CFrame *= CFrame.Angles(0, math.pi, 0)
+	end
 	decor(
 		part(
 			parent,
 			"Sign Brass Trim",
 			Vector3.new(width + 0.32, height + 0.28, 0.2),
-			position - Vector3.new(0, 0, 0.22),
+			position - Vector3.new(0, 0, 0.22 * facing),
 			gold,
 			Enum.Material.Metal
 		)
@@ -929,7 +936,7 @@ local function sign(
 				parent,
 				"Sign Post",
 				Vector3.new(0.42, postHeight, 0.42),
-				Vector3.new(position.X + side * offsetX, postHeight / 2 - 0.05, position.Z - 0.18),
+				Vector3.new(position.X + side * offsetX, postHeight / 2 - 0.05, position.Z - 0.18 * facing),
 				darkWood,
 				Enum.Material.Wood
 			)
@@ -939,68 +946,21 @@ local function sign(
 	return board
 end
 
-local function roof(
-	parent: Instance,
-	center: Vector3,
-	width: number,
-	depth: number,
-	rise: number,
-	ridgeOffset: number
-)
-	local ridge = center + Vector3.new(ridgeOffset, rise, 0)
-	for _, side in { -1, 1 } do
-		local edge = center + Vector3.new(side * width / 2, 0, 0)
-		local slope = ridge - edge
-		local position = (edge + ridge) / 2
-		local rotation = CFrame.Angles(0, 0, math.atan(slope.Y / slope.X))
-		local length = slope.Magnitude + 0.24
-		local panel =
-			part(parent, "Slate Roof", Vector3.new(length, 0.75, depth), position, slate, Enum.Material.Slate)
-		panel.CFrame *= rotation
-		local cap = decor(
-			part(
-				parent,
-				"Snow on Roof",
-				Vector3.new(length + 0.35, 0.38, depth + 0.35),
-				position,
-				snow,
-				Enum.Material.Snow
-			)
-		)
-		cap.CFrame = panel.CFrame * CFrame.new(0, 0.52, 0)
-	end
-	local leftWidth = width / 2 + ridgeOffset
-	local rightWidth = width / 2 - ridgeOffset
-	for _, zSide in { -1, 1 } do
-		local zPos = center.Z + zSide * (depth / 2 - 0.45)
-		if leftWidth > 0.5 then
-			local leftGable = Instance.new("WedgePart")
-			leftGable.Name = "Gable Wall"
-			leftGable.Anchored = true
-			leftGable.CanCollide = true
-			leftGable.Color = wood
-			leftGable.Material = Enum.Material.WoodPlanks
-			leftGable.Size = Vector3.new(0.65, rise, leftWidth)
-			-- `center` is lobby-local (part() adds the origin); the gables must add it too.
-			leftGable.CFrame = CFrame.new(origin)
-				* CFrame.new(center.X + (-width / 2 + ridgeOffset) / 2, center.Y + rise / 2, zPos)
-				* CFrame.Angles(0, math.pi / 2, 0)
-			leftGable.Parent = parent
-		end
-		if rightWidth > 0.5 then
-			local rightGable = Instance.new("WedgePart")
-			rightGable.Name = "Gable Wall"
-			rightGable.Anchored = true
-			rightGable.CanCollide = true
-			rightGable.Color = wood
-			rightGable.Material = Enum.Material.WoodPlanks
-			rightGable.Size = Vector3.new(0.65, rise, rightWidth)
-			rightGable.CFrame = CFrame.new(origin)
-				* CFrame.new(center.X + (ridgeOffset + width / 2) / 2, center.Y + rise / 2, zPos)
-				* CFrame.Angles(0, -math.pi / 2, 0)
-			rightGable.Parent = parent
-		end
-	end
+-- A solid stepped roof (World/VoxelRoof): closed underside, stepped gables, no wedges. `center` is lobby-local and
+-- sits on the wall tops; the ridge runs along Z and the gables face ±Z.
+local function roof(parent: Model, center: Vector3, width: number, depth: number, rise: number)
+	VoxelRoof.Build(parent, CFrame.new(origin + center), {
+		width = width - 2,
+		depth = depth - 2,
+		base = 0,
+		rise = rise,
+		overhang = 1,
+		gableOverhang = 1,
+		shingle = slate,
+		shingleMaterial = Enum.Material.Slate,
+		gable = wood,
+		snow = snow,
+	})
 end
 
 local function window(parent: Instance, position: Vector3)
@@ -1077,18 +1037,10 @@ local function storefront(town: Model, center: Vector3, stock: string, color: Co
 		Enum.Material.Wood
 	)
 	part(shop, "Shop Step", Vector3.new(8, 0.26, 3), center + Vector3.new(0, 0.05, 9.5), slate)
-	local ridgeOffset = if center.X < 0 then -3.5 else 2.8
-	roof(shop, center + Vector3.new(0, 10.15, 0), 27, 19.5, 10.4, ridgeOffset)
+	roof(shop, center + Vector3.new(0, 10.5, 0), 27, 19.5, 10.4)
 	sign(shop, "Storefront Sign", string.upper(stock), center + Vector3.new(0, 8.55, 8.95), 13.5, 2.65)
-	festiveProp(
-		shop,
-		"Wreath Timber",
-		Vector3.new(0.78, 9.65, 1.12),
-		center + Vector3.new(ridgeOffset * 0.35, 14.35, 9.32),
-		darkWood,
-		Enum.Material.Wood
-	)
-	wreath(shop, center + Vector3.new(ridgeOffset * 0.35, 12.6, 10.08), 1.15, 1)
+	-- On the front gable, just proud of the stepped gable boards.
+	wreath(shop, center + Vector3.new(0, 10.5 + 3.2, 19.5 / 2 + 0.7), 1.15, 1)
 	local counter = part(
 		shop,
 		"Counter",
@@ -1365,7 +1317,7 @@ local function buildLodge(town: Model): SpawnLocation
 		wood,
 		Enum.Material.Wood
 	)
-	roof(lodge, Vector3.new(0, 9.6, 44.3), 37, 21, 10, -3.1)
+	roof(lodge, Vector3.new(0, 9.6, 44.3), 37, 21, 10)
 	stringLights(lodge, Vector3.new(-13.7, 8.24, 35.04), Vector3.new(13.7, 8.24, 35.04), 0.85, 12)
 	part(
 		lodge,
@@ -1376,7 +1328,18 @@ local function buildLodge(town: Model): SpawnLocation
 		Enum.Material.Fabric
 	)
 	part(lodge, "Lodge Step", Vector3.new(16, 0.25, 3.4), Vector3.new(0, 0.1, 33.7), slate)
-	sign(lodge, "Warming Lodge Sign", "WARMING LODGE", Vector3.new(0, 9.4, 35.1), 13, 2.3)
+	-- On the front gable, facing the plaza (-Z): text on the board's back face, so turn it round and keep the
+	-- brass trim behind it.
+	sign(
+		lodge,
+		"Warming Lodge Sign",
+		"WARMING LODGE",
+		Vector3.new(0, 9.6 + 2.6, 44.3 - 10.5 - 0.6),
+		13,
+		2.3,
+		false,
+		true
+	)
 	local hearth = part(
 		lodge,
 		"Hearth",

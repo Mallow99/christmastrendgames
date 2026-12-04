@@ -186,9 +186,10 @@ for _, descendant in town:GetDescendants() do
 		assert(descendant.CanCollide, "gifts should have collision")
 	end
 end
--- About 1,100 for the town itself, ~200 for the arrival vehicle and ~260 for the backdrop around it (snowfields,
--- 5-part pines, 4-layer mountains, the track running on): all anchored, no collision outside the fence, no queries.
-assert(sceneryParts < 1600, `the town should stay within its decorative part budget ({sceneryParts})`)
+-- About 1,200 for the town itself (its three roofs are solid stepped VoxelRoofs, ~40 parts each), ~200 for the
+-- arrival vehicle and ~260+ for the backdrop around it (snowfields, 5-part pines, layered mountains, the track
+-- running on): all anchored, no collision outside the fence, no queries. Lobby overhaul budget: 1800.
+assert(sceneryParts < 1800, `the town should stay within its decorative part budget ({sceneryParts})`)
 -- Lobby-local helpers add the lobby origin; a part that skips it lands near the world origin (Dec 3: every fir's
 -- branch tiers, the building gables and the plaza benches did). Everything built near the ground must sit in
 -- the lobby or its backdrop.
