@@ -118,6 +118,7 @@ local RunManager = Engine.require(SSS.Gameplay.RunManager)
 local RunUtil = Engine.require(SSS.Gameplay.RunUtil)
 local CrewService = Engine.require(SSS.Gameplay.CrewService)
 local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
+local BuildUtil = Engine.require(SSS.Gameplay.BuildUtil)
 local ExpressConfig = Engine.require(SSS.Gameplay.ExpressConfig)
 
 -- Equip a weapon, granting it first when the player's class did not start with it (rifles come from
@@ -2205,6 +2206,26 @@ do
 
 	-- Unwrapping a present: it's gone at once (with its delivery money) and a prize appears after the animation.
 	check(first.model:FindFirstChild("RoofLadder") ~= nil, "houses have a roof ladder for the chimney route")
+	-- Solid stepped roof (VoxelRoof): shingle courses up to the ridge, no wedges, and not snow-white.
+	local roofLayers, roofTop, wedges = 0, 0, 0
+	for _, d in first.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Name == "Roof" then
+				roofLayers += 1
+				roofTop = math.max(roofTop, d.Position.Y + d.Size.Y / 2)
+				check(d.Color ~= BuildUtil.Palette.Snow, "house roof courses are shingle-coloured, not snow")
+			end
+			if d.ClassName == "WedgePart" then
+				wedges += 1
+			end
+		end
+	end
+	local ridgeY = first.origin.Position.Y + 12 + 0.4 + 7
+	check(
+		roofLayers >= 7 and math.abs(roofTop - ridgeY) < 0.05,
+		"house roof is solid courses up to the ridge"
+	)
+	check(wedges == 0, "house roof and gables use no wedges")
 	local mouthPart
 	for _, d in first.model:GetDescendants() do
 		if d:GetAttribute("ChimneyMouth") then

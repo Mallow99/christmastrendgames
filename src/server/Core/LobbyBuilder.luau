@@ -981,11 +981,10 @@ local function roof(
 			leftGable.Color = wood
 			leftGable.Material = Enum.Material.WoodPlanks
 			leftGable.Size = Vector3.new(0.65, rise, leftWidth)
-			leftGable.CFrame = CFrame.new(
-				center.X + (-width / 2 + ridgeOffset) / 2,
-				center.Y + rise / 2,
-				zPos
-			) * CFrame.Angles(0, math.pi / 2, 0)
+			-- `center` is lobby-local (part() adds the origin); the gables must add it too.
+			leftGable.CFrame = CFrame.new(origin)
+				* CFrame.new(center.X + (-width / 2 + ridgeOffset) / 2, center.Y + rise / 2, zPos)
+				* CFrame.Angles(0, math.pi / 2, 0)
 			leftGable.Parent = parent
 		end
 		if rightWidth > 0.5 then
@@ -996,11 +995,9 @@ local function roof(
 			rightGable.Color = wood
 			rightGable.Material = Enum.Material.WoodPlanks
 			rightGable.Size = Vector3.new(0.65, rise, rightWidth)
-			rightGable.CFrame = CFrame.new(
-				center.X + (ridgeOffset + width / 2) / 2,
-				center.Y + rise / 2,
-				zPos
-			) * CFrame.Angles(0, -math.pi / 2, 0)
+			rightGable.CFrame = CFrame.new(origin)
+				* CFrame.new(center.X + (ridgeOffset + width / 2) / 2, center.Y + rise / 2, zPos)
+				* CFrame.Angles(0, -math.pi / 2, 0)
 			rightGable.Parent = parent
 		end
 	end
@@ -1220,7 +1217,7 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 			if tier % 2 == 0 then green:Lerp(snow, 0.09) else green
 		)
 		branches.Shape = Enum.PartType.Cylinder
-		branches.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2)
+		branches.CFrame = CFrame.new(origin + center) * CFrame.Angles(0, 0, math.pi / 2) -- lobby-local, like part()
 		if tier > 2 then
 			branches.CanCollide = false
 		end
@@ -1235,7 +1232,7 @@ local function fir(parent: Instance, position: Vector3, height: number, festive:
 			)
 		)
 		cap.Shape = Enum.PartType.Cylinder
-		cap.CFrame = CFrame.new(center + Vector3.new(0, tierHeight * 0.42, 0))
+		cap.CFrame = CFrame.new(origin + center + Vector3.new(0, tierHeight * 0.42, 0))
 			* CFrame.Angles(0, 0, math.pi / 2)
 		if festive then
 			local edgeRadius = width * 0.5 + 0.08
@@ -2207,7 +2204,7 @@ local function buildBaseLobbyExtras(town: Model)
 		seat.Anchored = true
 		seat.CanCollide = true
 		seat.Size = Vector3.new(5.2, 0.35, 1.6)
-		seat.CFrame = CFrame.lookAt(Vector3.new(bx, 1.35, 21), Vector3.new(0, 1.35, 21))
+		seat.CFrame = CFrame.lookAt(origin + Vector3.new(bx, 1.35, 21), origin + Vector3.new(0, 1.35, 21))
 		seat.Color = wood
 		seat.Material = Enum.Material.Wood
 		seat.Parent = extras
@@ -2287,6 +2284,181 @@ local function buildBaseLobbyExtras(town: Model)
 		sm + Vector3.new(0, 4.9, 0.9),
 		Color3.fromRGB(245, 134, 48)
 	)
+end
+
+-- The world around the lobby, so it is no longer a square floating in the void: snowfields out to the horizon
+-- (cut around the lobby's own Snowfield, so nothing overlaps), Track 01 running on into the trees both ways, a
+-- ring of snowy pines, and snow-capped stepped mountains in the haze. All of it is cheap backdrop: blocky
+-- 5-part pines, 4-layer mountains, anchored, no collision or ray hits outside the fence.
+local SURROUND_RADIUS = 900
+local function backdrop(piece: Part): Part
+	piece.CanCollide = false
+	piece.CanTouch = false
+	piece.CanQuery = false
+	return piece
+end
+
+local function voxelPine(parent: Instance, position: Vector3, height: number, rng: Random)
+	local group = model(parent, "Backdrop Pine")
+	backdrop(
+		part(
+			group,
+			"Pine Trunk",
+			Vector3.new(1.6, height * 0.22, 1.6),
+			position + Vector3.new(0, height * 0.11, 0),
+			darkWood,
+			Enum.Material.Wood
+		)
+	)
+	local needle = if rng:NextNumber() < 0.5 then pine else evergreen:Lerp(pine, 0.5)
+	local top = 0
+	for k = 0, 2 do
+		local size = height * (0.5 - 0.13 * k)
+		local thick = height * 0.26
+		local y = height * (0.2 + 0.24 * k) + thick / 2
+		local tier = backdrop(
+			part(
+				group,
+				"Pine Tier",
+				Vector3.new(size, thick, size),
+				position + Vector3.new(0, y, 0),
+				needle,
+				Enum.Material.Grass
+			)
+		)
+		tier.CFrame *= CFrame.Angles(0, if k % 2 == 1 then math.rad(45) else 0, 0)
+		top = y + thick / 2
+	end
+	backdrop(
+		part(
+			group,
+			"Pine Snow",
+			Vector3.new(height * 0.2, 0.6, height * 0.2),
+			position + Vector3.new(0, top + 0.3, 0),
+			snow,
+			Enum.Material.Snow
+		)
+	)
+end
+
+local function buildSurroundings(town: Model)
+	local around = model(town, "Lobby Surroundings")
+	local R = SURROUND_RADIUS
+	-- The lobby's Snowfield covers x -83..83, z -82..60 (centred on z -11); these four slabs fill the rest.
+	local x0, x1, z0, z1 = -83, 83, -82, 60
+	local groundY = -0.53
+	backdrop(
+		part(
+			around,
+			"Far Snowfield",
+			Vector3.new(2 * R, 1, R + z0),
+			Vector3.new(0, groundY, (z0 - R) / 2),
+			snow,
+			Enum.Material.Snow
+		)
+	).CanCollide =
+		true
+	backdrop(
+		part(
+			around,
+			"Far Snowfield",
+			Vector3.new(2 * R, 1, R - z1),
+			Vector3.new(0, groundY, (z1 + R) / 2),
+			snow,
+			Enum.Material.Snow
+		)
+	).CanCollide =
+		true
+	for _, side in { -1, 1 } do
+		local inner = if side < 0 then -x0 else x1
+		backdrop(
+			part(
+				around,
+				"Far Snowfield",
+				Vector3.new(R - inner, 1, z1 - z0),
+				Vector3.new(side * (inner + R) / 2, groundY, (z0 + z1) / 2),
+				snow,
+				Enum.Material.Snow
+			)
+		).CanCollide =
+			true
+	end
+
+	-- Track 01 carries on out of the station both ways (rails at z -52.5 / -57.5 on a sleeper bed at z -55).
+	local runOut = 340
+	for _, side in { -1, 1 } do
+		local x = side * (82 + runOut / 2)
+		backdrop(
+			part(
+				around,
+				"Distant Sleepers",
+				Vector3.new(runOut, 0.19, 6.4),
+				Vector3.new(x, 0.06, -55),
+				darkWood,
+				Enum.Material.WoodPlanks
+			)
+		)
+		for _, z in { -52.5, -57.5 } do
+			backdrop(
+				part(
+					around,
+					"Distant Rail",
+					Vector3.new(runOut, 0.28, 0.22),
+					Vector3.new(x, 0.2, z),
+					iron,
+					Enum.Material.Metal
+				)
+			)
+		end
+	end
+
+	-- A ring of snowy pines outside the fence, clear of the track corridor.
+	local rng = Random.new(1225)
+	local placed: { Vector3 } = {}
+	local attempts = 0
+	while #placed < 40 and attempts < 2000 do
+		attempts += 1
+		local p = Vector3.new(rng:NextNumber(-280, 280), 0, rng:NextNumber(-290, 270))
+		local insideLobby = p.X > x0 - 18 and p.X < x1 + 18 and p.Z > z0 - 18 and p.Z < z1 + 18
+		local onTrack = math.abs(p.Z + 55) < 16
+		local crowded = false
+		for _, other in placed do
+			if (other - p).Magnitude < 16 then
+				crowded = true
+				break
+			end
+		end
+		if not insideLobby and not onTrack and not crowded then
+			table.insert(placed, p)
+			voxelPine(around, p, rng:NextNumber(16, 34), rng)
+		end
+	end
+
+	-- Snow-capped stepped mountains in the haze all the way round.
+	local rock = Color3.fromRGB(86, 98, 126)
+	for i = 0, 11 do
+		local angle = i * math.pi / 6 + rng:NextNumber(-0.15, 0.15)
+		local radius = rng:NextNumber(390, 470)
+		local centre = Vector3.new(math.cos(angle) * radius, 0, -11 + math.sin(angle) * radius)
+		local width = rng:NextNumber(150, 230)
+		local height = rng:NextNumber(90, 150)
+		local layer = height / 4
+		for k = 0, 3 do
+			local scale = 1 - k * 0.22
+			local piece = backdrop(
+				part(
+					around,
+					if k == 3 then "Mountain Snowcap" else "Mountain",
+					Vector3.new(width * scale, layer, width * scale * 0.8),
+					centre + Vector3.new(0, layer * (k + 0.5), 0),
+					if k == 3 then snow elseif k == 2 then rock:Lerp(snow, 0.35) else rock,
+					if k == 3 then Enum.Material.Snow else Enum.Material.Slate
+				)
+			)
+			piece.CFrame *= CFrame.Angles(0, angle + k * 0.2, 0)
+			piece.CastShadow = false
+		end
+	end
 end
 
 function LobbyBuilder.Build()
@@ -2405,6 +2577,7 @@ function LobbyBuilder.Build()
 	buildScenery(town)
 	buildBaseLobbyExtras(town)
 	buildSnowfall(town)
+	buildSurroundings(town)
 
 	-- Santa's sleigh swoops in when the run vehicle is the sleigh (ExpressConfig.Vehicle.Kind); otherwise the train.
 	local train: Model, horn: Sound?, beam: SpotLight, arrived: CFrame

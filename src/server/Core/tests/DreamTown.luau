@@ -186,8 +186,61 @@ for _, descendant in town:GetDescendants() do
 		assert(descendant.CanCollide, "gifts should have collision")
 	end
 end
--- About 1,100 for the town itself plus ~210 for the arrival train (anchored, no collision, no queries).
-assert(sceneryParts < 1500, "the town should stay within its decorative part budget")
+-- About 1,100 for the town itself, ~200 for the arrival vehicle and ~260 for the backdrop around it (snowfields,
+-- 5-part pines, 4-layer mountains, the track running on): all anchored, no collision outside the fence, no queries.
+assert(sceneryParts < 1600, `the town should stay within its decorative part budget ({sceneryParts})`)
+-- Lobby-local helpers add the lobby origin; a part that skips it lands near the world origin (Dec 3: every fir's
+-- branch tiers, the building gables and the plaza benches did). Everything built near the ground must sit in
+-- the lobby or its backdrop.
+local lobbyCentre = origin + roblox.Vector3.new(0, 0, -11)
+local function under(instance, name)
+	local node = instance.Parent
+	while node do
+		if node.Name == name then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+for _, descendant in town:GetDescendants() do
+	if descendant:IsA("BasePart") and descendant.Position.Y < 30 then
+		local flat = roblox.Vector3.new(
+			descendant.Position.X - lobbyCentre.X,
+			0,
+			descendant.Position.Z - lobbyCentre.Z
+		)
+		local inLobby = math.abs(flat.X) < 130 and math.abs(flat.Z) < 130
+		local backdrop = under(descendant, "Lobby Surroundings")
+			or under(descendant, "Dream Skyline") -- aurora, stars and moon belong out in the sky
+			or under(descendant, "Midnight Arrival Sleigh")
+			or under(descendant, "Midnight Arrival Train")
+		assert(
+			inLobby or backdrop,
+			`{descendant.Name} must be built in the lobby, not at {descendant.Position}`
+		)
+	end
+end
+local surroundings = town:FindFirstChild("Lobby Surroundings")
+assert(surroundings, "the lobby has surroundings, not a square in the void")
+local pines, peaks, fields = 0, 0, 0
+for _, descendant in surroundings:GetDescendants() do
+	if descendant.Name == "Backdrop Pine" then
+		pines += 1
+	elseif descendant.Name == "Mountain Snowcap" then
+		peaks += 1
+	elseif descendant.Name == "Far Snowfield" then
+		fields += 1
+		assert(
+			descendant.CanCollide and not descendant.CanQuery,
+			"far snowfields hold players up but block no rays"
+		)
+	end
+end
+assert(
+	fields == 4 and pines >= 30 and peaks >= 10,
+	"snowfields, a pine forest and mountains surround the lobby"
+)
 assert(
 	bulbs >= 60 and wreaths == 3 and stars == 2 and gifts == 4,
 	"Christmas lights, wreaths, tree stars, and gifts should dress the town"

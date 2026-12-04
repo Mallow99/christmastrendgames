@@ -9,6 +9,7 @@ local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local RouteGenerator = require(script.Parent.RouteGenerator)
+local VoxelRoof = require(script.Parent.VoxelRoof)
 
 local Palette = BuildUtil.Palette
 local PoiConfig = ExpressConfig.Poi
@@ -234,65 +235,19 @@ local function gableRoof(
 	height: number,
 	color: Color3
 )
-	local slab = width / 2 / math.cos(math.rad(30)) + 1
-	local ridgeHeight = width / 2 * math.tan(math.rad(30))
-	for _, side in { -1, 1 } do
-		piece(
-			model,
-			origin,
-			"Roof",
-			Vector3.new(slab, 0.8, depth + 2),
-			CFrame.new(side * width / 4, height + width / 4 * math.tan(math.rad(30)), 0)
-				* CFrame.Angles(0, 0, -side * math.rad(30)),
-			color,
-			Enum.Material.WoodPlanks
-		)
-		piece(
-			model,
-			origin,
-			"RoofSnow",
-			Vector3.new(slab, 0.6, depth + 2.2),
-			CFrame.new(side * width / 4, height + width / 4 * math.tan(math.rad(30)) + 0.6, 0)
-				* CFrame.Angles(0, 0, -side * math.rad(30)),
-			Palette.Snow,
-			Enum.Material.Snow,
-			{ CanCollide = false }
-		)
-		for _, endSide in { -1, 1 } do
-			piece(
-				model,
-				origin,
-				"GableWall",
-				Vector3.new(0.8, ridgeHeight, width / 2),
-				CFrame.new(side * width / 4, height + ridgeHeight / 2, endSide * depth / 2)
-					* CFrame.Angles(0, -side * math.pi / 2, 0),
-				color,
-				Enum.Material.WoodPlanks,
-				{ ClassName = "WedgePart" }
-			)
-		end
-	end
-	-- Ridge beam capping the seam where the two roof slabs cross, with a snow block on top.
-	piece(
-		model,
-		origin,
-		"RidgeBeam",
-		Vector3.new(1.2, 1, depth + 2.6),
-		CFrame.new(0, height + ridgeHeight + 0.45, 0),
-		color,
-		Enum.Material.Wood,
-		{ CanCollide = false, CanQuery = false }
-	)
-	piece(
-		model,
-		origin,
-		"RidgeSnow",
-		Vector3.new(1, 0.4, depth + 2.4),
-		CFrame.new(0, height + ridgeHeight + 1.15, 0),
-		Palette.Snow,
-		Enum.Material.Snow,
-		{ CanCollide = false, CanQuery = false }
-	)
+	-- A 30-degree pitch as solid stepped shingle courses with snow on the steps and stepped log gables
+	-- (VoxelRoof): the old tilted slabs left the gable ends to wedges and read as a white sheet in the snow.
+	VoxelRoof.Build(model, origin, {
+		width = width,
+		depth = depth,
+		base = height,
+		rise = width / 2 * math.tan(math.rad(30)),
+		overhang = 1,
+		gableOverhang = 1,
+		shingle = color,
+		shingleMaterial = Enum.Material.WoodPlanks,
+		gable = Palette.Wood,
+	})
 end
 
 local function lantern(model: Model, origin: CFrame, offset: CFrame)

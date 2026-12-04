@@ -1,7 +1,7 @@
 --!nocheck
 -- Builds every non-NPC model with the real server code (through the headless engine mock) and writes them as
 -- JSON for the preview renderer:  lune run tools/preview/dump_world.luau <out.json> [groups]
--- Groups (comma list, default all): weapons, deployables, items, cars, lobby.
+-- Groups (comma list, default all): weapons, deployables, items, cars, lobby, houses, pois, town.
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -12,7 +12,9 @@ local Engine = require("../../tests/support/ExpressEngine")
 local ROOT = string.gsub(process.cwd, "/$", "")
 local out = process.args[1] or "world.json"
 local wanted = {}
-for group in string.gmatch(process.args[2] or "weapons,deployables,items,cars,lobby", "[^,]+") do
+for group in
+	string.gmatch(process.args[2] or "weapons,deployables,items,cars,lobby,houses,pois,town", "[^,]+")
+do
 	wanted[group] = true
 end
 
@@ -169,6 +171,7 @@ if wanted.lobby then
 		table.insert(models, dump("Midnight Dream Town", "lobby", town))
 		-- The arrival train parks off the end of the rails; dump it again where it stops at the platform.
 		local train = town:FindFirstChild("Midnight Arrival Train", true)
+			or town:FindFirstChild("Midnight Arrival Sleigh", true)
 		if train then
 			train:PivotTo(train:GetPivot() + roblox.Vector3.new(106, 0, 0))
 			table.insert(models, dump("Arrival Train (at platform)", "lobbytrain", train))
@@ -176,6 +179,49 @@ if wanted.lobby then
 	end
 end
 
+-- Route buildings (World/*), each at the origin facing the track (-Z), for roof and silhouette checks.
+if wanted.houses then
+	local HouseService = Engine.require(SSS.World.HouseService)
+	local fake = setmetatable({ run = { seed = 7 } }, HouseService)
+	local ok, built = pcall(function()
+		return HouseService._build(fake, {
+			id = "PreviewHouse",
+			family = "Preview",
+			origin = origin,
+			lights = {},
+			notice = {},
+			asleep = true,
+			delivered = 0,
+			wants = 3,
+		})
+	end)
+	if ok then
+		table.insert(models, dump("House", "houses", built))
+	else
+		print("house failed: " .. tostring(built))
+	end
+end
+if wanted.pois then
+	local PoiFactory = Engine.require(SSS.World.PoiFactory)
+	Engine.require(SSS.World.PlaceBuilder)
+	for _, kind in { "SnowedInCabin", "AbandonedToyShop", "FrozenDepot" } do
+		local ok, layout = pcall(PoiFactory.Build, kind, origin, Engine.Random.new(7))
+		if ok then
+			table.insert(models, dump(kind, "pois", layout.model))
+		else
+			print("poi " .. kind .. " failed: " .. tostring(layout))
+		end
+	end
+end
+if wanted.town then
+	local TownService = Engine.require(SSS.World.TownService)
+	local ok, town = pcall(TownService.Build, TownService.Sites[1], origin)
+	if ok then
+		table.insert(models, dump("Snow Town", "town", town))
+	else
+		print("town failed: " .. tostring(town))
+	end
+end
 fs.writeFile(out, serde.encode("json", models))
 local counts = {}
 for _, m in models do

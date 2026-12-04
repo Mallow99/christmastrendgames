@@ -18,6 +18,7 @@ local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
+local VoxelRoof = require(script.Parent.VoxelRoof)
 
 local Palette = BuildUtil.Palette
 local HouseConfig = ExpressConfig.Houses
@@ -39,6 +40,29 @@ local CHIMNEY_PROMPT_RANGE = 9
 local CAUGHT_FINE_DEFAULT = 60
 local AWAKE_SECONDS = 9
 local DOZE_SECONDS = 5
+
+-- Shingle colours that stand out against the snow (a white roof vanished into the white world).
+local ROOF_COLORS = {
+	Color3.fromRGB(122, 40, 42), -- holly red
+	Color3.fromRGB(58, 70, 98), -- slate blue
+	Color3.fromRGB(86, 60, 44), -- cedar brown
+	Color3.fromRGB(40, 84, 62), -- pine green
+}
+
+-- The house roof's shape (VoxelRoof): over the ceiling, ROOF tall, ridge front to back.
+local function roofOptions(shingle: Color3, wallColor: Color3?): VoxelRoof.Options
+	return {
+		width = WIDTH,
+		depth = DEPTH,
+		base = WALL + 0.4,
+		rise = ROOF,
+		steps = ROOF,
+		overhang = 1,
+		gableOverhang = 1,
+		shingle = shingle,
+		gable = if wallColor then wallColor:Lerp(Color3.new(0, 0, 0), 0.2) else nil,
+	}
+end
 
 export type House = {
 	id: string,
@@ -185,7 +209,7 @@ local TRIM_COLORS = {
 -- snow and shutters, eave fascias with stepped icicles, gable boards, ridge cap and a chimney band.
 -- Pure trim: CanQuery is off so the night owl's line of sight and delivery checks ignore it, and every piece
 -- sits outside the wall planes (or opposite-facing on them) so nothing z-fights.
-local function dressHouse(model: Model, origin: CFrame, wallColor: Color3, rng: Random)
+local function dressHouse(model: Model, origin: CFrame, _wallColor: Color3, rng: Random)
 	local trim = TRIM_COLORS[rng:NextInteger(1, #TRIM_COLORS)]
 	local timber = Palette.DarkWood
 	local stone = Color3.fromRGB(96, 98, 106)
@@ -352,46 +376,19 @@ local function dressHouse(model: Model, origin: CFrame, wallColor: Color3, rng: 
 		end
 	end
 
-	-- Gable boards: a smaller wall-toned triangle on each gable end, leaving a snow rim along the roof slope.
-	local boardH, boardW = ROOF * 0.8, (halfW + 1) * 0.8
+	-- A lit attic vent in each stepped gable (the gable boards themselves come with the roof: VoxelRoof).
 	for _, endSide in { -1, 1 } do
-		for _, side in { -1, 1 } do
-			local board = BuildUtil.Part({
-				Name = "GableBoard",
-				ClassName = "WedgePart",
-				Size = Vector3.new(0.2, boardH, boardW),
-				CFrame = origin
-					* CFrame.new(side * boardW / 2, WALL + 0.4 + boardH / 2, endSide * (halfD + 1.1))
-					* CFrame.Angles(0, -side * math.pi / 2, 0),
-				Color = wallColor:Lerp(Color3.new(0, 0, 0), 0.25),
-				Material = Enum.Material.WoodPlanks,
-				CanCollide = false,
-				CanQuery = false,
-				Parent = model,
-			})
-			board.Anchored = true
-		end
 		piece(
 			model,
 			origin,
 			"GableVent",
 			Vector3.new(1.4, 1.4, 0.2),
-			CFrame.new(0, WALL + 1.8, endSide * (halfD + 1.25)),
+			CFrame.new(0, WALL + 2.4, endSide * (halfD + 1.4)),
 			Color3.fromRGB(255, 224, 156),
 			Enum.Material.Neon,
 			deco
 		)
 	end
-	piece(
-		model,
-		origin,
-		"RidgeCap",
-		Vector3.new(1, 0.4, DEPTH + 2.4),
-		CFrame.new(0, WALL + 0.4 + ROOF + 0.1, 0),
-		trim,
-		Enum.Material.Wood,
-		deco
-	)
 
 	-- Chimney band and snow cap ring (the mouth itself stays clear).
 	local chimneyTop = WALL + ROOF + 3
@@ -623,7 +620,7 @@ function HouseService._chimneyRoute(
 		end
 		-- Back out on the roof beside the chimney (roof surface height at that X, plus standing height).
 		local x = CHIMNEY_LOCAL.X - 2.8
-		local roofY = WALL + 0.4 + ROOF * (1 - x / (WIDTH / 2 + 1))
+		local roofY = VoxelRoof.SurfaceY(roofOptions(Palette.Snow, nil), x)
 		character:PivotTo(origin * CFrame.new(x, roofY + 3, CHIMNEY_LOCAL.Z))
 		RunUtil.Fx(run, { kind = "Poof", position = mouth.Position })
 	end)
@@ -756,21 +753,10 @@ function HouseService._build(self: HouseService, house: House): Model
 	)
 	wreath.CastShadow = false
 
-	-- Pitched roof: ridge runs front to back.
-	for _, side in { -1, 1 } do
-		local roof = BuildUtil.Part({
-			Name = "Roof",
-			ClassName = "WedgePart",
-			Size = Vector3.new(DEPTH + 2, ROOF, WIDTH / 2 + 1),
-			CFrame = origin
-				* CFrame.new(side * (WIDTH / 4 + 0.5), WALL + 0.4 + ROOF / 2, 0)
-				* CFrame.Angles(0, -side * math.pi / 2, 0),
-			Color = Palette.Snow,
-			Material = Enum.Material.Snow,
-			Parent = model,
-		})
-		roof.Anchored = true
-	end
+	-- Pitched roof, ridge front to back: solid stepped shingle courses with snow on every step and stepped
+	-- wall-toned gables (VoxelRoof). Its colour comes from its own Random so the house's other rolls are unchanged.
+	local roofRng = Random.new(self.run.seed * 3 + math.floor(origin.Position.Z) + 1)
+	VoxelRoof.Build(model, origin, roofOptions(ROOF_COLORS[roofRng:NextInteger(1, #ROOF_COLORS)], wallColor))
 	local chimneyHeight = ROOF + 3
 	piece(
 		model,
