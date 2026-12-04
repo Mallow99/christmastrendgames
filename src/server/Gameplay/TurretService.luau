@@ -2,6 +2,8 @@
 -- Snowball turrets: deployable by players (Snowball Turret tool) and mounted on Armored Turret Flatbeds.
 -- Each turret auto-targets the nearest enemy in range with line of sight, deals damage and slows the target.
 
+local NpcBuilder = require(script.Parent.NpcBuilder)
+local AssetRegistry = require(game:GetService("ReplicatedStorage").AssetRegistry)
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local RunUtil = require(script.Parent.RunUtil)
@@ -26,9 +28,20 @@ type Turret = {
 	repairPrompt: ProximityPrompt?,
 }
 
+type Watch = {
+	parent: Model,
+	feet: CFrame,
+	kind: "Station" | "Town",
+	health: number,
+	cooldown: number,
+	model: Model?,
+	muzzle: Attachment?,
+}
+
 type Fields = {
 	run: RunUtil.Run,
 	turrets: { Turret },
+	watches: { [string]: Watch },
 	folder: Folder,
 }
 
@@ -38,7 +51,7 @@ function TurretService.new(run: RunUtil.Run): TurretService
 	local folder = Instance.new("Folder")
 	folder.Name = "Turrets"
 	folder.Parent = run.folder
-	return setmetatable({ run = run, turrets = {}, folder = folder } :: Fields, TurretService)
+	return setmetatable({ run = run, turrets = {}, watches = {}, folder = folder } :: Fields, TurretService)
 end
 
 function TurretService.Count(self: TurretService): number
@@ -167,10 +180,152 @@ function TurretService.DamageArea(self: TurretService, position: Vector3, radius
 	end
 end
 
+local function spawnWatch(watch: Watch)
+	local def = ExpressConfig.Stops.Defenders[watch.kind]
+	local template =
+		AssetRegistry.Find("Characters", if watch.kind == "Station" then "StationGuard" else "TownDeputy")
+	local rig: Model
+	if template then
+		rig = template:Clone()
+		rig:PivotTo(watch.feet * CFrame.new(0, NpcBuilder.PivotHeight(1), 0))
+	else
+		rig = NpcBuilder.Build(
+			{
+				name = def.Name,
+				scale = 1,
+				skin = BuildUtil.Palette.Skin,
+				shirt = if watch.kind == "Station"
+					then BuildUtil.Palette.DeepGreen
+					else BuildUtil.Palette.Wood,
+				pants = BuildUtil.Palette.DarkWood,
+				hat = "ElfHat",
+				hatColor = BuildUtil.Palette.Red,
+				humanoid = false,
+			},
+			watch.feet
+		)
+	end
+	rig.Name = def.Name
+	local arm = rig:FindFirstChild("Right Arm") :: BasePart
+	local rifle = WeaponFactory.Create("CandyCaneRifle")
+	local handle = rifle:FindFirstChild("Handle") :: BasePart
+	local grip = arm.CFrame * CFrame.new(0, -0.7, -0.8)
+	for _, part in rifle:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CFrame = grip * part.CFrame
+			part.CanQuery = false
+		end
+	end
+	BuildUtil.Weld(arm, handle, "RifleGrip")
+	rifle.Parent = rig
+	rig:SetAttribute("Defender", watch.kind)
+	rig:SetAttribute("Health", watch.health)
+	rig.Parent = watch.parent
+	watch.model = rig
+	watch.muzzle = handle:FindFirstChild("Muzzle") :: Attachment
+end
+
+function TurretService.Watch(
+	self: TurretService,
+	parent: Model,
+	feet: CFrame,
+	kind: "Station" | "Town",
+	id: string
+)
+	local previous = self.watches[id]
+	local watch: Watch = {
+		parent = parent,
+		feet = feet,
+		kind = kind,
+		health = if previous then previous.health else ExpressConfig.Stops.Defenders[kind].HP,
+		cooldown = 0,
+		model = nil,
+		muzzle = nil,
+	}
+	self.watches[id] = watch
+	if watch.health > 0 then
+		spawnWatch(watch)
+	end
+end
+
+function TurretService.RecoverDeputies(self: TurretService)
+	for _, watch in self.watches do
+		if watch.kind == "Town" and watch.health <= 0 then
+			watch.health = ExpressConfig.Stops.Defenders.Town.HP
+			if watch.parent.Parent then
+				spawnWatch(watch)
+			end
+		end
+	end
+end
+
+-- Both deployables and stop defenders pass enemy models from FindNearest into this single hit/effect path.
+local function fire(
+	run: RunUtil.Run,
+	target: Model,
+	origin: Vector3,
+	aim: Vector3,
+	damage: number,
+	owner: Player?,
+	weapon: string
+)
+	run.enemies:Damage(target, damage, owner, weapon)
+	RunUtil.Fx(run, { kind = "Tracer", from = origin, to = aim, weaponId = weapon })
+end
+
+local function stepWatch(run: RunUtil.Run, watch: Watch, dt: number)
+	local rig, muzzle = watch.model, watch.muzzle
+	if not rig or not muzzle or not rig.Parent or not rig.PrimaryPart then
+		return
+	end
+	local def = ExpressConfig.Stops.Defenders[watch.kind]
+	local root = rig.PrimaryPart
+	if def.Killable then
+		for _, enemy in run.enemies:GetInRadius(root.Position, ExpressConfig.Stops.DeputyThreatRange) do
+			local mob = enemy.PrimaryPart
+			if mob and run.enemies:_hasSight(mob.Position, root.Position, rig, true) then
+				watch.health = math.max(0, watch.health - dt * ExpressConfig.Stops.DeputyDamagePerSecond)
+			end
+		end
+		rig:SetAttribute("Health", watch.health)
+		if watch.health <= 0 then
+			rig:Destroy()
+			watch.model = nil
+			watch.muzzle = nil
+			return
+		end
+	end
+	watch.cooldown -= dt
+	if watch.cooldown > 0 then
+		return
+	end
+	watch.cooldown = ExpressConfig.Stops.DefenderRetry
+	local target, part = run.enemies:FindNearest(root.Position, def.Range, true, rig)
+	if not target or not part then
+		return
+	end
+	local horizontal = Vector3.new(part.Position.X, root.Position.Y, part.Position.Z)
+	if (horizontal - root.Position).Magnitude > 0.01 then
+		rig:PivotTo(CFrame.lookAt(root.Position, horizontal))
+	end
+	local origin = muzzle.WorldPosition
+	if
+		not run.enemies:_hasSight(root.Position, origin, rig, true)
+		or not run.enemies:_hasSight(origin, part.Position, rig, true)
+	then
+		return
+	end
+	fire(run, target, origin, part.Position, def.Damage, nil, "StopRifle")
+	watch.cooldown = def.Interval
+end
+
 function TurretService.Step(self: TurretService, dt: number)
 	local run = self.run
 	if run.ended or not run.enemies then
 		return
+	end
+	for _, watch in self.watches do
+		stepWatch(run, watch, dt)
 	end
 	local now = os.clock()
 	for index = #self.turrets, 1, -1 do
@@ -205,9 +360,8 @@ function TurretService.Step(self: TurretService, dt: number)
 			local damage = TurretConfig.Damage
 				* (if ownerState then ownerState.perks.TurretDamage else 1)
 				* (if charged then 1.35 else 1)
-			run.enemies:Damage(target, damage, turret.owner, "SnowballTurret")
+			fire(run, target, origin, aimPoint, damage, turret.owner, "SnowballTurret")
 			run.enemies:Slow(target, TurretConfig.SlowFactor, TurretConfig.SlowSeconds)
-			RunUtil.Fx(run, { kind = "Tracer", from = origin, to = aimPoint, weaponId = "SnowballTurret" })
 		else
 			turret.cooldown = 0.3
 		end
@@ -218,6 +372,12 @@ function TurretService.Destroy(self: TurretService)
 	for _, turret in self.turrets do
 		turret.model:Destroy()
 	end
+	for _, watch in self.watches do
+		if watch.model then
+			watch.model:Destroy()
+		end
+	end
+	table.clear(self.watches)
 	table.clear(self.turrets)
 	self.folder:Destroy()
 end

@@ -7,6 +7,13 @@ local RouteConfig = require(script.Parent.RouteConfig)
 local ExpressConfig = {}
 
 ExpressConfig.Stops = {
+	Defenders = {
+		Station = { Name = "Station Guard", Count = 3, Range = 80, Damage = 26, Interval = 1.6, Killable = false, HP = 100 },
+		Town = { Name = "Town Deputy", Count = 2, Range = 55, Damage = 14, Interval = 2.4, Killable = true, HP = 65 },
+	},
+	DefenderRetry = 0.3,
+	DeputyThreatRange = 8,
+	DeputyDamagePerSecond = 12,
 	TownPriceRatio = 1.25,
 	TownSellRatio = 0.8,
 	Stock = { Coal = 4, AmmoBox = 3, Medkit = 2 } :: { [string]: number },

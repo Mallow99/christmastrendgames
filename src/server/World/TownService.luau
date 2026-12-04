@@ -1251,16 +1251,13 @@ function TownService.new(run: RunUtil.Run): TownService
 		local safe = run.safeZones and run.safeZones:IsSafeZoneNearby(site.z, 260)
 		if site.bankName or (not safe and world:IsAreaFree(fp.xMin, fp.xMax, fp.zMin, fp.zMax, 10)) then
 			local feature = world:AddFeature("Town", site.z, 1, { index = index }, fp)
-			table.insert(
-				self.towns,
-				{
-					site = site,
-					index = index,
-					feature = feature,
-					stock = table.clone(ExpressConfig.Stops.Stock),
-					coalLoaded = false,
-				}
-			)
+			table.insert(self.towns, {
+				site = site,
+				index = index,
+				feature = feature,
+				stock = table.clone(ExpressConfig.Stops.Stock),
+				coalLoaded = false,
+			})
 		end
 	end
 	world:RegisterHandler("Town", {
@@ -1361,6 +1358,19 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 		town.coalLoaded = true
 		for i = 1, ExpressConfig.Stops.YardCoal do
 			ItemFactory.Spawn(run, "Coal", origin * CFrame.new(14, 2, -15 + i * 3))
+		end
+	end
+	local sheriff = model:FindFirstChild("Sheriff") :: Model
+	local porch = sheriff:FindFirstChild("Boardwalk") :: BasePart
+	for i = 1, ExpressConfig.Stops.Defenders.Town.Count do
+		local x = (if i % 2 == 1 then -1 else 1) * (porch.Size.X / 2 - 3)
+		if run.turrets then
+			run.turrets:Watch(
+				model,
+				porch.CFrame * CFrame.new(x, porch.Size.Y / 2, 0),
+				"Town",
+				`{site.name}_{i}`
+			)
 		end
 	end
 	local rng = Random.new(run.seed + math.floor(site.z) + 7)

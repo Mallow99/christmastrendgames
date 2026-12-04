@@ -498,6 +498,31 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	if not station.isSanctuary then
 		StationDecor.Build(model, base, theme, Random.new(run.seed + station.index * 31))
 	end
+	local count = ExpressConfig.Stops.Defenders.Station.Count
+	for i = 1, count do
+		local z = if i % 2 == 1
+			then -138 + math.floor((i - 1) / 2) * 16
+			else 138 - math.floor((i - 1) / 2) * 16
+		local post = back * CFrame.new(5, 0, z)
+		station_piece(
+			model,
+			"Watchtower",
+			Vector3.new(8, 12, 10),
+			post * CFrame.new(0, 6 - PLATFORM_HEIGHT, 0),
+			theme.House,
+			theme.HouseMaterial
+		)
+		if run.turrets then
+			run.turrets:Watch(
+				model,
+				post
+					* CFrame.new(0, 12 - PLATFORM_HEIGHT, 0)
+					* CFrame.Angles(0, if z < 0 then 0 else math.pi, 0),
+				"Station",
+				`Station{station.index}_{i}`
+			)
+		end
+	end
 	station.model = model
 	for _, listener in self.builtListeners do
 		listener(station, model, back * CFrame.new(-2, 0, 0))
@@ -845,6 +870,9 @@ end
 
 function SafeZoneService._onDock(self: SafeZoneService, station: Station)
 	local run = self.run
+	if run.turrets then
+		run.turrets:RecoverDeputies()
+	end
 	station.docked = true
 	self.dockedStation = station
 	run.folder:SetAttribute("DockedStation", station.name)

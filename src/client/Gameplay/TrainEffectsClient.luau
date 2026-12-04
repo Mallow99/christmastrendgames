@@ -351,6 +351,9 @@ local function onFx(payload: any)
 	elseif kind == "Tracer" then
 		local from, to = asVector(payload.from), asVector(payload.to)
 		if from and to then
+			if payload.weaponId == "StopRifle" then
+				WeaponClient.MuzzleFlash(from)
+			end
 			local isSnow = payload.weaponId == "SnowballTurret"
 			WeaponClient.DrawTracer(
 				from,
@@ -445,7 +448,8 @@ local function onFx(payload: any)
 		burst(position, Color3.fromRGB(255, 140, 40), 5, 0.4)
 	elseif kind == "Heal" and position then
 		if
-			type(payload.userId) == "number" and (payload.itemId == "Bandage" or payload.itemId == "HotCocoa")
+			type(payload.userId) == "number"
+			and (payload.itemId == "Bandage" or payload.itemId == "HotCocoa")
 		then
 			animateHeal(position, payload.userId, payload.itemId == "HotCocoa")
 		end

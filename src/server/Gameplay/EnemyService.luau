@@ -429,15 +429,18 @@ function EnemyService.FindNearest(
 	self: EnemyService,
 	position: Vector3,
 	range: number,
-	needSight: boolean?
+	needSight: boolean?,
+	shooter: Model?
 ): (Model?, BasePart?)
 	local best: Enemy? = nil
 	local bestDistance = range
 	for _, enemy in self.enemies do
 		if not enemy.dead then
-			local distance = (enemy.root.Position - position).Magnitude
+			local torso = enemy.model:FindFirstChild("Torso")
+			local aim = if torso and torso:IsA("BasePart") then torso.Position else enemy.root.Position
+			local distance = (aim - position).Magnitude
 			if distance < bestDistance then
-				if not needSight or self:_hasSight(position, enemy.root.Position, enemy.model) then
+				if not needSight or self:_hasSight(position, aim, shooter or enemy.model, shooter ~= nil) then
 					best, bestDistance = enemy, distance
 				end
 			end
@@ -460,11 +463,17 @@ function EnemyService.GetInRadius(self: EnemyService, position: Vector3, radius:
 	return list
 end
 
-function EnemyService._hasSight(self: EnemyService, from: Vector3, to: Vector3, ignore: Instance?): boolean
+function EnemyService._hasSight(
+	self: EnemyService,
+	from: Vector3,
+	to: Vector3,
+	ignore: Instance?,
+	includeTrain: boolean?
+): boolean
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude: { Instance } = { self.run.enemiesFolder, self.run.npcFolder, self.run.itemsFolder }
-	if self.run.train then
+	if self.run.train and not includeTrain then
 		table.insert(exclude, self.run.train.model)
 	end
 	if ignore then

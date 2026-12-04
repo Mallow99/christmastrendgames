@@ -306,6 +306,45 @@ end
 check(packs == 7, `six building packs and a street pack registered ({packs})`)
 check((run.folder:GetAttribute("TownsVisited") or 0) >= 1, "the run card counts the town as reached")
 
+local guards = 0
+for _, child in townModel:GetChildren() do
+	if child:GetAttribute("Defender") == "Town" then
+		guards += 1
+	end
+end
+check(guards == ExpressConfig.Stops.Defenders.Town.Count, "deputies man the sheriff porch")
+checkGeometry(townModel, 600)
+-- Exercise the real enemy registry, raycast and firing path on an isolated watch post.
+local field = CFrame.new(run.laneX, 120, firstTown.site.z)
+local instance = Engine.makeEnv(SSS.World.TownService).Instance
+local testRig = instance.new("Model")
+testRig.Parent = run.folder
+run.turrets:Watch(testRig, field, "Town", "test-post")
+local watch = run.turrets.watches["test-post"]
+local mob = run.enemies:Spawn("Yeti", field * CFrame.new(0, 0, -25), { forced = true })
+local health = mob:FindFirstChildOfClass("Humanoid")
+local wall = instance.new("Part")
+wall.Size = Vector3.new(20, 20, 2)
+wall.CFrame = field * CFrame.new(0, 4, -12)
+wall.Anchored = true
+wall.Parent = testRig
+local beforeHit = health.Health
+run.turrets:Step(1)
+check(health.Health == beforeHit, "deputy holds fire through a wall")
+wall:Destroy()
+run.turrets:Step(1)
+check(health.Health == beforeHit - ExpressConfig.Stops.Defenders.Town.Damage, "deputy fires on a visible mob")
+run.turrets:Step(0.1)
+check(health.Health == beforeHit - ExpressConfig.Stops.Defenders.Town.Damage, "deputy respects cooldown")
+mob:PivotTo(field * CFrame.new(0, 3, -4))
+run.turrets:Step(10)
+check(watch.health == 0 and watch.model == nil, "nearby mob defeats a deputy")
+run.turrets:RecoverDeputies()
+check(
+	watch.model ~= nil and watch.health == ExpressConfig.Stops.Defenders.Town.HP,
+	"docking restores a defeated deputy"
+)
+testRig:Destroy()
 local store = townModel.Store
 local coal = store.Stand_Coal
 local root = RunUtil.GetRoot(player)

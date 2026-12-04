@@ -212,7 +212,7 @@ function WeaponClient.DrawTracer(from: Vector3, to: Vector3, color: Color3, thic
 	end)
 end
 
-local function muzzleFlash(position: Vector3)
+function WeaponClient.MuzzleFlash(position: Vector3)
 	local flash = Instance.new("Part")
 	flash.Name = "ExpressMuzzleFlash"
 	flash.Anchored = true
@@ -496,7 +496,7 @@ local function fireOnce(tool: Tool)
 		local pellets = tool:GetAttribute("Pellets")
 		local spread = tool:GetAttribute("Spread")
 		local color = TRACER_COLORS[weaponId] or Color3.fromRGB(255, 240, 200)
-		muzzleFlash(origin)
+		WeaponClient.MuzzleFlash(origin)
 		local shotgun = type(pellets) == "number" and pellets > 1
 		playGunKick(tool, if shotgun then 1.6 elseif weaponId == "TinselGatling" then 0.4 else 1)
 		ejectShell(origin, unit, shotgun)
