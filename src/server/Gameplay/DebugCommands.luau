@@ -3,6 +3,8 @@
 -- for the experience owner in a published copy while `Debug.CreatorCommands` is on (switch it off for launch); and
 -- for anyone an allowed player has /allow-ed this server session.
 --
+-- /help lists every command with what it does, grouped by topic, in chat; /help <command|topic> narrows it.
+--
 -- On a run:
 --   /help                  list commands            /km <n>            jump the train to n km
 --   /station               jump to the next Safe Zone                  /boss snowman|king|krampus
@@ -60,6 +62,7 @@ local commands: { [string]: Handler } = {}
 local lodgeCommands: { [string]: LodgeHandler } = {}
 local order: { string } = {}
 local lodgeOrder: { string } = {}
+local lodgeHelp: { [string]: string } = {}
 local allowedThisSession: { [number]: boolean } = {}
 
 -- Hook for ending runs without a require cycle (RunManager sets it).
@@ -71,9 +74,10 @@ local function register(name: string, handler: Handler)
 end
 
 -- Commands that work anywhere (lodge or run): save editing, the dev clock, permissions.
-local function registerLodge(name: string, handler: LodgeHandler, _help: string?)
+local function registerLodge(name: string, handler: LodgeHandler, help: string?)
 	lodgeCommands[name] = handler
 	table.insert(lodgeOrder, name)
+	lodgeHelp[name] = help
 end
 
 function DebugCommands.IsAllowed(player: Player): boolean
@@ -114,10 +118,6 @@ end
 local function aheadOf(run: RunUtil.Run, distance: number, side: number): CFrame
 	return CFrame.new(run.laneX + side, ExpressConfig.Track.GroundY, run.train:FrontZ() + distance)
 end
-
-register("help", function()
-	return "On a run: /" .. table.concat(order, " /") .. "\nAnywhere: /" .. table.concat(lodgeOrder, " /")
-end)
 
 register("km", function(run, _player, args)
 	local km = tonumber(args[1] or "")
@@ -835,6 +835,240 @@ end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.
 DevProfileCommands.Install(registerLodge)
+
+---------------------------------------------------------------- /help
+
+-- Every command's topic, usage and one line on what it does. tests/DevCommands fails if a command is missing here
+-- (save commands bring their own line from DevProfileCommands; this table only adds their usage).
+type HelpEntry = { topic: string, usage: string, text: string? }
+
+local TOPICS = {
+	"Travel",
+	"Safe Stops and towns",
+	"Enemies",
+	"Gear and items",
+	"Player",
+	"Train",
+	"World and events",
+	"Run",
+	"Save (works anywhere; end with @name or @all for other players)",
+	"Access",
+}
+local SAVE = TOPICS[9]
+
+local HELP: { [string]: HelpEntry } = {
+	help = {
+		topic = "Run",
+		usage = "/help [command|topic]",
+		text = "this list, or one command or topic in detail",
+	},
+	win = { topic = "Run", usage = "/win", text = "end the run as a victory" },
+	lose = { topic = "Run", usage = "/lose", text = "end the run as a defeat" },
+
+	km = { topic = "Travel", usage = "/km <0-60>", text = "jump the train (and the crew aboard) to that km" },
+	leg = { topic = "Travel", usage = "/leg <1-6>", text = "jump to the start of a route leg" },
+	station = { topic = "Travel", usage = "/station", text = "jump to the next Safe Stop" },
+	boss = { topic = "Travel", usage = "/boss snowman|king|krampus", text = "jump to a boss gate" },
+	rare = { topic = "Travel", usage = "/rare", text = "jump to the next rare find or Santa's Lost Vault" },
+	route = {
+		topic = "Travel",
+		usage = "/route",
+		text = "what this run rolled: next stops here, the full plan in Output",
+	},
+	siege = { topic = "Travel", usage = "/siege", text = "jump to the Frozen Drawbridge siege" },
+
+	stops = {
+		topic = "Safe Stops and towns",
+		usage = "/stops",
+		text = "list every Safe Stop with its number",
+	},
+	stop = {
+		topic = "Safe Stops and towns",
+		usage = "/stop <n|name>",
+		text = "dock at any Safe Stop (/stop 2, /stop fort; the last one is the Sanctuary)",
+	},
+	tp = {
+		topic = "Safe Stops and towns",
+		usage = "/tp <spot>",
+		text = "hop around the Safe Stop you're at: platform, gate, store, sell, infirmary, repair, coal, tower",
+	},
+	town = {
+		topic = "Safe Stops and towns",
+		usage = "/town [n]",
+		text = "stop at the next Snow Town's halt (or the nth)",
+	},
+
+	enemies = { topic = "Enemies", usage = "/enemies", text = "list enemy ids and names" },
+	spawn = {
+		topic = "Enemies",
+		usage = "/spawn <enemy> [n] [here] [elite]",
+		text = "spawn by id or name (naughty, brute, imp): ahead of the train, or around you with 'here'",
+	},
+	wave = { topic = "Enemies", usage = "/wave [n]", text = "a mixed pack in a ring around you (default 8)" },
+	clear = { topic = "Enemies", usage = "/clear", text = "remove every enemy except bosses" },
+	peace = { topic = "Enemies", usage = "/peace", text = "toggle natural enemy spawns off and on" },
+	bounty = { topic = "Enemies", usage = "/bounty", text = "spawn a Wanted Krew Boss to claim a bounty on" },
+
+	loadout = {
+		topic = "Gear and items",
+		usage = "/loadout <kit>",
+		text = "weapons, items and armor for this run: starter, gunner, demo, survival, all",
+	},
+	gear = { topic = "Gear and items", usage = "/gear <kit>", text = "same as /loadout" },
+	give = {
+		topic = "Gear and items",
+		usage = "/give <gear> [n]",
+		text = "one weapon or tool into your backpack (/give alone lists them)",
+	},
+	loot = {
+		topic = "Gear and items",
+		usage = "/loot <item> [n]",
+		text = "spawn loot at your feet (coal, goldengift, medkit...)",
+	},
+	armor = { topic = "Gear and items", usage = "/armor", text = "put on the full armor set" },
+	bucks = { topic = "Gear and items", usage = "/bucks <n>", text = "add Jingle Bucks" },
+
+	god = { topic = "Player", usage = "/god", text = "toggle invulnerability" },
+	heal = { topic = "Player", usage = "/heal", text = "heal to full" },
+	hurt = {
+		topic = "Player",
+		usage = "/hurt [n]",
+		text = "take n damage (default 50), to try the Infirmary",
+	},
+	down = { topic = "Player", usage = "/down", text = "get downed" },
+	revive = { topic = "Player", usage = "/revive", text = "get back up" },
+	speed = {
+		topic = "Player",
+		usage = "/speed [n]",
+		text = "set your walk speed (no number resets it to 16)",
+	},
+	reindeer = { topic = "Player", usage = "/reindeer", text = "a rideable reindeer beside you" },
+	rudolph = { topic = "Player", usage = "/rudolph", text = "the rare Rudolph mount beside you" },
+
+	fuel = { topic = "Train", usage = "/fuel [pct]", text = "set fuel (default 100)" },
+	car = { topic = "Train", usage = "/car passenger|armored", text = "couple a free car" },
+	damage = {
+		topic = "Train",
+		usage = "/damage [pct]",
+		text = "knock every car down by pct of its health (default 50), to try the Repair Yard",
+	},
+	wreck = { topic = "Train", usage = "/wreck", text = "spawn an abandoned derailment spur nearby" },
+
+	night = { topic = "World and events", usage = "/night", text = "make it night" },
+	day = { topic = "World and events", usage = "/day", text = "make it day" },
+	whiteout = { topic = "World and events", usage = "/whiteout [sec]", text = "start a blizzard whiteout" },
+	storm = {
+		topic = "World and events",
+		usage = "/storm",
+		text = "force a crackling storm with lightning rods",
+	},
+	kids = {
+		topic = "World and events",
+		usage = "/kids [n]",
+		text = "riders asking for a lift beside the train (the last one is a Mimic)",
+	},
+	hire = { topic = "World and events", usage = "/hire <hand>", text = "hire a hired hand for free" },
+	quest = { topic = "World and events", usage = "/quest <kind>", text = "take a side quest of that kind" },
+	shelf = { topic = "World and events", usage = "/shelf", text = "spawn an Outfitter shelf" },
+	vault = { topic = "World and events", usage = "/vault", text = "spawn a 5-digit Toy Bank vault" },
+
+	data = { topic = SAVE, usage = "/data" },
+	kit = { topic = SAVE, usage = "/kit" },
+	ornaments = { topic = SAVE, usage = "/ornaments [set] <n>" },
+	tokens = { topic = SAVE, usage = "/tokens [set] <n>" },
+	carcredits = { topic = SAVE, usage = "/carcredits [set] <n>" },
+	tickets = { topic = SAVE, usage = "/tickets [set] <n>" },
+	class = { topic = SAVE, usage = "/class [lock] <id|all>" },
+	livery = { topic = SAVE, usage = "/livery [lock] <id|all>" },
+	pass = { topic = SAVE, usage = "/pass [revoke] <key|all>" },
+	calendar = { topic = SAVE, usage = "/calendar open <date|all|today> | reset" },
+	time = { topic = SAVE, usage = "/time [+3d|-1d|2026-12-24|reset]" },
+	quests = { topic = SAVE, usage = "/quests complete|reset" },
+	milestones = { topic = SAVE, usage = "/milestones all|reset" },
+	lore = { topic = SAVE, usage = "/lore all|reset" },
+	codes = { topic = SAVE, usage = "/codes reset" },
+	onboarding = { topic = SAVE, usage = "/onboarding reset" },
+	starterpack = { topic = SAVE, usage = "/starterpack reset" },
+	runs = { topic = SAVE, usage = "/runs <n>" },
+	stat = { topic = SAVE, usage = "/stat <name> <n>" },
+	reset = { topic = SAVE, usage = "/reset confirm" },
+
+	allow = { topic = "Access", usage = "/allow @name" },
+	deny = { topic = "Access", usage = "/deny @name" },
+}
+
+export type HelpSection = { title: string, rows: { { string } } }
+
+local function helpRow(name: string): { string }
+	local entry = HELP[name]
+	local text = (entry and entry.text) or lodgeHelp[name] or ""
+	return { if entry then entry.usage else `/{name}`, text }
+end
+
+-- Every registered command (run and anywhere) with no help line: tests keep this empty.
+function DebugCommands.MissingHelp(): { string }
+	local missing = {}
+	for _, list in { order, lodgeOrder } do
+		for _, name in list do
+			local entry = HELP[name]
+			if not entry or not ((entry.text and entry.text ~= "") or lodgeHelp[name]) then
+				table.insert(missing, name)
+			end
+		end
+	end
+	return missing
+end
+
+-- The help sheet, grouped by topic. `filter` narrows it to one command or to topics whose name contains it.
+function DebugCommands.Help(filter: string?): { HelpSection }
+	local wanted = string.lower(string.gsub(filter or "", "^/", ""))
+	local all = table.clone(order)
+	for _, name in lodgeOrder do
+		table.insert(all, name)
+	end
+	if wanted ~= "" and (commands[wanted] or lodgeCommands[wanted]) then
+		return { { title = (HELP[wanted] and HELP[wanted].topic) or "Commands", rows = { helpRow(wanted) } } }
+	end
+	local sections = {}
+	for _, topic in TOPICS do
+		if wanted == "" or string.find(string.lower(topic), wanted, 1, true) then
+			local rows = {}
+			for _, name in all do
+				local entry = HELP[name]
+				if entry and entry.topic == topic and not (name == "gear") then
+					table.insert(rows, helpRow(name))
+				end
+			end
+			if #rows > 0 then
+				table.insert(sections, { title = topic, rows = rows })
+			end
+		end
+	end
+	return sections
+end
+
+registerLodge("help", function(player, args)
+	local filter = args[1]
+	local sections = DebugCommands.Help(filter)
+	if #sections == 0 then
+		return `No command or topic "{filter}". Type /help for everything.`
+	end
+	RunUtil.FxTo(player, { kind = "DevHelp", sections = sections })
+	-- Studio's Output gets a copy too.
+	for _, section in sections do
+		print(`[Dev commands] {section.title}`)
+		for _, row in section.rows do
+			print(`  {row[1]}  -  {row[2]}`)
+		end
+	end
+	local count = 0
+	for _, section in sections do
+		count += #section.rows
+	end
+	return if filter
+		then `Help for "{filter}" is in chat.`
+		else `{count} dev commands listed in chat (scroll up). /help <command> or /help <topic> for one.`
+end, "this list, or one command or topic in detail")
 
 registerLodge("allow", function(player, args)
 	local targets, problem = DevProfileCommands.Targets(player, args)

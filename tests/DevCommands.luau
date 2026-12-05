@@ -89,6 +89,31 @@ Engine.method("IsStudio", function()
 	return true
 end, "RunService")
 
+---------------------------------------------------------------- /help
+local missing = DebugCommands.MissingHelp()
+check(#missing == 0, "every dev command has a help line (missing: " .. table.concat(missing, ", ") .. ")")
+local sheet = DebugCommands.Help()
+local rows, topics = 0, {}
+for _, section in sheet do
+	topics[section.title] = true
+	rows += #section.rows
+	for _, row in section.rows do
+		check(string.sub(row[1], 1, 1) == "/" and row[2] ~= "", `help row {row[1]} has usage and text`)
+	end
+end
+check(rows >= 60 and topics.Enemies and topics.Travel, `the help sheet lists every command by topic ({rows})`)
+local fxBefore = #(Engine.fired.ExpressFx or {})
+check(string.find(run(owner, "/help"), "listed in chat", 1, true) ~= nil, "/help works in the lodge")
+local sent = (Engine.fired.ExpressFx or {})[fxBefore + 1]
+check(
+	sent and sent.payload.kind == "DevHelp" and #sent.payload.sections == #sheet,
+	"/help sends the sheet to chat"
+)
+local one = DebugCommands.Help("spawn")
+check(#one == 1 and #one[1].rows == 1 and string.find(one[1].rows[1][1], "/spawn", 1, true), "/help spawn")
+check(#DebugCommands.Help("enemies") == 1, "/help <topic or command> narrows it")
+check(string.find(run(owner, "/help nothing"), "No command", 1, true) ~= nil, "/help with a typo says so")
+
 ---------------------------------------------------------------- currencies
 check(string.find(run(owner, "/ornaments 500"), "Owner", 1, true) ~= nil, "/ornaments works in the lodge")
 check(profiles[owner].Ornaments == 500, "/ornaments adds")
@@ -250,7 +275,12 @@ check(
 	"/reset confirm wipes the save but keeps processed receipts"
 )
 check(string.find(run(owner, "/data @all"), "BuddyBoy", 1, true) ~= nil, "/data @all summarises saves")
-check(string.find(run(owner, "/help"), "/ornaments", 1, true) ~= nil, "/help lists the save commands")
+local saveRows = DebugCommands.Help("save")
+check(
+	#saveRows == 1
+		and string.find(saveRows[1].rows[2][1] .. saveRows[1].rows[3][1], "/ornaments", 1, true) ~= nil,
+	"/help lists the save commands"
+)
 
 ---------------------------------------------------------------- session permissions
 Engine.method("IsStudio", function()

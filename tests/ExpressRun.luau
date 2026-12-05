@@ -1616,7 +1616,11 @@ do
 	Engine.method("IsStudio", function()
 		return true
 	end, "RunService")
-	check(string.find(DebugCommands.Execute(pg, "/help") or "", "/km") ~= nil, "/help lists the commands")
+	check(
+		string.find(DebugCommands.Execute(pg, "/help") or "", "listed in chat", 1, true) ~= nil
+			and DebugCommands.Help("km")[1].rows[1][1] == "/km <0-60>",
+		"/help lists the commands"
+	)
 	check(DebugCommands.Execute(pg, "/km 3") == "Board a run first.", "commands need a run")
 	check(
 		DebugCommands.Execute(pg, "hello") == nil and DebugCommands.Execute(pg, "/nope") == nil,

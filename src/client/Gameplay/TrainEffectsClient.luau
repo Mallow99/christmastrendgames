@@ -340,6 +340,44 @@ local function asVector(value: any): Vector3?
 	return if typeof(value) == "Vector3" then value else nil
 end
 
+-- /help (server DebugCommands): one chat system message per topic, commands in gold. Falls back to the Output window
+-- when the experience runs the legacy chat.
+local function escapeRich(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+
+local function showDevHelp(sections: { any })
+	local channel: any = nil
+	local ok, textChat = pcall(function()
+		return game:GetService("TextChatService")
+	end)
+	if ok and textChat then
+		local channels = textChat:FindFirstChild("TextChannels")
+		channel = channels and (channels:FindFirstChild("RBXSystem") or channels:FindFirstChild("RBXGeneral"))
+	end
+	for _, section in sections do
+		if type(section) == "table" and type(section.title) == "string" and type(section.rows) == "table" then
+			local lines = { `<b>{escapeRich(section.title)}</b>` }
+			local plain = { section.title }
+			for _, row in section.rows do
+				if type(row) == "table" and type(row[1]) == "string" then
+					local text = if type(row[2]) == "string" then row[2] else ""
+					table.insert(
+						lines,
+						`<font color="#FFD54A">{escapeRich(row[1])}</font>  {escapeRich(text)}`
+					)
+					table.insert(plain, `  {row[1]}  -  {text}`)
+				end
+			end
+			if channel then
+				channel:DisplaySystemMessage(table.concat(lines, "\n"))
+			else
+				print(table.concat(plain, "\n"))
+			end
+		end
+	end
+end
+
 local function onFx(payload: any)
 	if type(payload) ~= "table" or type(payload.kind) ~= "string" then
 		return
@@ -348,6 +386,8 @@ local function onFx(payload: any)
 	local position = asVector(payload.position)
 	if kind == "Toast" and type(payload.text) == "string" then
 		TrainEffectsClient.Toast(payload.text, if type(payload.tone) == "string" then payload.tone else nil)
+	elseif kind == "DevHelp" and type(payload.sections) == "table" then
+		showDevHelp(payload.sections)
 	elseif kind == "Tracer" then
 		local from, to = asVector(payload.from), asVector(payload.to)
 		if from and to then
