@@ -32,7 +32,7 @@ Palisade.TrimColor = Color3.fromRGB(60, 40, 28)
 
 local DECO = table.freeze({ CanCollide = false, CanQuery = false })
 
-local function post(model: Model, origin: CFrame, spec: Spec, at: Vector2, trim: Color3)
+local function post(model: Instance, origin: CFrame, spec: Spec, at: Vector2, trim: Color3)
 	BuildUtil.Static(
 		model,
 		"WallPost",
@@ -54,7 +54,7 @@ end
 
 -- One wall run through `points` (axis-aligned legs). Returns the number of panels built.
 function Palisade.Run(
-	model: Model,
+	model: Instance,
 	origin: CFrame,
 	points: { Vector2 },
 	spec: Spec,

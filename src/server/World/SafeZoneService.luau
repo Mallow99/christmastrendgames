@@ -1,20 +1,26 @@
 --!strict
--- Safe Zone Stations at the end of legs 1-5 (8 / 18 / 28 / 40 / 50 km) and the North Pole Sanctuary at 60 km.
--- Each station is named and dressed after the leg variant the run rolled (ExpressConfig.StationThemes).
+-- Safe Stops: the stations at the end of legs 1-5 (8 / 18 / 28 / 40 / 50 km), two extra stops near 4 and 55 km,
+-- and the North Pole Sanctuary at 60 km. Leg-end stations are named and dressed after the leg variant the run
+-- rolled (ExpressConfig.StationThemes).
 --
--- Each station has a platform beside the track with:
---   * Sell Pad: loot left on it is sold for Jingle Bucks.
---   * Kid Delivery Zone: while the train is docked, every rescued passenger aboard is delivered for payouts.
---   * Shop kiosk: buy Extra Passenger Cars, Armored Turret Flatbeds, fuel, ammo, medkits, turrets.
--- Docking (locomotive stopped alongside the platform) repairs the train, heals the crew and respawns anyone
--- who was eliminated since the last station. Enemies never spawn or linger inside a Safe Zone.
+-- A Safe Stop (World/SafeStopBuilder) is safe because of its palisade and its six Station Guards, not because of
+-- magic: enemies never spawn inside SafeRadius, but they may walk in, and the guards shoot them. Its services:
+--   * General Store: shelves of stands to buy cars, fuel, ammo, medkits, weapons and shutters.
+--   * Sell Counter: loot left on its pad is sold for Jingle Bucks.
+--   * Infirmary: the crew respawns here; heal to full for a fee.
+--   * Repair Yard (platform): full sleigh repair for a fee, Repair Planks.
+--   * Coal Bunker (platform): coal sacks.
+--   * Kid Delivery Zone (platform): while the train is docked, every rescued passenger aboard is delivered.
+-- Docking (locomotive stopped alongside the platform) also repairs half the damage and heals the crew on the first
+-- visit, and respawns anyone eliminated since the last station.
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
-local StationDecor = require(script.Parent.StationDecor)
+local SafeStopBuilder = require(script.Parent.SafeStopBuilder)
+local TurretService = require(script.Parent.Parent.Gameplay.TurretService)
 
 local Palette = BuildUtil.Palette
 local ZoneConfig = ExpressConfig.SafeZones
@@ -113,6 +119,7 @@ export type Station = {
 	docked: boolean,
 	visited: boolean,
 	restocked: boolean,
+	guards: { SafeStopBuilder.Guard },
 }
 
 type StationListener = (Station, Model, CFrame) -> () -- station, model, platform-back anchor
@@ -125,15 +132,17 @@ type Fields = {
 	dockListeners: { DockListener },
 	dockedStation: Station?,
 	lastPurchase: { [Player]: number },
+	guardShots: number, -- shots the Station Guards have fired this run (tests, stats)
 	OnVictory: (() -> ())?,
 	victoryClaimed: boolean,
 }
 
 export type SafeZoneService = typeof(setmetatable({} :: Fields, SafeZoneService))
 
-local PLATFORM_X = 19.5 -- platform centre, lane-relative (+X side); inner edge clears the 14-wide train
-local PLATFORM_WIDTH = 22
-local PLATFORM_HEIGHT = 3.9 -- matches the car floor height
+local Layout = SafeStopBuilder.Layout
+local PLATFORM_X = Layout.platformX -- platform centre, lane-relative (+X side); inner edge clears the 14-wide train
+local PLATFORM_WIDTH = Layout.platformWidth
+local PLATFORM_HEIGHT = Layout.platformHeight -- matches the car floor height
 
 function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 	local self = setmetatable(
@@ -142,6 +151,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			stations = {},
 			dockedStation = nil,
 			lastPurchase = {},
+			guardShots = 0,
 			builtListeners = {},
 			dockListeners = {},
 			OnVictory = nil,
@@ -166,13 +176,16 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			docked = false,
 			visited = false,
 			restocked = false,
+			guards = {},
 		}
 		table.insert(self.stations, station)
+		-- The compound on the platform side, the theme's dressing across the track.
+		local fp = Layout.footprint
 		world:AddFeature("SafeZone", config.Z, 1, { stationIndex = index }, {
-			xMin = 5,
-			xMax = 90, -- room for the theme's decor behind the station house
-			zMin = config.Z - 130,
-			zMax = config.Z + 130,
+			xMin = fp.xMin,
+			xMax = fp.xMax,
+			zMin = config.Z + fp.zMin,
+			zMax = config.Z + fp.zMax,
 		}, true)
 	end
 	local finish = ExpressConfig.Track.FinishZ
@@ -190,6 +203,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		docked = false,
 		visited = false,
 		restocked = false,
+		guards = {},
 	}
 	table.insert(self.stations, sanctuary)
 	world:AddFeature("Sanctuary", finish, 0, { stationIndex = sanctuary.index }, {
@@ -203,6 +217,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		local station = self.stations[feature.data.stationIndex]
 		station.model = nil
 		station.sellRegion = nil
+		station.guards = {}
 	end
 	world:RegisterHandler("SafeZone", {
 		Spawn = function(feature)
@@ -327,353 +342,57 @@ local function christmasTree(model: Model, base: Vector3, scale: number)
 	BuildUtil.PointLight(star, Palette.Gold, 3, 30)
 end
 
--- Voxel dressing for the 14 x 12 x 36 station house whose ground centre is `base` (its -X face looks at
--- the platform): stone plinth, dark corner pilasters, a lit window row with sills and lintels, a framed
--- door with a step, a stepped snow roof and a brick chimney. Trim is CanQuery-off and never coplanar.
-local function dressStationHouse(model: Model, base: CFrame, theme: any)
-	local deco = { CanCollide = false, CanQuery = false }
-	local dark = (theme.House :: Color3):Lerp(Color3.new(0, 0, 0), 0.4)
-	local face = -7 -- local X of the platform-facing wall
-	station_piece(
-		model,
-		"HousePlinth",
-		Vector3.new(14.8, 1.2, 36.8),
-		base * CFrame.new(0, 0.6, 0),
-		Palette.Stone,
-		Enum.Material.Slate
-	)
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			station_piece(
-				model,
-				"HousePilaster",
-				Vector3.new(1.4, 11.9, 1.4),
-				base * CFrame.new(sx * 7, 6.05, sz * 18),
-				dark,
-				Enum.Material.Wood,
-				deco
-			)
-		end
-	end
-	for _, dz in { -13, -7, 7, 13 } do
-		station_piece(
-			model,
-			"HouseWindow",
-			Vector3.new(0.2, 4, 3),
-			base * CFrame.new(face - 0.1, 6.5, dz),
-			Palette.Warm,
-			Enum.Material.Neon,
-			deco
-		)
-		station_piece(
-			model,
-			"HouseWindowSill",
-			Vector3.new(0.7, 0.4, 3.8),
-			base * CFrame.new(face - 0.35, 4.3, dz),
-			dark,
-			Enum.Material.Wood,
-			deco
-		)
-		station_piece(
-			model,
-			"HouseWindowLintel",
-			Vector3.new(0.5, 0.5, 3.8),
-			base * CFrame.new(face - 0.25, 8.75, dz),
-			dark,
-			Enum.Material.Wood,
-			deco
-		)
-	end
-	station_piece(
-		model,
-		"HouseDoor",
-		Vector3.new(0.2, 7, 4),
-		base * CFrame.new(face - 0.1, 4.7, 0),
-		Palette.DarkWood,
-		Enum.Material.WoodPlanks,
-		deco
-	)
-	for _, dz in { -2.3, 2.3 } do
-		station_piece(
-			model,
-			"HouseDoorFrame",
-			Vector3.new(0.4, 7.5, 0.6),
-			base * CFrame.new(face - 0.2, 4.95, dz),
-			dark,
-			Enum.Material.Wood,
-			deco
-		)
-	end
-	station_piece(
-		model,
-		"HouseDoorFrame",
-		Vector3.new(0.4, 0.6, 5.2),
-		base * CFrame.new(face - 0.2, 8.5, 0),
-		dark,
-		Enum.Material.Wood,
-		deco
-	)
-	station_piece(
-		model,
-		"HouseStep",
-		Vector3.new(2, 0.6, 6),
-		base * CFrame.new(face - 1.4, 0.3, 0),
-		Palette.Stone,
-		Enum.Material.Slate
-	)
-	-- Stepped snow roof on top of the StationRoof slab (12 → 13).
-	station_piece(
-		model,
-		"HouseRoofStep",
-		Vector3.new(12, 0.8, 34),
-		base * CFrame.new(0, 13.4, 0),
-		Palette.Snow,
-		Enum.Material.Snow,
-		deco
-	)
-	station_piece(
-		model,
-		"HouseRoofStep",
-		Vector3.new(6, 0.8, 30),
-		base * CFrame.new(0, 14.2, 0),
-		theme.Roof,
-		Enum.Material.Slate,
-		deco
-	)
-	station_piece(
-		model,
-		"HouseChimney",
-		Vector3.new(2.4, 5, 2.4),
-		base * CFrame.new(4, 15.5, 10),
-		Palette.Stone,
-		Enum.Material.Brick,
-		deco
-	)
-end
-
 function SafeZoneService._buildStation(self: SafeZoneService, station: Station): Instance
 	local run = self.run
 	local laneX = run.laneX
 	local z = station.z
-	local model = BuildUtil.Model(`Station_{station.index}`, run.world:GetFeatureFolder())
-	model:SetAttribute("SafeZone", true)
-	model:SetAttribute("StationName", station.name)
-	model:SetAttribute("StationTheme", station.theme)
 	local theme = ExpressConfig.StationThemes[station.theme] or ExpressConfig.StationThemes.Junction
-
-	local platformLength = ZoneConfig.StationHalfLength * 2 - 40
-	station_piece(
-		model,
-		"Platform",
-		Vector3.new(PLATFORM_WIDTH, PLATFORM_HEIGHT, platformLength),
-		CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, z),
-		theme.Platform,
-		theme.PlatformMaterial
-	)
-	station_piece(
-		model,
-		"PlatformEdge",
-		Vector3.new(0.6, 0.2, platformLength),
-		CFrame.new(laneX + PLATFORM_X - PLATFORM_WIDTH / 2 + 0.6, PLATFORM_HEIGHT + 0.1, z),
-		Palette.Gold,
-		Enum.Material.Neon,
-		{ CanCollide = false }
-	)
-	-- Ramps at both ends so the crew can walk up from the snow.
-	for _, dir in { -1, 1 } do
-		station_piece(
-			model,
-			"Ramp",
-			Vector3.new(PLATFORM_WIDTH, 0.8, 14),
-			CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT / 2, z + dir * (platformLength / 2 + 6))
-				* CFrame.Angles(math.rad(dir * 16), 0, 0),
-			theme.Platform,
-			theme.PlatformMaterial
-		)
+	local items: { SafeStopBuilder.ShopItem } = {}
+	for _, entry in SafeZoneService.ShopEntries do
+		table.insert(items, { key = entry.key, label = entry.label, price = SafeZoneService.PriceOf(entry) })
 	end
-	-- Canopy.
-	for offset = -60, 60, 30 do
-		station_piece(
-			model,
-			"CanopyPost",
-			Vector3.new(0.8, 10, 0.8),
-			CFrame.new(laneX + PLATFORM_X + 6, PLATFORM_HEIGHT + 5, z + offset),
-			theme.Canopy,
-			Enum.Material.Metal
-		)
-		local lamp = station_piece(
-			model,
-			"Lamp",
-			Vector3.new(1.2, 1, 1.2),
-			CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT + 9, z + offset),
-			theme.Lamp,
-			Enum.Material.Neon,
-			{
-				CanCollide = false,
-			}
-		)
-		BuildUtil.PointLight(lamp, theme.Lamp, 2, 30)
-	end
-	station_piece(
-		model,
-		"Canopy",
-		Vector3.new(16, 0.6, 140),
-		CFrame.new(laneX + PLATFORM_X + 3, PLATFORM_HEIGHT + 10.3, z),
-		theme.Canopy,
-		Enum.Material.Metal
-	)
-	station_piece(
-		model,
-		"CanopySnow",
-		Vector3.new(15, 0.5, 138),
-		CFrame.new(laneX + PLATFORM_X + 3, PLATFORM_HEIGHT + 10.9, z),
-		Palette.Snow,
-		Enum.Material.Snow,
-		{
-			CanCollide = false,
-		}
-	)
+	local layout = SafeStopBuilder.Build(CFrame.new(laneX, ExpressConfig.Track.GroundY, z), {
+		name = station.name,
+		theme = theme,
+		items = items,
+		healCost = ZoneConfig.HealCost,
+		repairCost = ZoneConfig.RepairCost,
+		rng = Random.new(run.seed + station.index * 31),
+	})
+	local model = layout.model
+	model.Name = `Station_{station.index}`
+	model:SetAttribute("StationTheme", station.theme)
+	model.Parent = run.world:GetFeatureFolder()
 
-	-- Station house with the name board.
-	station_piece(
-		model,
-		"StationHouse",
-		Vector3.new(14, 12, 36),
-		CFrame.new(laneX + 40, 6, z + 10),
-		theme.House,
-		theme.HouseMaterial
-	)
-	station_piece(
-		model,
-		"StationRoof",
-		Vector3.new(16, 1, 38),
-		CFrame.new(laneX + 40, 12.5, z + 10),
-		theme.Roof,
-		Enum.Material.Slate
-	)
-	dressStationHouse(model, CFrame.new(laneX + 40, 0, z + 10), theme)
-	-- Platform canopy fascia with alternating red/white voxel bunting along the track edge.
-	local deco = { CanCollide = false, CanQuery = false }
-	station_piece(
-		model,
-		"CanopyFascia",
-		Vector3.new(0.4, 1, 140),
-		CFrame.new(laneX + PLATFORM_X - 5.2, PLATFORM_HEIGHT + 10.1, z),
-		theme.Canopy,
-		Enum.Material.Metal,
-		deco
-	)
-	local flag = 0
-	for dz = -66.5, 66.5, 7 do
-		flag += 1
-		station_piece(
-			model,
-			"Bunting",
-			Vector3.new(0.2, 1, 1.2),
-			CFrame.new(laneX + PLATFORM_X - 5.5, PLATFORM_HEIGHT + 9.1, z + dz),
-			if flag % 2 == 0 then Palette.White else Palette.Red,
-			Enum.Material.Fabric,
-			deco
-		)
+	local byKey: { [string]: ShopEntry } = {}
+	for _, entry in SafeZoneService.ShopEntries do
+		byKey[entry.key] = entry
 	end
-	local board = station_piece(
-		model,
-		"NameBoard",
-		Vector3.new(0.6, 4, 24),
-		CFrame.new(laneX + 32.7, 14.5, z + 10),
-		theme.Canopy,
-		Enum.Material.Wood
-	)
-	BuildUtil.Sign(board, `{station.name} — SAFE ZONE`, Enum.NormalId.Left, Palette.Gold)
-	christmasTree(model, Vector3.new(laneX + 40, 0, z - 40), 1.4)
-	StationDecor.Build(model, CFrame.new(laneX, 0, z), theme, Random.new(self.run.seed + station.index * 31))
-
-	-- Sell pad.
-	local sellCF = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT + 0.15, z - 45)
-	local sellPad = station_piece(
-		model,
-		"SellPad",
-		Vector3.new(ZoneConfig.SellPadSize.X, 0.3, ZoneConfig.SellPadSize.Z),
-		sellCF,
-		Color3.fromRGB(60, 220, 120),
-		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
-	)
-	sellPad.Transparency = 0.35
-	local sellSign = station_piece(
-		model,
-		"SellSign",
-		Vector3.new(0.4, 3, 10),
-		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 4.5, z - 45),
-		Palette.DeepGreen,
-		Enum.Material.Wood,
-		{
-			CanCollide = true,
-		}
-	)
-	for _, dz in { -4, 4 } do
-		station_piece(
-			model,
-			"SellSignPost",
-			Vector3.new(0.45, 4.5, 0.45),
-			CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 2.25, z - 45 + dz),
-			Palette.DarkWood,
-			Enum.Material.Wood
-		)
+	for _, prompt in layout.shopPrompts do
+		local entry = byKey[prompt:GetAttribute("ShopKey") :: string]
+		if entry then
+			prompt.Triggered:Connect(function(player: Player)
+				self:Purchase(player, entry)
+			end)
+		end
 	end
-	BuildUtil.Sign(sellSign, "SELL PAD — loot & found presents", Enum.NormalId.Left, Palette.White)
-	self:_buildPresentPile(model, station, CFrame.new(laneX + PLATFORM_X + 4, PLATFORM_HEIGHT, z - 22))
-	station.sellRegion = sellCF * CFrame.new(0, 2.5, 0)
-
-	-- Kid delivery zone.
-	local deliveryCF = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT + 0.15, z + 20)
-	local deliveryPad = station_piece(
-		model,
-		"KidDeliveryZone",
-		Vector3.new(16, 0.3, 24),
-		deliveryCF,
-		Palette.Gold,
-		Enum.Material.Neon,
-		{
-			CanCollide = false,
-		}
-	)
-	deliveryPad.Transparency = 0.4
-	local deliverySign = station_piece(
-		model,
-		"DeliverySign",
-		Vector3.new(0.4, 3, 12),
-		CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 4.5, z + 20),
-		Palette.DeepRed,
-		Enum.Material.Wood,
-		{
-			CanCollide = true,
-		}
-	)
-	for _, dz in { -5, 5 } do
-		station_piece(
-			model,
-			"DeliverySignPost",
-			Vector3.new(0.45, 4.5, 0.45),
-			CFrame.new(laneX + PLATFORM_X + 8, PLATFORM_HEIGHT + 2.25, z + 20 + dz),
-			Palette.DarkWood,
-			Enum.Material.Wood
-		)
-	end
-	BuildUtil.Sign(deliverySign, "KID DELIVERY — stop the train here", Enum.NormalId.Left, Palette.Gold)
-	station.deliveryCFrame = deliveryCF
-
-	self:_buildShop(model, CFrame.new(laneX + PLATFORM_X + 6, PLATFORM_HEIGHT, z + 62))
+	layout.healPrompt.Triggered:Connect(function(player: Player)
+		self:Heal(player)
+	end)
+	layout.repairPrompt.Triggered:Connect(function(player: Player)
+		self:RepairSleigh(player)
+	end)
+	self:_buildPresentPile(model, station, layout.pileOrigin)
 
 	station.model = model
-	station.spawnCFrame = CFrame.new(laneX + PLATFORM_X, PLATFORM_HEIGHT, z)
+	station.guards = layout.guards
+	station.sellRegion = layout.sellPad.CFrame * CFrame.new(0, 2.5, 0)
+	station.deliveryCFrame = layout.deliveryPad.CFrame
+	station.spawnCFrame = layout.spawnCFrame
 	-- Boards (Hiring, Quests) stand along the back edge of the platform, facing the track.
-	local anchor = CFrame.new(laneX + PLATFORM_X + PLATFORM_WIDTH / 2 - 2, PLATFORM_HEIGHT, z)
 	for _, listener in self.builtListeners do
 		local ok, message = pcall(function()
-			listener(station, model, anchor)
+			listener(station, model, layout.boardAnchor)
 		end)
 		if not ok then
 			warn(`[SafeZoneService] station listener failed: {message}`)
@@ -731,68 +450,17 @@ function SafeZoneService._buildPresentPile(
 	end)
 end
 
-function SafeZoneService._buildShop(self: SafeZoneService, model: Model, origin: CFrame)
-	station_piece(
-		model,
-		"ShopCounter",
-		Vector3.new(4, 3.5, 48),
-		origin * CFrame.new(3, 1.75, 0),
-		Palette.Wood,
-		Enum.Material.WoodPlanks
-	)
-	local awning = station_piece(
-		model,
-		"ShopAwning",
-		Vector3.new(8, 0.4, 50),
-		origin * CFrame.new(1, 8, 0),
-		Palette.Red,
-		Enum.Material.Fabric,
-		{
-			CanCollide = false,
-		}
-	)
-	awning:SetAttribute("Placeholder", true)
-	local header = station_piece(
-		model,
-		"ShopHeader",
-		Vector3.new(0.4, 2.4, 14),
-		origin * CFrame.new(-2.9, 9.5, 0),
-		Palette.DeepGreen,
-		Enum.Material.Wood,
-		{
-			CanCollide = false,
-		}
-	)
-	BuildUtil.Sign(header, "SANTA'S SUPPLY SHOP", Enum.NormalId.Left, Palette.Gold)
-	local entries = SafeZoneService.ShopEntries
-	for index, entry in entries do
-		local spacing = math.min(4.6, 44 / math.max(1, #entries - 1)) -- stays on the 48-stud counter
-		local offsetZ = (index - (#entries + 1) / 2) * spacing
-		local stand = station_piece(
-			model,
-			`Stand_{entry.key}`,
-			Vector3.new(1.6, 1.6, 1.6),
-			origin * CFrame.new(1.2, 4.3, offsetZ),
-			Palette.Gold,
-			Enum.Material.Neon,
-			{
-				CanCollide = false,
-			}
-		)
-		stand.Transparency = 0.2
-		local prompt = BuildUtil.Prompt(
-			stand,
-			`Buy ({SafeZoneService.PriceOf(entry)} JB)`,
-			entry.label,
-			0.3,
-			Enum.KeyCode.E,
-			8
-		)
-		prompt.Name = "ShopPrompt"
-		prompt.Triggered:Connect(function(player: Player)
-			self:Purchase(player, entry)
-		end)
+local function canBuy(self: SafeZoneService, player: Player): boolean
+	local run = self.run
+	if RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+		return false
 	end
+	local now = os.clock()
+	if now - (self.lastPurchase[player] or -math.huge) < 0.6 then
+		return false
+	end
+	self.lastPurchase[player] = now
+	return true
 end
 
 -- Prices are read at use time so a host (Core) can override ExpressConfig.Shop / Cars after this module loads.
@@ -808,14 +476,9 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 	local run = self.run
 	-- Hired hands (Quartermaster Bertie) discount shop items; cars are charged by ExtraCarManager at list price.
 	local cost = math.floor(SafeZoneService.PriceOf(entry) * RunUtil.Modifier(run, "ShopPrice") + 0.5)
-	if RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+	if not canBuy(self, player) then
 		return false
 	end
-	local now = os.clock()
-	if now - (self.lastPurchase[player] or -math.huge) < 0.6 then
-		return false
-	end
-	self.lastPurchase[player] = now
 	if entry.kind == "Car" then
 		return run.extraCars:Attach(entry.key, { charge = true, player = player })
 	end
@@ -851,6 +514,79 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 	end
 	RunUtil.ToastTo(player, `Bought {entry.label} for {cost} Jingle Bucks.`, "Good")
 	return true
+end
+
+-- Infirmary: heal the player to full for ZoneConfig.HealCost.
+function SafeZoneService.Heal(self: SafeZoneService, player: Player): boolean
+	local run = self.run
+	if not canBuy(self, player) then
+		return false
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid or humanoid.Health >= humanoid.MaxHealth then
+		RunUtil.ToastTo(player, "Nurse Ivy: you're already in one piece!", "Info")
+		return false
+	end
+	local cost = ZoneConfig.HealCost
+	if not RunUtil.SpendBucks(run, cost) then
+		RunUtil.ToastTo(player, `Not enough Jingle Bucks ({run.jingleBucks}/{cost}).`, "Warning")
+		return false
+	end
+	CrewService.Heal(run, player, humanoid.MaxHealth)
+	RunUtil.ToastTo(player, `Patched up for {cost} Jingle Bucks.`, "Good")
+	return true
+end
+
+-- Repair Yard: every car back to full health for ZoneConfig.RepairCost.
+function SafeZoneService.RepairSleigh(self: SafeZoneService, player: Player): boolean
+	local run = self.run
+	if not canBuy(self, player) then
+		return false
+	end
+	local damaged = false
+	for _, car in run.train:GetCars() do
+		local health = car:GetAttribute("Health")
+		local maxHealth = car:GetAttribute("MaxHealth")
+		if type(health) == "number" and type(maxHealth) == "number" and health < maxHealth then
+			damaged = true
+		end
+	end
+	if not damaged then
+		RunUtil.ToastTo(player, "Mechanic Bolt: the sleigh's in fine shape.", "Info")
+		return false
+	end
+	local cost = ZoneConfig.RepairCost
+	if not RunUtil.SpendBucks(run, cost) then
+		RunUtil.ToastTo(player, `Not enough Jingle Bucks ({run.jingleBucks}/{cost}).`, "Warning")
+		return false
+	end
+	run.train:RepairAll(1)
+	RunUtil.Toast(run, `{player.DisplayName} paid {cost} Jingle Bucks: the sleigh is good as new.`, "Good")
+	return true
+end
+
+-- Station Guards: each one fires at the nearest enemy in range, like a deployed Snowball Turret. They only ever
+-- look at enemies, so they never shoot a player, and nothing can hurt them.
+function SafeZoneService._stepGuards(self: SafeZoneService, station: Station, dt: number)
+	local run = self.run
+	local config = ZoneConfig.Guards
+	for _, guard in station.guards do
+		guard.cooldown -= dt
+		if guard.cooldown > 0 then
+			continue
+		end
+		local target, targetPart = TurretService.Acquire(run, guard.eye, config.Range, station.model)
+		if target and targetPart then
+			guard.cooldown = config.FireInterval
+			local aim = targetPart.Position
+			local root = guard.root.Position
+			guard.model:PivotTo(CFrame.lookAt(root, Vector3.new(aim.X, root.Y, aim.Z)))
+			TurretService.Fire(run, guard.eye, target, targetPart, config.Damage, nil, "StationGuard")
+			self.guardShots += 1
+		else
+			guard.cooldown = 0.3
+		end
+	end
 end
 
 function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station): Instance
@@ -1090,7 +826,7 @@ function SafeZoneService._sellItems(self: SafeZoneService, station: Station)
 	end
 end
 
-function SafeZoneService.Step(self: SafeZoneService, _dt: number)
+function SafeZoneService.Step(self: SafeZoneService, dt: number)
 	local run = self.run
 	if run.ended then
 		return
@@ -1107,8 +843,13 @@ function SafeZoneService.Step(self: SafeZoneService, _dt: number)
 	end
 
 	for _, candidate in self.stations do
-		if candidate.model and candidate.model.Parent and candidate.sellRegion then
-			self:_sellItems(candidate)
+		if candidate.model and candidate.model.Parent then
+			if candidate.sellRegion then
+				self:_sellItems(candidate)
+			end
+			if #candidate.guards > 0 then
+				self:_stepGuards(candidate, dt)
+			end
 		end
 	end
 

@@ -68,7 +68,10 @@ for _, seed in { 101, 202, 303 } do
 	check(plan.legs[2].Boss == "Snowman", `seed {seed}: leg 2 ends with Snowman`)
 	check(plan.legs[4].Boss == "NutcrackerKing", `seed {seed}: leg 4 ends with NutcrackerKing`)
 	check(plan.legs[6].Boss == "Krampus", `seed {seed}: leg 6 ends with Krampus`)
-	check(#plan.stations == 5, `seed {seed}: places 5 Safe Zone stations`)
+	check(
+		#plan.stations == #ExpressConfig.SafeZones.Stations,
+		`seed {seed}: places all {#ExpressConfig.SafeZones.Stations} Safe Stops`
+	)
 	check(#plan.placements >= 40, `seed {seed}: rich POI density ({#plan.placements} placements)`)
 end
 

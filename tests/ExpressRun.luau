@@ -967,7 +967,14 @@ for _, passenger in run.passengers.passengers do
 		expectedOrnaments += RunUtil.Payout(run, 5 * passenger.archetype.ornaments)
 	end
 end
-run.train.z = ExpressConfig.SafeZones.Stations[1].Z + 10
+-- The leg-end stations (the 4 and 55 km Safe Stops have their own Theme and are skipped here).
+local legStations = {}
+for _, config in ExpressConfig.SafeZones.Stations do
+	if not config.Theme then
+		table.insert(legStations, config)
+	end
+end
+run.train.z = legStations[1].Z + 10
 run.train.speed = 0
 run.train:_layout(true)
 frames(60)
@@ -1006,10 +1013,10 @@ p1.__walking = false
 -- Eliminated players respawn at the next dock.
 CrewService.Eliminate(run, p2, "test")
 check(run.players[p2].state == "Eliminated", "elimination")
-run.train.z = ExpressConfig.SafeZones.Stations[1].Z + 300
+run.train.z = legStations[1].Z + 300
 run.train:_layout(true)
 frames(10)
-run.train.z = ExpressConfig.SafeZones.Stations[2].Z + 50
+run.train.z = legStations[2].Z + 50
 run.train:_layout(true)
 run.train:SetBlocker("Boss_Snowman", nil)
 
@@ -1032,7 +1039,7 @@ for _, model in run.enemiesFolder:GetChildren() do
 		horrorsBefore += 1
 	end
 end
-run.train.z = ExpressConfig.SafeZones.Stations[1].Z + 4000
+run.train.z = legStations[1].Z + 4000
 run.train:_layout(true)
 if run.dayNight:IsNight() then
 	run.dayNight:Advance() -- to day first, so the next Advance is a real nightfall

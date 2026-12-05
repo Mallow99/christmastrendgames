@@ -429,7 +429,8 @@ function EnemyService.FindNearest(
 	self: EnemyService,
 	position: Vector3,
 	range: number,
-	needSight: boolean?
+	needSight: boolean?,
+	ignore: Instance? -- the shooter's own model or building, for the line-of-sight ray
 ): (Model?, BasePart?)
 	local best: Enemy? = nil
 	local bestDistance = range
@@ -437,7 +438,7 @@ function EnemyService.FindNearest(
 		if not enemy.dead then
 			local distance = (enemy.root.Position - position).Magnitude
 			if distance < bestDistance then
-				if not needSight or self:_hasSight(position, enemy.root.Position, enemy.model) then
+				if not needSight or self:_hasSight(position, enemy.root.Position, enemy.model, ignore) then
 					best, bestDistance = enemy, distance
 				end
 			end
@@ -460,7 +461,13 @@ function EnemyService.GetInRadius(self: EnemyService, position: Vector3, radius:
 	return list
 end
 
-function EnemyService._hasSight(self: EnemyService, from: Vector3, to: Vector3, ignore: Instance?): boolean
+function EnemyService._hasSight(
+	self: EnemyService,
+	from: Vector3,
+	to: Vector3,
+	ignore: Instance?,
+	alsoIgnore: Instance?
+): boolean
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude: { Instance } = { self.run.enemiesFolder, self.run.npcFolder, self.run.itemsFolder }
@@ -469,6 +476,9 @@ function EnemyService._hasSight(self: EnemyService, from: Vector3, to: Vector3, 
 	end
 	if ignore then
 		table.insert(exclude, ignore)
+	end
+	if alsoIgnore then
+		table.insert(exclude, alsoIgnore)
 	end
 	for player in self.run.players do
 		if player.Character then
@@ -1083,11 +1093,8 @@ function EnemyService.Step(self: EnemyService, dt: number)
 				self:_despawn(enemy)
 				continue
 			end
-			if run.safeZones and run.safeZones:IsSafe(position) and now - enemy.spawnedAt > 1 then
-				RunUtil.Fx(run, { kind = "Poof", position = position })
-				self:_despawn(enemy)
-				continue
-			end
+			-- Safe Stops no longer make enemies vanish: they may walk up, and the Station Guards shoot them at the
+			-- wall (SafeZoneService._stepGuards). Nothing spawns inside SafeRadius, though.
 		end
 
 		local isNight = run.dayNight ~= nil and run.dayNight:IsNight()

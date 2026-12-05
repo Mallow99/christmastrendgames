@@ -66,6 +66,7 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 	local fuelClass = if hasEngineer then C.Classes.Conductor.FuelBurn else 1
 	local burnPerStud = C.Fuel.BurnPerSecond.FULL / C.Train.Speeds.FULL
 	local state = {
+		arrivals = { 0 }, -- run time (s) at the start and at each stop's arrival, for the stop-gap report
 		z = C.Track.StartZ,
 		fuel = C.Fuel.Start,
 		stock = 0, -- fuel% carried as coal/firewood
@@ -245,6 +246,7 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 				end
 			end
 		elseif event.kind == "Station" then
+			table.insert(state.arrivals, state.time)
 			wait(A.stationSeconds)
 			local real = state.onboard - state.mimics
 			state.delivered += real
@@ -302,6 +304,7 @@ local function simulate(difficultyName, _crewSize, hasEngineer, rng)
 		elseif event.kind == "Blockade" then
 			wait(A.blockadeSeconds)
 		elseif event.kind == "Finish" then
+			table.insert(state.arrivals, state.time)
 			wait(A.stationSeconds)
 			state.delivered += state.onboard - state.mimics
 			state.ornaments += math.floor(state.onboardOrn * C.Rescue.KidPayoutOrnaments * diff.Payout)
@@ -366,6 +369,31 @@ for _, difficulty in { "Easy", "Normal", "Hard", "Nightmare" } do
 				row.coal
 			)
 		)
+	end
+end
+
+-- Minutes from one stop's arrival to the next (Normal, no engineer, median per gap). The owner's target is a
+-- Safe Stop every 8 to 12 minutes (docs/plans/STOPS-OVERHAUL.md step 4); reported, not enforced, because the
+-- 10-12 km legs between the leg-end stations run longer than that.
+do
+	local gaps = {}
+	for _ = 1, RUNS do
+		local won, state = simulate("Normal", 2, false, rng)
+		if won then
+			for index = 2, #state.arrivals do
+				gaps[index - 1] = gaps[index - 1] or {}
+				table.insert(gaps[index - 1], (state.arrivals[index] - state.arrivals[index - 1]) / 60)
+			end
+		end
+	end
+	local stops = { "start" }
+	for _, station in C.SafeZones.Stations do
+		table.insert(stops, ("%.0f km"):format(station.Z / 1000))
+	end
+	table.insert(stops, "Sanctuary")
+	print("\nMinutes between stops, arrival to arrival (Normal, median):")
+	for index, list in gaps do
+		print(("  %-9s -> %-9s  %5.1f"):format(stops[index], stops[index + 1], percentile(list, 0.5)))
 	end
 end
 

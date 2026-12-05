@@ -234,23 +234,42 @@ ExpressConfig.PassengerAbilities = table.freeze({
 	MimicTellCount = 2, -- tells per Mimic, drawn from RedEyes / BackwardsGlance / FrostBreath / NoFootprints / WrongShadow
 })
 
+-- Safe Stops (World/SafeStopBuilder): one at the end of each of legs 1-5 (RouteConfig.Route.Spine), named and
+-- dressed after the leg variant the run rolled, plus two with their own name and theme that close the longest
+-- gaps at either end of the line (owner, Dec 4: a stop every 8 to 12 minutes; 0-8 km and 50-60 km had none).
+export type StationDef = { Z: number, Name: string, Theme: string? }
+local STATIONS: { StationDef } = {
+	{ Z = 4000, Name = "Sleighbell Halt", Theme = "Candy" },
+	{ Z = 8000, Name = "Candy Cane Junction" },
+	{ Z = 18000, Name = "Lowlands Station" },
+	{ Z = 28000, Name = "Highlands Station" },
+	{ Z = 40000, Name = "Deep Woods Station" },
+	{ Z = 50000, Name = "Long Night Station" },
+	{ Z = 55000, Name = "Last Watch Fort", Theme = "Fort" },
+}
+for _, station in STATIONS do
+	table.freeze(station)
+end
+
 ExpressConfig.SafeZones = table.freeze({
-	-- One station at the end of each of legs 1-5 (RouteConfig.Route.Spine). Names and looks come from the leg
-	-- variant the run rolled; these are fallbacks.
-	Stations = table.freeze({
-		table.freeze({ Z = 8000, Name = "Candy Cane Junction" }),
-		table.freeze({ Z = 18000, Name = "Lowlands Station" }),
-		table.freeze({ Z = 28000, Name = "Highlands Station" }),
-		table.freeze({ Z = 40000, Name = "Deep Woods Station" }),
-		table.freeze({ Z = 50000, Name = "Long Night Station" }),
-	}),
+	Stations = table.freeze(STATIONS),
 	SanctuaryName = "North Pole Sanctuary",
 	StationHalfLength = 170, -- the locomotive must stop within this many studs of the station marker
-	SafeRadius = 140, -- enemies never spawn or linger this close to a station
+	-- Enemies never spawn this close to a station. They may walk in, though: the Station Guards shoot them.
+	SafeRadius = 140,
 	DockMaxSpeed = 2,
-	RepairFraction = 0.5, -- of missing car health, restored on every station stop
+	RepairFraction = 0.5, -- of missing car health, restored on the first stop at each station
 	SellPadSize = Vector3.new(14, 1, 14),
 	VictoryOrnaments = 50,
+	HealCost = 40, -- Infirmary: heal one crew member to full
+	RepairCost = 150, -- Repair Yard: restore every car to full
+	-- Station Guards (six per stop, on the corner towers and the gate walks): unkillable, never shoot players,
+	-- aim like the deployed Snowball Turret (TurretService.Acquire).
+	Guards = table.freeze({
+		Range = 80,
+		Damage = 34,
+		FireInterval = 0.8,
+	}),
 })
 
 export type BossDef = {

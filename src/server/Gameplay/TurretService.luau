@@ -1,6 +1,7 @@
 --!strict
 -- Snowball turrets: deployable by players (Snowball Turret tool) and mounted on Armored Turret Flatbeds.
 -- Each turret auto-targets the nearest enemy in range with line of sight, deals damage and slows the target.
+-- The Safe Stops' Station Guards (World/SafeZoneService) aim and fire through the same Acquire and Fire.
 
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
@@ -167,6 +168,37 @@ function TurretService.DamageArea(self: TurretService, position: Vector3, radius
 	end
 end
 
+-- The nearest enemy within `range` of `origin` that can be seen from it (`ignore`: the shooter's own model or
+-- building, which the line-of-sight ray passes through). Only enemies are candidates, never players.
+function TurretService.Acquire(
+	run: RunUtil.Run,
+	origin: Vector3,
+	range: number,
+	ignore: Instance?
+): (Model?, BasePart?)
+	if not run.enemies then
+		return nil, nil
+	end
+	return run.enemies:FindNearest(origin, range, true, ignore)
+end
+
+-- One shot from `origin` at an acquired enemy: damage and a tracer.
+function TurretService.Fire(
+	run: RunUtil.Run,
+	origin: Vector3,
+	target: Model,
+	targetPart: BasePart,
+	damage: number,
+	owner: Player?,
+	weaponId: string
+)
+	if not run.enemies then
+		return
+	end
+	run.enemies:Damage(target, damage, owner, weaponId)
+	RunUtil.Fx(run, { kind = "Tracer", from = origin, to = targetPart.Position, weaponId = weaponId })
+end
+
 function TurretService.Step(self: TurretService, dt: number)
 	local run = self.run
 	if run.ended or not run.enemies then
@@ -192,7 +224,7 @@ function TurretService.Step(self: TurretService, dt: number)
 			continue
 		end
 		local origin = turret.barrel.Position
-		local target, targetPart = run.enemies:FindNearest(origin, TurretConfig.Range, true)
+		local target, targetPart = TurretService.Acquire(run, origin, TurretConfig.Range)
 		if target and targetPart then
 			turret.cooldown = if charged then TurretConfig.FireInterval * 0.5 else TurretConfig.FireInterval
 			local aimPoint = targetPart.Position
@@ -205,9 +237,8 @@ function TurretService.Step(self: TurretService, dt: number)
 			local damage = TurretConfig.Damage
 				* (if ownerState then ownerState.perks.TurretDamage else 1)
 				* (if charged then 1.35 else 1)
-			run.enemies:Damage(target, damage, turret.owner, "SnowballTurret")
+			TurretService.Fire(run, origin, target, targetPart, damage, turret.owner, "SnowballTurret")
 			run.enemies:Slow(target, TurretConfig.SlowFactor, TurretConfig.SlowSeconds)
-			RunUtil.Fx(run, { kind = "Tracer", from = origin, to = aimPoint, weaponId = "SnowballTurret" })
 		else
 			turret.cooldown = 0.3
 		end

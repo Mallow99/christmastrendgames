@@ -180,7 +180,7 @@ BUILDERS.Huts = function(model, base, theme, _rng)
 					base,
 					"HutPost",
 					Vector3.new(1, 8, 1),
-					CFrame.new(x + sx * 4.8, 4, z + sz * 4.8),
+					CFrame.new(x + sx * 5.5, 4, z + sz * 5.5), -- outside the walls, under the roof
 					Palette.DarkWood,
 					Enum.Material.Wood,
 					deco
@@ -212,7 +212,7 @@ end
 
 BUILDERS.Crystals = function(model, base, theme, rng)
 	for cluster = 1, 6 do
-		local x = rng:NextNumber(46, 80)
+		local x = rng:NextNumber(44, 62) -- shards stay clear of the Walls theme's wall at x 76
 		local z = -140 + cluster * 45
 		for shard = 1, 4 do
 			local crystal = part(
@@ -239,7 +239,7 @@ BUILDERS.Walls = function(model, base, theme, _rng)
 		model,
 		base,
 		"StationWall",
-		Vector3.new(3, 9, 280),
+		Vector3.new(3, 9, 272), -- ends at the watch posts' faces
 		CFrame.new(76, 4.5, 0),
 		theme.DecorColor,
 		Enum.Material.Cobblestone

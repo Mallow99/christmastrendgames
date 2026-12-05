@@ -1,7 +1,7 @@
 --!nocheck
 -- Builds every non-NPC model with the real server code (through the headless engine mock) and writes them as
 -- JSON for the preview renderer:  lune run tools/preview/dump_world.luau <out.json> [groups]
--- Groups (comma list, default all): weapons, deployables, items, cars, lobby, houses, pois, town.
+-- Groups (comma list, default all): weapons, deployables, items, cars, lobby, houses, pois, town, station.
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -13,7 +13,7 @@ local ROOT = string.gsub(process.cwd, "/$", "")
 local out = process.args[1] or "world.json"
 local wanted = {}
 for group in
-	string.gmatch(process.args[2] or "weapons,deployables,items,cars,lobby,houses,pois,town", "[^,]+")
+	string.gmatch(process.args[2] or "weapons,deployables,items,cars,lobby,houses,pois,town,station", "[^,]+")
 do
 	wanted[group] = true
 end
@@ -220,6 +220,30 @@ if wanted.town then
 		table.insert(models, dump("Snow Town", "town", town))
 	else
 		print("town failed: " .. tostring(town))
+	end
+end
+-- Safe Stops (World/SafeStopBuilder) at the origin, the platform on +X, guards and keepers included.
+if wanted.station then
+	local SafeStopBuilder = Engine.require(SSS.World.SafeStopBuilder)
+	local SafeZoneService = Engine.require(SSS.World.SafeZoneService)
+	local items = {}
+	for _, entry in SafeZoneService.ShopEntries do
+		table.insert(items, { key = entry.key, label = entry.label, price = SafeZoneService.PriceOf(entry) })
+	end
+	for _, theme in { "Junction", "Fort" } do
+		local ok, layout = pcall(SafeStopBuilder.Build, origin, {
+			name = theme,
+			theme = ExpressConfig.StationThemes[theme],
+			items = items,
+			healCost = ExpressConfig.SafeZones.HealCost,
+			repairCost = ExpressConfig.SafeZones.RepairCost,
+			rng = Engine.Random.new(7),
+		})
+		if ok then
+			table.insert(models, dump(`SafeStop_{theme}`, "station", layout.model))
+		else
+			print("station " .. theme .. " failed: " .. tostring(layout))
+		end
 	end
 end
 fs.writeFile(out, serde.encode("json", models))

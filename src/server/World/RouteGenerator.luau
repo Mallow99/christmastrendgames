@@ -149,6 +149,12 @@ local function layoutSlots(spine: ExpressConfig.SpineLeg): { ExpressConfig.Route
 		for _, slot in fixed do
 			crowded = crowded or math.abs(slot.Z - z) < Route.SlotSpacing / 2
 		end
+		-- A Safe Stop inside the leg (not at its end) keeps the same margin as a leg-end station.
+		for _, station in ExpressConfig.SafeZones.Stations do
+			if station.Z > spine.StartZ and station.Z < spine.EndZ then
+				crowded = crowded or math.abs(station.Z - z) < Route.SlotMarginStart
+			end
+		end
 		if not crowded then
 			patternIndex += 1
 			table.insert(slots, { Z = z, Roll = spine.Pattern[(patternIndex - 1) % #spine.Pattern + 1] })
@@ -460,12 +466,13 @@ function RouteGenerator.Generate(seed: number): Plan
 	local stations: { StationPlan } = {}
 	for _, config in ExpressConfig.SafeZones.Stations do
 		local leg = legs[RouteGenerator.LegIndexAt(config.Z - 1)]
-		local def = leg.Station
+		-- Leg-end stations take the rolled variant's name and look; the extra stops have their own.
+		local def = if config.Theme then nil else leg.Station
 		table.insert(stations, {
 			index = #stations + 1,
 			z = config.Z,
 			name = if def then def.Name else config.Name,
-			theme = if def then def.Theme else "Junction",
+			theme = if def then def.Theme else config.Theme or "Junction",
 			hires = {},
 		})
 	end
