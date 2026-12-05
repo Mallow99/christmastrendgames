@@ -1141,32 +1141,52 @@ function DebugCommands.Start()
 		return
 	end
 	started = true
-	-- Each command is a TextChatCommand so the chat box swallows it instead of broadcasting.
 	local ok, textChat = pcall(function()
 		return game:GetService("TextChatService")
 	end)
-	if not ok or not textChat then
-		return
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "ExpressDebugCommands"
-	local all = table.clone(order)
-	for _, name in lodgeOrder do
-		table.insert(all, name)
-	end
-	for _, name in all do
-		local command = Instance.new("TextChatCommand")
-		command.Name = `Express_{name}`
-		command.PrimaryAlias = `/{name}`
-		command.Parent = folder
-		command.Triggered:Connect(function(source: TextSource, text: string)
-			local player = Players:GetPlayerByUserId(source.UserId)
-			if player then
-				reply(player, DebugCommands.Execute(player, text))
-			end
+	local useTextChat = false
+	if ok and textChat then
+		local versionOk, chatVersion = pcall(function()
+			return textChat.ChatVersion
 		end)
+		useTextChat = versionOk and chatVersion == Enum.ChatVersion.TextChatService
 	end
-	folder.Parent = textChat
+	if useTextChat and textChat then
+		-- Each command is a TextChatCommand so the chat box swallows it instead of broadcasting.
+		local folder = Instance.new("Folder")
+		folder.Name = "ExpressDebugCommands"
+		local all = table.clone(order)
+		for _, name in lodgeOrder do
+			table.insert(all, name)
+		end
+		for _, name in all do
+			local command = Instance.new("TextChatCommand")
+			command.Name = `Express_{name}`
+			command.PrimaryAlias = `/{name}`
+			command.Parent = folder
+			command.Triggered:Connect(function(source: TextSource, text: string)
+				local player = Players:GetPlayerByUserId(source.UserId)
+				if player then
+					reply(player, DebugCommands.Execute(player, text))
+				end
+			end)
+		end
+		folder.Parent = textChat
+	else
+		-- LegacyChatService (default for Rojo-built places) fires Player.Chatted instead of TextChatCommand.
+		local function bindPlayer(player: Player)
+			local chatted = (player :: any).Chatted
+			if chatted then
+				chatted:Connect(function(text: string)
+					reply(player, DebugCommands.Execute(player, text))
+				end)
+			end
+		end
+		for _, player in Players:GetPlayers() do
+			bindPlayer(player)
+		end
+		Players.PlayerAdded:Connect(bindPlayer)
+	end
 end
 
 return DebugCommands

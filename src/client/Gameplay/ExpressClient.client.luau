@@ -2,6 +2,17 @@
 -- Starts the North Pole Express gameplay clients. Each module's Start is idempotent, so Agent 2's client
 -- bootstrap may also require and start them without double-binding anything.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Wait for shared ReplicatedStorage folders and sibling PlayerScripts folders before requiring modules.
+ReplicatedStorage:WaitForChild("Config")
+ReplicatedStorage:WaitForChild("Contracts")
+ReplicatedStorage:WaitForChild("Utils")
+local playerScripts = script.Parent and script.Parent.Parent
+if playerScripts then
+	playerScripts:WaitForChild("UI"):WaitForChild("PixelStyle")
+end
+
 local CameraJuiceClient = require(script.Parent.CameraJuiceClient)
 local DragClient = require(script.Parent.DragClient)
 local FirstPersonClient = require(script.Parent.FirstPersonClient)

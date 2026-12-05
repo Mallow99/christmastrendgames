@@ -49,6 +49,11 @@
         "CharacterAutoLoads": false
       }
     },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
     "Lighting": {
       "$properties": {
         "ClockTime": 0.25,

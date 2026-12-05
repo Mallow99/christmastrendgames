@@ -299,6 +299,18 @@ end, "RunService")
 check(DebugCommands.Execute(friend, "/ornaments 5") ~= nil, "/allow @name grants commands for the session")
 check(DebugCommands.Execute(other, "/ornaments 5") == nil, "others stay refused")
 
+---------------------------------------------------------------- legacy chat fallback
+Engine.method("IsStudio", function()
+	return true
+end, "RunService")
+for _, player in { owner, friend, other } do
+	player.Chatted = Engine.Signal.new("Chatted")
+end
+local beforeChatted = profiles[owner].Ornaments
+DebugCommands.Start()
+owner.Chatted:Fire("/ornaments 25")
+check(profiles[owner].Ornaments == beforeChatted + 25, "LegacyChatService Player.Chatted triggers commands")
+
 for _, w in Engine.warnings do
 	print("WARN  " .. w)
 end

@@ -5,6 +5,18 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
+
+-- Wait for shared ReplicatedStorage folders and sibling PlayerScripts folders before requiring modules.
+ReplicatedStorage:WaitForChild("Config")
+ReplicatedStorage:WaitForChild("Contracts")
+ReplicatedStorage:WaitForChild("Shop")
+ReplicatedStorage:WaitForChild("Utils")
+local playerScripts = script.Parent and script.Parent.Parent
+if playerScripts then
+	playerScripts:WaitForChild("Controllers"):WaitForChild("SoundController")
+	playerScripts:WaitForChild("Gameplay"):WaitForChild("DragClient")
+end
+
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local ParticleBudget = require(ReplicatedStorage.Utils.ParticleBudget)
 local SocialService = game:GetService("SocialService")
