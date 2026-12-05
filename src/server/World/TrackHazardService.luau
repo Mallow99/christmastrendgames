@@ -2,7 +2,7 @@
 -- Random mid-run events for one run:
 --   * Blizzard Whiteout: visibility collapses (clients read `Visibility`) and the furnace burns 50% faster.
 --   * Frozen Track Blockade: ice blocks and fallen logs across the rails stop the train until the crew climbs out
---     and shovels them clear (Present Bombs work too) while Elf Zombies ambush them.
+--     and shovels them clear (Present Bombs work too) while Naughty Elves (ElfZombie) ambush them.
 --   * Sleigh Crash Site: a rare high-risk POI with guaranteed Golden Gifts and a heavy guard.
 -- Blockades and crash sites stand where the route plan rolled them; the whiteout roll scales with the biome.
 
@@ -390,7 +390,7 @@ function TrackHazardService.Step(self: TrackHazardService, dt: number)
 			end
 		end
 	end
-	-- Blockade ambush: as the train closes in, Elf Zombies pour out of the treeline.
+	-- Blockade ambush: as the train closes in, Naughty Elves (ElfZombie) pour out of the treeline.
 	local front = run.train:FrontZ()
 	for _, blockade in self.blockades do
 		if
