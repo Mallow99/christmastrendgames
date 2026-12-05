@@ -52,17 +52,17 @@ leg 1. Every night after the first also spawns 4% faster.
 
 | Variant | Biome look | Unique places | Station | Enemies (day → night adds) |
 |---|---|---|---|---|
-| Pinewood Foothills | Dense pines, rocks | Logger's Camp, Ranger Tower | Candy Cane Junction (trees, candy canes) | Elf Zombies → Frost Walkers |
-| Frozen Lakes | Sparse trees, frozen ponds; whiteouts ×1.5 | Ice Fishing Shacks, Frozen Coal Barge | Icefisher's Landing (huts, lanterns) | Elf Zombies, Frost Walkers → Ice Witches |
-| Winter Wonderland | Candy canes, gumdrops, light strings | Candy Factory, Carolers' Gazebo | Gumdrop Station (candy canes, gumdrops) | Elf Zombies, Gingerbread Brutes, Drummers |
-| Frosted Caves | Glacier ground, ice arches over the line, crystals, walls; little weather | Crystal Mine, Icicle Den | Crystal Grotto Halt (glowing crystals) | Icicle Imp swarms, Elf Zombies → Frost Walkers |
-| Icefang Ridge | Canyon walls, rocks | Miners' Outpost, Cliffside Chapel | Frostbite Station (stone walls) | Elf Zombies, Yetis, Frost Walkers → Nutcrackers |
-| Aurora Tundra | Flat, aurora ribbons | Nomad Yurts, Weather Station | Aurora Camp (tents) | Frost Walkers, Ice Witches → Shadow Elves |
-| Gingerbread Ruins | Ruined gingerbread walls | Gingerbread Manor, Bakery Ruins | Gingerbread Crossing (gingerbread huts) | Gingerbread Brutes, Elf Zombies, Drummers |
-| Glacier Pass | Ice spires, ice walls | Avalanche Shelter, Frozen Bridge Camp | Glacier Watch (walls, crystals) | Yetis, Icicle Imps, Frost Walkers → Ice Witches |
-| Sugarplum Marsh | Purple ponds, reeds, dead trees, purple lanterns | Witch's Cottage, Bog Mill | Sugarplum Depot (lanterns, huts) | Elf Zombies, Ice Witches → Shadow Elves |
+| Pinewood Foothills | Dense pines, rocks | Logger's Camp, Ranger Tower | Candy Cane Junction (trees, candy canes) | Naughty Elves → Frostbitten Elves |
+| Frozen Lakes | Sparse trees, frozen ponds; whiteouts ×1.5 | Ice Fishing Shacks, Frozen Coal Barge | Icefisher's Landing (huts, lanterns) | Naughty Elves, Frostbitten Elves → Ice Witches |
+| Winter Wonderland | Candy canes, gumdrops, light strings | Candy Factory, Carolers' Gazebo | Gumdrop Station (candy canes, gumdrops) | Naughty Elves, Gingerbread Brutes, Drummers |
+| Frosted Caves | Glacier ground, ice arches over the line, crystals, walls; little weather | Crystal Mine, Icicle Den | Crystal Grotto Halt (glowing crystals) | Icicle Imp swarms, Naughty Elves → Frostbitten Elves |
+| Icefang Ridge | Canyon walls, rocks | Miners' Outpost, Cliffside Chapel | Frostbite Station (stone walls) | Naughty Elves, Yetis, Frostbitten Elves → Nutcrackers |
+| Aurora Tundra | Flat, aurora ribbons | Nomad Yurts, Weather Station | Aurora Camp (tents) | Frostbitten Elves, Ice Witches → Shadow Elves |
+| Gingerbread Ruins | Ruined gingerbread walls | Gingerbread Manor, Bakery Ruins | Gingerbread Crossing (gingerbread huts) | Gingerbread Brutes, Naughty Elves, Drummers |
+| Glacier Pass | Ice spires, ice walls | Avalanche Shelter, Frozen Bridge Camp | Glacier Watch (walls, crystals) | Yetis, Icicle Imps, Frostbitten Elves → Ice Witches |
+| Sugarplum Marsh | Purple ponds, reeds, dead trees, purple lanterns | Witch's Cottage, Bog Mill | Sugarplum Depot (lanterns, huts) | Naughty Elves, Ice Witches → Shadow Elves |
 | Tinsel Forest | Silver and gold trees | Ornament Workshop, Tinsel Mine | Tinsel Hollow (silver trees) | Nutcrackers, Drummers → Shadow Elves |
-| Blizzard Steppe | Mounds, fences; whiteouts ×2 | Supply Bunker, Storm Shelter | Stormbreak Outpost (palisade, tents) | Frost Walkers, Yetis, Ice Witches → Shadow Elves |
+| Blizzard Steppe | Mounds, fences; whiteouts ×2 | Supply Bunker, Storm Shelter | Stormbreak Outpost (palisade, tents) | Frostbitten Elves, Yetis, Ice Witches → Shadow Elves |
 | Frozen Graveyard | Tombstones, dead trees | Mausoleum, Toy Graveyard | Lantern Chapel (tombstones, chapel bell) | Shadow Elves, Mimic Horrors → Ice Witches |
 | Ice Shelf | Glacier, ice spires, a sea cliff | Wrecked Icebreaker, Sealer's Hut | Shelf's End Lighthouse (lighthouse) | Yetis, Icicle Imps → Ice Witches |
 | Krampus's Blackwood | Dark pines, dead trees, red lanterns | Krampus Shrine, Coal Pits | — (the Sanctuary) | Everything late-game |
@@ -95,8 +95,8 @@ Averages over 1,500 seeds: 39 stops, 41 loot places, 8 Coal Tipples, 7.5 Job Pos
 
 | Enemy | Role | Signature |
 |---|---|---|
-| Christmas Elf Zombie | Basic | Climbs aboard slow trains |
-| Frost Walker | Leaper | Leaps onto a moving train; slows on hit |
+| Naughty Elf | Basic | Climbs aboard slow trains |
+| Frostbitten Elf | Leaper | Leaps onto a moving train; slows on hit |
 | Nutcracker | Ranged | Musket from 75 studs |
 | Mimic Horror | Ambusher | Mutated Mimic passenger |
 | Gingerbread Brute | Tank | 260 HP, double damage to cars |

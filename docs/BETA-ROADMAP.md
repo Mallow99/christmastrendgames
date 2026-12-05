@@ -75,9 +75,9 @@ Currently there are only **6 tools** (`SnowShovel`, `CandyCaneRifle`, `IcicleSho
 | Weapon | Role / Tier | How It Feels & Why It Matters |
 |---|---|---|
 | **Peppermint Revolver** | Early Sidearm (Leg 1–2 shop, cheap ~100 JB) | Bridges the gap from bare Snow Shovel to Rifle; snappy 6-shot sidearm so early crews feel armed without breaking economy. |
-| **Ice Pickaxe / Bell Mace** | Upgraded Melee (Leg 2–3 shop / POI) | Heavy melee that breaks Frozen Track Blockades **2× faster** than Snow Shovel and staggers Frost Walkers / armored enemies. |
+| **Ice Pickaxe / Bell Mace** | Upgraded Melee (Leg 2–3 shop / POI) | Heavy melee that breaks Frozen Track Blockades **2× faster** than Snow Shovel and staggers Frostbitten Elves / armored enemies. |
 | **Frostbite Carbine / Icicle Lance** | Precision Sniper (Leg 3–4 shop / Vault) | High single-target & weak-point multiplier; counters `IcicleSniper` enemies and rewards skilled aim on Nutcracker King's Wind-Up Key & Krampus's back. |
-| **Furnace Flamer / Cocoa Torch** | Fuel-Powered Heavy (Leg 4–5 shop / Rare Find) | Close-range cone that melts ice enemies, deals bonus damage to Frost Walkers/Snowman minions, and rapidly thaws blockades — **unique trade-off: burns a tiny bit of coal/fuel or special canisters**. |
+| **Furnace Flamer / Cocoa Torch** | Fuel-Powered Heavy (Leg 4–5 shop / Rare Find) | Close-range cone that melts ice enemies, deals bonus damage to Frostbitten Elves/Snowman minions, and rapidly thaws blockades — **unique trade-off: burns a tiny bit of coal/fuel or special canisters**. |
 | **Tinsel Gatling** | Endgame Heavy (Santa's Lost Vault / Leg 5 shop) | High-rate sustained fire for Leg 6 & Krampus siege; heavy recoil and ammo-hungry so crews must manage Ammo Boxes. |
 
 **New Survival Tools & Consumables (5 additions):**
@@ -87,7 +87,7 @@ Currently there are only **6 tools** (`SnowShovel`, `CandyCaneRifle`, `IcicleSho
 | **Grappling Hook / Tow Rope** | Snag loose coal/presents/loot from the roadside onto a moving train, OR reel a downed teammate back onto the caboose! Instant clip-worthy co-op tool. |
 | **Spyglass / Binoculars** | Zoom down the track ahead to scout upcoming blockades, POI types, elites, and passenger stops before committing to brake. |
 | **Frost Mine / Bear Trap** | Placeable floor trap inside train cars or outside doors — roots/damages leapers, sappers, or mutating Mimics. |
-| **Hot Cocoa Thermos** | Quick personal heal + 15 s immunity to Frost Walker chills & whiteout frostbite. |
+| **Hot Cocoa Thermos** | Quick personal heal + 15 s immunity to Frostbitten Elf chills & whiteout frostbite. |
 
 ### Priority 4 — Train Cars & Track Gimmicks (Signature Moments)
 Make the **train itself** evolve over the 2-hour journey and create memorable co-op decisions:

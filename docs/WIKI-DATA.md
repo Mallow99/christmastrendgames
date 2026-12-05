@@ -47,7 +47,7 @@ The live configuration covers 60 km.
 
 ### Reindeer Wrangler
 
-`ReindeerWrangler` · Rare · 125 Ornaments. Immune to Frost Walker chills, moves 10% faster, 125 health.
+`ReindeerWrangler` · Rare · 125 Ornaments. Immune to Frostbitten Elf chills, moves 10% faster, 125 health.
 
 ### Candy-Cane Marksman
 
@@ -473,15 +473,15 @@ The live configuration covers 60 km.
 
 `AbominableSnowman` · Boss gate at 17.7 km · 2600 base HP · 35 damage · 400 bounty.
 
-### Wanted Outlaw
+### Wanted Krew Boss
 
 `BountyOutlaw` · Enemy · 150 base HP · 14 damage · 90 bounty.
 
-### Christmas Elf Zombie
+### Naughty Elf
 
 `ElfZombie` · Enemy · 60 base HP · 10 damage · 10 bounty.
 
-### Frost Walker
+### Frostbitten Elf
 
 `FrostWalker` · Enemy · 65 base HP · 12 damage · 15 bounty.
 
@@ -509,7 +509,7 @@ The live configuration covers 60 km.
 
 `MimicHorror` · Enemy · 110 base HP · 16 damage · 25 bounty.
 
-### Midnight Bandit
+### Krew Raider
 
 `NightBandit` · Enemy · 150 base HP · 14 damage · 20 bounty.
 
@@ -668,7 +668,7 @@ The live configuration covers 60 km.
 
 ### 01 · Last Dispatch
 
-`LastDispatch` · The Frost Seals · Last Stop Depot. Krampus raised three Frost Seals and locked Santa inside the Sanctuary. This engine is the last one still running: deliver every present you can and bring the stranded home.
+`LastDispatch` · The Frost Seals · Last Stop Depot. Krampus raised three Frost Seals and locked Santa inside the Sanctuary. Every elf who ever made the Naughty List now rides with his Krew, and they want this engine stopped: it is the last one still running. Deliver every present you can and bring the stranded home.
 
 ### 02 · Borrowed Tracks
 
@@ -680,7 +680,7 @@ The live configuration covers 60 km.
 
 ### 04 · Counterfeit Footprints
 
-`CounterfeitFootprints` · Mimics · An early passenger stop. One traveler left the platform without a single footprint in the snow. Look for red eyes or breath fog inside a warm car before the sun goes down.
+`CounterfeitFootprints` · Mimics · An early passenger stop. One traveler left the platform without a single footprint in the snow. Krampus sends his spies aboard in borrowed faces: look for red eyes or breath fog inside a warm car before the sun goes down.
 
 ### 05 · Stationmaster’s Ledger
 
@@ -700,15 +700,15 @@ The live configuration covers 60 km.
 
 ### 09 · The Broken Sleigh
 
-`BrokenSleigh` · Secrets · A sleigh crash site. The cargo didn’t scatter far from the wreck, but the ice hid its trail. Salvage the site before moving the train and keep someone watching for guards.
+`BrokenSleigh` · Secrets · A sleigh crash site. Naughty Elves dragged this sleigh down with chains and picked through the presents. The cargo didn’t scatter far, but the ice hid its trail. Salvage the site before moving the train and keep someone watching for the Krew.
 
 ### 10 · The Vault Cipher
 
-`VaultCipher` · Secrets · Santa’s Lost Vault or a late frozen depot. Santa sealed his best supplies beneath the old line. A vault breach can draw a guard wave, so leave an escape path before you start.
+`VaultCipher` · Secrets · Santa’s Lost Vault or a late frozen depot. Santa sealed his best supplies beneath the old line, where the Naughty List could never reach. A vault breach can draw a Krew guard wave, so leave an escape path before you start.
 
 ### 11 · Under the Crimson Bells
 
-`CrimsonBells` · The Frost Seals · A late passenger stop. Krampus’s coat hides a weak spot on his back. Split the crew’s attention so one elf can shoot it while another draws him around.
+`CrimsonBells` · The Frost Seals · A late passenger stop. When Krampus rings his bells, every Naughty Elf in the woods comes running. His coat hides a weak spot on his back: split the crew’s attention so one elf can shoot it while another draws him around.
 
 ### 12 · A Letter from the Sanctuary
 

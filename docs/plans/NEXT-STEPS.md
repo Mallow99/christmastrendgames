@@ -15,8 +15,12 @@ and the owner's look in Studio.
 
 Spec and Progress table: `docs/plans/STOPS-OVERHAUL.md`. Done: Snow Towns walled (Dec 5 UTC) and Safe Stop steps
 1-5 (walls, guards, services, stops at 4 and 55 km, `tests/ExpressStations`, `docs/preview/stops_*.png`). In
-progress in parallel sessions: Snow Towns set back with a halt and road; the Krampus's Krew rename
-(`docs/plans/KRAMPUS-HELPERS.md`). Open for the owner: the middle legs still run 19-23 minutes between stops (step 4).
+progress in parallel sessions: Snow Towns set back with a halt and road. Open for the owner: the middle legs still
+run 19-23 minutes between stops (step 4).
+
+Enemy theme: `docs/plans/KRAMPUS-HELPERS.md` is built (Dec 4): Krampus's Krew faction, Naughty Elf, Frostbitten
+Elf, Krew Raider and Wanted Krew Boss, the new elf look and Naughty List lore. The gameplay hooks (sleigh as target,
+present thieves, jingle draws them) are separate tasks.
 
 ## 1b. Strict type check is red (found Dec 4)
 
