@@ -14,8 +14,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local HudClient = {}
 
-function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal: () -> ())
+function HudClient.Start(
+	screen: Ui.Screen,
+	openTrainShop: () -> (),
+	openJournal: () -> (),
+	openSettings: (() -> ())?
+)
 	local events = Remotes.Get()
+	local player = Players.LocalPlayer
+	local hasRunHud = false
 	local panel = Ui.Frame(screen.Gui, "RunDashboard", UDim2.fromOffset(296, 102))
 	panel.AnchorPoint = Vector2.new(1, 0)
 	panel.Position = UDim2.new(1, -10, 0, 8)
@@ -35,6 +42,7 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 	local route = Ui.Label(top, "", 20, 14, Ui.Color.Gold)
 	route.Size = UDim2.new(0.42, -4, 1, 0)
 	route.Font = Enum.Font.Code
+	route.TextWrapped = false
 	local speed = Ui.Label(top, "", 20, 12)
 	speed.Size = UDim2.new(0.24, -4, 1, 0)
 	local time = Ui.Label(top, "", 20, 12, Ui.Color.Ice)
@@ -59,15 +67,15 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 
 	local lower = Ui.Row(panel, "PassengersAndCash", 44)
 	-- Reserve two fixed touch targets and the three gaps before dividing up the remaining width.
-	local reservedWidth = 58 + 46 + 3 * 8
+	local reservedWidth = 46 + 44 + 50 + (if openSettings then 54 + 4 * 8 else 3 * 8)
 	local capacity = Ui.Label(lower, "", 44, 12)
-	capacity.Size = UDim2.new(0.42, -0.42 * reservedWidth, 1, 0)
+	capacity.Size = UDim2.new(1, -reservedWidth, 1, 0)
 	local buy = Ui.Button(lower, "Shop", openTrainShop)
-	buy.Size = UDim2.new(0.58, -0.58 * reservedWidth, 1, 0)
+	buy.Size = UDim2.fromOffset(46, 44)
 	local journal = Ui.Button(lower, "Log", openJournal)
-	journal.Size = UDim2.fromOffset(58, 44)
+	journal.Size = UDim2.fromOffset(44, 44)
 
-	-- Mid-left Dead Rails-style currency readout so it never crowds top-center or top-right.
+	-- Currency and route share the left edge.
 	local bucks = Ui.Label(screen.Gui, "", 32, 20, Ui.Color.Gold)
 	bucks.Name = "RunCurrency"
 	bucks.AnchorPoint = Vector2.new(0, 0.5)
@@ -81,15 +89,25 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 	Ui.Outline(bucks, Ui.Color.Gold)
 	PixelStyle.Bezel(bucks, Ui.Color.Edge)
 	bucks.TextXAlignment = Enum.TextXAlignment.Center
+	bucks.TextScaled = true
+	local currencyTextSize = Instance.new("UITextSizeConstraint")
+	currencyTextSize.MinTextSize = 12
+	currencyTextSize.MaxTextSize = 20
+	currencyTextSize.Parent = bucks
 	bucks.Visible = false
 
-	local badges = Ui.Label(screen.Gui, "", 0, 12, Ui.Color.Ice)
+	local badges = Ui.Label(screen.Gui, "", 64, 12, Ui.Color.Ice)
 	badges.Name = "RunBadges"
 	badges.AnchorPoint = Vector2.new(0, 0)
 	badges.Position = UDim2.new(0, 14, 0.5, 22)
 	badges.Size = UDim2.fromOffset(152, 0)
-	badges.AutomaticSize = Enum.AutomaticSize.Y
+	badges.TextYAlignment = Enum.TextYAlignment.Top
 	badges.TextWrapped = true
+	badges.TextScaled = true
+	local badgeTextSize = Instance.new("UITextSizeConstraint")
+	badgeTextSize.MinTextSize = 10
+	badgeTextSize.MaxTextSize = 12
+	badgeTextSize.Parent = badges
 	badges.Font = Enum.Font.Arcade
 	badges.TextStrokeColor3 = Color3.new(0, 0, 0)
 	badges.TextStrokeTransparency = 1
@@ -127,10 +145,8 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 		if seat and (seat.Name == "ReindeerSeat" or seat:GetAttribute("ReindeerMount") == true) then
 			table.insert(rows, "MOUNTED")
 		end
+		badges.Text = table.concat(rows, "\n")
 		badges.Visible = panel.Visible and #rows > 0
-		if #rows > 0 then
-			badges.Text = table.concat(rows, "\n")
-		end
 	end
 	-- Leaving forfeits this run's Ornaments, so it asks first (kids tap everything).
 	local leave = Ui.Button(lower, "Leave", function()
@@ -149,22 +165,31 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 			end)
 		end)
 	end)
-	leave.Size = UDim2.fromOffset(46, 44)
+	leave.Size = UDim2.fromOffset(50, 44)
+	if openSettings then
+		local options = Ui.Button(lower, "Options", openSettings)
+		options.Size = UDim2.fromOffset(54, 44)
+		options.TextSize = 12
+	end
 
-	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.7, 0, 0, 52))
-	local subtitleText = Ui.Label(subtitle, "", 44, 14, Ui.Color.Ink)
+	local subtitle = Ui.Frame(screen.Gui, "RunSubtitle", UDim2.new(0.7, 0, 0, 54))
+	local subtitleText = Ui.Label(subtitle, "", 54, 14, Ui.Color.Ink)
 	subtitleText.TextXAlignment = Enum.TextXAlignment.Center
 	subtitle.AnchorPoint = Vector2.new(0.5, 1)
 	subtitle.Position = UDim2.new(0.5, 0, 1, -110)
 	subtitle.BackgroundTransparency = 0
 	subtitle.BackgroundColor3 = Ui.Color.Night
 	subtitle.Visible = false
+	subtitleText.TextScaled = true
 	Ui.Trim(subtitle, 8)
 	Ui.Outline(subtitle, Ui.Color.Edge)
-	local subtitleBounds = Instance.new("UISizeConstraint")
-	subtitleBounds.MaxSize = Vector2.new(560, 44)
-	subtitleBounds.Parent = subtitle
+	local subtitleBounds = Instance.new("UITextSizeConstraint")
+	subtitleBounds.MinTextSize = 11
+	subtitleBounds.MaxTextSize = 14
+	subtitleBounds.Parent = subtitleText
+	local hasCue = false
 	local skip = Ui.Button(subtitle, "Skip", function()
+		hasCue = false
 		subtitle.Visible = false
 	end)
 	skip.AnchorPoint = Vector2.new(1, 0.5)
@@ -174,15 +199,19 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 	local textPadding = Instance.new("UIPadding")
 	textPadding.PaddingLeft = UDim.new(0, 7)
 	textPadding.Parent = subtitleText
-	local compactSubtitle = false
 	local function refreshVisibility()
-		bucks.Visible = panel.Visible and not (compactSubtitle and subtitle.Visible)
-		screen.Gui:SetAttribute("CompactSubtitle", compactSubtitle and subtitle.Visible)
+		panel.Visible = hasRunHud and screen.Active() == nil and player:GetAttribute("Downed") ~= true
+		bucks.Visible = panel.Visible
+		badges.Visible = panel.Visible and badges.Text ~= ""
+		subtitle.Visible = hasCue
+			and screen.Active() == nil
+			and player:GetAttribute("Downed") ~= true
+			and screen.Gui:GetAttribute("RunNoticeVisible") ~= true
+			and screen.Gui:GetAttribute("RunSaveStatusVisible") ~= true
 	end
-	subtitle:GetPropertyChangedSignal("Visible"):Connect(refreshVisibility)
 	local function refreshLayout()
 		local viewport = screen.Gui.AbsoluteSize
-		if viewport.X <= 0 or viewport.Y <= 0 then
+		if typeof(viewport) ~= "Vector2" or viewport.X <= 0 or viewport.Y <= 0 then
 			return
 		end
 		local layout = PixelStyle.Layout(
@@ -190,25 +219,31 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 			viewport.Y,
 			UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		)
-		compactSubtitle = layout.CompactSubtitle
+		PixelStyle.Place(badges, layout.Badges)
 		PixelStyle.Place(bucks, layout.Currency)
 		PixelStyle.Place(panel, layout.Dashboard)
 		PixelStyle.Place(subtitle, layout.Subtitle)
 		refreshVisibility()
 	end
-	screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshLayout)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshLayout)
+	screen.Track(screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshLayout))
+	screen.Track(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshLayout))
+	screen.Track(screen.Changed:Connect(refreshVisibility))
+	screen.Track(screen.Gui:GetAttributeChangedSignal("RunNoticeVisible"):Connect(refreshVisibility))
+	screen.Track(screen.Gui:GetAttributeChangedSignal("RunSaveStatusVisible"):Connect(refreshVisibility))
+	screen.Track(player:GetAttributeChangedSignal("Downed"):Connect(refreshVisibility))
 	refreshLayout()
 	local cueId = 0
 	local function cue(text: string, seconds: number, skippable: boolean?)
 		cueId += 1
 		local id = cueId
-		subtitle.Visible = true
+		hasCue = true
 		subtitleText.Text = text
-		subtitleText.Size = UDim2.new(1, if skippable then -60 else -7, 0, 44)
+		subtitleText.Size = UDim2.new(1, if skippable then -60 else -7, 1, 0)
 		skip.Visible = skippable == true
+		refreshVisibility()
 		task.delay(seconds, function()
 			if cueId == id then
+				hasCue = false
 				subtitle.Visible = false
 			end
 		end)
@@ -270,8 +305,8 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 		end
 	end
 
-	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
-		panel.Visible = true
+	screen.Track(events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
+		hasRunHud = true
 		refreshVisibility()
 		route.Text = string.format(
 			"%.1f / %g km",
@@ -291,41 +326,39 @@ function HudClient.Start(screen: Ui.Screen, openTrainShop: () -> (), openJournal
 		gauge.BackgroundColor3 = if percent <= 20 then Ui.Color.Red else Ui.Color.Pine
 		updateAlerts(percent, update.isNight)
 		fuel.Text = string.format("%s %d%%", if lowFuel then "Low fuel" else "Fuel", math.round(percent))
-		capacity.Text = string.format("Kids %d/%d", update.passengersOnboard, update.maxSeats)
+		capacity.Text = string.format("Kids\n%d/%d", update.passengersOnboard, update.maxSeats)
 		bucks.Text = string.format("$%d JB", update.jingleBucks)
 		local full = update.maxSeats > 0 and update.passengersOnboard >= update.maxSeats
 		buy.Text = if full then "Car +" else "Shop"
 		buy.BackgroundColor3 = if full then Ui.Color.Pine else Ui.Color.Panel
 		refreshBadges()
-	end)
+	end))
 
 	local function clearRunHud()
-		panel.Visible = false
-		bucks.Visible = false
-		badges.Visible = false
-		subtitle.Visible = false
+		cueId += 1
+		hasRunHud = false
+		hasCue = false
+		refreshVisibility()
 		clearAlerts()
 	end
-	events.RunEnded.OnClientEvent:Connect(clearRunHud)
-	events.ShopAction.OnClientEvent:Connect(function(payload)
+	screen.Track(events.RunEnded.OnClientEvent:Connect(function()
+		if screen.Active() ~= "Results" then
+			screen.Close()
+		end
+		clearRunHud()
+	end))
+	screen.Track(events.ShopAction.OnClientEvent:Connect(function(payload)
 		if payload.kind ~= "RunResult" then
 			return
 		end
 		clearRunHud()
 		Summary.Render(screen, payload.result, payload.rewardRecorded == true, payload.starterOffer == true)
-	end)
+	end))
 
-	Players.LocalPlayer:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
-		if Players.LocalPlayer:GetAttribute("ExpressRunId") == nil then
-			if screen.Active() == "LeaveRun" then
-				screen.Close()
-			end
-			panel.Visible = false
-			bucks.Visible = false
-			badges.Visible = false
-			subtitle.Visible = false
-			clearAlerts()
-		end
+	screen.Track(player:GetAttributeChangedSignal("ExpressRunId"):Connect(clearRunHud))
+	screen.OnDestroy(function()
+		cueId += 1
+		clearAlerts()
 	end)
 	return cue
 end

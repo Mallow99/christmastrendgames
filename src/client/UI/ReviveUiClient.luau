@@ -24,6 +24,11 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 			screen.Close()
 		end
 	end
+	screen.OnClose("Revive", function()
+		revision += 1
+		deadline = 0
+		clock = nil
+	end)
 	local function useToken()
 		if os.clock() < deadline then
 			events.ShopAction:FireServer({ action = "UseRevive" })
@@ -59,11 +64,11 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 					14,
 					Ui.Color.Muted
 				)
-				ShopButton.Create(body, "BuyProduct", "Revive", "Buy revive", true)
+				ShopButton.Create(screen, body, "BuyProduct", "Revive", "Buy revive", true)
 			end
 		end)
 	end
-	events.PlayerDowned.OnClientEvent:Connect(function(payload: Types.PlayerDowned)
+	screen.Track(events.PlayerDowned.OnClientEvent:Connect(function(payload: Types.PlayerDowned)
 		revision += 1
 		local current = revision
 		teammateCanRevive = payload.canRevive == true
@@ -81,24 +86,24 @@ function ReviveUiClient.Start(screen: Ui.Screen)
 				stop()
 			end
 		end)
-	end)
-	events.ShopAction.OnClientEvent:Connect(function(payload)
+	end))
+	screen.Track(events.ShopAction.OnClientEvent:Connect(function(payload)
 		if payload.kind == "Revived" then
 			stop()
 		end
-	end)
-	events.RunEnded.OnClientEvent:Connect(stop)
-	player.CharacterAdded:Connect(stop)
-	player:GetAttributeChangedSignal("Downed"):Connect(function()
+	end))
+	screen.Track(events.RunEnded.OnClientEvent:Connect(stop))
+	screen.Track(player.CharacterAdded:Connect(stop))
+	screen.Track(player:GetAttributeChangedSignal("Downed"):Connect(function()
 		if player:GetAttribute("Downed") ~= true then
 			stop()
 		end
-	end)
-	ClientState.Changed:Connect(function()
+	end))
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Revive" and os.clock() < deadline then
 			open()
 		end
-	end)
+	end))
 end
 
 return table.freeze(ReviveUiClient)

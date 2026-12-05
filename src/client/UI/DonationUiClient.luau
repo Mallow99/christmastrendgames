@@ -32,7 +32,7 @@ function DonationUiClient.Start(screen: Ui.Screen)
 			for _, key in MonetizationConfig.DonationOrder do
 				local offer = MonetizationConfig.DevProducts[key]
 				if offer then
-					ShopButton.Create(body, "BuyProduct", key, offer.Label or key, key == "Donate250")
+					ShopButton.Create(screen, body, "BuyProduct", key, offer.Label or key, key == "Donate250")
 				end
 			end
 
@@ -54,11 +54,11 @@ function DonationUiClient.Start(screen: Ui.Screen)
 			end
 		end)
 	end
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Donations" then
 			open()
 		end
-	end)
+	end))
 	return open
 end
 

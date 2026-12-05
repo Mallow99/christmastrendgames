@@ -6,10 +6,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Ui = require("./Ui")
+local PixelStyle = require("./PixelStyle")
 local DragClient = require(script.Parent.Parent.Gameplay.DragClient)
 local MobileControlsClient = {}
 
 function MobileControlsClient.Start(screen: Ui.Screen)
+	local connections: { RBXScriptConnection } = {}
+	local function track(connection: RBXScriptConnection)
+		table.insert(connections, connection)
+	end
 	local player = Players.LocalPlayer
 	local events = Remotes.Get()
 	local panel = Ui.Frame(screen.Gui, "TouchControls", UDim2.new(0.78, 0, 0, 98))
@@ -17,14 +22,11 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	panel.Position = UDim2.new(0.5, 0, 1, -12)
 	panel.Visible = false
 	Ui.Stack(panel)
-	local bounds = Instance.new("UISizeConstraint")
-	bounds.MaxSize = Vector2.new(460, 98)
-	bounds.MinSize = Vector2.new(252, 98)
-	bounds.Parent = panel
 
 	local function updateVisibility()
 		local active = player:GetAttribute("ExpressRunId") ~= nil
 		panel.Visible = active
+			and player:GetAttribute("Downed") ~= true
 			and screen.Active() == nil
 			and UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	end
@@ -156,21 +158,35 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	reticle.Visible = false
 	local function refresh()
 		local viewport = screen.Gui.AbsoluteSize
-		local portrait = viewport.Y > viewport.X
-		panel.Position = UDim2.new(0.5, 0, 1, if portrait then -61 else -12)
+		if typeof(viewport) == "Vector2" and viewport.X > 0 and viewport.Y > 0 then
+			PixelStyle.Place(panel, PixelStyle.Layout(viewport.X, viewport.Y, true).TouchControls)
+			local camera = workspace.CurrentCamera
+			local origin = screen.Gui.AbsolutePosition
+			if camera and typeof(origin) == "Vector2" then
+				local center = camera.ViewportSize / 2 - origin
+				reticle.Position = UDim2.fromOffset(center.X, center.Y)
+			end
+		end
 		updateVisibility()
 		reticle.Visible = panel.Visible
 	end
-	player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
-	screen.Changed:Connect(refresh)
-	screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
-	RunService.Heartbeat:Connect(function()
+	track(player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh))
+	track(player:GetAttributeChangedSignal("Downed"):Connect(refresh))
+	track(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh))
+	track(screen.Changed:Connect(refresh))
+	track(screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh))
+	track(RunService.Heartbeat:Connect(function()
 		if panel.Visible then
 			local sack = isSackEquipped()
 			grab.Text = if sack or DragClient.GetHeld() then "Pack" else "Grab"
 			fire.Text = if sack then "Unpack" else "Fire"
 		end
+	end))
+	screen.Gui.Destroying:Once(function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
 	end)
 	refresh()
 end

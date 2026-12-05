@@ -36,7 +36,7 @@ Settings.Start(screen)
 local stopLobbyFireworks = ParticleBudget.StartLobbyFireworks()
 local openTrain = TrainShop.Start(screen)
 local openJournal = Codex.Start(screen)
-local cue = Hud.Start(screen, openTrain, openJournal)
+local cue = Hud.Start(screen, openTrain, openJournal, Settings.Open)
 local checkingInvite = false
 local function inviteFriends()
 	if checkingInvite then
@@ -62,7 +62,7 @@ local function inviteFriends()
 	end
 	checkingInvite = false
 end
-local openLobby = Lobby.Start(screen, cue, inviteFriends)
+local openLobby = Lobby.Start(screen, cue, inviteFriends, Settings.Open)
 local openClasses = ClassShop.Start(screen)
 local openDaily = DailyReward.Start(screen)
 local openDonations = Donations.Start(screen)
@@ -199,13 +199,14 @@ Ui.Split(toggle, 2)
 local saveBanner = Ui.Label(
 	screen.Gui,
 	"Saved data is read-only. Purchases and new departures are paused.",
-	38,
+	44,
 	14,
 	Ui.Color.Gold
 )
 saveBanner.Name = "SaveStatus"
 saveBanner.AnchorPoint = Vector2.new(0.5, 1)
-saveBanner.Size = UDim2.new(0.91, 0, 0, 38)
+local lobbyBannerSize = UDim2.new(0.91, 0, 0, 44)
+saveBanner.Size = lobbyBannerSize
 saveBanner.TextXAlignment = Enum.TextXAlignment.Center
 saveBanner.BackgroundColor3 = Ui.Color.Night
 saveBanner.BackgroundTransparency = 0
@@ -214,7 +215,7 @@ Ui.Trim(saveBanner, 8)
 Ui.Outline(saveBanner, Ui.Color.Gold)
 Ui.Pad(saveBanner, 5)
 local bannerBounds = Instance.new("UISizeConstraint")
-bannerBounds.MaxSize = Vector2.new(570, 38)
+bannerBounds.MaxSize = Vector2.new(570, 44)
 bannerBounds.Parent = saveBanner
 local notice = screen.Gui:FindFirstChild("Notice") :: TextLabel
 
@@ -228,17 +229,19 @@ local function refresh()
 	if inRun and screen.Active() == nil then
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local lane = PixelStyle.Layout(viewport.X, viewport.Y, touch).Subtitle
-		saveBanner.Position = UDim2.fromOffset(viewport.X * 0.5, lane.Y + lane.Height)
+		saveBanner.Position = UDim2.fromOffset(lane.X + lane.Width / 2, lane.Y + lane.Height)
+		saveBanner.Size = UDim2.fromOffset(lane.Width, lane.Height)
 	else
 		saveBanner.Position = UDim2.new(0.5, 0, 1, -8)
+		saveBanner.Size = lobbyBannerSize
 	end
 end
-notice:GetPropertyChangedSignal("Visible"):Connect(refresh)
-screen.Changed:Connect(refresh)
-screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
-player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh)
-ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+screen.Track(notice:GetPropertyChangedSignal("Visible"):Connect(refresh))
+screen.Track(screen.Changed:Connect(refresh))
+screen.Track(screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh))
+screen.Track(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh))
+screen.Track(player:GetAttributeChangedSignal("ExpressRunId"):Connect(refresh))
+screen.Track(ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 	if who ~= player or player:GetAttribute("ExpressRunId") ~= nil then
 		return
 	end
@@ -247,16 +250,16 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 	if town and open and prompt:IsDescendantOf(town) then
 		open()
 	end
-end)
-Remotes.Get().ShopAction.OnClientEvent:Connect(function(payload)
+end))
+screen.Track(Remotes.Get().ShopAction.OnClientEvent:Connect(function(payload)
 	if payload.kind == "Message" and type(payload.text) == "string" then
 		screen.Notice(payload.text)
 	elseif payload.kind == "ProductGranted" then
 		screen.Notice("Purchase added to your balance.")
 	end
-end)
-ClientState.Changed:Connect(refresh)
-script.Destroying:Connect(function()
+end))
+screen.Track(ClientState.Changed:Connect(refresh))
+screen.OnDestroy(function()
 	Settings.Destroy()
 	stopLobbyFireworks()
 	if lobbyMusic then
@@ -264,6 +267,7 @@ script.Destroying:Connect(function()
 	end
 	SoundController.Destroy()
 end)
+script.Destroying:Once(screen.Destroy)
 ClientState.Start()
 refresh()
 script:SetAttribute("Ready", true)

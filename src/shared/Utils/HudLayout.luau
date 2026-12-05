@@ -174,4 +174,99 @@ function HudLayout.CanOpenModal(current: unknown, candidate: string): boolean
 	return nextPriority >= currentPriority
 end
 
+local function rect(x: number, y: number, width: number, height: number): Rect
+	return { X = x, Y = y, Width = width, Height = height }
+end
+
+-- Reserve the native mobile controls even when the player has not touched the movement pad yet.
+function HudLayout.TouchZones(width: number, height: number): (Rect, Rect)
+	return rect(0, height - 170, 170, 170), rect(width - 124, height - 170, 124, 170)
+end
+
+function HudLayout.Express(width: number, height: number, touch: boolean)
+	local dashboardWidth = math.min(if width < 500 then 282 else 296, width - 24)
+	local wide = width >= 660
+	local routeWidth = if wide then 176 else math.min(176, math.floor(width / 2) - 44)
+	local dashboardX = width - dashboardWidth - 12
+	local cash = if wide then rect(64, 10, 124, 44) else rect(12, 122, routeWidth, 32)
+	local badgesY = if wide then 60 else 160
+	local narrowDashboard = dashboardX < 64
+	local toggleY = if narrowDashboard then badgesY + 70 else 10
+	local trackerY = badgesY + (if narrowDashboard then 122 else 70)
+	local routeBottom = if touch then height - 178 else height - 112
+	local routeHeight = math.max(0, math.min(164, routeBottom - trackerY))
+
+	local thumb, jump = HudLayout.TouchZones(width, height)
+	local betweenControls = jump.X - thumb.Width - 24
+	local touchBeside = betweenControls >= 5 * MIN_TOUCH + 4 * 8
+	local touchWidth = math.min(460, if touchBeside then betweenControls else width - 24)
+	local touchX = if touchBeside
+		then math.floor((thumb.Width + jump.X - touchWidth) / 2)
+		else math.floor((width - touchWidth) / 2)
+	local touchY = height - (if touchBeside then 12 else 178) - 96
+	local compactCue = touch and wide and height < 382
+	local subtitleHeight = if compactCue then 44 elseif touch and touchBeside then 48 else 54
+	local preferredSubtitle = if touch
+		then touchY - (if touchBeside then 18 else 8) - subtitleHeight
+		else height - 70 - subtitleHeight
+	local subtitleY = if compactCue
+		then 118
+		elseif wide then preferredSubtitle
+		else math.max(198, preferredSubtitle)
+	local showLegend = not touch and width >= 760 and height >= 400
+	local compactX = math.max(dashboardX, math.ceil(width / 2 + 36))
+	local compactRight = if subtitleY + subtitleHeight <= jump.Y then width else jump.X
+	local centerSubtitleWidth = math.min(560, width - (if showLegend then 488 else 24))
+	local alignWithTouch = touch and touchBeside
+	local subtitleWidth = if compactCue
+		then compactRight - compactX - 12
+		elseif alignWithTouch then touchWidth
+		else centerSubtitleWidth
+	local subtitleX = if compactCue
+		then compactX
+		elseif alignWithTouch then touchX
+		else math.floor((width - subtitleWidth) / 2)
+
+	local railX = if wide
+		then math.max(200, math.min(math.floor((width - 432) / 2), dashboardX - 280))
+		else routeWidth + 24
+	local railY = if wide then 10 else 122
+	local railWidth = math.min(432, (if wide then dashboardX else width) - railX - 12)
+	local railBottom = math.min(
+		math.max(railY + 68, height / 2 - 26),
+		math.max((if compactCue then height else subtitleY) - 8, railY + 68)
+	)
+	local available = railBottom - railY
+	local compactNote = available < 168
+	local noteY = if compactNote then railY else railY + 68
+
+	local modalX = if wide then math.max(math.floor(width * 0.61), width - 532) else 12
+	local modalY = if wide then 10 else math.floor(height * 0.56)
+	local ammoRight = if compactCue then jump.X - 8 else width - 12
+	local ammoX = math.max(ammoRight - 162, math.ceil(width / 2 + 36))
+	local ammoY = if compactCue
+		then math.max(subtitleY + subtitleHeight + 6, height / 2 - 16)
+		else math.floor(height / 2) - 16
+	local modal = rect(modalX, modalY, width - modalX - 12, math.min(620, height - modalY - 12))
+	return {
+		Dashboard = rect(dashboardX, 10, dashboardWidth, 102),
+		Currency = cash,
+		Badges = rect(12, badgesY, routeWidth, 64),
+		RouteToggle = rect(12, toggleY, MIN_TOUCH, MIN_TOUCH),
+		RouteTracker = rect(12, trackerY, routeWidth, routeHeight),
+		TouchControls = rect(touchX, touchY, touchWidth, 96),
+		Subtitle = rect(subtitleX, math.max(2, subtitleY), subtitleWidth, subtitleHeight),
+		Boss = rect(railX, railY, railWidth, 24),
+		Noticed = rect(railX, railY + 32, railWidth, 28),
+		Toasts = rect(railX, railY + 68, railWidth, math.max(0, math.min(76, available - 68))),
+		FieldNote = rect(railX, noteY, railWidth, math.min(220, railBottom - noteY)),
+		Ammo = rect(ammoX, ammoY, ammoRight - ammoX, 32),
+		Legend = rect(width - 232, height - 108, 220, 96),
+		ShowLegend = showLegend,
+		CompactSubtitle = false,
+		CompactNote = compactNote,
+		RunModal = modal,
+	}
+end
+
 return table.freeze(HudLayout)

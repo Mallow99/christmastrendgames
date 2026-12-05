@@ -17,7 +17,12 @@ local waitingMessages: { [Types.DepartureBlocker]: string } = {
 	Platform = "Another crew is boarding. Wait for the platform to clear.",
 }
 
-function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inviteFriends: () -> ())
+function LobbyUiClient.Start(
+	screen: Ui.Screen,
+	cue: (string, number) -> (),
+	inviteFriends: () -> (),
+	openSettings: (() -> ())?
+)
 	local events = Remotes.Get()
 	local remote = events.PartyAction
 	local player = Players.LocalPlayer
@@ -26,6 +31,9 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 	local difficulty: Types.Difficulty = "Normal"
 	local parties: { Types.PartyView } = {}
 	local ownId: number? = nil
+	screen.OnClose("Boarding", function()
+		size, friendsOnly, difficulty = 1, false, "Normal"
+	end)
 
 	local function send(action: string, id: number?)
 		remote:FireServer({
@@ -115,6 +123,9 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 				Ui.Color.Gold
 			)
 			Ui.Button(body, "Invite friends to the lodge", inviteFriends)
+			if openSettings then
+				Ui.Button(body, "Settings", openSettings)
+			end
 			if SocialConfig.GroupId > 0 then
 				if player:GetAttribute("ExpressFrostGroup") == true then
 					Ui.Label(body, "Frost Aura · Group earnings bonus active", 28, 14, Ui.Color.Ice)
@@ -171,7 +182,7 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 					Ui.Label(body, difficultySummary(party.difficulty), 24, 13, Ui.Color.Gold)
 					Ui.Label(body, "Crew: " .. table.concat(party.memberNames, ", "), 34, 14, Ui.Color.Muted)
 					if party.phase == "Arrival" then
-						Ui.Label(body, "Your train is arriving at Track 01.", 48, 16, Ui.Color.Gold)
+						Ui.Label(body, "Santa's Sleigh is arriving at Track 01.", 48, 16, Ui.Color.Gold)
 					else
 						if party.leaderId == player.UserId then
 							Ui.Label(
@@ -271,7 +282,7 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 		end)
 	end
 
-	remote.OnClientEvent:Connect(function(payload)
+	screen.Track(remote.OnClientEvent:Connect(function(payload)
 		if payload.kind == "Parties" then
 			parties = payload.parties
 			ownId = payload.ownId
@@ -284,7 +295,7 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 			end
 		elseif payload.kind == "Arrival" then
 			screen.Close()
-			cue("The North Pole Express is pulling in at Track 01.", payload.seconds)
+			cue("Santa's Sleigh is pulling in at Track 01.", payload.seconds)
 		elseif payload.kind == "Message" then
 			if
 				payload.reopenBoarding
@@ -295,14 +306,14 @@ function LobbyUiClient.Start(screen: Ui.Screen, cue: (string, number) -> (), inv
 			end
 			screen.Notice(payload.text)
 		end
-	end)
+	end))
 	local function refresh()
 		if screen.Active() == "Boarding" then
 			open()
 		end
 	end
-	ClientState.Changed:Connect(refresh)
-	player:GetAttributeChangedSignal("ExpressFrostGroup"):Connect(refresh)
+	screen.Track(ClientState.Changed:Connect(refresh))
+	screen.Track(player:GetAttributeChangedSignal("ExpressFrostGroup"):Connect(refresh))
 	send("Sync", nil)
 	return open
 end

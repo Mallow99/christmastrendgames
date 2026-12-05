@@ -75,11 +75,11 @@ function QuestUiClient.Start(screen: Ui.Screen)
 			end
 		end)
 	end
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Quests" then
 			open()
 		end
-	end)
+	end))
 	task.spawn(function()
 		local lastDay = DailyRewardConfig.Day(DevClock.Epoch())
 		while screen.Gui.Parent do

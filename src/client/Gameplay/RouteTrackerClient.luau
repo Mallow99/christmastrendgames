@@ -11,17 +11,21 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local PixelStyle = require(script.Parent.Parent.UI.PixelStyle)
 
 local ClientRun = require(script.Parent.ClientRun)
 
 local RouteTrackerClient = {}
 
 local started = false
-local connection: RBXScriptConnection? = nil
+local connections: { RBXScriptConnection } = {}
 local sinceRefresh = 0
 local gui: ScreenGui? = nil
 local body: TextLabel? = nil
-local frame: Frame? = nil
+local frame: ScrollingFrame? = nil
+local toggle: TextButton? = nil
+local routeRun: string? = nil
 local collapsed = false
 
 local LEG_COUNT = 6
@@ -32,75 +36,84 @@ local NIGHT_EVENT_LABELS: { [string]: string } = {
 	CracklingStorm = "Crackling Storm",
 }
 
-local function make(className: string, props: { [string]: any }, parent: Instance?): any
-	local instance = Instance.new(className)
-	for key, value in props do
-		(instance :: any)[key] = value
+local function place()
+	local screen, panel, control = gui, frame, toggle
+	if not screen or not panel or not control then
+		return
 	end
-	if parent then
-		instance.Parent = parent
+	local view = screen.AbsoluteSize
+	if typeof(view) ~= "Vector2" or view.X <= 0 or view.Y <= 0 then
+		return
 	end
-	return instance
+	local layout =
+		PixelStyle.Layout(view.X, view.Y, UserInputService.PreferredInput == Enum.PreferredInput.Touch)
+	PixelStyle.Place(panel, layout.RouteTracker)
+	PixelStyle.Place(control, layout.RouteToggle)
+	panel.Visible = not collapsed and layout.RouteTracker.Height >= 44
 end
 
 local function build()
-	local player = Players.LocalPlayer
-	local playerGui = player:WaitForChild("PlayerGui")
-	local screen = make("ScreenGui", {
-		Name = "ExpressRouteTracker",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = false,
-		DisplayOrder = 4,
-		Enabled = false,
-	}, playerGui)
-	local panel = make("Frame", {
-		Name = "Panel",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.45, 0),
-		Size = UDim2.fromScale(0.3, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(16, 22, 34),
-		BackgroundTransparency = 0.3,
-	}, screen)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
-	make("UIPadding", {
-		PaddingTop = UDim.new(0, 6),
-		PaddingBottom = UDim.new(0, 6),
-		PaddingLeft = UDim.new(0, 8),
-		PaddingRight = UDim.new(0, 8),
-	}, panel)
-	make("UISizeConstraint", { MinSize = Vector2.new(180, 0), MaxSize = Vector2.new(320, math.huge) }, panel)
-	local text = make("TextLabel", {
-		Name = "Body",
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 14,
-		TextWrapped = true,
-		RichText = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextColor3 = Color3.fromRGB(235, 240, 250),
-		Text = "",
-	}, panel)
-	local toggle = make("TextButton", {
-		Name = "Toggle",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.45, -70),
-		Size = UDim2.fromOffset(44, 44),
-		BackgroundColor3 = Color3.fromRGB(118, 18, 26),
-		TextColor3 = Color3.fromRGB(240, 190, 60),
-		Font = Enum.Font.GothamBold,
-		TextSize = 18,
-		Text = "≡",
-	}, screen)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, toggle)
-	toggle.Activated:Connect(function()
+	local color = PixelStyle.Color
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "ExpressRouteTracker"
+	screen.ResetOnSpawn = false
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screen.DisplayOrder = 4
+	screen.Enabled = false
+	screen.Parent = playerGui
+
+	local panel = Instance.new("ScrollingFrame")
+	panel.Name = "Panel"
+	panel.BackgroundColor3 = color.Night
+	panel.BackgroundTransparency = 0.12
+	panel.VerticalScrollBarInset = Enum.ScrollBarInset.Always
+	panel.ScrollBarThickness = 4
+	panel.ScrollingDirection = Enum.ScrollingDirection.Y
+	panel.Parent = screen
+	PixelStyle.Outline(panel, color.Edge)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingRight = UDim.new(0, 6)
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.PaddingBottom = UDim.new(0, 6)
+	padding.Parent = panel
+	local list = Instance.new("UIListLayout")
+	list.Parent = panel
+	PixelStyle.BindCanvas(panel, list, 12)
+	local text = Instance.new("TextLabel")
+	text.Name = "Body"
+	text.Size = UDim2.fromScale(1, 0)
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.BackgroundTransparency = 1
+	text.Font = color.BodyFont
+	text.TextSize = 13
+	text.TextColor3 = color.Ink
+	text.TextWrapped = true
+	text.RichText = true
+	text.TextXAlignment = Enum.TextXAlignment.Left
+	text.TextYAlignment = Enum.TextYAlignment.Top
+	text.Parent = panel
+
+	local control = Instance.new("TextButton")
+	control.Name = "Toggle"
+	control.Text = "Route"
+	control.Font = color.BodyFont
+	control.TextSize = 13
+	control.BackgroundColor3 = color.Pine
+	control.TextColor3 = color.Ink
+	control.Parent = screen
+	PixelStyle.Outline(control, color.Gold)
+	PixelStyle.Bezel(control, color.Edge)
+	PixelStyle.PressFeedback(control)
+	control.Activated:Connect(function()
 		collapsed = not collapsed
-		panel.Visible = not collapsed
+		place()
 	end)
-	gui, frame, body = screen, panel, text
+	gui, frame, body, toggle = screen, panel, text, control
+	table.insert(connections, screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+	table.insert(connections, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place))
+	place()
 end
 
 local function escape(text: string): string
@@ -187,10 +200,19 @@ local function refresh()
 		screen.Enabled = false
 		return
 	end
+	local runId = ClientRun.GetRunId()
+	if runId ~= routeRun then
+		routeRun = runId
+		collapsed = false
+		panel.CanvasPosition = Vector2.zero
+	end
+	local player = Players.LocalPlayer
 	local text = RouteTrackerClient.Compose(folder)
 	screen.Enabled = text ~= ""
+		and not ClientRun.IsDowned()
+		and not PixelStyle.ModalOpen(player:FindFirstChildOfClass("PlayerGui"))
 	label.Text = text
-	panel.Visible = not collapsed
+	place()
 end
 
 function RouteTrackerClient.Start()
@@ -199,30 +221,36 @@ function RouteTrackerClient.Start()
 	end
 	started = true
 	build()
-	connection = RunService.Heartbeat:Connect(function(dt: number)
-		sinceRefresh += dt
-		if sinceRefresh < 0.5 then
-			return
-		end
-		sinceRefresh = 0
-		local ok, message = pcall(function()
-			refresh()
+	table.insert(
+		connections,
+		RunService.Heartbeat:Connect(function(dt: number)
+			sinceRefresh += dt
+			if sinceRefresh < 0.5 then
+				return
+			end
+			sinceRefresh = 0
+			local ok, message = pcall(function()
+				refresh()
+			end)
+			if not ok then
+				warn(`[RouteTrackerClient] {message}`)
+			end
 		end)
-		if not ok then
-			warn(`[RouteTrackerClient] {message}`)
-		end
-	end)
+	)
 end
 
 function RouteTrackerClient.Stop()
 	started = false
-	if connection then
+	for _, connection in connections do
 		connection:Disconnect()
-		connection = nil
 	end
+	table.clear(connections)
+	sinceRefresh = 0
+	routeRun = nil
+	collapsed = false
 	if gui then
 		gui:Destroy()
-		gui = nil
+		gui, frame, body, toggle = nil, nil, nil, nil
 	end
 end
 

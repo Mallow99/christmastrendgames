@@ -14,6 +14,9 @@ local TrainShopUiClient = {}
 function TrainShopUiClient.Start(screen: Ui.Screen)
 	local events = Remotes.Get()
 	local showCosmetics = false
+	screen.OnClose("TrainShop", function()
+		showCosmetics = false
+	end)
 	local function send(action: string, key: string?)
 		events.ShopAction:FireServer({ action = action, key = key })
 	end
@@ -69,7 +72,7 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 				end
 				Ui.Label(
 					body,
-					"Paint appears when you lead. Lantern skin applies when you carry a Warmth Lantern.",
+					"Permanent cosmetic. Paint appears when you lead. The skin applies when you carry a Warmth Lantern.",
 					42,
 					14,
 					Ui.Color.Muted
@@ -77,11 +80,12 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 				if data.selectedTrainLivery == id then
 					Ui.Label(body, aurora.Name .. " equipped", 44, 15, Ui.Color.Ice)
 				elseif data.ownedTrainLiveries[id] then
+					Ui.Label(body, "Owned", 25, 14, Ui.Color.Ice)
 					Ui.Button(body, "Equip " .. aurora.Name, function()
 						send("EquipTrainLivery", id)
 					end, true, data.status == "Ready")
 				else
-					ShopButton.Create(body, "BuyPass", id, "Unlock " .. aurora.Name, true)
+					ShopButton.Create(screen, body, "BuyPass", id, "Unlock " .. aurora.Name, true)
 				end
 				Ui.Label(body, "Locomotive liveries", 32, 18)
 				for _, liveryId in Config.TrainLiveryOrder do
@@ -89,11 +93,11 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 					if data.selectedTrainLivery == liveryId then
 						Ui.Label(body, name .. " equipped", 35, 15, Ui.Color.Ice)
 					elseif data.ownedTrainLiveries[liveryId] then
-						Ui.Button(body, "Equip " .. name, function()
+						Ui.Button(body, name .. " owned · Equip", function()
 							send("EquipTrainLivery", liveryId)
 						end, false, data.status == "Ready")
 					else
-						Ui.Label(body, name .. " · Holiday reward", 35, 15, Ui.Color.Muted)
+						Ui.Label(body, name .. " · Unavailable (calendar reward)", 35, 15, Ui.Color.Muted)
 					end
 				end
 				return
@@ -134,59 +138,48 @@ function TrainShopUiClient.Start(screen: Ui.Screen)
 					end, true)
 				end
 			end
-			ShopButton.Create(body, "BuyProduct", "ExtraCarInstant", "Instant car credit")
-			if data.entitlements.StartingPassengerCar then
-				Ui.Label(body, "Starting Passenger Car owned", 28, 14, Ui.Color.Ice)
-			else
-				ShopButton.Create(body, "BuyPass", "StartingPassengerCar", "Start with a Passenger Car")
-			end
-			Ui.Label(
-				body,
-				string.format(
-					"%s  ·  +%d seats",
-					Cars.ArmoredCaboose.Name,
-					Cars.ArmoredCaboose.AdditionalSeats
-				),
-				32,
-				18
-			)
-			Ui.Label(body, "Barricades and a turret mount.", 30, 14, Ui.Color.Muted)
-			if data.entitlements.ArmoredCaboose then
-				Ui.Label(body, "Armored Caboose owned", 28, 14, Ui.Color.Ice)
-			else
-				ShopButton.Create(body, "BuyPass", "ArmoredCaboose", "Armored Caboose")
+			Ui.Label(body, "One car credit attaches one Passenger Car during a run.", 28, 14, Ui.Color.Muted)
+			ShopButton.Create(screen, body, "BuyProduct", "ExtraCarInstant", "Buy 1 car credit")
+			for _, key in { "StartingPassengerCar", "ArmoredCaboose" } do
+				local name = if key == "StartingPassengerCar"
+					then "Starting Passenger Car"
+					else Cars.ArmoredCaboose.Name
+				Ui.Label(body, name, 32, 18)
+				Ui.Label(body, ShopButton.PassPerk(key) or "", 0, 14, Ui.Color.Muted)
+				ShopButton.Create(screen, body, "BuyPass", key, name)
 			end
 			Ui.Label(body, "Ornaments & supplies", 32, 18)
-			if
-				not inRun
-				and data.runsCompleted >= 1
-				and not data.starterPackBought
-				and ShopButton.IsAvailable("BuyProduct", "WelcomePack")
-			then
-				Ui.Label(body, Config.WelcomeDescription(), 56, 14, Ui.Color.Muted)
-				ShopButton.Create(body, "BuyProduct", "WelcomePack", "North Pole Starter Pack")
+			if not inRun and data.runsCompleted >= 1 and not data.starterPackBought then
+				Ui.Label(
+					body,
+					Config.WelcomeDescription()
+						.. " A one-time purchase. The fuel bonus applies once per crew at each departure.",
+					56,
+					14,
+					Ui.Color.Muted
+				)
+				ShopButton.Create(screen, body, "BuyProduct", "WelcomePack", "North Pole Starter Pack")
 			end
 			for _, key in { "OrnamentsSmall", "OrnamentsMed", "OrnamentsLarge" } do
 				local product = Config.DevProducts[key]
 				ShopButton.Create(
+					screen,
 					body,
 					"BuyProduct",
 					key,
 					string.format("%d Ornaments", product.Ornaments or 0)
 				)
 			end
-			if data.entitlements.DoubleOrnaments then
-				Ui.Label(body, "Double Ornaments owned", 28, 14, Ui.Color.Ice)
-			else
-				ShopButton.Create(body, "BuyPass", "DoubleOrnaments", "Double run Ornaments")
-			end
+			Ui.Label(body, "Double Ornaments", 28, 17, Ui.Color.Gold)
+			Ui.Label(body, ShopButton.PassPerk("DoubleOrnaments") or "", 0, 14, Ui.Color.Muted)
+			ShopButton.Create(screen, body, "BuyPass", "DoubleOrnaments", "Double Ornaments")
 		end)
 	end
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "TrainShop" then
 			open()
 		end
-	end)
+	end))
 	return open
 end
 

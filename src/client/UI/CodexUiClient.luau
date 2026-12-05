@@ -36,11 +36,11 @@ local function start(screen: Ui.Screen): () -> ()
 			end
 		end)
 	end
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Journal" then
 			open()
 		end
-	end)
+	end))
 	return open
 end
 

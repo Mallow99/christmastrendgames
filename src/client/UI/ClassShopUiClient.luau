@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Contracts.ClassConfig)
 local Quests = require(ReplicatedStorage.Contracts.QuestConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
@@ -8,6 +9,11 @@ local ClientState = require("./ClientState")
 local Ui = require("./Ui")
 local ShopButton = require("./ShopButton")
 local ClassShopUiClient = {}
+
+local perkText = {
+	CocoaBrewer = "Regain 2 health per second.",
+	ElfMedic = "Revive teammates in one 1.5-second hold. 110 health.",
+} :: { [string]: string }
 
 local rarityColors = {
 	Common = Ui.Color.Ink,
@@ -21,7 +27,20 @@ local rarityColors = {
 function ClassShopUiClient.Start(screen: Ui.Screen)
 	local rarity = "Common"
 	local remote = Remotes.Get().ShopAction
+	local pending: { Key: string, Action: string, Deadline: number }? = nil
+	screen.OnClose("Classes", function()
+		rarity = "Common"
+		pending = nil
+	end)
 	local function open()
+		local function request(action: string, key: string)
+			if pending or ClientState.Get().status ~= "Ready" then
+				return
+			end
+			pending = { Key = key, Action = action, Deadline = os.clock() + 4 }
+			open()
+			remote:FireServer({ action = action, key = key })
+		end
 		screen.Open("Classes", "Crew classes", function(body)
 			local data = ClientState.Get()
 			Ui.Label(
@@ -54,23 +73,37 @@ function ClassShopUiClient.Start(screen: Ui.Screen)
 					continue
 				end
 				Ui.Label(body, class.DisplayName, 27, 17)
-				local description = Ui.Label(body, class.Description, 0, 14, Ui.Color.Muted)
+				local description = Ui.Label(body, perkText[key] or class.Description, 0, 14, Ui.Color.Muted)
 				description.AutomaticSize = Enum.AutomaticSize.Y
-				if data.selectedClass == key then
+				if pending and pending.Key == key then
+					Ui.Label(body, "Pending", 28, 14, Ui.Color.Ice)
+				elseif data.selectedClass == key then
 					Ui.Label(body, "Equipped", 25, 14, Ui.Color.Ice)
 				elseif data.ownedClasses[key] then
-					Ui.Button(body, "Equip " .. class.DisplayName, function()
-						remote:FireServer({ action = "EquipClass", key = key })
-					end, true, data.status == "Ready")
+					Ui.Label(body, "Owned", 25, 14, Ui.Color.Ice)
+					Ui.Button(
+						body,
+						if data.status == "Ready" then "Equip " .. class.DisplayName else "Equip unavailable",
+						function()
+							request("EquipClass", key)
+						end,
+						true,
+						data.status == "Ready" and pending == nil
+					)
 				elseif class.Ornaments then
 					local price = class.Ornaments
 					local row = Ui.Row(body, key, 44)
-					local buy = Ui.Button(row, string.format("%d Ornaments", price), function()
-						remote:FireServer({ action = "UnlockClass", key = key })
-					end, true, data.status == "Ready" and data.ornaments >= price)
+					local ready = data.status == "Ready" and data.ornaments >= price
+					local label = if ready
+						then string.format("%d Ornaments", price)
+						elseif data.status == "Ready" then string.format("Need %d Ornaments", price)
+						else "Ornaments unavailable"
+					local buy = Ui.Button(row, label, function()
+						request("UnlockClass", key)
+					end, true, ready and pending == nil)
 					if class.Robux then
 						Ui.Split(buy, 2)
-						Ui.Split(ShopButton.Create(row, "BuyPass", key), 2)
+						Ui.Split(ShopButton.Create(screen, row, "BuyPass", key), 2)
 					end
 				else
 					for _, milestone in Quests.Milestones do
@@ -85,11 +118,29 @@ function ClassShopUiClient.Start(screen: Ui.Screen)
 			end
 		end)
 	end
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
+		local data = ClientState.Get()
+		if
+			pending
+			and (
+				(pending.Action == "UnlockClass" and data.ownedClasses[pending.Key])
+				or (pending.Action == "EquipClass" and data.selectedClass == pending.Key)
+			)
+		then
+			pending = nil
+		end
 		if screen.Active() == "Classes" then
 			open()
 		end
-	end)
+	end))
+	screen.Track(RunService.Heartbeat:Connect(function()
+		if pending and os.clock() >= pending.Deadline then
+			pending = nil
+			if screen.Active() == "Classes" then
+				open()
+			end
+		end
+	end))
 	return open
 end
 
