@@ -11,6 +11,14 @@ See `docs/plans/LOBBY-OVERHAUL.md` (Progress table at the top). Roofs are solid,
 composites only, and `DreamTown` now fails on any new clip. Left: step 4 plaza dressing (39 parts of budget left)
 and the owner's look in Studio.
 
+## 1a. Stops overhaul (Claude, started Dec 5)
+
+ChatGPT never started its pass, so Claude took the stops (stations and Snow Towns) back. Done: Snow Towns are
+bigger and spaced out (48-stud street, alleys between buildings), and town clipping is at 0 with a test in
+`tests/ExpressTowns`. Next, in order: station clip pass, then service spots (shop, sell, revive, heal, fuel) in
+stations and towns, then defender NPCs, then stop frequency (no gap over about 12 minutes). Previews are in
+`docs/preview/town_*.png`.
+
 ## 1b. Strict type check is red (found Dec 4)
 
 `bash scripts/check.sh` stops at `luau-lsp analyze`: 554 strict-mode errors, none in the lobby files. 468 are in

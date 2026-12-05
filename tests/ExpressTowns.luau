@@ -296,5 +296,95 @@ check((run.folder:GetAttribute("TownsVisited") or 0) >= 1, "the run card counts 
 RunManager.EndRun(runId, true, "towns visited")
 task.wait(8.5)
 frames(2)
+
+-- No two town parts may clip into each other (Dec 4: the headless build had 257 pairs: walls overlapping at
+-- every corner, posts sunk into walls and roofs). Same oriented-box test as DreamTown's lobby check: block-shaped
+-- visible parts, 15 separating axes, fail past 0.3 studs. Composites that overlap on purpose are allowed.
+local function clipsIn(model): { string }
+	local allowedPairs = {}
+	for _, pair in
+		{
+			{ "JailBar", "JailBarTop" },
+			{ "RackRifle", "Shelf" },
+			{ "HitchPost", "HitchRail" },
+			{ "TreeTier", "TreeTier" },
+			{ "TreeSnow", "TreeTier" },
+			{ "TreeTier", "TreeTrunk" },
+			{ "SignGunBarrel", "SignGunGrip" },
+			{ "Boardwalk", "MainStreet" },
+		}
+	do
+		allowedPairs[pair[1] .. "|" .. pair[2]] = true
+		allowedPairs[pair[2] .. "|" .. pair[1]] = true
+	end
+	local function planted(ground, upright)
+		return (ground == "MainStreet" or ground == "Boardwalk" or string.find(ground, "Floor$") ~= nil)
+			and (string.find(upright, "Post$") ~= nil or string.find(upright, "Footing$") ~= nil)
+	end
+	local boxes = {}
+	for _, d in model:GetDescendants() do
+		local shape = d.__props and d.__props.Shape
+		if
+			d:IsA("BasePart")
+			and (d.__props.Transparency or 0) < 0.95
+			and (shape == nil or string.match(tostring(shape), "([%w]+)$") == "Block")
+		then
+			table.insert(boxes, { name = d.Name, cf = d.CFrame, half = d.Size / 2 })
+		end
+	end
+	local function depth(a, b)
+		local ra = { a.cf.RightVector, a.cf.UpVector, a.cf.LookVector }
+		local rb = { b.cf.RightVector, b.cf.UpVector, b.cf.LookVector }
+		local ea, eb = { a.half.X, a.half.Y, a.half.Z }, { b.half.X, b.half.Y, b.half.Z }
+		local axes = { ra[1], ra[2], ra[3], rb[1], rb[2], rb[3] }
+		for i = 1, 3 do
+			for j = 1, 3 do
+				local c = ra[i]:Cross(rb[j])
+				if c.Magnitude > 1e-6 then
+					table.insert(axes, c.Unit)
+				end
+			end
+		end
+		local offset = b.cf.Position - a.cf.Position
+		local best = math.huge
+		for _, axis in axes do
+			local reach = 0
+			for k = 1, 3 do
+				reach += ea[k] * math.abs(axis:Dot(ra[k])) + eb[k] * math.abs(axis:Dot(rb[k]))
+			end
+			local overlap = reach - math.abs(offset:Dot(axis))
+			if overlap <= 0 then
+				return 0
+			end
+			best = math.min(best, overlap)
+		end
+		return best
+	end
+	local clips = {}
+	for i = 1, #boxes do
+		local a = boxes[i]
+		for j = i + 1, #boxes do
+			local b = boxes[j]
+			if
+				(a.cf.Position - b.cf.Position).Magnitude <= a.half.Magnitude + b.half.Magnitude
+				and not allowedPairs[a.name .. "|" .. b.name]
+				and not planted(a.name, b.name)
+				and not planted(b.name, a.name)
+			then
+				local overlap = depth(a, b)
+				if overlap > 0.3 then
+					table.insert(clips, string.format("%s <-> %s (%.2f)", a.name, b.name, overlap))
+				end
+			end
+		end
+	end
+	return clips
+end
+for _, site in TownService.Sites do
+	local clipModel = TownService.Build(site, CFrame.new(0, 0, 0))
+	local clips = clipsIn(clipModel)
+	check(#clips == 0, `{site.name}: no town parts clip into each other\n  {table.concat(clips, "\n  ")}`)
+	clipModel:Destroy()
+end
 check(#Engine.warnings == 0, "zero warnings during ExpressTowns")
 print(`\n{passed} town checks passed.`)
