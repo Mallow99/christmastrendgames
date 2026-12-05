@@ -394,8 +394,12 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 		player:SetAttribute("CarrySpeedFactor", nil)
 		player:SetAttribute("ExpressClass", nil)
 		local character = player.Character
+		if character then
+			character:SetAttribute("ExpressRunId", nil)
+		end
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health > 0 then
+			humanoid.PlatformStand = false
 			humanoid.WalkSpeed = 16
 			humanoid.JumpHeight = 7.2
 			humanoid.JumpPower = 50
@@ -649,10 +653,18 @@ function CrewService.RespawnPlayer(run: RunUtil.Run, player: Player, cframe: CFr
 	pendingRespawn[player] = cframe
 	state.state = "Spawning"
 	task.spawn(function()
+		if run.ended or player.Parent ~= Players or run.players[player] ~= state then
+			return
+		end
 		local ok, message = pcall(function()
 			player:LoadCharacterAsync()
 		end)
 		if not ok then
+			if not run.ended and run.players[player] == state and state.state == "Spawning" then
+				pendingRespawn[player] = nil
+				state.state = "Eliminated"
+				state.eliminatedAt = os.clock()
+			end
 			warn(`[CrewService] respawn failed for {player.Name}: {message}`)
 		end
 	end)

@@ -32,6 +32,7 @@ local PAD_DEPART_COLOR = Color3.fromRGB(240, 108, 96)
 function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	local remote = Remotes.Get().PartyAction
 	local allow = RateLimiter.New(6, 3)
+	local rateNoticeAt: { [Player]: number } = {}
 	local parties: { [number]: Party } = {}
 	local membership: { [Player]: Party } = {}
 	local padParties: { [number]: Party } = {}
@@ -326,7 +327,15 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 	end
 
 	remote.OnServerEvent:Connect(function(player, request)
-		if not allow(player) or type(request) ~= "table" then
+		if type(request) ~= "table" or type(request.action) ~= "string" then
+			return
+		end
+		if not allow(player) then
+			local now = os.clock()
+			if now - (rateNoticeAt[player] or -math.huge) >= 2 then
+				rateNoticeAt[player] = now
+				message(player, "Boarding requests are coming in too fast. Please slow down and try again.")
+			end
 			return
 		end
 		if request.action == "Sync" then
@@ -410,6 +419,7 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 
 	Players.PlayerRemoving:Connect(function(player)
 		padNoticeAt[player] = nil
+		rateNoticeAt[player] = nil
 		standingPad[player] = nil
 		leave(player)
 	end)

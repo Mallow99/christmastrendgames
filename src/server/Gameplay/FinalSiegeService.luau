@@ -44,6 +44,8 @@ export type FinalSiegeService = typeof(setmetatable({} :: Fields, FinalSiegeServ
 
 local BRIDGE_LEN = 36
 local CLOSED_PITCH_DEG = 82
+local DRAWBRIDGE_BLOCKER = "FrozenDrawbridge"
+local HOLD_SECONDS = 4 * 60
 
 local function deckCFrame(laneX: number, gateZ: number, groundY: number, progress: number): CFrame
 	local angle = math.rad(CLOSED_PITCH_DEG * (1 - math.clamp(progress, 0, 1)))
@@ -55,7 +57,7 @@ function FinalSiegeService.new(run: RunUtil.Run, gateZ: number, opts: SiegeOptio
 	local cfg = opts or {}
 	local laneX = run.laneX
 	local groundY = ExpressConfig.Track.GroundY
-	local duration = cfg.duration or 180
+	local duration = cfg.duration or HOLD_SECONDS
 
 	local model = Instance.new("Model")
 	model.Name = "FrozenDrawbridge"
@@ -145,6 +147,7 @@ function FinalSiegeService.new(run: RunUtil.Run, gateZ: number, opts: SiegeOptio
 		end
 	end)
 
+	run.train:SetBlocker(DRAWBRIDGE_BLOCKER, gateZ - BRIDGE_LEN * 0.5)
 	self:_publish()
 	return self
 end
@@ -235,6 +238,7 @@ function FinalSiegeService._complete(self: FinalSiegeService)
 	self.paused = false
 	self.opened = true
 	self.elapsed = self.duration
+	self.run.train:SetBlocker(DRAWBRIDGE_BLOCKER, nil)
 	self.deck.CFrame = deckCFrame(self.run.laneX, self.gateZ, ExpressConfig.Track.GroundY, 1)
 	for _, beacon in self.beacons do
 		beacon.Color = BuildUtil.Palette.Green
@@ -289,6 +293,7 @@ end
 
 function FinalSiegeService.Destroy(self: FinalSiegeService)
 	if self.model.Parent then
+		self.run.train:SetBlocker(DRAWBRIDGE_BLOCKER, nil)
 		self.model:Destroy()
 	end
 	table.clear(self.beacons)
