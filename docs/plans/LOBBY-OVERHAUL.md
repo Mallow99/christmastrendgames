@@ -1,7 +1,7 @@
 # Lobby overhaul plan
 
-Status (Dec 4, 2026): **steps 1, 2, 3, 5 and 6 done** (cloud Claude, branch `claude/inspiring-johnson-0f6i7h`,
-draft PR to `main`). **Open: step 4 (plaza dressing) and the owner's Studio look (step 7).** Written so any agent,
+Status (Dec 4, 2026): **steps 1-6 done** (cloud Claude, branch `claude/inspiring-johnson-0f6i7h`,
+draft PR to `main`). **Open: the owner's Studio look (step 7).** Written so any agent,
 including a local model, can do it one step at a time. Run the checks after every step and commit when green.
 
 ### Progress (Dec 4)
@@ -11,7 +11,7 @@ including a local model, can do it one step at a time. Run the checks after ever
 | 1 Roofs | done | `a5bcc43` | Lodge sign is turned to face the plaza (`sign()` put text on +Z, so it read from inside the lodge) and sits higher on the gable, y 14.6 (`24d55bb`): at 12.2 the welcome arch hid it. |
 | 2 Shells | done | `01498af` | Hearth lamp stands on the mantel's west end (-12.7, 4.35, 52): the plan's spot was inside the wreath bow. Station canopy columns and arch posts also end under what they hold up. |
 | 3 Lamps/signs | done | `01498af`, `ea0f928` | `sign()` takes a `yaw` and turns board, trim and posts together. Perk stand hangs on the lodge's inner west wall at (-16, 4.2, 46) facing +X (the plan's spot ran into the back wall). The donation clip was the Stand Sign's posts; they now stand on the counter top, and the banner got two Banner Posts. Lodge canopy lamps went up to y 6.6 (they were the lamps hitting the notice board). Shop lamps at x ±10.55, shop signs 11.1 wide (the trim cut into the windows). |
-| 4 Plaza | **open** | | See the budget note in step 4. |
+| 4 Plaza | done | `4f4d54b` | No new strips for the plan's paths: the re-layout's Station, Shop, Leaderboard and Donation Walks already cover them. Instead a "Plaza Dressing" model adds a loop path round the south lawn (x ±38 to z -24), Snow Banks along the Station Walk, two-course Snow Drifts at the shops, lodge and fence corners, and four Corner Lamp Posts (loop's south corners, outer ends of the Leaderboard/Donation Walks). No new benches or string lights. Paid for with 10 fewer backdrop pines (60 → 50), so the town stays at 1787 parts, 0 clips; the mountains moved because they draw from the same random generator. Signs facing the lodge (read on the way out, kept that way) now carry their text on the back too (`signBack`, no extra parts); `sign()` posts flank the trim. Still face one way only: the Holiday Calendar, the leaderboards and the Donation Goals board (their text changes at run time), the Donation Stand Sign (its posts cross its back) and the Warming Lodge Sign (its back is against the gable). Renders: `lobby_top`, `lobby_south_lawn`, `lobby_corner_lamp`, `lobby_shop_side_drift`, `lobby_lodge_drifts`. |
 | 5 Backdrop | done | `717c12d` | Hills keep off the track corridor and pines keep out of hills. |
 | 6 Clip test | done | `ea0f928` | Characters are skipped by `HumanoidRootPart` ancestry, not a name list; posts may stand in a `...Floor` as well as `Snowfield`. Mutation-checked. |
 | 7 Previews | partly | `24d55bb` | Renders in `docs/preview/lobby_*.png`. The owner still needs to look in Studio. |
