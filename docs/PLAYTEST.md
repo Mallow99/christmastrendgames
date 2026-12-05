@@ -51,6 +51,11 @@ End any save command with `@name` (part of a name is enough) or `@all` to do it 
 | Let a friend use commands this session | `/allow @name`, `/deny @name` |
 | On a run | `/km 30`, `/leg 3`, `/station`, `/boss krampus`, `/spawn frostwolf 4`, `/give snowglobe`, `/loot coal 3`, `/kids 3`, `/fuel`, `/bucks 500`, `/god`, `/heal`, `/down`, `/night`, `/whiteout 20`, `/win`, `/lose` |
 | Dead Rails sprint test | `/reindeer`, `/rudolph`, `/armor`, `/storm`, `/bounty`, `/siege`, `/shelf`, `/vault` |
+| Gear kits for this run (`/kit` above is the save) | `/loadout starter`, `/loadout gunner` (guns + armor), `/loadout demo` (bombs, mines, turret, flamer), `/loadout survival` (lantern, cocoa, rope, spyglass), `/loadout all`; `/gear` works too |
+| Enemies | `/enemies` (ids and names), `/spawn naughty 5`, `/spawn brute 2 here` (around you), `/spawn nutcracker 3 elite`, `/wave 10` (mixed pack around you), `/clear`, `/peace` (no natural spawns; toggle) |
+| Safe Stops | `/stops`, `/stop 1` (Sleighbell Halt) … `/stop 7`, `/stop fort`; then `/tp gate`, `/tp store`, `/tp sell`, `/tp infirmary`, `/tp repair`, `/tp coal`, `/tp tower`, `/tp platform` |
+| Try the services | `/hurt 60` then heal at the Infirmary, `/damage 50` then repair at the Repair Yard, `/bucks 1000` for the store |
+| Snow Towns and moving around | `/town` (next town's halt), `/town 2`, `/speed 40` (`/speed` resets) |
 
 There is no spin wheel in the game. The daily thing is the **Advent calendar** (one date a day, Missed Day
 Tickets for gaps), which is what `/calendar`, `/tickets` and `/time` cover. If you meant something else by
@@ -93,6 +98,11 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 - [ ] Fuel: `/loot coal 2`, grab it (hold click / tap), carry it to the furnace, drop it: fuel rises.
 - [ ] Passengers: `/kids 3`, stop beside them, board (E). One may be a Mimic — kick it (hold X).
 - [ ] `/station`: dock at a Safe Zone, sell, buy a car, take a side quest, look at the hiring board.
+- [ ] **Safe Stop walk (new Dec 5).** `/stop 2`, step off onto the platform, walk through a gate and down the ramp.
+      Check the Sell Counter (drop loot on the green pad), the Infirmary (`/hurt 60`, heal at the desk), the General
+      Store shelves, the Repair Yard (`/damage 50`, repair at the bench) and the Coal Bunker. Look for the six guards
+      on the towers and gate walks, then `/spawn naughty 6 here` from `/tp tower` and watch them shoot.
+- [ ] **Snow Town (new Dec 5).** `/town`, walk the road from the halt to the gate, mind Krampus's Krew inside.
 - [ ] Combat: `/spawn elfzombie 4`, use the shovel. `/down` yourself and let the 15 s revive window run out.
 - [ ] Night and weather: `/night`, `/whiteout 20`.
 - [ ] Bosses: `/boss snowman`, `/boss king`, `/boss krampus` (`/god` if you only want to watch).

@@ -166,6 +166,9 @@ function EnemyService.GetCount(self: EnemyService, includeBosses: boolean?): num
 end
 
 function EnemyService._cap(self: EnemyService): number
+	if (self.run :: any).debugPeace then
+		return 0 -- /peace (DebugCommands): no natural spawns; forced spawns still work
+	end
 	local players = 0
 	for _ in self.run.players do
 		players += 1

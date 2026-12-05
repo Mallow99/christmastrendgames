@@ -8,7 +8,14 @@
 --   /station               jump to the next Safe Zone                  /boss snowman|king|krampus
 --   /fuel [pct]            set fuel (default 100)   /bucks <n>         add Jingle Bucks
 --   /night  /day           change the phase         /whiteout [sec]    start a blizzard whiteout
---   /spawn <enemy> [n]     spawn enemies ahead      /kids [n]          ride-request riders + a Mimic
+--   /spawn <enemy> [n] [here] [elite]   ids or names (naughty, brute); ahead, or around you with "here"
+--   /enemies               list enemy ids           /wave [n]          mixed pack around you
+--   /clear                 remove non-boss enemies  /peace             toggle natural enemy spawns
+--   /loadout <kit>         (or /gear) starter|gunner|demo|survival|all weapons, items and armor for this run
+--   /stops  /stop <n|name> list / dock at any Safe Stop                /town [n]          stop at a Snow Town halt
+--   /tp <spot>             platform|gate|store|sell|infirmary|repair|coal|tower at the Safe Stop
+--   /hurt [n]  /damage [%] hurt yourself / the sleigh (try the Infirmary and Repair Yard)   /speed [n]
+--   /kids [n]              ride-request riders + a Mimic
 --   /loot <item> [n]       spawn loot beside you    /car <type>        couple a free car
 --   /god                   toggle invulnerability   /heal  /down  /revive
 --   /win  /lose            end the run
@@ -266,26 +273,121 @@ register("whiteout", function(run, _player, args)
 	return "Whiteout started."
 end)
 
-register("spawn", function(run, _player, args)
-	local kind = args[1] or "ElfZombie"
-	local resolved = nil
-	for name in ExpressConfig.Enemies do
-		if string.lower(name) == string.lower(kind) then
-			resolved = name
+-- Enemy id from an id or display name, whole or the start of one ("naughty", "elfzombie", "brute").
+local function resolveEnemy(word: string): string?
+	local wanted = string.lower(string.gsub(word, "[%s_%-]", ""))
+	if wanted == "" then
+		return nil
+	end
+	local partial: string? = nil
+	for _, id in sortedKeys(ExpressConfig.Enemies) do
+		local display = string.lower(string.gsub(ExpressConfig.Enemies[id].DisplayName, "[%s%-']", ""))
+		local lowered = string.lower(id)
+		if lowered == wanted or display == wanted then
+			return id
+		end
+		if
+			not partial and (string.find(lowered, wanted, 1, true) or string.find(display, wanted, 1, true))
+		then
+			partial = id
 		end
 	end
-	if not resolved then
-		return "Unknown enemy. Try ElfZombie, FrostWalker, Nutcracker, MimicHorror."
-	end
-	local count = math.clamp(tonumber(args[2] or "") or 1, 1, 20)
+	return partial
+end
+
+-- Ground points in a ring of `radius` around `centre`, `count` of them.
+local function ring(centre: Vector3, radius: number, count: number): { CFrame }
+	local points = {}
 	for index = 1, count do
-		run.enemies:Spawn(
-			resolved,
-			aheadOf(run, 40 + index * 3, (if index % 2 == 0 then -1 else 1) * 25),
-			{ forced = true }
+		local angle = (index / count) * math.pi * 2
+		local at = Vector3.new(
+			centre.X + math.cos(angle) * radius,
+			ExpressConfig.Track.GroundY + 3,
+			centre.Z + math.sin(angle) * radius
 		)
+		table.insert(points, CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)))
 	end
-	return `Spawned {count} {resolved}.`
+	return points
+end
+
+register("enemies", function()
+	local lines = {}
+	for _, id in sortedKeys(ExpressConfig.Enemies) do
+		local def = ExpressConfig.Enemies[id]
+		table.insert(lines, `{id} ({def.DisplayName}{if def.IsBoss then ", boss" else ""})`)
+	end
+	return "Enemies: " .. table.concat(lines, ", ")
+end)
+
+-- /spawn <enemy> [n] [here] [elite]: ahead of the train by default, or in a ring around you with "here".
+register("spawn", function(run, player, args)
+	local resolved = resolveEnemy(args[1] or "ElfZombie")
+	if not resolved then
+		return "Unknown enemy. /enemies lists them (ids or names work: naughty, brute, imp, nutcracker)."
+	end
+	local count, here, elite = 1, false, false
+	for index = 2, #args do
+		local word = string.lower(args[index])
+		if tonumber(word) then
+			count = math.clamp(tonumber(word) :: number, 1, 20)
+		elseif word == "here" then
+			here = true
+		elseif word == "elite" then
+			elite = true
+		end
+	end
+	local root = RunUtil.GetRoot(player)
+	local points: { CFrame } = {}
+	if here and root then
+		points = ring(root.Position, 30, count)
+	else
+		for index = 1, count do
+			table.insert(points, aheadOf(run, 40 + index * 3, (if index % 2 == 0 then -1 else 1) * 25))
+		end
+	end
+	local spawned = 0
+	for _, point in points do
+		if run.enemies:Spawn(resolved, point, { forced = true, elite = elite }) then
+			spawned += 1
+		end
+	end
+	return `Spawned {spawned} {ExpressConfig.Enemies[resolved].DisplayName}{if elite then " (elite)" else ""}.`
+end)
+
+-- /wave [n]: a mixed pack of every non-boss enemy in a ring around you.
+register("wave", function(run, player, args)
+	local root = RunUtil.GetRoot(player)
+	if not root then
+		return "No character."
+	end
+	local kinds = {}
+	for _, id in sortedKeys(ExpressConfig.Enemies) do
+		if not ExpressConfig.Enemies[id].IsBoss then
+			table.insert(kinds, id)
+		end
+	end
+	local count = math.clamp(tonumber(args[1] or "") or 8, 1, 20)
+	local spawned = 0
+	for index, point in ring(root.Position, 35, count) do
+		if run.enemies:Spawn(kinds[(index - 1) % #kinds + 1], point, { forced = true }) then
+			spawned += 1
+		end
+	end
+	return `A wave of {spawned} closes in.`
+end)
+
+register("clear", function(run)
+	local before = run.enemies:GetCount(false)
+	run.enemies:ClearNonBosses()
+	return `Cleared {before} enemies (bosses stay).`
+end)
+
+register("peace", function(run)
+	local state = run :: any
+	state.debugPeace = not state.debugPeace
+	return if state.debugPeace
+		then "Peace on: no natural enemy spawns (/spawn and /wave still work)."
+		else "Peace off: enemies spawn again."
 end)
 
 register("kids", function(run, _player, args)
@@ -498,6 +600,237 @@ register("wreck", function(run, player)
 	end
 	derailments:SpawnAt(root.Position + Vector3.new(-18, 0, -24), "Studio Derailment Spur")
 	return "Spawned abandoned derailment spur nearby!"
+end)
+
+---------------------------------------------------------------- kits
+
+-- Combat kits for a run (the lodge's /kit unlocks the save instead). Unknown ids are skipped.
+local LOADOUTS: { [string]: { tools: { string }, items: { string }, armor: boolean? } } = {
+	starter = {
+		tools = { "SnowShovel", "CandyCaneRifle" },
+		items = { "Medkit", "Medkit", "AmmoBox", "AmmoBox" },
+	},
+	gunner = {
+		tools = {
+			"CandyCaneRifle",
+			"IcicleShotgun",
+			"PeppermintRevolver",
+			"FrostbiteCarbine",
+			"TinselGatling",
+		},
+		items = { "AmmoBox", "AmmoBox", "AmmoBox", "Medkit" },
+		armor = true,
+	},
+	demo = {
+		tools = { "PresentBomb", "PresentCannon", "FrostMine", "SnowballTurret", "FurnaceFlamer" },
+		items = { "AmmoBox", "AmmoBox" },
+	},
+	survival = {
+		tools = { "WarmthLantern", "HotCocoaThermos", "TowRope", "Spyglass", "IcePickaxe", "SnowGlobe" },
+		items = { "Coal", "Coal", "Firewood", "Medkit", "RepairPlanks" },
+	},
+}
+
+local function allToolIds(): { string }
+	local ids = {}
+	for _, id in Arsenal.Order do
+		table.insert(ids, id)
+	end
+	for _, id in sortedKeys(ExpressConfig.Weapons) do
+		if not table.find(ids, id) then
+			table.insert(ids, id)
+		end
+	end
+	return ids
+end
+
+local function loadout(run: RunUtil.Run, player: Player, args: { string }): string?
+	local name = string.lower(args[1] or "")
+	local kit = LOADOUTS[name]
+	if name == "all" then
+		kit = {
+			tools = allToolIds(),
+			items = { "Medkit", "Medkit", "AmmoBox", "AmmoBox", "Coal" },
+			armor = true,
+		}
+	end
+	if not kit then
+		local names = sortedKeys(LOADOUTS)
+		table.insert(names, "all")
+		return `Usage: /loadout <{table.concat(names, "|")}> (weapons and tools for this run)`
+	end
+	local root = RunUtil.GetRoot(player)
+	if not root then
+		return "No character."
+	end
+	local given = {}
+	for _, id in kit.tools do
+		if
+			(ExpressConfig.Weapons[id] or table.find(Arsenal.Order, id))
+			and CombatService.GiveTool(run, player, id)
+		then
+			table.insert(given, id)
+		end
+	end
+	local dropped = 0
+	for index, itemId in kit.items do
+		if ExpressConfig.Items[itemId] then
+			ItemFactory.Spawn(run, itemId, root.CFrame * CFrame.new(-4 + (index - 1) * 2.2, 0, -4))
+			dropped += 1
+		end
+	end
+	if kit.armor then
+		for slot in ExpressConfig.Armor do
+			player:SetAttribute(slot, true)
+			CrewService.AttachArmorVisual(player, slot)
+		end
+	end
+	return `{name} kit: {#given} in your backpack ({table.concat(given, ", ")}), {dropped} items at your feet{if kit.armor
+		then ", armor on"
+		else ""}.`
+end
+
+register("loadout", loadout)
+register("gear", loadout)
+
+---------------------------------------------------------------- stops, towns, testing helpers
+
+register("stops", function(run)
+	local lines = {}
+	for index, station in run.safeZones:GetStations() do
+		table.insert(lines, `{index}. {station.name} ({string.format("%.1f", station.z / 1000)} km)`)
+	end
+	return "Safe Stops: " .. table.concat(lines, ", ") .. ". /stop <n> docks there."
+end)
+
+-- /stop <n|name>: dock at any Safe Stop (or the Sanctuary, the last one).
+register("stop", function(run, _player, args)
+	local stations = run.safeZones:GetStations()
+	local wanted = string.lower(table.concat(args, " "))
+	local target = stations[tonumber(wanted) or -1]
+	if not target and wanted ~= "" then
+		for _, station in stations do
+			if string.find(string.lower(station.name), wanted, 1, true) then
+				target = station
+				break
+			end
+		end
+	end
+	if not target then
+		return `Usage: /stop <1-{#stations}|name> (/stops lists them)`
+	end
+	jumpTrain(run, if target.isSanctuary then target.z else target.z + 10)
+	return `Docked at {target.name}.`
+end)
+
+-- /town [n]: stop at the halt of the next Snow Town (or the nth).
+register("town", function(run, _player, args)
+	local towns = (run :: any).towns
+	if not towns then
+		return "No Snow Towns this run."
+	end
+	local list = towns:GetTowns()
+	if #list == 0 then
+		return "No Snow Towns this run."
+	end
+	local pick = list[tonumber(args[1] or "") or -1]
+	if not pick then
+		local front = run.train:FrontZ()
+		for _, town in list do
+			if town.site.z > front + 50 then
+				pick = town
+				break
+			end
+		end
+	end
+	pick = pick or list[1]
+	jumpTrain(run, pick.site.z)
+	return `Stopped at {pick.site.name}'s halt: follow the road to the gate.`
+end)
+
+-- /tp <spot>: walk-free hops around the Safe Stop you are docked at (or the nearest one).
+local STOP_SPOTS = {
+	platform = function(base: CFrame)
+		return base * CFrame.new(20, 6, 0)
+	end,
+	gate = function(base: CFrame)
+		return base * CFrame.new(48, 3, -40)
+	end,
+	store = function(base: CFrame)
+		return base * CFrame.new(58, 3, 96)
+	end,
+	sell = function(base: CFrame)
+		return base * CFrame.new(64, 3, -50)
+	end,
+	infirmary = function(base: CFrame)
+		return base * CFrame.new(66, 3.4, -106)
+	end,
+	repair = function(base: CFrame)
+		return base * CFrame.new(20, 6.5, -128)
+	end,
+	coal = function(base: CFrame)
+		return base * CFrame.new(20, 6.5, 128)
+	end,
+	tower = function(base: CFrame)
+		return base * CFrame.new(110, 18, -165)
+	end,
+}
+
+register("tp", function(run, player, args)
+	local spot = STOP_SPOTS[string.lower(args[1] or "")]
+	if not spot then
+		return `Usage: /tp <{table.concat(sortedKeys(STOP_SPOTS), "|")}> (at the Safe Stop you are at)`
+	end
+	local character = player.Character
+	local root = RunUtil.GetRoot(player)
+	if not character or not root then
+		return "No character."
+	end
+	local station = run.safeZones:GetDockedStation()
+	if not station or station.isSanctuary then
+		local best = math.huge
+		for _, candidate in run.safeZones:GetStations() do
+			local distance = math.abs(candidate.z - root.Position.Z)
+			if not candidate.isSanctuary and distance < best then
+				station, best = candidate, distance
+			end
+		end
+	end
+	if not station then
+		return "No Safe Stop."
+	end
+	local base = CFrame.new(run.laneX, ExpressConfig.Track.GroundY, station.z)
+	character:PivotTo(spot(base))
+	return `At {station.name}: {string.lower(args[1])}.`
+end)
+
+-- /hurt [n]: take damage (to try the Infirmary). /god blocks it.
+register("hurt", function(run, player, args)
+	local amount = math.clamp(tonumber(args[1] or "") or 50, 1, 1000)
+	CrewService.DamagePlayer(run, player, amount, nil, "debug")
+	local humanoid = RunUtil.GetHumanoid(player)
+	return `Took {amount} damage{if humanoid then ` ({math.floor(humanoid.Health)} HP left)` else ""}.`
+end)
+
+-- /damage [pct]: knock every sleigh car down by pct of its health (to try the Repair Yard).
+register("damage", function(run, _player, args)
+	local pct = math.clamp(tonumber(args[1] or "") or 50, 1, 95) / 100
+	for _, car in run.train:GetCars() do
+		local maxHealth = car:GetAttribute("MaxHealth")
+		if type(maxHealth) == "number" then
+			run.train:DamageCar(car, maxHealth * pct)
+		end
+	end
+	return `Every car lost {math.floor(pct * 100)}% of its health.`
+end)
+
+register("speed", function(_run, player, args)
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid then
+		return "No character."
+	end
+	humanoid.WalkSpeed = math.clamp(tonumber(args[1] or "") or 16, 4, 120)
+	return `Walk speed {humanoid.WalkSpeed}.`
 end)
 
 -- Runs one command line ("/km 9.5"). Returns the reply, or nil if the text was not a known command.

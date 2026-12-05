@@ -1643,6 +1643,63 @@ do
 	DebugCommands.Execute(pg, "/spawn frostwalker 3")
 	check(dbg.enemies:GetCount(false) == 3, "/spawn")
 	dbg.enemies:ClearNonBosses()
+	check(
+		string.find(DebugCommands.Execute(pg, "/enemies") or "", "Naughty Elf", 1, true) ~= nil,
+		"/enemies lists ids and names"
+	)
+	DebugCommands.Execute(pg, "/spawn naughty 4 here")
+	check(dbg.enemies:GetCount(false) == 4, "/spawn takes a display name and rings you with 'here'")
+	DebugCommands.Execute(pg, "/wave 6")
+	check(dbg.enemies:GetCount(false) == 10, "/wave adds a mixed pack")
+	DebugCommands.Execute(pg, "/clear")
+	check(dbg.enemies:GetCount(false) == 0, "/clear removes the non-boss enemies")
+	DebugCommands.Execute(pg, "/peace")
+	check(dbg.enemies:_cap() == 0, "/peace stops natural spawns")
+	DebugCommands.Execute(pg, "/peace")
+	check(dbg.enemies:_cap() > 0, "/peace again lets them spawn")
+	check(
+		string.find(DebugCommands.Execute(pg, "/loadout gunner") or "", "CandyCaneRifle", 1, true) ~= nil,
+		"/loadout gunner hands out the guns"
+	)
+	check(pg:GetAttribute("KnitHelmet") == true, "/loadout gunner puts armor on")
+	check(string.find(DebugCommands.Execute(pg, "/gear all") or "", "all kit", 1, true) ~= nil, "/gear all")
+	check(
+		string.find(DebugCommands.Execute(pg, "/loadout") or "", "Usage", 1, true) ~= nil,
+		"/loadout lists kits"
+	)
+	check(
+		string.find(DebugCommands.Execute(pg, "/stops") or "", "Sleighbell Halt", 1, true) ~= nil,
+		"/stops lists the Safe Stops"
+	)
+	DebugCommands.Execute(pg, "/stop 2")
+	frames(30)
+	local dockedAt = dbg.safeZones:GetDockedStation()
+	check(dockedAt ~= nil and dockedAt.index == 2, "/stop docks at the chosen Safe Stop")
+	DebugCommands.Execute(pg, "/tp store")
+	check(
+		(root(pg).Position - Vector3.new(dbg.laneX + 58, 3, dockedAt.z + 96)).Magnitude < 5,
+		"/tp store hops to the General Store"
+	)
+	local hurtHumanoid = pg.Character:FindFirstChildOfClass("Humanoid")
+	hurtHumanoid.Health = hurtHumanoid.MaxHealth
+	DebugCommands.Execute(pg, "/hurt 30")
+	check(hurtHumanoid.Health < hurtHumanoid.MaxHealth, "/hurt")
+	DebugCommands.Execute(pg, "/damage 40")
+	local dented = false
+	for _, car in dbg.train:GetCars() do
+		if car:GetAttribute("Health") < car:GetAttribute("MaxHealth") then
+			dented = true
+		end
+	end
+	check(dented, "/damage knocks the cars down")
+	DebugCommands.Execute(pg, "/speed 40")
+	check(hurtHumanoid.WalkSpeed == 40, "/speed")
+	DebugCommands.Execute(pg, "/speed")
+	check(
+		string.find(DebugCommands.Execute(pg, "/town") or "", "halt", 1, true) ~= nil,
+		"/town stops at a Snow Town"
+	)
+	dbg.enemies:ClearNonBosses()
 	local npcCount = #dbg.npcFolder:GetChildren()
 	DebugCommands.Execute(pg, "/kids 3")
 	check(#dbg.npcFolder:GetChildren() == npcCount + 3, "/kids")
