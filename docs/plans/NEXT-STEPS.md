@@ -39,7 +39,14 @@ These are built and pass headless tests, but nobody has seen them in the real en
   `src/server/Gameplay/MeshLoader.luau` scales them to the authored length, turns them if they load sideways or
   backwards, and falls back to the Part-built body if anything fails. Check they sit on the track, face forward and
   are the right size. If wrong, fix the numbers in `AUTHORED_LENGTH` / `AUTHORED_CENTER_Z` (MeshLoader), not the
-  meshes.
+  meshes. **Dec 5 (owner: "train and sleigh overlap, collision broken"):** the sleigh kept the steam locomotive's
+  invisible boiler, cab walls and roof, and the chassis slab showed under the reindeer. Now, under a sleigh mesh,
+  the hidden Part body stops colliding (chassis floor and gangways stay), invisible boxes are built over the mesh's
+  sides, front, benches, sack and roofs (`MeshLoader.PROFILES`), each mesh is fitted inside its car's length, and
+  a mesh whose floor doesn't land on the car floor is dropped for the Part body. `tests/ExpressMeshBodies` checks
+  all of it against the real piece bounds (`tests/support/MeshPieces.json`, from `assets/Meshes/*.fbx`). Check in
+  Studio: walk the sleigh and a sled, jump inside (no invisible roof), and look at the joins between cars. The
+  Output window prints `[MeshLoader] ... keeping Parts` if a mesh was rejected.
 - **Uploaded sounds** (`AssetIds.Sounds`): new audio can sit in Roblox moderation; check they play.
 - **Snow Towns, bridges, tunnels, Aurora Reindeer, sack piles, run card Haul section, lobby sleigh arrival.**
   Previews: `docs/preview/*.png`. To jump to places use the dev commands in `docs/PLAYTEST.md`.

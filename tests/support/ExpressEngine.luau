@@ -751,6 +751,63 @@ method("GetBoundingBox", function(self)
 	return CFrame.new((lo + hi) / 2), hi - lo
 end, "Model")
 
+-- Deep copy of an instance tree: properties and attributes (references to instances inside the tree are remapped),
+-- no signals or welds.
+method("Clone", function(self)
+	-- A test may plug in its own Clone on one instance (tests/ExpressBridge's lantern template).
+	local custom = rawget(self.__props, "Clone")
+	if type(custom) == "function" then
+		return custom(self)
+	end
+	local map = {}
+	local function copy(node)
+		local twin = newInstance(node.__class, node.__props.Name)
+		map[node] = twin
+		for key, value in node.__props do
+			if key ~= "Parent" then
+				twin.__props[key] = value
+			end
+		end
+		for key, value in node.__attrs do
+			twin.__attrs[key] = value
+		end
+		for _, child in node.__children do
+			copy(child).Parent = twin
+		end
+		return twin
+	end
+	local root = copy(self)
+	for original, twin in map do
+		for key, value in original.__props do
+			if type(value) == "table" and map[value] then
+				twin.__props[key] = map[value]
+			end
+		end
+	end
+	return root
+end)
+method("GetExtentsSize", function(self)
+	local _, size = self:GetBoundingBox()
+	return size
+end, "Model")
+method("GetScale", function(self)
+	return self.__scale or 1
+end, "Model")
+-- Uniform scale about the pivot (positions and sizes), like Model:ScaleTo.
+method("ScaleTo", function(self, scale)
+	local ratio = scale / (self.__scale or 1)
+	local pivot = self:GetPivot()
+	for _, d in self:GetDescendants() do
+		if isA(d.__class, "BasePart") then
+			local cf = d.__props.CFrame or CFrame.new()
+			local offset = pivot:ToObjectSpace(cf)
+			d.__props.CFrame = pivot * (CFrame.new(offset.Position * ratio) * offset.Rotation)
+			d.__props.Size = (d.__props.Size or Vector3.new(4, 1, 2)) * ratio
+		end
+	end
+	self.__scale = scale
+end, "Model")
+
 method("GetService", function(self, name)
 	local s = self.__services[name]
 	assert(s, "service " .. tostring(name) .. " not mocked")
