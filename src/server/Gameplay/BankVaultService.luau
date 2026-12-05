@@ -48,8 +48,9 @@ type Fields = {
 local BankVaultService = {}
 BankVaultService.__index = BankVaultService
 -- How far off the lane a vault stands (x, studs). The Toy Bank in TownService is built around it, so the town
--- reads this instead of its own copy.
-BankVaultService.SiteX = 54
+-- reads this instead of its own copy: 54 into the town, plus the town's 48-stud setback from the line
+-- (TownService.Setback; tests/ExpressTowns checks the vault still sits inside the bank).
+BankVaultService.SiteX = 102
 
 export type BankVaultService = typeof(setmetatable({} :: Fields, BankVaultService))
 

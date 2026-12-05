@@ -1,7 +1,7 @@
 --!nocheck
--- Snow Towns (World/TownService): six-building main streets on the vault sites and between them, the Toy Bank
--- shell around BankVaultService's vault, per-building loot tables and guard packs, and footprints that keep the
--- rest of the route's features out of town.
+-- Snow Towns (World/TownService): six-building main streets on the vault sites and between them, set back from
+-- the line behind a trackside halt and a road, the Toy Bank shell around BankVaultService's vault, per-building
+-- loot tables and guard packs, and footprints that keep the rest of the route's features out of town.
 --   lune run tests/ExpressTowns
 
 local task = require("@lune/task")
@@ -132,6 +132,39 @@ check(
 	town:FindFirstChild("ArchSign") ~= nil and town:FindFirstChild("TreeStar") ~= nil,
 	"welcome arch and town tree"
 )
+
+-- The town stands back from the line: a trackside halt (boardwalk, sign, lantern) and a 40-60 stud road to the gate
+-- (owner, Dec 4; the gate used to be 9 studs from the sleigh).
+local halt, gate, street = TownService.Halt, TownService.Gate, TownService.Street
+local deck, haltSign, road =
+	town:FindFirstChild("HaltBoardwalk"), town:FindFirstChild("HaltSign"), town:FindFirstChild("TownRoad")
+check(
+	deck ~= nil and haltSign ~= nil and haltSign:FindFirstChild("Sign") ~= nil,
+	"trackside halt with a signed boardwalk"
+)
+check(town:FindFirstChild("HaltLanternPost") ~= nil, "the halt has a lantern")
+check(deck.Position.X - deck.Size.X / 2 > 7, "the halt clears the sleds (x -7..7)")
+local walk = gate.x - halt.x1
+check(walk >= 40 and walk <= 60, `the road from the halt to the gate is 40-60 studs ({walk})`)
+check(
+	road ~= nil
+		and math.abs(road.Position.X - road.Size.X / 2 - halt.x1) < 0.01
+		and math.abs(road.Position.X + road.Size.X / 2 - street.x0) < 0.01,
+	"the road runs from the halt to the main street"
+)
+check(road.Position.Z > gate.zMin and road.Position.Z < gate.zMax, "the road runs through the gate")
+local fpBuilt = TownService.Footprint
+check(
+	fpBuilt.xMin <= halt.x0 and fpBuilt.xMax >= TownService.Wall.x1,
+	"the footprint covers the halt, road and wall"
+)
+
+-- No friendly NPCs and nothing for sale in a town (owner, Dec 4: those belong to Safe Stops).
+for _, d in town:GetDescendants() do
+	check(not d:IsA("Humanoid"), `no NPC in town ({d:GetFullName()})`)
+	check(not d:IsA("ProximityPrompt"), `no shop or keeper prompt in town ({d:GetFullName()})`)
+end
+
 local post, postBuilt = TownService.Build(TownService.Sites[2], origin)
 check(
 	post:FindFirstChild("PostOffice") ~= nil and post:FindFirstChild("Bank") == nil,
@@ -292,6 +325,23 @@ for id in run.enemies.ambushes do
 	end
 end
 check(packs == 7, `six building packs and a street pack registered ({packs})`)
+-- The street pack still stands in the street after the setback, and only springs once the crew is off the halt.
+local streetPack = run.enemies.ambushes[`{firstTown.feature.id}_Street`]
+check(streetPack ~= nil, "street ambush registered")
+for index, cf in streetPack.points do
+	local x, z = cf.Position.X - run.laneX, cf.Position.Z - firstTown.site.z
+	check(
+		x > street.x0 and x < street.x1 and z > street.zMin and z < street.zMax,
+		`street ambush point {index} in the street ({x}, {z})`
+	)
+end
+local haltCentre =
+	Vector3.new(run.laneX + (halt.x0 + halt.x1) / 2, streetPack.position.Y, firstTown.site.z + halt.z)
+check(
+	(streetPack.position - haltCentre).Magnitude > streetPack.radius,
+	"the street ambush cannot spring on a crew still at the halt"
+)
+check(streetPack.position.X - run.laneX > TownService.Wall.x0, "the street ambush triggers inside the gate")
 check((run.folder:GetAttribute("TownsVisited") or 0) >= 1, "the run card counts the town as reached")
 
 RunManager.EndRun(runId, true, "towns visited")
@@ -301,7 +351,7 @@ frames(2)
 -- The palisade rings every building, and nothing solid stands in the gate (owner, Dec 5: walled like Dead Rails'
 -- forts, one way in from the line).
 do
-	local wall, gate = TownService.Wall, TownService.Gate
+	local wall = TownService.Wall
 	local walled = TownService.Build(TownService.Sites[1], CFrame.new(0, 0, 0))
 	local panels = 0
 	for _, child in walled:GetChildren() do

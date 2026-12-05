@@ -1,7 +1,8 @@
 --!strict
--- Dead Rails-style Snow Towns: a main street running off the +X side of the line, six false-front buildings
--- facing it (Toy Bank, Sheriff, Mercantile on one side; Gunsmith, Clinic and a two-storey Saloon on the other),
--- a welcome arch at the trackside end and a town tree at the far end. Every building is lootable from its own
+-- Dead Rails-style Snow Towns: a walled main street set back off the +X side of the line, six false-front
+-- buildings facing it (Toy Bank, Sheriff, Mercantile on one side; Gunsmith, Clinic and a two-storey Saloon on the
+-- other), a welcome arch over the gate at the trackside end and a town tree at the far end. The crew stops the
+-- sleigh at a trackside halt (sign, boardwalk, lantern) and walks a road to the gate. Every building is lootable from its own
 -- table (ExpressConfig.TownLoot) and guarded by its own ambush pack, so a town is the richest and most dangerous
 -- stop between stations.
 --
@@ -11,6 +12,9 @@
 -- tests/ExpressTowns); the others put a Post Office in the bank's slot.
 --
 -- Coordinates: x is lane-relative (+ away from the track on side +1), z is along the line relative to the site.
+-- The halt and the road are built in that frame; everything from the street to the wall is built in the town
+-- frame, SETBACK studs further out, so its numbers below (WALL, STREET_X0, building x) are town-frame x.
+-- Towns have no friendly NPCs and sell nothing (owner, Dec 4): buying happens at Safe Stops only.
 
 local BankVaultService = require(script.Parent.Parent.Gameplay.BankVaultService)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
@@ -32,6 +36,13 @@ local SITES: { TownSite } = {
 	{ z = 45200, name = "Tinseltown" },
 }
 
+-- How far the town frame sits off the line (owner, Dec 4: towns stand back, with a road from a trackside halt).
+-- With the halt's back edge at x 15 and the gate at SETBACK + 16, the crew walks 49 studs of road to the gate.
+local SETBACK = 48
+-- The halt's boardwalk runs beside the sleds (which pass at x -7..7), centred on the road.
+local HALT = table.freeze({ x0 = 9, x1 = 15, halfLength = 14 })
+local ROAD_WIDTH = 14
+
 local STREET_Z = -39 -- street centre line, relative to the site
 local NORTH_FRONT = -15 -- north-row fronts face -Z (the bank's front wall sits just ahead of the vault door)
 -- 48 between the fronts: two 5-stud boardwalks and 38 studs of open street, room for a crew, its sleds and a gang
@@ -52,7 +63,9 @@ local WALL = table.freeze({
 	bay = 16,
 })
 local ARCH_HALF = 25 -- the gate posts stand just outside the street, so the wall never crosses it
-local FOOTPRINT = table.freeze({ xMin = 8, xMax = WALL.x1 + 4, zMin = WALL.z0 - 4, zMax = WALL.z1 + 4 })
+-- Lane-relative: from the halt to the back wall.
+local FOOTPRINT =
+	table.freeze({ xMin = 8, xMax = SETBACK + WALL.x1 + 4, zMin = WALL.z0 - 4, zMax = WALL.z1 + 4 })
 
 local GUARD_RADIUS = 46
 
@@ -88,7 +101,7 @@ type BuildingSpec = {
 	hollow: boolean?,
 }
 
--- Toy Bank interior points, in the bank's frame (centre x SiteX + 1, front z -15): the vault spans local x -10..9.5
+-- Toy Bank interior points, in the bank's frame (centre lane x SiteX + 1, front z -15): the vault spans local x -10..9.5
 -- and z 5.5..24.5, its dials face the lobby at z ~5.8, and its teller crate stands at (13, 3).
 local BANK_LOOT = table.freeze({
 	Vector3.new(-12, 1.8, 3.5),
@@ -106,7 +119,7 @@ local BANK_GUARDS = table.freeze({
 
 type Ctx = {
 	model: Model,
-	origin: CFrame, -- site origin: (laneX, GroundY, siteZ), axis-aligned
+	origin: CFrame, -- town frame: the site origin (laneX, GroundY, siteZ) moved SETBACK along +X, axis-aligned
 	loot: { CFrame },
 	guards: { CFrame },
 }
@@ -126,8 +139,25 @@ local TownService = {}
 TownService.__index = TownService
 TownService.Sites = SITES
 TownService.Footprint = FOOTPRINT
-TownService.Wall = WALL
-TownService.Gate = table.freeze({ x = WALL.x0, zMin = STREET_Z - ARCH_HALF, zMax = STREET_Z + ARCH_HALF })
+TownService.Setback = SETBACK
+-- Wall, gate, halt and street, lane-relative (the build origin's frame), for tests and previews.
+TownService.Wall = table.freeze({
+	x0 = SETBACK + WALL.x0,
+	x1 = SETBACK + WALL.x1,
+	z0 = WALL.z0,
+	z1 = WALL.z1,
+	height = WALL.height,
+	bay = WALL.bay,
+})
+TownService.Gate =
+	table.freeze({ x = SETBACK + WALL.x0, zMin = STREET_Z - ARCH_HALF, zMax = STREET_Z + ARCH_HALF })
+TownService.Halt = table.freeze({ x0 = HALT.x0, x1 = HALT.x1, z = STREET_Z })
+TownService.Street = table.freeze({
+	x0 = SETBACK + STREET_X0,
+	x1 = SETBACK + STREET_X1,
+	zMin = SOUTH_FRONT,
+	zMax = NORTH_FRONT,
+})
 
 export type TownService = typeof(setmetatable({} :: Fields, TownService))
 
@@ -881,6 +911,117 @@ local function palisade(ctx: Ctx)
 	}, WALL, { startInset = gateInset, endInset = gateInset, trim = COLORS.Trim })
 end
 
+-- The trackside halt and the road to the gate, built in the site frame (not the town frame): a boardwalk beside
+-- the sleds, a sign over the way off it, a lantern, and a packed-snow road with lamp posts out to the street.
+local function haltAndRoad(ctx: Ctx, site: TownSite, o: CFrame)
+	local deckX = (HALT.x0 + HALT.x1) / 2
+	part(
+		ctx,
+		o,
+		"HaltBoardwalk",
+		Vector3.new(HALT.x1 - HALT.x0, 0.8, HALT.halfLength * 2),
+		CFrame.new(deckX, 0.4, STREET_Z),
+		COLORS.Boardwalk,
+		Enum.Material.WoodPlanks
+	)
+	-- Edge beam along the trackside lip, so the deck reads as a platform from the sleigh.
+	part(
+		ctx,
+		o,
+		"HaltEdge",
+		Vector3.new(0.6, 0.3, HALT.halfLength * 2),
+		CFrame.new(HALT.x0 + 0.3, 0.95, STREET_Z),
+		COLORS.Trim,
+		Enum.Material.Wood,
+		DECO
+	)
+	-- The halt sign spans the way off the deck onto the road, facing the line.
+	local signX = HALT.x1 - 1
+	for _, dz in { -5.4, 5.4 } do
+		part(
+			ctx,
+			o,
+			"HaltSignPost",
+			Vector3.new(0.8, 10.6, 0.8),
+			CFrame.new(signX, 0.8 + 5.3, STREET_Z + dz),
+			COLORS.Trim,
+			Enum.Material.Wood
+		)
+	end
+	local board = part(
+		ctx,
+		o,
+		"HaltSign",
+		Vector3.new(0.4, 3, 10),
+		CFrame.new(signX, 9.6, STREET_Z),
+		Palette.Black,
+		Enum.Material.Wood,
+		DECO
+	)
+	-- Faces -X, toward the line: Left is -X in an axis-aligned frame.
+	BuildUtil.Sign(board, `{string.upper(site.name)} HALT`, Enum.NormalId.Left, Palette.Gold, Palette.Black)
+	part(
+		ctx,
+		o,
+		"HaltSignSnow",
+		Vector3.new(0.6, 0.4, 10),
+		CFrame.new(signX, 11.3, STREET_Z),
+		Palette.Snow,
+		Enum.Material.Snow,
+		DECO
+	)
+	-- A lantern on a post at the deck's north end.
+	part(
+		ctx,
+		o,
+		"HaltLanternPost",
+		Vector3.new(0.6, 8, 0.6),
+		CFrame.new(deckX, 4.8, STREET_Z + HALT.halfLength - 2),
+		Palette.Iron,
+		Enum.Material.Metal
+	)
+	lamp(ctx, o, CFrame.new(deckX, 9.3, STREET_Z + HALT.halfLength - 2), 28)
+
+	-- The road, flush with the deck's back edge and the main street's trackside end.
+	local roadX0, roadX1 = HALT.x1, SETBACK + STREET_X0
+	local roadMid = (roadX0 + roadX1) / 2
+	part(
+		ctx,
+		o,
+		"TownRoad",
+		Vector3.new(roadX1 - roadX0, 0.3, ROAD_WIDTH),
+		CFrame.new(roadMid, 0.15, STREET_Z),
+		COLORS.Road,
+		Enum.Material.Snow
+	)
+	for _, dz in { -2.2, 2.2 } do
+		part(
+			ctx,
+			o,
+			"RoadRut",
+			Vector3.new(roadX1 - roadX0 - 2, 0.12, 1),
+			CFrame.new(roadMid, 0.36, STREET_Z + dz),
+			Color3.fromRGB(160, 164, 176),
+			Enum.Material.Snow,
+			DECO
+		)
+	end
+	-- Lamp posts beside the road, staggered, lighting the walk in.
+	for index, x in { roadX0 + 12, roadX0 + 30 } do
+		local z = STREET_Z + (if index % 2 == 0 then 1 else -1) * (ROAD_WIDTH / 2 + 1.5)
+		part(
+			ctx,
+			o,
+			"RoadLampPost",
+			Vector3.new(0.6, 11, 0.6),
+			CFrame.new(x, 5.5, z),
+			Palette.Iron,
+			Enum.Material.Metal
+		)
+		lamp(ctx, o, CFrame.new(x, 11.5, z), 26)
+	end
+end
+
 -- Street, arch, lamps, tree: everything between the buildings.
 local function streetscape(ctx: Ctx, site: TownSite)
 	local o = ctx.origin
@@ -1098,7 +1239,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = if hasBank then "Bank" else "PostOffice",
 			title = if hasBank then site.bankName :: string else `{site.name} Post Office`,
-			x = BankVaultService.SiteX + 1,
+			x = BankVaultService.SiteX - SETBACK + 1, -- town frame
 			front = NORTH_FRONT,
 			dir = 1,
 			width = 34,
@@ -1218,7 +1359,8 @@ function TownService.Build(
 	local town = BuildUtil.Model(`SnowTown_{site.name}`)
 	town:SetAttribute("TownName", site.name)
 	town:SetAttribute("HasBank", site.bankName ~= nil)
-	local ctx: Ctx = { model = town, origin = origin, loot = {}, guards = {} }
+	local ctx: Ctx = { model = town, origin = origin * CFrame.new(SETBACK, 0, 0), loot = {}, guards = {} }
+	haltAndRoad(ctx, site, origin)
 	streetscape(ctx, site)
 	palisade(ctx)
 	local built = {}
@@ -1274,6 +1416,7 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 	local site = SITES[feature.data.index :: number]
 	local origin = CFrame.new(run.laneX, ExpressConfig.Track.GroundY, site.z)
 	local model, buildings = TownService.Build(site, origin)
+	local townOrigin = origin * CFrame.new(SETBACK, 0, 0)
 	model.Parent = run.world:GetFeatureFolder()
 
 	local rng = Random.new(run.seed + math.floor(site.z) + 7)
@@ -1302,18 +1445,19 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 			)
 		end
 	end
-	-- A street pack that jumps whoever walks in under the arch.
+	-- A street pack that jumps whoever walks in under the arch (its trigger is just inside the gate, out of reach
+	-- of the halt).
 	if run.enemies then
 		local street: { CFrame } = {}
 		for index = 0, 3 do
 			table.insert(
 				street,
-				origin * CFrame.new(56 + index * 34, 0.6, STREET_Z + (if index % 2 == 0 then -6 else 6))
+				townOrigin * CFrame.new(56 + index * 34, 0.6, STREET_Z + (if index % 2 == 0 then -6 else 6))
 			)
 		end
 		run.enemies:RegisterAmbush(
 			`{feature.id}_Street`,
-			(origin * CFrame.new(STREET_X0 + 20, 0, STREET_Z)).Position,
+			(townOrigin * CFrame.new(STREET_X0 + 20, 0, STREET_Z)).Position,
 			street,
 			guardKinds(run, site.z, rng, #street),
 			GUARD_RADIUS
@@ -1322,7 +1466,7 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 	-- The run card counts towns the crew reached (a town streams in once, as the train nears it).
 	local visited = run.folder:GetAttribute("TownsVisited")
 	run.folder:SetAttribute("TownsVisited", (if type(visited) == "number" then visited else 0) + 1)
-	RunUtil.Toast(run, `Snow Town ahead: {site.name}. Loot the shops, mind the gang.`, "Info")
+	RunUtil.Toast(run, `Snow Town ahead: {site.name}. Loot the shops, mind Krampus's Krew.`, "Info")
 	return model
 end
 
