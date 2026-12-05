@@ -44,6 +44,7 @@ export type Run = {
 	ended: boolean,
 	victory: boolean,
 	startedAt: number,
+	departedDepot: boolean,
 	jingleBucks: number,
 	ornaments: number,
 	kidsRescued: number,
@@ -73,7 +74,11 @@ export type Run = {
 	hints: any,
 	houses: any,
 	presents: any,
-	hooks: { finish: ((Player, { [string]: any }) -> boolean)?, recordNight: ((Player, number) -> boolean)? },
+	hooks: {
+		finish: ((Player, { [string]: any }) -> boolean)?,
+		recordNight: ((Player, number) -> boolean)?,
+		recordOnboarding: ((Player, ContractFallback.OnboardingStep) -> ())?,
+	},
 	hazards: any,
 	hands: any, -- HiredHandService
 	sideQuests: any, -- SideQuestService
@@ -84,6 +89,19 @@ local RunUtil = {}
 
 local runs: { [string]: Run } = {}
 local playerRuns: { [Player]: string } = {}
+
+function RunUtil.RecordOnboarding(run: Run, player: Player, step: ContractFallback.OnboardingStep)
+	local record = run.hooks.recordOnboarding
+	if record and player.Parent == Players and run.players[player] then
+		local ok, message = pcall(function()
+			record(player, step)
+			return nil
+		end)
+		if not ok then
+			warn(`[RunManager] onboarding milestone failed: {message}`)
+		end
+	end
+end
 
 function RunUtil.Register(run: Run)
 	runs[run.id] = run

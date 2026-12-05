@@ -1,52 +1,99 @@
 --!strict
--- Plays the walkable shop's sound cues. It watches the snapshot through its own LoopClient connection, asks
--- SoundCues which cues the change deserves, and plays each one locally after its delay. Cues whose Id is
--- 0 in Config/Sounds are silent placeholders, so until the owner picks sounds this does nothing audible.
+-- Applies this player's audio mix to Express sounds and the shared shop cue controller.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
-local config = ReplicatedStorage:WaitForChild("Config")
-config:WaitForChild("Sounds")
-ReplicatedStorage:WaitForChild("Shop"):WaitForChild("SoundCues")
-ReplicatedStorage:WaitForChild("LoopClient")
-
-local Lifecycle = require(ReplicatedStorage.Lifecycle)
+local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local LoopClient = require(ReplicatedStorage.LoopClient)
 local SoundCues = require(ReplicatedStorage.Shop.SoundCues)
 local Sounds = require(ReplicatedStorage.Config.Sounds)
 
-local LOOP_ID = "Shop"
-local CONNECT_TIMEOUT_SECONDS = 60
-local FOLDER_NAME = "ShopSounds"
-
+type GroupState = { instance: SoundGroup, initialVolume: number, owned: boolean }
+local SoundController = { Name = "SoundController" }
+local groups: { [string]: GroupState } = {}
+local listeners: { RBXScriptConnection } = {}
 local folder: Folder? = nil
 local sounds: { [string]: Sound } = {}
 local connection: LoopClient.Connection? = nil
 local previous: SoundCues.Stamp? = nil
 local revision = 0
-local destroyed = false
+local generation = 0
+local started = false
 
-local function build()
+function SoundController.AssignGroup(sound: Sound, group: string)
+	local state = groups[group]
+	if state then
+		sound.SoundGroup = state.instance
+	end
+end
+
+local function route(object: Instance)
+	if not object:IsA("Sound") or object.SoundGroup then
+		return
+	end
+	local parent = object.Parent
+	local group = Sounds.GetExpressGroup(object.Name, if parent then parent.ClassName else nil)
+	if group then
+		SoundController.AssignGroup(object, group)
+	elseif AssetIds.ArrivalHorn > 0 and object.SoundId == ("rbxassetid://" .. AssetIds.ArrivalHorn) then
+		SoundController.AssignGroup(object, "SFX")
+	end
+end
+
+local function createGroups(player: Player)
+	for _, name in Sounds.Groups do
+		local existing = SoundService:FindFirstChild(name)
+		if existing and not existing:IsA("SoundGroup") then
+			warn("[North Pole Express] SoundService." .. name .. " must be a SoundGroup.")
+			continue
+		end
+		local instance = if existing then existing :: SoundGroup else Instance.new("SoundGroup")
+		instance.Name = name
+		local initialVolume = instance.Volume
+		local attribute = Sounds.MuteSettings[name]
+		local function apply()
+			instance.Volume = if player:GetAttribute(attribute) == false then 0 else initialVolume
+		end
+		table.insert(listeners, player:GetAttributeChangedSignal(attribute):Connect(apply))
+		apply()
+		instance.Parent = SoundService
+		groups[name] = { instance = instance, initialVolume = initialVolume, owned = not existing }
+	end
+	for _, root in { SoundService, workspace } do
+		table.insert(listeners, root.DescendantAdded:Connect(route))
+		for _, descendant in root:GetDescendants() do
+			route(descendant)
+		end
+	end
+end
+
+local function buildLegacyCues()
 	local holder = Instance.new("Folder")
-	holder.Name = FOLDER_NAME
+	holder.Name = "ShopSounds"
 	for name, cue in Sounds.Cues do
 		if cue.Id > 0 then
 			local sound = Instance.new("Sound")
 			sound.Name = name
-			sound.SoundId = `rbxassetid://{cue.Id}`
+			sound.SoundId = "rbxassetid://" .. cue.Id
 			sound.Volume = cue.Volume
+			SoundController.AssignGroup(sound, cue.Group)
 			sound.Parent = holder
 			sounds[name] = sound
 		end
 	end
-	holder.Parent = SoundService
-	folder = holder
+	if next(sounds) then
+		holder.Parent = SoundService
+		folder = holder
+	else
+		holder:Destroy()
+	end
 end
 
 local function play(name: string, expectedRevision: number)
 	local sound = sounds[name]
-	if sound and not destroyed and revision == expectedRevision then
+	if sound and started and revision == expectedRevision then
 		SoundService:PlayLocalSound(sound)
 	end
 end
@@ -71,44 +118,56 @@ local function onSnapshot(snapshot: LoopClient.Snapshot?)
 	end
 end
 
--- Optional feature: runs on its own thread, so an error here shows in Output but can't stop the client
--- Lifecycle (which tears down every controller when a Start fails).
-local function run()
-	build()
-	if next(sounds) == nil then
-		return -- every cue is still a silent placeholder
-	end
-	local joined = LoopClient.Connect(LOOP_ID, onSnapshot, CONNECT_TIMEOUT_SECONDS)
-	if destroyed then
-		if joined then
-			joined:Disconnect()
-		end
+function SoundController.Start()
+	if started then
 		return
 	end
-	connection = joined
+	started = true
+	generation += 1
+	local activeGeneration = generation
+	createGroups(Players.LocalPlayer)
+	buildLegacyCues()
+	if folder then
+		task.spawn(function()
+			local joined = LoopClient.Connect("Shop", function(snapshot)
+				if started and generation == activeGeneration then
+					onSnapshot(snapshot)
+				end
+			end, 60)
+			if started and generation == activeGeneration then
+				connection = joined
+			elseif joined then
+				joined:Disconnect()
+			end
+		end)
+	end
 end
 
-local function start(_self: any)
-	task.spawn(run)
-end
-
-local function destroy(_self: any)
-	destroyed = true
+function SoundController.Destroy()
+	started = false
+	revision += 1
+	previous = nil
 	if connection then
 		connection:Disconnect()
 		connection = nil
 	end
+	for _, listener in listeners do
+		listener:Disconnect()
+	end
+	table.clear(listeners)
 	if folder then
 		folder:Destroy()
 		folder = nil
 	end
 	table.clear(sounds)
+	for _, state in groups do
+		if state.owned then
+			state.instance:Destroy()
+		else
+			state.instance.Volume = state.initialVolume
+		end
+	end
+	table.clear(groups)
 end
 
-local SoundController: Lifecycle.System = {
-	Name = "SoundController",
-	Start = start,
-	Destroy = destroy,
-}
-
-return SoundController
+return table.freeze(SoundController)

@@ -4,7 +4,7 @@
 --
 --   lune run tests/ShopKit [place.rbxl] [--report]
 --
--- With no place argument it reads build/game.rbxl, which scripts/check.sh builds first. --report prints
+-- With no place argument it reads the canonical NorthPoleExpress.rbxl. --report prints
 -- every marker's position and facing relative to the shop pivot.
 --
 -- Everything is measured relative to the pivot (Floor.CFrame * Floor.PivotOffset), so the checks
@@ -39,7 +39,7 @@ local PALETTE: { [string]: { number } } = {
 	amber = { 232, 173, 84 },
 }
 
-local DEFAULT_PLACE = "build/game.rbxl"
+local DEFAULT_PLACE = [[C:\Users\poyob\Documents\NorthPoleExpress.rbxl]]
 
 local placePath: string? = nil
 local report = false
@@ -69,7 +69,7 @@ local function fmt(v: any): string
 end
 
 local path = placePath or DEFAULT_PLACE
-assert(fs.isFile(path), "place file not found: " .. path .. " (run rojo build -o build/game.rbxl first)")
+assert(fs.isFile(path), `place file not found: {path} (run rojo build -o "{path}" first)`)
 local place = roblox.deserializePlace(fs.readFile(path))
 local assets = place:GetService("ReplicatedStorage"):FindFirstChild("Assets")
 local shopFolder = if assets then assets:FindFirstChild("Shop") else nil

@@ -119,6 +119,8 @@ function ContractFallback.GetFxRemote(): RemoteEvent
 	return resolveRemote(ContractFallback.FxFolderName, ContractFallback.FxRemoteName)
 end
 
+export type OnboardingStep = "DepartedDepot" | "FirstGiftOrCoal" | "FirstSafeStop"
+
 -- Normalises StartRun options so every field is present and in range.
 export type NormalizedOptions = {
 	difficulty: string,
@@ -129,6 +131,7 @@ export type NormalizedOptions = {
 	finish: ((Player, { [string]: any }) -> boolean)?,
 	discoverNote: ((Player, string, string) -> boolean)?,
 	recordNight: ((Player, number) -> boolean)?,
+	recordOnboarding: ((Player, OnboardingStep) -> ())?,
 }
 
 -- Normalises StartRun options so every field is present and in range. Accepts both the overnight contract shape
@@ -177,6 +180,9 @@ function ContractFallback.NormalizeOptions(options: any): NormalizedOptions
 		finish = if type(source.finish) == "function" then source.finish else nil,
 		discoverNote = if type(source.discoverNote) == "function" then source.discoverNote else nil,
 		recordNight = if type(source.recordNight) == "function" then source.recordNight else nil,
+		recordOnboarding = if type(source.recordOnboarding) == "function"
+			then source.recordOnboarding
+			else nil,
 	}
 end
 

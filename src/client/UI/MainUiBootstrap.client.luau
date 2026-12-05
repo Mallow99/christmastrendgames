@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
+local ParticleBudget = require(ReplicatedStorage.Utils.ParticleBudget)
 local SocialService = game:GetService("SocialService")
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
@@ -19,14 +20,20 @@ local Gift = require("./GiftUiClient")
 local Holiday = require("./HolidayUiClient")
 local Lobby = require("./LobbyUiClient")
 local MobileControls = require("./MobileControlsClient")
+local PixelStyle = require("./PixelStyle")
 local Revive = require("./ReviveUiClient")
 local Quest = require("./QuestUiClient")
+local Settings = require("./SettingsUiClient")
+local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local TrainShop = require("./TrainShopUiClient")
 local StoryBanner = require("./StoryBannerClient")
 local Ui = require("./Ui")
 
 local player = Players.LocalPlayer
 local screen = Ui.Create()
+SoundController.Start()
+Settings.Start(screen)
+local stopLobbyFireworks = ParticleBudget.StartLobbyFireworks()
 local openTrain = TrainShop.Start(screen)
 local openJournal = Codex.Start(screen)
 local cue = Hud.Start(screen, openTrain, openJournal)
@@ -87,7 +94,6 @@ local function openGroupPerk()
 	end)
 end
 
-local musicMuted = false
 local lobbyMusic: Sound? = nil
 if AssetIds.LobbyMusic > 0 then
 	local track = Instance.new("Sound")
@@ -95,6 +101,7 @@ if AssetIds.LobbyMusic > 0 then
 	track.SoundId = "rbxassetid://" .. tostring(AssetIds.LobbyMusic)
 	track.Looped = true
 	track.Volume = 0.25
+	SoundController.AssignGroup(track, "Music")
 	track.Parent = SoundService
 	lobbyMusic = track
 end
@@ -103,7 +110,7 @@ local function updateLobbyMusic()
 	if not lobbyMusic then
 		return
 	end
-	local shouldPlay = not musicMuted and player:GetAttribute("ExpressRunId") == nil
+	local shouldPlay = player:GetAttribute("ExpressRunId") == nil
 	if shouldPlay then
 		if not lobbyMusic.IsPlaying then
 			lobbyMusic:Play()
@@ -140,16 +147,10 @@ local function openTownMenu()
 				{ name = "Holiday shop", open = openHoliday },
 				{ name = "Codes & Updates", open = openCodes },
 				{ name = "Travel guide", open = openGuide },
+				{ name = "Settings", open = Settings.Open },
 			}
 		do
 			Ui.Button(body, item.name, item.open)
-		end
-		if lobbyMusic then
-			Ui.Button(body, if musicMuted then "Lobby music: Off" else "Lobby music: On", function()
-				musicMuted = not musicMuted
-				updateLobbyMusic()
-				openTownMenu()
-			end)
 		end
 	end)
 end
@@ -215,19 +216,24 @@ Ui.Pad(saveBanner, 5)
 local bannerBounds = Instance.new("UISizeConstraint")
 bannerBounds.MaxSize = Vector2.new(570, 38)
 bannerBounds.Parent = saveBanner
+local notice = screen.Gui:FindFirstChild("Notice") :: TextLabel
 
 local function refresh()
 	local viewport = screen.Gui.AbsoluteSize
 	local inRun = player:GetAttribute("ExpressRunId") ~= nil
 	dock.Visible = not inRun and screen.Active() == nil
 	updateLobbyMusic()
-	saveBanner.Visible = ClientState.Get().status == "ReadOnly"
-	local aboveControls = inRun
-		and screen.Active() == nil
-		and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	saveBanner.Position =
-		UDim2.new(0.5, 0, 1, if aboveControls then (if viewport.Y > viewport.X then -168 else -115) else -8)
+	saveBanner.Visible = ClientState.Get().status == "ReadOnly" and not notice.Visible
+	screen.Gui:SetAttribute("RunSaveStatusVisible", saveBanner.Visible)
+	if inRun and screen.Active() == nil then
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local lane = PixelStyle.Layout(viewport.X, viewport.Y, touch).Subtitle
+		saveBanner.Position = UDim2.fromOffset(viewport.X * 0.5, lane.Y + lane.Height)
+	else
+		saveBanner.Position = UDim2.new(0.5, 0, 1, -8)
+	end
 end
+notice:GetPropertyChangedSignal("Visible"):Connect(refresh)
 screen.Changed:Connect(refresh)
 screen.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
@@ -250,6 +256,14 @@ Remotes.Get().ShopAction.OnClientEvent:Connect(function(payload)
 	end
 end)
 ClientState.Changed:Connect(refresh)
+script.Destroying:Connect(function()
+	Settings.Destroy()
+	stopLobbyFireworks()
+	if lobbyMusic then
+		lobbyMusic:Destroy()
+	end
+	SoundController.Destroy()
+end)
 ClientState.Start()
 refresh()
 script:SetAttribute("Ready", true)

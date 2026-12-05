@@ -29,7 +29,11 @@ local PAD_WAIT_COLOR = Color3.fromRGB(255, 208, 129)
 local PAD_READY_COLOR = Color3.fromRGB(94, 219, 144)
 local PAD_DEPART_COLOR = Color3.fromRGB(240, 108, 96)
 
-function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
+function PartyService.Start(
+	lobby: LobbyBuilder.Lobby,
+	getOptions: GetOptions,
+	recordBoardedCrew: ((Player) -> ())?
+)
 	local remote = Remotes.Get().PartyAction
 	local allow = RateLimiter.New(6, 3)
 	local rateNoticeAt: { [Player]: number } = {}
@@ -209,6 +213,9 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		}
 		parties[nextId] = created
 		membership[player] = created
+		if recordBoardedCrew then
+			recordBoardedCrew(player)
+		end
 		if padId then
 			padParties[padId] = created
 		end
@@ -251,6 +258,9 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 		end
 		table.insert(target.members, player)
 		membership[player] = target
+		if recordBoardedCrew then
+			recordBoardedCrew(player)
+		end
 		sendList(nil)
 		return true
 	end
@@ -289,6 +299,11 @@ function PartyService.Start(lobby: LobbyBuilder.Lobby, getOptions: GetOptions)
 				if seatsShort or not options then
 					return false,
 						"Boarding reopened because a crew member left or their save became unavailable."
+				end
+				if recordBoardedCrew then
+					for _, member in members do
+						recordBoardedCrew(member)
+					end
 				end
 				return RunBridge.StartRun(members, options)
 			end)

@@ -11,21 +11,50 @@ local GroupBonusService = require("./GroupBonusService")
 local RunSettlement = {}
 local lastNights: { [Player]: { runId: string, number: number } } = {}
 
-local checkpoints: { [Player]: string } = {}
+type Checkpoint = { receiptId: string, promptFavorite: boolean }
+local checkpoints: { [Player]: Checkpoint } = {}
 
-local function saveCheckpoint(player: Player, receiptId: string)
-	local saved = DataService.SaveUntil(player, function(snapshot)
-		return snapshot.ProcessedRuns[receiptId] == true
-	end)
-	if saved and checkpoints[player] == receiptId then
-		checkpoints[player] = nil
+local function containsCheckpoint(snapshot: Types.Profile, checkpoint: Checkpoint): boolean
+	return snapshot.ProcessedRuns[checkpoint.receiptId] == true
+		and (not checkpoint.promptFavorite or snapshot.HasPromptedFavorite)
+end
+
+local function completeCheckpoint(player: Player, checkpoint: Checkpoint)
+	if checkpoints[player] ~= checkpoint then
+		return
+	end
+	checkpoints[player] = nil
+	if checkpoint.promptFavorite and player.Parent == Players then
+		player:SetAttribute("ExpressPromptFavorite", true)
 	end
 end
 
+local function saveCheckpoint(player: Player, checkpoint: Checkpoint)
+	local saved = DataService.SaveUntil(player, function(snapshot)
+		return containsCheckpoint(snapshot, checkpoint)
+	end)
+	if saved then
+		completeCheckpoint(player, checkpoint)
+	end
+end
+
+DataService.Saved:Connect(function(_userId: number, _stats: Types.LifetimeStats, player: Player)
+	-- An autosave can satisfy a settlement after the immediate checkpoint attempt times out.
+	local checkpoint = checkpoints[player]
+	if
+		checkpoint
+		and DataService.HasSaved(player, function(snapshot)
+			return containsCheckpoint(snapshot, checkpoint)
+		end)
+	then
+		completeCheckpoint(player, checkpoint)
+	end
+end)
+
 DataService.BecameWritable:Connect(function(player: Player)
-	local receiptId = checkpoints[player]
-	if receiptId then
-		task.spawn(saveCheckpoint, player, receiptId)
+	local checkpoint = checkpoints[player]
+	if checkpoint then
+		task.spawn(saveCheckpoint, player, checkpoint)
 	end
 end)
 
@@ -89,6 +118,7 @@ function RunSettlement.Finish(
 	local kids = math.floor(result.kidsRescued)
 	local payout = 0
 	local starterOffer = false
+	local promptFavorite = false
 	local accepted = DataService.EditEarned(player, function(data)
 		payout = math.floor(
 			result.ornamentsEarned
@@ -100,6 +130,10 @@ function RunSettlement.Finish(
 		data.RunsCompleted += 1
 		starterOffer = data.RunsCompleted == 1 and not data.StarterPackBought
 		data.Ornaments += payout
+		if payout > 0 and not data.HasPromptedFavorite then
+			data.HasPromptedFavorite = true
+			promptFavorite = true
+		end
 		data.Stats.kidsRescued += kids
 		data.Stats.farthestKm = math.max(distance, data.Stats.farthestKm)
 		if result.mimicsExposed and finite(result.mimicsExposed) then
@@ -123,9 +157,15 @@ function RunSettlement.Finish(
 	end)
 	lastNights[player] = nil
 	if accepted then
-		-- Keep the lobby return responsive while requesting a checkpoint for the just-finished run.
-		checkpoints[player] = receiptId
-		task.spawn(saveCheckpoint, player, receiptId)
+		DataService.RecordOnboarding(player, "FirstRunSettled")
+		-- A newer checkpoint saves earlier receipts too. Preserve the pending prompt during an outage.
+		local previous = checkpoints[player]
+		local checkpoint: Checkpoint = {
+			receiptId = receiptId,
+			promptFavorite = promptFavorite or (previous ~= nil and previous.promptFavorite),
+		}
+		checkpoints[player] = checkpoint
+		task.spawn(saveCheckpoint, player, checkpoint)
 	end
 	Remotes.Get().ShopAction:FireClient(player, {
 		kind = "RunResult",

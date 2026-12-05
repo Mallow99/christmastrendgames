@@ -30,7 +30,13 @@
     },
     "ServerScriptService": {
       "Server": {
-        "$path": "src/server"
+        "$path": "src/server",
+        "Services": {
+          "$className": "Folder",
+          "AnalyticsService": {
+            "$path": "src/server/Services/AnalyticsService"
+          }
+        }
       },
       "ServerPackages": {
         "$path": {
@@ -81,7 +87,13 @@
         "CameraMaxZoomDistance": 12
       },
       "StarterPlayerScripts": {
-        "$path": "src/client"
+        "$path": "src/client",
+        "Controllers": {
+          "$className": "Folder",
+          "SoundController": {
+            "$path": "src/client/Controllers/SoundController.luau"
+          }
+        }
       }
     }
   }

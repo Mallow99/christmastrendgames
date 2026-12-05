@@ -103,10 +103,10 @@ function Engine.makeEnv(scriptInstance: any)
 	return environment
 end
 
-local holidayTime: number? = nil
+local holidayOffset: number? = nil
 local rockets = 0
 Engine.method("GetServerTimeNow", function()
-	return holidayTime or Engine.clock
+	return Engine.clock + (holidayOffset or 0)
 end, "Workspace")
 Engine.method("Emit", function(emitter: any, count: number)
 	if emitter.Name == "MidnightFirework" then
@@ -604,13 +604,16 @@ assert(
 	seasonFace:FindFirstChild("EnamelArtwork") and string.find(seasonText.Text, "CHRISTMAS ADVENT", 1, true),
 	"Advent board displays the patterned Christmas face"
 )
-holidayTime = calendar.NewYearStartsAt
+workspace.DescendantRemoving = Engine.Signal.new("Workspace.DescendantRemoving")
+local particleBudget = Engine.require(shared.Utils.ParticleBudget)
+local stopFireworks = particleBudget.StartLobbyFireworks()
+holidayOffset = calendar.NewYearStartsAt - Engine.clock
 advance(1.1)
 assert(
 	string.find(seasonText.Text, "UNTIL 2027", 1, true) and rockets == 0,
 	"New Year signage starts at the scheduled countdown with fireworks idle"
 )
-holidayTime = calendar.Midnight
+holidayOffset = calendar.Midnight - Engine.clock
 advance(1.1)
 assert(
 	string.find(seasonText.Text, "HAPPY NEW YEAR", 1, true) and rockets > 0,
@@ -620,6 +623,17 @@ advance(10)
 local completedBursts = rockets
 advance(5)
 assert(rockets == completedBursts, "each lobby only runs the midnight fireworks once")
+local emitters = 0
+for _, descendant in town:GetDescendants() do
+	if descendant:IsA("ParticleEmitter") and descendant.Name == particleBudget.LobbyEmitterName then
+		emitters += 1
+	end
+end
+assert(
+	emitters > 0 and rockets == emitters * 4 * particleBudget.ScaleCount(26, 5),
+	"clients render all four scaled volleys"
+)
+stopFireworks()
 
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
 print(

@@ -44,9 +44,12 @@ elif [[ "${OS:-}" != Windows_NT ]]; then
 fi
 rojo build -o "$place"
 for test in tests/*.luau src/server/Core/tests/*.luau; do
-  if [[ "$test" == tests/Assets.luau ]]; then
-    lune run "$test" "$place"
-  else
-    lune run "$test"
-  fi
+  case "$test" in
+    tests/Assets.luau|tests/RequirePaths.luau|tests/ShopKit.luau|tests/Storefront.luau)
+      lune run "$test" "$place"
+      ;;
+    *)
+      lune run "$test"
+      ;;
+  esac
 done

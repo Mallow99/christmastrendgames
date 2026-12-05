@@ -10,8 +10,8 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox") :: any
 
-local placePath = process.args[1] or "build/game.rbxl"
-assert(fs.isFile(placePath), `place file not found: {placePath} (run rojo build -o build/game.rbxl first)`)
+local placePath = process.args[1] or [[C:\Users\poyob\Documents\NorthPoleExpress.rbxl]]
+assert(fs.isFile(placePath), `place file not found: {placePath} (run rojo build -o "{placePath}" first)`)
 local game = roblox.deserializePlace(fs.readFile(placePath))
 
 local SERVICES = { "ReplicatedStorage", "ServerScriptService", "StarterPlayer", "Workspace", "ServerStorage" }

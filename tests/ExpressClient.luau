@@ -260,6 +260,24 @@ check(
 	"camera kick bound after the default camera"
 )
 
+local applyCameraKick = RunService.__bound.ExpressCameraKick
+local cameraJuice = Engine.require(gameplay.CameraJuiceClient)
+local neutralCamera = camera.CFrame
+cameraJuice.Shake(0.4)
+player:SetAttribute("ScreenShakeEnabled", false)
+applyCameraKick(1 / 60)
+check(camera.CFrame == neutralCamera, "turning off screen shake suppresses queued camera motion")
+player:SetAttribute("ScreenShakeEnabled", true)
+applyCameraKick(1 / 60)
+check(camera.CFrame == neutralCamera, "turning screen shake back on does not replay queued motion")
+cameraJuice.Shake(0.4)
+applyCameraKick(1 / 60)
+check(camera.CFrame ~= neutralCamera, "new effects shake the camera after re-enabling the setting")
+player:SetAttribute("ScreenShakeEnabled", false)
+applyCameraKick(1 / 60)
+player:SetAttribute("ScreenShakeEnabled", nil)
+camera.CFrame = neutralCamera
+
 frames(30)
 check(lighting.ClockTime < 18, "day lighting drifts toward twilight values")
 check(camera:FindFirstChild("ExpressSnowfall"), "snowfall emitter follows the camera")

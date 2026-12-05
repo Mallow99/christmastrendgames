@@ -287,12 +287,18 @@ function ItemDragService.Grab(player: Player, item: any): boolean
 	holds[player] = { run = run, item = part, attachment = attachment, align = align, orient = orient }
 	syncWeight(player)
 	StarterGuide.RecordPickup(run, part:GetAttribute("ItemId"))
+	if part:GetAttribute("DeliverValue") ~= nil then
+		RunUtil.RecordOnboarding(run, player, "FirstGiftOrCoal")
+	end
 	return true
 end
 
-local function burnFuel(run: RunUtil.Run, fuel: number, position: Vector3)
+local function burnFuel(run: RunUtil.Run, fuel: number, position: Vector3, player: Player?)
 	local pct = run.train:AddFuel(fuel)
 	StarterGuide.RecordBurn(run)
+	if player then
+		RunUtil.RecordOnboarding(run, player, "FirstGiftOrCoal")
+	end
 	RunUtil.Fx(run, { kind = "Burn", position = position })
 	RunUtil.Toast(run, `+{fuel}% fuel (furnace at {math.floor(pct + 0.5)}%)`, "Good")
 end
@@ -309,12 +315,12 @@ function ItemDragService.Burn(run: RunUtil.Run, item: BasePart, player: Player?)
 		end
 		return false
 	end
-	if player then
+	if player and holds[player] and holds[player].item == item then
 		release(player)
 	end
 	local position = item.Position
 	item:Destroy()
-	burnFuel(run, fuel, position)
+	burnFuel(run, fuel, position, player)
 	return true
 end
 
@@ -355,7 +361,7 @@ function ItemDragService.Drop(player: Player, throw: any?): boolean
 		and fuel > 0
 		and nearFurnace(run, item.Position, 0)
 	then
-		ItemDragService.Burn(run, item, nil)
+		ItemDragService.Burn(run, item, player)
 	elseif item and item.Parent and velocity then
 		item.Anchored = false
 		item.AssemblyLinearVelocity = velocity
@@ -395,7 +401,7 @@ function ItemDragService.Fuel(player: Player, target: any?): boolean
 				if def and def.Fuel > 0 and not def.Deliver then
 					table.remove(sack, index)
 					syncSackTool(player)
-					burnFuel(run, def.Fuel, mouth.Position)
+					burnFuel(run, def.Fuel, mouth.Position, player)
 					return true
 				end
 			end
@@ -410,7 +416,7 @@ function ItemDragService.Fuel(player: Player, target: any?): boolean
 	if item:GetAttribute("HeldBy") ~= 0 and item:GetAttribute("HeldBy") ~= player.UserId then
 		return false
 	end
-	return ItemDragService.Burn(run, item, if hold then player else nil)
+	return ItemDragService.Burn(run, item, player)
 end
 
 local function fortifySurface(
@@ -735,7 +741,7 @@ function ItemDragService.Unstore(player: Player): boolean
 			and fuel > 0
 			and (nearFurnace(run, root.Position, 4) or nearFurnace(run, dropCF.Position, 2))
 		then
-			ItemDragService.Burn(run, spawned, nil)
+			ItemDragService.Burn(run, spawned, player)
 		else
 			spawned.Anchored = false
 			spawned:SetAttribute("LastHeldBy", player.UserId)

@@ -8,6 +8,15 @@ local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
 local ProfileSchema = require("./ProfileSchema")
+local RateLimiter = require("./RateLimiter")
+local Analytics = require(script.Parent.Parent.Services.AnalyticsService.RobloxAdapter)
+
+local settings: { Types.PlayerSetting } = {
+	"MusicEnabled",
+	"SfxEnabled",
+	"AmbienceEnabled",
+	"ScreenShakeEnabled",
+}
 
 type Connection = { Disconnect: (self: any) -> () }
 type Profile = {
@@ -87,6 +96,9 @@ function DataService.Publish(player: Player)
 	if data then
 		player:SetAttribute("ExpressSelectedClass", data.SelectedClass)
 		player:SetAttribute("ExpressTitle", data.Title)
+		for _, key in settings do
+			player:SetAttribute(key, data[key])
+		end
 	end
 	local pendingGifts = 0
 	if data then
@@ -169,6 +181,24 @@ function DataService.EditEarned(
 	return edit(player, update, true)
 end
 
+function DataService.RecordOnboarding(player: Player, step: Analytics.ExpressStep)
+	local data = DataService.Get(player)
+	if not data or data.OnboardingStepLogged == 6 then
+		return
+	end
+	DataService.EditEarned(player, function(draft)
+		local observed = Analytics.MarkExpressStep(draft.OnboardingStepsObserved, step)
+		local previous = draft.OnboardingStepLogged
+		local logged = Analytics:FlushExpress(player, observed, previous)
+		if observed == draft.OnboardingStepsObserved and logged == previous then
+			return false
+		end
+		draft.OnboardingStepsObserved = observed
+		draft.OnboardingStepLogged = logged
+		return true
+	end)
+end
+
 function DataService.ResolveCredit(player: Player, id: string, accepted: boolean)
 	edit(player, function(data)
 		local field = data.PendingCreditUses[id]
@@ -242,6 +272,39 @@ function DataService.HandleMessages(player: Player, listener: (any, () -> ()) ->
 end
 
 function DataService.Start()
+	local settingsRemote = Remotes.Get().SettingsAction
+	local allowSettings = RateLimiter.New(8, 4)
+	settingsRemote.OnServerEvent:Connect(
+		function(player: Player, key: unknown, enabled: unknown, requestId: unknown)
+			if
+				player.Parent ~= Players
+				or type(requestId) ~= "number"
+				or requestId < 1
+				or requestId > 2 ^ 31 - 1
+				or requestId % 1 ~= 0
+			then
+				return
+			end
+			local setting = if type(key) == "string"
+				then table.find(settings, key :: Types.PlayerSetting)
+				else nil
+			local accepted: boolean
+			local reason: string?
+			if not allowSettings(player) then
+				accepted, reason = false, "Wait a moment before changing another setting."
+			elseif not setting or type(enabled) ~= "boolean" then
+				accepted, reason = false, "This setting couldn’t be changed."
+			else
+				local field = settings[setting]
+				accepted, reason = DataService.Edit(player, function(data)
+					data[field] = enabled
+					return true
+				end)
+			end
+			settingsRemote:FireClient(player, requestId, accepted, reason)
+		end
+	)
+
 	local packages = ServerScriptService:FindFirstChild("ServerPackages")
 	local module = packages and packages:FindFirstChild("ProfileStore")
 	if module and module:IsA("ModuleScript") then
@@ -341,6 +404,7 @@ function DataService.Start()
 				or profile.Data.Version == 1
 				or profile.Data.Version == 2
 				or profile.Data.Version == 3
+				or profile.Data.Version == 4
 				or (profile.Data.Version == nil and next(profile.Data) == nil)
 			then
 				profile:Reconcile()
@@ -362,6 +426,7 @@ function DataService.Start()
 						DataService.Publish(player)
 					end
 				end)
+				DataService.RecordOnboarding(player, "JoinedLobby")
 				DataService.Publish(player)
 				loaded:Fire(player)
 				return

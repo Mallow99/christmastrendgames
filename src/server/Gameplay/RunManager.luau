@@ -264,6 +264,12 @@ local function stepRun(run: Run, dt: number)
 		local beforeZ = run.train:FrontZ()
 		run.train:Step(dt)
 		local deltaZ = run.train:FrontZ() - beforeZ
+		if deltaZ > 0 and not run.departedDepot then
+			run.departedDepot = true
+			for player in run.players do
+				RunUtil.RecordOnboarding(run, player, "DepartedDepot")
+			end
+		end
 		if ExpressConfig.Train.CarryMode == "ClientDelta" and deltaZ ~= 0 and run.enemies then
 			run.enemies:CarryRiders(deltaZ)
 		end
@@ -493,6 +499,11 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	(run :: any).siege = siege
 	run.cleaner:Add(siege)
 	run.cleaner:Add(run.safeZones:OnDocked(function(station)
+		for player, state in run.players do
+			if state.state ~= "Eliminated" then
+				RunUtil.RecordOnboarding(run, player, "FirstSafeStop")
+			end
+		end
 		shopShelves:EnsureStationShelf(
 			station.index,
 			Vector3.new(run.laneX - 24, ExpressConfig.Track.GroundY, station.z)
@@ -544,6 +555,7 @@ local function newRun(difficultyName: string, laneIndex: number, requestedId: st
 		ended = false,
 		victory = false,
 		startedAt = os.clock(),
+		departedDepot = false,
 		jingleBucks = profile.StartBucks,
 		ornaments = 0,
 		kidsRescued = 0,
@@ -627,7 +639,11 @@ function RunManager.StartRun(players: { Player }, options: any): string
 
 	local laneIndex = allocateLane()
 	local run = newRun(opts.difficulty, laneIndex, sharedId)
-	run.hooks = { finish = opts.finish, recordNight = opts.recordNight }
+	run.hooks = {
+		finish = opts.finish,
+		recordNight = opts.recordNight,
+		recordOnboarding = opts.recordOnboarding,
+	}
 	run.cleaner:Add(run.folder)
 	run.cleaner:Add(function()
 		lanesInUse[laneIndex] = nil
@@ -696,6 +712,9 @@ function RunManager.AddPlayerToRun(runId: string, player: Player, className: str
 		return false
 	end
 	CrewService.AddPlayer(run, player, className)
+	if run.departedDepot then
+		RunUtil.RecordOnboarding(run, player, "DepartedDepot")
+	end
 	RunUtil.Toast(run, `{player.DisplayName} hopped aboard!`, "Info")
 	return true
 end

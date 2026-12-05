@@ -24,6 +24,8 @@ local returnToLobby = PartyService.Start(lobby, function(player)
 		}
 	end
 	return nil
+end, function(player)
+	DataService.RecordOnboarding(player, "BoardedCrew")
 end)
 RunBridge.Start(returnToLobby)
 LeaderboardService.Start(lobby)

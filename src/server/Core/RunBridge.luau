@@ -30,6 +30,7 @@ type GameplayOptions = {
 	armoredCaboose: boolean,
 	discoverNote: (Player, string, string) -> boolean,
 	recordNight: (Player, number) -> boolean,
+	recordOnboarding: typeof(DataService.RecordOnboarding),
 }
 type EndDetail = Types.RunEnded & {
 	players: { Player },
@@ -166,6 +167,7 @@ function RunBridge.StartRun(players: { Player }, options: Types.RunOptions): (bo
 		startingPassengerCars = options.startingPassengerCars,
 		armoredCaboose = options.armoredCaboose,
 		discoverNote = LoreJournal.Discover,
+		recordOnboarding = DataService.RecordOnboarding,
 		recordNight = function(player, nightNumber)
 			local id = activeRunId
 			local run = current.GetRunForPlayer(player)

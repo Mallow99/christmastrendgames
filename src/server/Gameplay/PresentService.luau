@@ -151,7 +151,9 @@ function PresentService.Launch(
 			if run.ended then
 				return
 			end
-			if not run.houses:Deliver(house, nil, "Cannon", player, value) then
+			if run.houses:Deliver(house, nil, "Cannon", player, value) then
+				RunUtil.RecordOnboarding(run, player, "FirstGiftOrCoal")
+			else
 				-- Someone filled the wish list mid-flight: the present lands on the roof instead.
 				local item = ItemFactory.Spawn(run, itemId, CFrame.new(target + Vector3.new(0, 2, 0)))
 				if item then
@@ -218,6 +220,7 @@ function PresentService.Unwrap(run: RunUtil.Run, player: Player, item: BasePart)
 	end
 	item:SetAttribute("Unwrapping", true)
 	item:Destroy()
+	RunUtil.RecordOnboarding(run, player, "FirstGiftOrCoal")
 
 	-- Decide the prize now (one rng stream), reveal it after the animation.
 	local weaponId: string? = nil

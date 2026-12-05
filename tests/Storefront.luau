@@ -5,7 +5,7 @@
 -- Front prompt spot) and wrapping wall (every configured paper and ribbon, with the right kind); props with
 -- bottom-centre pivots and WrapRole parts; and a storefront that fits its plot with the spawn outside the door.
 --
---   lune run tests/Storefront [place.rbxl]      (rojo build -o build/game.rbxl first)
+--   lune run tests/Storefront [place.rbxl]      (build the canonical place first)
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -47,8 +47,8 @@ for index = 1, Shop.Customers.QueueSpots - 1 do
 end
 local STREET_MARKERS = { "CustomerSpawnWest", "CustomerSpawnEast" }
 
-local placePath = process.args[1] or "build/game.rbxl"
-assert(fs.isFile(placePath), `place file not found: {placePath} (run rojo build -o build/game.rbxl first)`)
+local placePath = process.args[1] or [[C:\Users\poyob\Documents\NorthPoleExpress.rbxl]]
+assert(fs.isFile(placePath), `place file not found: {placePath} (run rojo build -o "{placePath}" first)`)
 local place = roblox.deserializePlace(fs.readFile(placePath))
 local assets =
 	assert(place:GetService("ReplicatedStorage"):FindFirstChild("Assets"), "ReplicatedStorage.Assets")

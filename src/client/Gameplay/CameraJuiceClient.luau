@@ -226,6 +226,7 @@ local function step(dt: number)
 	local folder = ClientRun.GetRunFolder()
 	local camera = workspace.CurrentCamera
 	local _, humanoid, root = ClientRun.GetCharacterParts()
+	local shakeEnabled = localPlayer:GetAttribute("ScreenShakeEnabled") ~= false
 
 	-- Rattle, sway, sprint head-bob and downed collapse camera while in a run.
 	local downed = ClientRun.IsDowned()
@@ -250,7 +251,7 @@ local function step(dt: number)
 		if downed then
 			humanoid.CameraOffset =
 				humanoid.CameraOffset:Lerp(Vector3.new(0, -1.65, 0), math.clamp(dt * 8, 0, 1))
-		elseif ridingMount then
+		elseif ridingMount and shakeEnabled then
 			local t = os.clock()
 			local seatVel = if humanoid.SeatPart
 					and typeof(humanoid.SeatPart.AssemblyLinearVelocity) == "Vector3"
@@ -259,7 +260,7 @@ local function step(dt: number)
 			local gallop = math.clamp(seatVel / 60, 0, 1)
 			local stride = Vector3.new(math.sin(t * 7) * 0.06, math.abs(math.cos(t * 14)) * 0.11, 0) * gallop
 			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(stride, math.clamp(dt * 12, 0, 1))
-		elseif riding then
+		elseif riding and shakeEnabled then
 			local t = os.clock()
 			local intensity = math.clamp(speed / 55, 0, 1)
 			local rattle = (
@@ -267,7 +268,7 @@ local function step(dt: number)
 			) * intensity
 			local sway = math.sin(t * 1.4) * 0.12 * intensity
 			humanoid.CameraOffset = Vector3.new(sway, rattle, 0)
-		elseif sprinting then
+		elseif sprinting and shakeEnabled then
 			local t = os.clock()
 			local bob = Vector3.new(math.cos(t * 9) * 0.06, math.abs(math.sin(t * 9)) * 0.08, 0)
 			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(bob, math.clamp(dt * 12, 0, 1))
@@ -279,7 +280,11 @@ local function step(dt: number)
 		end
 	end
 	baseFov = baseFov or camera.FieldOfView
-	local fovBoost = if riding then math.clamp(speed / 55, 0, 1) * 5 elseif sprinting then 4.5 else 0
+	local fovBoost = if not shakeEnabled
+		then 0
+		elseif riding then math.clamp(speed / 55, 0, 1) * 5
+		elseif sprinting then 4.5
+		else 0
 	local targetFov = (baseFov :: number) + fovBoost
 	camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(dt * 3, 0, 1)
 
@@ -324,6 +329,11 @@ end
 
 -- Recoil and shake are applied after the default camera so they never fight its input handling.
 local function applyCameraKick(dt: number)
+	if localPlayer:GetAttribute("ScreenShakeEnabled") == false then
+		recoilPitch = 0
+		shake = 0
+		return
+	end
 	local camera = workspace.CurrentCamera
 	if downedTilt > 0.01 then
 		camera.CFrame *= CFrame.Angles(math.rad(28 * downedTilt), 0, math.rad(-16 * downedTilt))

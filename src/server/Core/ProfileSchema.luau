@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local MonetizationConfig = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
-local ProfileSchema = { Version = 4 }
+local ProfileSchema = { Version = 5 }
 
 function ProfileSchema.New(): Types.Profile
 	return {
@@ -37,6 +37,13 @@ function ProfileSchema.New(): Types.Profile
 		},
 		ProcessedRuns = {},
 		OnboardingSeen = false,
+		OnboardingStepsObserved = 0,
+		OnboardingStepLogged = 0,
+		HasPromptedFavorite = false,
+		MusicEnabled = true,
+		SfxEnabled = true,
+		AmbienceEnabled = true,
+		ScreenShakeEnabled = true,
 		QuestDay = -1,
 		Quests = {},
 		DiscoveredNotes = {},
@@ -113,7 +120,19 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 	then
 		return false
 	end
-	return boolean(data.OnboardingSeen)
+	local logged = data.OnboardingStepLogged
+	local observed = data.OnboardingStepsObserved
+	if not count(logged) or logged > 6 or not count(observed) or observed > 63 then
+		return false
+	end
+	local requiredBits = 2 ^ logged - 1
+	return bit32.band(observed, requiredBits) == requiredBits
+		and boolean(data.OnboardingSeen)
+		and boolean(data.HasPromptedFavorite)
+		and boolean(data.MusicEnabled)
+		and boolean(data.SfxEnabled)
+		and boolean(data.AmbienceEnabled)
+		and boolean(data.ScreenShakeEnabled)
 		and type(data.Title) == "string"
 		and count(data.QuestDay, -1)
 		and map(data.Quests, function(entry)
@@ -179,6 +198,16 @@ function ProfileSchema.Migrate(data: Types.Profile)
 			data.CalendarTickets += legacy.Advent.earlyUnlocks
 		end
 		legacy.Advent = nil
+		data.Version = 4
+	end
+	if data.Version == 4 then
+		data.MusicEnabled = data.MusicEnabled ~= false
+		data.SfxEnabled = data.SfxEnabled ~= false
+		data.AmbienceEnabled = data.AmbienceEnabled ~= false
+		data.ScreenShakeEnabled = data.ScreenShakeEnabled ~= false
+		data.HasPromptedFavorite = data.HasPromptedFavorite == true
+		data.OnboardingStepsObserved = 0
+		data.OnboardingStepLogged = 0
 		data.Version = ProfileSchema.Version
 	end
 end

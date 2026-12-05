@@ -157,10 +157,14 @@ end)
 ---------------------------------------------------------------- run 1
 local p1 = Engine.newPlayer(game, 101, "Alice")
 local p2 = Engine.newPlayer(game, 102, "Bob")
+local onboardingSteps = { [p1] = {}, [p2] = {} }
 local runId = RunManager.StartRun({ p1, p2, p1 }, {
 	difficulty = "hard",
 	extraCars = 1,
 	classMap = { [p1] = "Engineer", [p2] = "medic" },
+	recordOnboarding = function(player, step)
+		table.insert(onboardingSteps[player], step)
+	end,
 })
 check(type(runId) == "string" and runId ~= "", "StartRun returns a run id")
 local run = RunUtil.GetRun(runId)
@@ -169,6 +173,10 @@ check(#run.train:GetCars() == 3, "locomotive + caboose + 1 extra car")
 frames(5)
 check(p1.Character and root(p1), "players get characters")
 check(run.players[p1].state == "Up" and run.players[p2].state == "Up", "both players are Up")
+check(
+	#onboardingSteps[p1] == 0 and #onboardingSteps[p2] == 0,
+	"boarding a parked train does not count as departure"
+)
 check(
 	run.players[p1].className == "Conductor" and run.players[p2].className == "ElfMedic",
 	"class map resolves (legacy names alias to ClassConfig ids)"
@@ -231,6 +239,11 @@ local fuelBefore = run.train.fuel
 fire("TrainControl", p1, { action = "Throttle", value = "FULL" })
 frames(300)
 check(run.train:FrontZ() > ExpressConfig.Track.StartZ + 200, "train drives forward at FULL")
+check(
+	table.concat(onboardingSteps[p1], ",") == "DepartedDepot"
+		and table.concat(onboardingSteps[p2], ",") == "DepartedDepot",
+	"the first forward movement records departure once for each crew member"
+)
 check(run.train.fuel < fuelBefore, "fuel burns while driving")
 check(math.abs(run.train.speed - 55) < 1, "reaches FULL speed")
 local chassis = run.train:GetLocomotive().PrimaryPart
@@ -407,6 +420,10 @@ coal.DragAlign.Position = furnace.Position
 frames(2)
 fire("DragAction", p1, { action = "Drop" })
 check(coal.Parent == nil and run.train.fuel >= 64.9, "dropping coal at the furnace burns it (+25%)")
+check(
+	onboardingSteps[p1][2] == "FirstGiftOrCoal" and #onboardingSteps[p2] == 1,
+	"burning coal credits the player who dropped it at the furnace"
+)
 
 local crate =
 	ItemFactory.Spawn(run, "GiftCrate", run.train:GetCars()[2].PrimaryPart.CFrame * CFrame.new(0, 2, 0))
@@ -980,6 +997,11 @@ run.train:_layout(true)
 frames(60)
 local station = run.safeZones:GetDockedStation()
 check(station ~= nil and station.name == "Candy Cane Junction", "docks at the first Safe Zone")
+check(
+	table.find(onboardingSteps[p1], "FirstSafeStop") ~= nil
+		and table.find(onboardingSteps[p2], "FirstSafeStop") ~= nil,
+	"the first actual docking records the Safe Stop for both crew members"
+)
 check(
 	station.model ~= nil and station.model.Parent ~= nil and station.model:FindFirstChild("Stand_Coal") ~= nil,
 	"docked station is physically present (rebuilt if it had despawned)"

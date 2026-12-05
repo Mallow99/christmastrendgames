@@ -3,13 +3,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Art = require(ReplicatedStorage.Contracts.SeasonalArt)
+local ParticleBudget = require(ReplicatedStorage.Utils.ParticleBudget)
 local Calendar = Config.Calendar
 
 local SeasonalLobby = {}
 
 function SeasonalLobby.BurstEmitter(parent: BasePart, accent: Color3): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "MidnightFirework"
+	emitter.Name = ParticleBudget.LobbyEmitterName
 	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	emitter.Color = ColorSequence.new(accent, Color3.fromRGB(255, 223, 147))
 	emitter.LightEmission = 0.85
@@ -80,7 +81,10 @@ function SeasonalLobby.Start(label: TextLabel, fireworks: { ParticleEmitter })
 				for _ = 1, 4 do
 					for _, emitter in fireworks do
 						if emitter.Parent then
-							emitter:Emit(26)
+							emitter:SetAttribute(
+								ParticleBudget.LobbyBurstAtAttribute,
+								workspace:GetServerTimeNow()
+							)
 						end
 					end
 					task.wait(2)
