@@ -62,7 +62,7 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 - Never commit secrets: no Open Cloud API keys, cookies, tokens. Read keys from the environment if a tool needs them.
 
 ### Working style
-- **Push small commits** with clear messages (one task or sub-task per commit). Work on a branch named for the task (`base/<task-id>`, `shop-sim/<task-id>`) unless told to push to `main`.
+- **Merge and push finished work directly to `main`.** Use small commits with clear messages and keep working branches local. For every push to `main`, rebuild the canonical place with `rojo build -o "C:\Users\poyob\Documents\NorthPoleExpress.rbxl"`.
 - **Keep `docs/` current.** When you finish a task: tick it in `docs/TASKS.md` with the commit hash, update "Current phase" above if it changed, and add any decision you had to make to `docs/PLAN.md` → "Decisions log" with the date and a one-line reason. If a number in `DESIGN.md` changes, change it there, not only in code.
 - Mobile first: most players are on phones. Large touch targets (at least 44 px equivalent), readable at phone size, no hover-only UI.
 - Pacing numbers in `docs/DESIGN.md` are design targets; put them in one tuning config so they can change without code edits.

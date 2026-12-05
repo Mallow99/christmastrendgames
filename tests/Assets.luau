@@ -23,7 +23,7 @@ local OUTDOOR_DEPTH = 7.5 -- how far decor may reach outside the window wall
 local OUTDOOR_SINK = 2.5 -- how far below ground outdoor decor may reach
 local CHARACTER_ENVELOPE = { X = 2, Y = 6, Z = 1 } -- half width, height, half depth
 
-local placePath = "build/game.rbxl"
+local placePath = [[C:\Users\poyob\Documents\NorthPoleExpress.rbxl]]
 local report = false
 for _, arg in process.args do
 	if arg == "--report" then
@@ -32,7 +32,7 @@ for _, arg in process.args do
 		placePath = arg
 	end
 end
-assert(fs.isFile(placePath), `place file not found: {placePath} (run rojo build -o build/game.rbxl first)`)
+assert(fs.isFile(placePath), `place file not found: {placePath} (run rojo build -o "{placePath}" first)`)
 local place = roblox.deserializePlace(fs.readFile(placePath))
 local assets =
 	assert(place:GetService("ReplicatedStorage"):FindFirstChild("Assets"), "ReplicatedStorage.Assets")

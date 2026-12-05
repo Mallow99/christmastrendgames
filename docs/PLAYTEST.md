@@ -9,17 +9,17 @@ The retired Gift Wrap Rush checklist is on `archive/old-game`.
 
 ## 0. Get the build (5–15 minutes)
 
-**Fastest (no tools):** open `build/game.rbxl` from the chat, or build it yourself below. Studio → File → Open.
+**Fastest:** in Studio, use File → Open and select `C:\Users\poyob\Documents\NorthPoleExpress.rbxl`.
 
 **To pull fixes live between rounds (needs the toolchain once):** in Git Bash in the repo folder:
 
 ```bash
 git pull
 bash scripts/setup-agent-env.sh
-bash scripts/check.sh        # ends with no errors; writes build/game.rbxl
+bash scripts/check.sh        # verifies and rebuilds the canonical NorthPoleExpress.rbxl
 ```
 
-Then either open `build/game.rbxl`, or run `rojo serve` and press **Connect** in the Rojo Studio plugin so my
+Then either reopen the canonical `NorthPoleExpress.rbxl`, or run `rojo serve` and press **Connect** in the Rojo Studio plugin so my
 fixes sync straight into the open place.
 
 Studio settings that matter: **Test → Device** = a landscape phone for the phone pass, and **Test → Clients
@@ -184,7 +184,7 @@ The three scenarios emitted zero mock-engine warnings. No purchases or reward cl
 ## 2. Fix round
 
 Send me your notes and screenshots (Output errors included) in whatever form is fastest. I'll fix, push, and
-tell you which ones are done; `git pull` + `rojo serve` (or a fresh `build/game.rbxl`) picks them up. Anything
+tell you which ones are done; `git pull` + `rojo serve` (or reopening the rebuilt `NorthPoleExpress.rbxl`) picks them up. Anything
 you want changed before friends see it, flag as **before friends**.
 
 ## 3. Friends run

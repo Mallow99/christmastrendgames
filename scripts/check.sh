@@ -35,7 +35,18 @@ else
   printf '%s\n' 'Luau analysis skipped: luau-lsp is unavailable.' >&2
 fi
 
-rojo build -o build/game.rbxl
+place='C:\Users\poyob\Documents\NorthPoleExpress.rbxl'
+if command -v wslpath >/dev/null 2>&1; then
+  place=$(wslpath -u "$place")
+elif [[ "${OS:-}" != Windows_NT ]]; then
+  printf '%s\n' 'Run the canonical place build and place-based asset checks on the Windows workstation.' >&2
+  exit 1
+fi
+rojo build -o "$place"
 for test in tests/*.luau src/server/Core/tests/*.luau; do
-  lune run "$test"
+  if [[ "$test" == tests/Assets.luau ]]; then
+    lune run "$test" "$place"
+  else
+    lune run "$test"
+  fi
 done

@@ -93,7 +93,7 @@ Tools: `%USERPROFILE%\.rokit\bin\{stylua,selene,lune,rojo}.exe`; Blender 5.3 por
 stylua src tests                 # format
 selene src tests                 # lint, must be 0 errors 0 warnings
 lune run tests/<Suite>           # one suite, e.g. ExpressRun, ExpressTowns, DreamTown is src/server/Core/tests
-rojo build -o build/polish-preview.rbxl   # place file to open in Studio
+rojo build -o "C:\Users\poyob\Documents\NorthPoleExpress.rbxl"
 ```
 
 Full check: `bash scripts/check.sh`, or run every `tests/*.luau` and `src/server/Core/tests/*.luau` with
