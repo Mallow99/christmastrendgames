@@ -902,7 +902,8 @@ local function lamp(parent: Instance, position: Vector3, radius: number)
 end
 
 -- A board with its text on the Back face, brass trim behind it and optional posts. `yaw` turns the whole sign
--- about Y: 0 reads from +Z, math.pi from -Z, math.pi / 2 from +X.
+-- about Y: 0 reads from +Z, math.pi from -Z, math.pi / 2 from +X. Returns the board and its trim; the posts
+-- flank the trim, so `signBack` can letter the trim's other face as well.
 local function sign(
 	parent: Instance,
 	name: string,
@@ -912,7 +913,7 @@ local function sign(
 	height: number,
 	withPosts: boolean?,
 	yaw: number?
-): Part
+): (Part, Part)
 	local turn = CFrame.new(origin + position) * CFrame.Angles(0, yaw or 0, 0)
 	local board = part(parent, name, Vector3.new(width, height, 0.45), position, iron)
 	board.CFrame = turn
@@ -929,8 +930,9 @@ local function sign(
 	trim.CFrame = turn * CFrame.new(0, 0, -0.22)
 	local bottomY = position.Y - height / 2
 	if withPosts and bottomY > 0.1 then
-		local postHeight = bottomY + 0.25
-		local offsetX = math.max(width * 0.36, 1.1)
+		-- Either side of the trim, up to its top edge, so neither face has a post across its lettering.
+		local postHeight = position.Y + height / 2 + 0.14 + 0.05
+		local offsetX = (width + 0.32) / 2 + 0.23
 		for _, side in { -1, 1 } do
 			local post = part(
 				parent,
@@ -940,11 +942,21 @@ local function sign(
 				darkWood,
 				Enum.Material.Wood
 			)
-			post.CFrame = turn * CFrame.new(side * offsetX, postHeight / 2 - 0.05 - position.Y, -0.18)
+			post.CFrame = turn * CFrame.new(side * offsetX, postHeight / 2 - 0.05 - position.Y, -0.11)
 		end
 	end
 	LobbyBuilder.Sign(board, text)
-	return board
+	return board, trim
+end
+
+-- Letters the brass trim's outer face (the sign's back) on an iron panel, so a sign reads from both sides.
+local function signBack(trim: Part, text: string)
+	local label = LobbyBuilder.Sign(trim, text, Enum.NormalId.Front)
+	label.BackgroundColor3 = iron
+	label.BackgroundTransparency = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.06, 0)
+	corner.Parent = label
 end
 
 -- A solid stepped roof (World/VoxelRoof): closed underside, stepped gables, no wedges. `center` is lobby-local and
@@ -1957,7 +1969,10 @@ end
 local function buildDonationSpot(town: Model): TextLabel
 	local spot = model(town, "Donation Spot")
 	local center = Vector3.new(35.5, 0, 34)
-	sign(spot, "Donation Banner", "DONATIONS & GOALS", center + Vector3.new(0, 7.7, 0), 24, 2.3)
+	local _, bannerTrim =
+		sign(spot, "Donation Banner", "DONATIONS & GOALS", center + Vector3.new(0, 7.7, 0), 24, 2.3)
+	-- Faces the lodge (read on the way out); the plaza side carries the same banner.
+	signBack(bannerTrim, "DONATIONS & GOALS")
 	-- The banner hangs between two posts behind its trim (clear of the goals board to the west).
 	for _, side in { -1, 1 } do
 		part(
@@ -2059,7 +2074,7 @@ local function buildBaseLobbyExtras(town: Model)
 		)
 		lamp(extras, Vector3.new(side * 6.8, 8.2, 50.4), 14)
 	end
-	part(
+	local archBeam = part(
 		extras,
 		"Welcome Arch Beam",
 		Vector3.new(15.2, 1.2, 1.1),
@@ -2067,28 +2082,22 @@ local function buildBaseLobbyExtras(town: Model)
 		darkWood,
 		Enum.Material.Wood
 	)
+	-- The sign faces the lodge door; walking back from the plaza you read the beam instead.
 	sign(extras, "Welcome Arch Sign", "NORTH POLE EXPRESS", Vector3.new(0, 10.7, 52.2), 13.6, 2.2)
+	LobbyBuilder.Sign(archBeam, "NORTH POLE EXPRESS", Enum.NormalId.Front)
 
-	-- What's New / Quick Guide Board outside Warming Lodge
-	sign(
-		extras,
-		"Welcome Notice Board",
-		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Deliver presents and break the Frost Seals",
-		Vector3.new(11.2, 3.7, 57.8),
-		7.6,
-		3.5,
-		true
-	)
+	-- What's New / Quick Guide Board outside Warming Lodge. Like the codes board beside the other canopy post it is
+	-- read on the way out; its back (seen from the plaza) carries the same text.
+	local howToPlay =
+		"HOW TO PLAY\n1. Visit the Elf for a Class\n2. Step on a Boarding Pad\n3. Deliver presents and break the Frost Seals"
+	local _, noticeTrim =
+		sign(extras, "Welcome Notice Board", howToPlay, Vector3.new(11.2, 3.7, 57.8), 7.6, 3.5, true)
+	signBack(noticeTrim, howToPlay)
 
-	local codesBoard = sign(
-		extras,
-		"Codes & Updates Board",
-		"CODES & UPDATES\n" .. PromoCodes.Update .. "\nOpen the board for active codes",
-		Vector3.new(-13, 3.7, 56),
-		8.4,
-		3.5,
-		true
-	)
+	local codesText = "CODES & UPDATES\n" .. PromoCodes.Update .. "\nOpen the board for active codes"
+	local codesBoard, codesTrim =
+		sign(extras, "Codes & Updates Board", codesText, Vector3.new(-13, 3.7, 56), 8.4, 3.5, true)
+	signBack(codesTrim, codesText)
 	prompt(codesBoard, "ExpressCodes", "Read updates & redeem", "Codes & Updates")
 
 	local groupStand = sign(
@@ -2148,7 +2157,7 @@ local function buildBaseLobbyExtras(town: Model)
 	end
 
 	-- Quests & Milestones Board on the west plaza
-	local questSign = sign(
+	local questSign, questTrim = sign(
 		extras,
 		"Quests Board",
 		"DAILY QUESTS\n& MILESTONES",
@@ -2157,10 +2166,11 @@ local function buildBaseLobbyExtras(town: Model)
 		2.8,
 		true
 	)
+	signBack(questTrim, "DAILY QUESTS\n& MILESTONES")
 	prompt(questSign, "ExpressQuests", "View quests", "Daily Quests")
 
 	-- Gift Postbox & Holiday Shop Booth on the east plaza
-	local holidaySign = sign(
+	local holidaySign, holidayTrim = sign(
 		extras,
 		"Holiday Shop Booth",
 		"HOLIDAY SHOP\n& PROMO CODES",
@@ -2169,6 +2179,7 @@ local function buildBaseLobbyExtras(town: Model)
 		2.8,
 		true
 	)
+	signBack(holidayTrim, "HOLIDAY SHOP\n& PROMO CODES")
 	prompt(holidaySign, "ExpressHoliday", "Open shop", "Holiday & Codes")
 	local postbox = part(
 		extras,
@@ -2187,6 +2198,7 @@ local function buildBaseLobbyExtras(town: Model)
 		Enum.Material.Metal
 	)
 	LobbyBuilder.Sign(postbox, "SEND\nA GIFT")
+	LobbyBuilder.Sign(postbox, "SEND\nA GIFT", Enum.NormalId.Front)
 	prompt(postbox, "ExpressGifts", "Send a gift", "Gift Postbox")
 
 	-- Cozy Benches along the plaza
@@ -2277,6 +2289,108 @@ local function buildBaseLobbyExtras(town: Model)
 		sm + Vector3.new(0, 4.9, 0.9),
 		Color3.fromRGB(245, 134, 48)
 	)
+end
+
+-- Plaza dressing (lobby overhaul step 4): a shovelled loop path round the south lawn (the town tree, the small tree
+-- and the snowman), snow banks along the Station Walk, low two-step drifts against the buildings and in the fence
+-- corners, and a lamp post at each outer corner of the walks. All of it is decor: no collision, no ray hits.
+local function buildPlazaDressing(town: Model)
+	local dressing = model(town, "Plaza Dressing")
+	local walk = Color3.fromRGB(132, 149, 175)
+	local function flat(piece: Part): Part
+		piece.CanQuery = false
+		piece.CastShadow = false
+		return piece
+	end
+	-- Loop path: down each side of the lawn (x ±38, clear of the shop floors at |x| 40 and the small tree's
+	-- branches) from the Shop Walk to z -24, then in along z -24 to the Station Walk's edges (|x| 5.8).
+	for _, side in { -1, 1 } do
+		flat(
+			decor(
+				part(
+					dressing,
+					"Plaza Path",
+					Vector3.new(3.6, 0.09, 34.6),
+					Vector3.new(side * 38, 0.025, -8.5),
+					walk,
+					Enum.Material.Cobblestone
+				)
+			)
+		)
+		flat(
+			decor(
+				part(
+					dressing,
+					"Plaza Path",
+					Vector3.new(30.4, 0.09, 3.6),
+					Vector3.new(side * 21, 0.025, -24),
+					walk,
+					Enum.Material.Cobblestone
+				)
+			)
+		)
+	end
+
+	-- A low drift: a wide bottom course and a narrower top one, `size` being the bottom course.
+	local function drift(name: string, size: Vector3, position: Vector3)
+		local low = Vector3.new(size.X, size.Y * 0.6, size.Z)
+		local high = Vector3.new(size.X * 0.55, size.Y * 0.4, size.Z * 0.7)
+		flat(
+			decor(
+				part(
+					dressing,
+					name,
+					low,
+					position + Vector3.new(0, low.Y / 2 - 0.05, 0),
+					snow,
+					Enum.Material.Snow
+				)
+			)
+		)
+		flat(
+			decor(
+				part(
+					dressing,
+					name,
+					high,
+					position + Vector3.new(0, low.Y - 0.05 + high.Y / 2, 0),
+					snow,
+					Enum.Material.Snow
+				)
+			)
+		)
+	end
+	-- Snow banks either side of the Station Walk (|x| 5.8), shovelled off it: from the loop path to the Shop Walk,
+	-- and from the Shop Walk to the Leaderboard and Donation Walks. They pass inside the path lantern posts.
+	for _, side in { -1, 1 } do
+		drift("Snow Bank", Vector3.new(1.2, 0.9, 29.8), Vector3.new(side * 6.45, 0, -6.95))
+		drift("Snow Bank", Vector3.new(1.2, 0.9, 17.8), Vector3.new(side * 6.45, 0, 26.6))
+	end
+	-- Against the shops' outer side walls and backs, the lodge's sides and back, and in the four fence corners.
+	for _, side in { -1, 1 } do
+		drift("Snow Drift", Vector3.new(2.6, 1.3, 13), Vector3.new(side * 65.4, 0, 2))
+		drift("Snow Drift", Vector3.new(15, 1.2, 2.4), Vector3.new(side * 52, 0, -7.8))
+		drift("Snow Drift", Vector3.new(2.6, 1.3, 14), Vector3.new(side * 18.4, 0, 69))
+		drift("Snow Drift", Vector3.new(5.5, 1.4, 5.5), Vector3.new(side * 104.6, 0, -76.9))
+		drift("Snow Drift", Vector3.new(5.5, 1.4, 5.5), Vector3.new(side * 104.6, 0, 86.9))
+	end
+	drift("Snow Drift", Vector3.new(22, 1.3, 2.6), Vector3.new(0, 0, 78.95))
+
+	-- Lit corners: a lantern on its own post just outside each south corner of the loop path and at the outer end
+	-- of the Leaderboard and Donation Walks (same post and lantern as the Station Walk's path lanterns).
+	for _, side in { -1, 1 } do
+		for _, spot in { Vector3.new(side * 41, 0, -27), Vector3.new(side * 58.2, 0, 42.4) } do
+			part(
+				dressing,
+				"Corner Lamp Post",
+				Vector3.new(0.26, 8.45, 0.26),
+				spot + Vector3.new(0, 4.12, 0),
+				iron,
+				Enum.Material.Metal
+			)
+			lamp(dressing, spot + Vector3.new(0, 9.23, 0), 18)
+		end
+	end
 end
 
 -- The world around the lobby, so it is no longer a square floating in the void: snowfields out to the horizon
@@ -2445,7 +2559,7 @@ local function buildSurroundings(town: Model)
 	-- fence (130-200 studs from the plaza), the rest scatter further out.
 	local placed: { Vector3 } = {}
 	local attempts = 0
-	while #placed < 60 and attempts < 4000 do
+	while #placed < 50 and attempts < 4000 do
 		attempts += 1
 		local p
 		if #placed < 25 then
@@ -2613,11 +2727,18 @@ function LobbyBuilder.Build()
 	storefront(town, Vector3.new(52, 0, 2), "Train Shop", burgundy, "TrainShop")
 	buildClassesElf(town)
 	buildTrainConductor(town)
-	sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2, true)
-	sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2, true)
+	-- Read from the lodge side; from the station side the backs point the same way, so their arrows flip.
+	local _, crewTrim =
+		sign(town, "Crew Wayfinding", "‹  CREW CLASSES", Vector3.new(-12, 3.6, 16.5), 8.3, 2, true)
+	signBack(crewTrim, "CREW CLASSES  ›")
+	local _, shopTrim =
+		sign(town, "Shop Wayfinding", "TRAIN SHOP  ›", Vector3.new(12, 3.6, 16.5), 8.3, 2, true)
+	signBack(shopTrim, "‹  TRAIN SHOP")
 	-- Records row west of the walk and the donation spot east of it, both in front of the lodge and facing it, so
 	-- they are read on the way out; the Leaderboard and Donation Walks run along their fronts.
-	sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-35.5, 7.7, 34), 24, 2.3)
+	local _, recordsTrim =
+		sign(town, "Leaderboard Sign", "RESCUE RECORDS", Vector3.new(-35.5, 7.7, 34), 24, 2.3)
+	signBack(recordsTrim, "RESCUE RECORDS")
 	for _, side in { -1, 1 } do
 		part(
 			town,
@@ -2632,6 +2753,7 @@ function LobbyBuilder.Build()
 	local gate, pads = buildStation(town)
 	buildScenery(town)
 	buildBaseLobbyExtras(town)
+	buildPlazaDressing(town)
 	buildSnowfall(town)
 	buildSurroundings(town)
 
