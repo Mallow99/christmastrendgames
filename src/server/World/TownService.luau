@@ -16,6 +16,7 @@ local BankVaultService = require(script.Parent.Parent.Gameplay.BankVaultService)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
+local Palisade = require(script.Parent.Palisade)
 local RouteGenerator = require(script.Parent.RouteGenerator)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 
@@ -866,84 +867,18 @@ local function dressPost(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 	)
 end
 
--- The palisade: log panels between posts, a snow cap on each panel, and a capped post every bay or less. It runs
--- from one gate post (the arch) round the town to the other, so the arch posts close both ends.
+-- The palisade (World/Palisade): it runs from one gate post (the arch) round the town to the other, so the arch
+-- posts close both ends.
 local function palisade(ctx: Ctx)
-	local o = ctx.origin
-	local gateNorth = Vector2.new(WALL.x0, STREET_Z + ARCH_HALF)
-	local gateSouth = Vector2.new(WALL.x0, STREET_Z - ARCH_HALF)
-	local corners = {
-		gateNorth,
+	local gateInset = (WALL.post + 0.8) / 2 -- the arch footings are wider than a wall post
+	Palisade.Run(ctx.model, ctx.origin, {
+		Vector2.new(WALL.x0, STREET_Z + ARCH_HALF),
 		Vector2.new(WALL.x0, WALL.z1),
 		Vector2.new(WALL.x1, WALL.z1),
 		Vector2.new(WALL.x1, WALL.z0),
 		Vector2.new(WALL.x0, WALL.z0),
-		gateSouth,
-	}
-	local logColor = Color3.fromRGB(92, 64, 42)
-	local gateInset = (WALL.post + 0.8) / 2 -- the arch footings are wider than a wall post
-	for leg = 1, #corners - 1 do
-		local a, b = corners[leg], corners[leg + 1]
-		local length = (b - a).Magnitude
-		local dir = (b - a).Unit
-		local bays = math.ceil(length / WALL.bay)
-		local step = length / bays
-		for k = 0, bays - 1 do
-			local p0 = a + dir * (k * step)
-			local p1 = a + dir * ((k + 1) * step)
-			-- A post at the start of every bay except the first gate post (the arch stands there).
-			if not (leg == 1 and k == 0) then
-				part(
-					ctx,
-					o,
-					"WallPost",
-					Vector3.new(WALL.post, WALL.height + 2.5, WALL.post),
-					CFrame.new(p0.X, (WALL.height + 2.5) / 2, p0.Y),
-					COLORS.Trim,
-					Enum.Material.Wood
-				)
-				part(
-					ctx,
-					o,
-					"WallPostCap",
-					Vector3.new(WALL.post + 0.4, 0.8, WALL.post + 0.4),
-					CFrame.new(p0.X, WALL.height + 2.9, p0.Y),
-					Palette.Snow,
-					Enum.Material.Snow,
-					DECO
-				)
-			end
-			local startInset = if leg == 1 and k == 0 then gateInset else WALL.post / 2
-			local endInset = if leg == #corners - 1 and k == bays - 1 then gateInset else WALL.post / 2
-			local s0 = p0 + dir * startInset
-			local s1 = p1 - dir * endInset
-			local mid = (s0 + s1) / 2
-			local span = (s1 - s0).Magnitude
-			local along = math.abs(dir.X) > 0.5
-			local function sized(across: number, height: number): Vector3
-				return if along then Vector3.new(span, height, across) else Vector3.new(across, height, span)
-			end
-			part(
-				ctx,
-				o,
-				"WallPanel",
-				sized(WALL.thick, WALL.height),
-				CFrame.new(mid.X, WALL.height / 2, mid.Y),
-				logColor,
-				Enum.Material.WoodPlanks
-			)
-			part(
-				ctx,
-				o,
-				"WallSnow",
-				sized(WALL.thick + 0.4, 0.5),
-				CFrame.new(mid.X, WALL.height + 0.25, mid.Y),
-				Palette.Snow,
-				Enum.Material.Snow,
-				DECO
-			)
-		end
-	end
+		Vector2.new(WALL.x0, STREET_Z - ARCH_HALF),
+	}, WALL, { startInset = gateInset, endInset = gateInset, trim = COLORS.Trim })
 end
 
 -- Street, arch, lamps, tree: everything between the buildings.

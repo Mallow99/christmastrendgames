@@ -58,7 +58,16 @@ at least 8 wide.
 - **People.** The owner described towns as "the ones where they have like people you go to." Clarify what that
   means (open question 2).
 
-## Open questions for the owner
+## Owner answers (Dec 4 evening CT)
+
+1. **Snow Towns keep the palisade**: an outlaw fort you storm through one gate.
+2. **"People you go to" depends on the stop**: Safe Stops have friendly NPCs (the keepers at every service), Snow
+   Towns have the gangs only.
+3. **Buying only at Safe Stops.** Towns sell nothing; they are for loot, the vault and fights.
+
+Enemy names (`docs/plans/KRAMPUS-HELPERS.md`): **Krampus's Krew** is the faction and **Naughty Elf** the basic enemy.
+
+## Open questions for the owner (answered above)
 
 1. Do Snow Towns keep the palisade (an outlaw fort you storm through one gate) or go back to open streets like
    Dead Rails' ordinary towns? Claude's pick: keep it, because one gate makes the gang fight a set piece and the

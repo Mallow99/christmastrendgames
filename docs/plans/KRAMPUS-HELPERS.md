@@ -25,7 +25,7 @@ Swap the zombie read for Krampus's style, using the same rig and part-built cost
 - The four outfits rolled per spawn stay: the switch carrier, the chain dragger, the coal thrower and the sack
   thief.
 
-## Names (owner picks one)
+## Names (owner picked, Dec 4: Krampus's Krew + Naughty Elf)
 
 | Option | Feel |
 |---|---|
