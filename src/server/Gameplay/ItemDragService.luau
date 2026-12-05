@@ -39,7 +39,7 @@ type Hold = {
 local holds: { [Player]: Hold } = {}
 type SackEntry = { itemId: string, coverHealth: number? }
 local sacks: { [Player]: { SackEntry } } = {}
-local actionBuckets: { [Player]: { tokens: number, at: number } } = {}
+local actionBuckets: { [Player]: { tokens: number, at: number, lastNotice: number } } = {}
 local started = false
 local connections: { RBXScriptConnection } = {}
 local sweepClock = 0
@@ -147,19 +147,20 @@ local function allow(player: Player): boolean
 	local now = os.clock()
 	local bucket = actionBuckets[player]
 	if not bucket then
-		bucket = { tokens = DragConfig.ActionsPerSecond, at = now }
+		bucket = { tokens = DragConfig.ActionsPerSecond, at = now, lastNotice = -math.huge }
 		actionBuckets[player] = bucket
 	end
-	local current = bucket :: { tokens: number, at: number }
-	current.tokens = math.min(
-		DragConfig.ActionsPerSecond,
-		current.tokens + (now - current.at) * DragConfig.ActionsPerSecond
-	)
-	current.at = now
-	if current.tokens < 1 then
+	bucket.tokens =
+		math.min(DragConfig.ActionsPerSecond, bucket.tokens + (now - bucket.at) * DragConfig.ActionsPerSecond)
+	bucket.at = now
+	if bucket.tokens < 1 then
+		if now - bucket.lastNotice >= 2 then
+			bucket.lastNotice = now
+			RunUtil.ToastTo(player, "Cargo requests are coming in too fast. Please slow down.", "Warning")
+		end
 		return false
 	end
-	current.tokens -= 1
+	bucket.tokens -= 1
 	return true
 end
 
@@ -328,10 +329,11 @@ local function throwVelocity(throw: any): Vector3?
 		return nil
 	end
 	local v = throw :: Vector3
-	if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z or v.Magnitude < ExpressConfig.Presents.ThrowMinSpeed then
+	local speed = v.Magnitude
+	if speed ~= speed or speed == math.huge or speed < ExpressConfig.Presents.ThrowMinSpeed then
 		return nil
 	end
-	if v.Magnitude > ExpressConfig.Presents.ThrowMaxSpeed then
+	if speed > ExpressConfig.Presents.ThrowMaxSpeed then
 		v = v.Unit * ExpressConfig.Presents.ThrowMaxSpeed
 	end
 	return v + Vector3.new(0, ExpressConfig.Presents.ThrowLift, 0)
@@ -751,16 +753,22 @@ local function onDragAction(player: Player, payload: any)
 	if type(payload) ~= "table" or type(payload.action) ~= "string" then
 		return
 	end
-	if not ContractFallback.DragActions[payload.action] or not allow(player) then
-		return
-	end
 	local action = payload.action
 	local run = RunUtil.GetRunForPlayer(player)
-	local target = if run then resolveItem(run, payload.target) else payload.target
+	if not run or not ContractFallback.DragActions[action] then
+		return
+	end
+	-- Releasing an active hold is one-shot and must remain possible even after a burst of input.
+	if action == "Drop" then
+		ItemDragService.Drop(player, payload.throw)
+		return
+	end
+	if not allow(player) then
+		return
+	end
+	local target = resolveItem(run, payload.target)
 	if action == "Grab" then
 		ItemDragService.Grab(player, target)
-	elseif action == "Drop" then
-		ItemDragService.Drop(player, payload.throw)
 	elseif action == "Weld" then
 		ItemDragService.Weld(player, target)
 	elseif action == "Fuel" then
@@ -1006,7 +1014,7 @@ function ItemDragService.Start()
 		connections,
 		Players.PlayerRemoving:Connect(function(player: Player)
 			release(player)
-			sacks[player] = nil
+			-- CrewService owns sack teardown so disconnects can leave a recoverable pile.
 			actionBuckets[player] = nil
 		end)
 	)
@@ -1018,6 +1026,7 @@ function ItemDragService.Stop()
 	end
 	CrewService.Hooks.EmptySack = nil
 	table.clear(sacks)
+	table.clear(actionBuckets)
 	for _, connection in connections do
 		connection:Disconnect()
 	end

@@ -365,7 +365,12 @@ end
 
 function SideQuestService.Accept(self: SideQuestService, player: Player, quest: Quest): boolean
 	local run = self.run
-	if run.ended or RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+	if
+		quest.id ~= ""
+		or run.ended
+		or RunUtil.GetRunForPlayer(player) ~= run
+		or not RunUtil.IsUp(run, player)
+	then
 		return false
 	end
 	local now = os.clock()

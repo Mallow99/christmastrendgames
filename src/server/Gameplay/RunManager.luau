@@ -66,7 +66,8 @@ local lanesInUse: { [number]: boolean } = {}
 local runCounter = 0
 local endedCallbacks: { [number]: (string, { [string]: any }) -> () } = {}
 local callbackCounter = 0
-local rateBuckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
+type ActionBucket = { tokens: number, at: number, lastNotice: number }
+local rateBuckets: { [Player]: { [string]: ActionBucket } } = {}
 
 local END_CLEANUP_DELAY = 8
 local SETTLE_DELAY = 3 -- let the victory/defeat moment land before the lobby takes players back
@@ -81,16 +82,23 @@ local function allow(player: Player, channel: string, perSecond: number): boolea
 	local now = os.clock()
 	local bucket = buckets[channel]
 	if not bucket then
-		bucket = { tokens = perSecond, at = now }
+		bucket = { tokens = perSecond, at = now, lastNotice = -math.huge }
 		buckets[channel] = bucket
 	end
-	local current = bucket :: { tokens: number, at: number }
-	current.tokens = math.min(perSecond * 1.5, current.tokens + (now - current.at) * perSecond)
-	current.at = now
-	if current.tokens < 1 then
+	bucket.tokens = math.min(perSecond * 1.5, bucket.tokens + (now - bucket.at) * perSecond)
+	bucket.at = now
+	if bucket.tokens < 1 then
+		if now - bucket.lastNotice >= 2 then
+			bucket.lastNotice = now
+			RunUtil.ToastTo(
+				player,
+				"Requests are coming in too fast. Please slow down and try again.",
+				"Warning"
+			)
+		end
 		return false
 	end
-	current.tokens -= 1
+	bucket.tokens -= 1
 	return true
 end
 RunManager._Allow = allow
@@ -900,6 +908,9 @@ local function onTrainControl(player: Player, payload: any)
 			return
 		end
 		if action == "Throttle" then
+			if type(value) == "number" and not (value >= -1 and value <= 1) then
+				return
+			end
 			run.train:SetThrottle(value, player)
 		else
 			run.train:SetHeadlight(if type(value) == "boolean" then value else not run.train.headlightOn)
@@ -968,6 +979,7 @@ function RunManager.Destroy(_self: any?)
 	end
 	globalCleaner:Destroy()
 	globalCleaner = Cleaner.new()
+	table.clear(rateBuckets)
 	ItemDragService.Stop()
 	CombatService.Stop()
 	started = false
