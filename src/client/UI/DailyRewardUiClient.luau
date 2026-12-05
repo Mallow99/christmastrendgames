@@ -128,7 +128,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 				and now < Calendar.CatchupSalesEnd
 				and ShopButton.IsAvailable("BuyProduct", "CalendarCatchup")
 			then
-				ShopButton.Create(body, "BuyProduct", "CalendarCatchup", "Buy a Missed Day Ticket")
+				ShopButton.Create(screen, body, "BuyProduct", "CalendarCatchup", "Buy a Missed Day Ticket")
 				local caption = Ui.Label(
 					body,
 					"One ticket opens one missed date and gives that date's reward.",
@@ -214,19 +214,19 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			end
 		end
 	end
-	screen.Changed:Connect(maybeOpen)
-	ClientState.Changed:Connect(function()
+	screen.Track(screen.Changed:Connect(maybeOpen))
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Daily" then
 			draw()
 		else
 			maybeOpen()
 		end
-	end)
-	player:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
+	end))
+	screen.Track(player:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
 		if player:GetAttribute("ExpressRunId") ~= nil and screen.Active() == "Daily" then
 			screen.Close()
 		end
-	end)
+	end))
 	task.spawn(function()
 		while screen.Gui.Parent do
 			task.wait(1)
@@ -240,11 +240,11 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			end
 		end
 	end)
-	remote.OnClientEvent:Connect(function(payload)
+	screen.Track(remote.OnClientEvent:Connect(function(payload)
 		if payload.kind == "Message" and type(payload.text) == "string" then
 			screen.Notice(payload.text)
 		end
-	end)
+	end))
 	return open
 end
 

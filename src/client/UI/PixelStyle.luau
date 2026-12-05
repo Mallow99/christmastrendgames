@@ -1,5 +1,7 @@
 --!strict
 -- Client-only visual tokens. Shared/server contracts are deliberately independent of presentation.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HudLayout = require(ReplicatedStorage.Utils.HudLayout)
 local PixelStyle = {}
 
 PixelStyle.Color = table.freeze({
@@ -87,49 +89,81 @@ function PixelStyle.Place(object: GuiObject, rect: Rect)
 end
 
 -- Safe-area coordinates shared by the run dashboard and every gameplay overlay.
-function PixelStyle.Layout(width: number, height: number, touch: boolean)
-	local dashboardWidth = math.min(if width < 500 then 282 else 296, width - 24)
-	local sideBySide = width >= 480
-	local railWidth = if sideBySide then math.min(432, width - dashboardWidth - 48) else width - 24
-	local railX = if sideBySide
-		then math.min(math.floor((width - railWidth) / 2), width - dashboardWidth - railWidth - 24)
-		else 12
-	local railY = if sideBySide then 10 else 132
-	local subtitleBottom = if touch then (if height > width then 174 else 122) else 70
-	local showLegend = not touch and width >= 760 and height >= 400
-	local subtitleWidth = math.min(560, width - (if showLegend then 488 else 24))
-	local subtitleY = math.max(12, height - subtitleBottom - 44)
-	local currencyY = math.floor(height / 2) - 16
-	local currencyWidth = math.min(152, math.floor((width - 40) / 2))
-	local ammoWidth = math.min(176, width - currencyWidth - 40)
-	local railBottom = if railX < 170 then math.min(subtitleY - 12, currencyY - 12) else subtitleY - 12
-	local available = math.max(0, railBottom - railY)
-	local noteY = if available < 170 then railY else railY + 68
-	local noteHeight = math.max(0, math.min(220, railBottom - noteY))
-	return {
-		Dashboard = { X = width - dashboardWidth - 12, Y = 10, Width = dashboardWidth, Height = 102 },
-		Subtitle = {
-			X = math.floor((width - subtitleWidth) / 2),
-			Y = subtitleY,
-			Width = subtitleWidth,
-			Height = 44,
-		},
-		Boss = { X = railX, Y = railY, Width = railWidth, Height = 24 },
-		Noticed = { X = railX, Y = railY + 32, Width = railWidth, Height = 28 },
-		Toasts = {
-			X = railX,
-			Y = railY + 68,
-			Width = railWidth,
-			Height = math.max(0, math.min(76, available - 68)),
-		},
-		FieldNote = { X = railX, Y = noteY, Width = railWidth, Height = noteHeight },
-		Currency = { X = 14, Y = currencyY, Width = currencyWidth, Height = 32 },
-		Ammo = { X = width - ammoWidth - 12, Y = currencyY, Width = ammoWidth, Height = 32 },
-		Legend = { X = width - 232, Y = height - 108, Width = 220, Height = 96 },
-		ShowLegend = showLegend,
-		CompactSubtitle = height < 360,
-		CompactNote = available < 170,
-	}
+-- AbsoluteContentSize is measured on screen. Canvas offsets and padding are in local pixels.
+function PixelStyle.BindCanvas(
+	scroll: ScrollingFrame,
+	layout: UIListLayout,
+	padding: number,
+	scale: UIScale?
+): () -> ()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+	local function resize()
+		local measured = layout.AbsoluteContentSize
+		local factor = if scale then math.max(scale.Scale, 0.001) else 1
+		local height = if typeof(measured) == "Vector2" then math.ceil(measured.Y / factor) else 0
+		scroll.CanvasSize = UDim2.fromOffset(0, height + padding)
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(resize)
+	if scale then
+		local connection = scale:GetPropertyChangedSignal("Scale"):Connect(resize)
+		scroll.Destroying:Once(function()
+			connection:Disconnect()
+		end)
+	end
+	resize()
+	return resize
 end
+
+function PixelStyle.PressFeedback(button: GuiButton)
+	local bezel = button:FindFirstChild("PixelBezel")
+	local reaction = Instance.new("UIScale")
+	reaction.Name = "PressScale"
+	reaction.Scale = 1
+	reaction.Parent = bezel
+	local pressTween: Tween? = nil
+	local function squish(pressed: boolean)
+		if pressTween then
+			pressTween:Cancel()
+			pressTween = nil
+		end
+		if game:GetService("GuiService").ReducedMotionEnabled then
+			reaction.Scale = 1
+			return
+		end
+		-- Scale the decoration only. The button continues receiving input at its full size.
+		local TweenService = game:GetService("TweenService")
+		local motion = TweenService:Create(
+			reaction,
+			TweenInfo.new(if pressed then 0.10 else 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Scale = if pressed then 0.92 else 1.05 }
+		)
+		pressTween = motion
+		if not pressed then
+			motion.Completed:Once(function(state)
+				if state == Enum.PlaybackState.Completed and pressTween == motion then
+					local settle = TweenService:Create(reaction, TweenInfo.new(0.10), { Scale = 1 })
+					pressTween = settle
+					settle:Play()
+				end
+			end)
+		end
+		motion:Play()
+	end
+	button.Destroying:Once(function()
+		if pressTween then
+			pressTween:Cancel()
+		end
+	end)
+	local pressed = false
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local isPressed = button.GuiState == Enum.GuiState.Press
+		if pressed ~= isPressed then
+			pressed = isPressed
+			squish(isPressed)
+		end
+	end)
+end
+
+PixelStyle.Layout = HudLayout.Express
 
 return table.freeze(PixelStyle)

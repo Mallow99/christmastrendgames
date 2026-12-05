@@ -152,7 +152,7 @@ local function render(screen: Ui.Screen, result: Types.RunEnded, recorded: boole
 			offer.AutomaticSize = Enum.AutomaticSize.Y
 			Ui.Stack(offer, nil, 6)
 			wide(offer, Config.WelcomeDescription(), 14, Ui.Color.Ice)
-			ShopButton.Create(offer, "BuyProduct", "WelcomePack", "North Pole Starter Pack")
+			ShopButton.Create(screen, offer, "BuyProduct", "WelcomePack", "North Pole Starter Pack")
 			local changed = ClientState.Changed:Connect(function()
 				if ClientState.Get().starterPackBought then
 					offer:Destroy()

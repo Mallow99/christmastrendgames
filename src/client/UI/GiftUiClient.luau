@@ -14,6 +14,7 @@ local choices = {
 	{ id = "StartingPassengerCar", name = "Starting Passenger Car" },
 	{ id = "ArmoredCaboose", name = "Armored Caboose" },
 	{ id = "DoubleOrnaments", name = "Double Ornaments" },
+	{ id = Config.AuroraLineId, name = Config.TrainLiveries[Config.AuroraLineId].Name },
 }
 for _, id in Classes.Order do
 	if Config.Gamepasses[id] then
@@ -26,6 +27,9 @@ function GiftUiClient.Start(screen: Ui.Screen)
 	local selected = choices[1]
 	local draft = ""
 	local picking = false
+	screen.OnClose("Gifts", function()
+		selected, draft, picking = choices[1], "", false
+	end)
 	local function open()
 		screen.Open("Gifts", "Send a train gift", function(body)
 			local data = ClientState.Get()
@@ -45,6 +49,15 @@ function GiftUiClient.Start(screen: Ui.Screen)
 				14,
 				Ui.Color.Muted
 			)
+			local class = Classes.ById[selected.id]
+			local perk = if class then class.Description else ShopButton.PassPerk(selected.id)
+			if selected.id == Config.AuroraLineId then
+				perk =
+					"Permanent cosmetic. Paint appears when the recipient leads. The skin applies when they carry a Warmth Lantern."
+			end
+			if perk then
+				Ui.Label(body, perk, 0, 14, Ui.Color.Ice)
+			end
 			if data.pendingGifts > 0 then
 				Ui.Label(
 					body,
@@ -112,7 +125,7 @@ function GiftUiClient.Start(screen: Ui.Screen)
 					draft = string.sub(input.Text, 1, 24)
 				end)
 				local buttons = Ui.Row(body, "GiftActions", 44)
-				Ui.Split(ShopButton.Create(buttons, "BuyProduct", productKey, "Buy credit"), 2)
+				Ui.Split(ShopButton.Create(screen, buttons, "BuyProduct", productKey, "Buy credit"), 2)
 				Ui.Split(
 					Ui.Button(buttons, "Send gift", function()
 						if credits > 0 then
@@ -120,7 +133,7 @@ function GiftUiClient.Start(screen: Ui.Screen)
 						else
 							screen.Notice("Buy a matching gift credit first.")
 						end
-					end, credits > 0),
+					end, credits > 0, credits > 0),
 					2
 				)
 			end
@@ -139,11 +152,11 @@ function GiftUiClient.Start(screen: Ui.Screen)
 			end
 		end)
 	end
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Gifts" then
 			open()
 		end
-	end)
+	end))
 	return open
 end
 

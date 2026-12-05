@@ -15,6 +15,10 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 	local draft = ""
 	local detailCountdown: TextLabel? = nil
 	local showCodes = false
+	screen.OnClose("Holiday", function()
+		draft = ""
+		detailCountdown = nil
+	end)
 	local function open()
 		screen.Open("Holiday", if showCodes then "Codes & Updates" else HolidayConfig.Title, function(body)
 			local data = ClientState.Get()
@@ -70,6 +74,9 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 			Ui.Trim(input, 8)
 			Ui.Outline(input, Ui.Color.Edge)
 			local function redeem()
+				if screen.Active() ~= "Holiday" or row.Parent ~= body then
+					return
+				end
 				if data.status == "Ready" and #input.Text >= 1 and #input.Text <= 32 then
 					shop:FireServer({ action = "RedeemCode", key = input.Text })
 				elseif data.status ~= "Ready" then
@@ -105,15 +112,17 @@ function HolidayUiClient.Start(screen: Ui.Screen)
 			task.wait(1)
 		end
 	end)
-	ClientState.Changed:Connect(function()
+	screen.Track(ClientState.Changed:Connect(function()
 		if screen.Active() == "Holiday" then
 			open()
 		end
-	end)
+	end))
 	return function()
+		draft = ""
 		showCodes = false
 		open()
 	end, function()
+		draft = ""
 		showCodes = true
 		open()
 	end

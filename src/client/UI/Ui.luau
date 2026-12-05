@@ -1,12 +1,8 @@
 --!strict
 
 local Players = game:GetService("Players")
-local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
-local TweenService = game:GetService("TweenService")
-local TextService = game:GetService("TextService")
 local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local Ui = {}
 
@@ -21,17 +17,20 @@ local function playSound(id: number)
 	if id <= 0 then
 		return
 	end
-	local existing = sounds[id]
-	if existing then
-		SoundService:PlayLocalSound(existing)
-		return
+	local SoundService = game:GetService("SoundService")
+	local existing: Sound? = sounds[id]
+	local audio = existing or Instance.new("Sound")
+	if not existing then
+		audio.Name = "ExpressUiCue"
+		audio.SoundId = "rbxassetid://" .. id
+		audio.Volume = 0.28
+		audio.Parent = SoundService
+		sounds[id] = audio
 	end
-	local audio = Instance.new("Sound")
-	audio.Name = "ExpressUiCue"
-	audio.SoundId = "rbxassetid://" .. id
-	audio.Volume = 0.28
-	audio.Parent = SoundService
-	sounds[id] = audio
+	local group = SoundService:FindFirstChild("UI")
+	if group and group:IsA("SoundGroup") then
+		audio.SoundGroup = group
+	end
 	SoundService:PlayLocalSound(audio)
 end
 
@@ -61,6 +60,8 @@ function Ui.Stack(parent: GuiObject, direction: Enum.FillDirection?, gap: number
 	layout.Parent = parent
 	return layout
 end
+
+Ui.BindCanvas = PixelStyle.BindCanvas
 
 function Ui.Frame(parent: Instance, name: string, size: UDim2): Frame
 	local frame = Instance.new("Frame")
@@ -210,6 +211,7 @@ function Ui.Button(
 		return button
 	end
 	PixelStyle.Bezel(button, Ui.Color.Edge)
+	PixelStyle.PressFeedback(button)
 	local pressed = false
 	local hovered = false
 	local selected = false
@@ -258,6 +260,9 @@ function Ui.Button(
 		highlight()
 	end)
 	button.Activated:Connect(function()
+		if button.Parent == nil or button.Interactable == false then
+			return
+		end
 		playSound(AssetIds.UiClick)
 		callback()
 	end)
@@ -277,12 +282,15 @@ end
 function Ui.Clear(parent: GuiObject)
 	for _, child in parent:GetChildren() do
 		if child:IsA("GuiObject") then
+			child.Parent = nil
 			child:Destroy()
 		end
 	end
 end
 
 function Ui.Create()
+	local GuiService = game:GetService("GuiService")
+	local TextService = game:GetService("TextService")
 	local player = Players.LocalPlayer
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "NorthPoleExpress"
@@ -367,14 +375,15 @@ function Ui.Create()
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
 	body.CanvasSize = UDim2.fromOffset(0, 0)
-	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.VerticalScrollBarInset = Enum.ScrollBarInset.Always
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.ScrollBarThickness = 4
 	body.ScrollBarImageColor3 = Ui.Color.Ice
 	body.Parent = panel
 	Ui.Pad(body, 16)
-	Ui.Stack(body)
+	local resizeCanvas = Ui.BindCanvas(body, Ui.Stack(body), 32)
 
+	local active: string? = nil
 	local toast = Ui.Label(gui, "", 58, 15)
 	toast.Name = "Notice"
 	toast.TextXAlignment = Enum.TextXAlignment.Center
@@ -392,7 +401,16 @@ function Ui.Create()
 	local toastBounds = Instance.new("UISizeConstraint")
 	toastBounds.MaxSize = Vector2.new(460, 116)
 	toastBounds.Parent = toast
+	local noticeTextSize = Instance.new("UITextSizeConstraint")
+	noticeTextSize.MinTextSize = 11
+	noticeTextSize.MaxTextSize = 15
+	noticeTextSize.Parent = toast
 	local function resizeNotice()
+		local inRunLane = active == nil and player:GetAttribute("ExpressRunId") ~= nil
+		toast.TextScaled = inRunLane
+		if inRunLane then
+			return
+		end
 		local actual = toast.AbsoluteSize
 		local viewport = gui.AbsoluteSize
 		local width = if typeof(actual) == "Vector2" and actual.X > 0
@@ -412,109 +430,211 @@ function Ui.Create()
 	toast:GetPropertyChangedSignal("Text"):Connect(resizeNotice)
 	toast:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeNotice)
 
-	local centered = UDim2.fromScale(0.5, 0.5)
-	local lowered = UDim2.new(0.5, 0, 0.5, 18)
-	local panelTween: Tween? = nil
-	local veilTween: Tween? = nil
-	local function animate(show: boolean)
-		if panelTween then
-			panelTween:Cancel()
-		end
-		if veilTween then
-			veilTween:Cancel()
-		end
-		if GuiService.ReducedMotionEnabled then
-			panel.Position = centered
-			veil.BackgroundTransparency = 0.34
-			veil.Visible = show
-			return
-		end
-		if show and not veil.Visible then
-			panel.Position = lowered
-			veil.BackgroundTransparency = 1
-		end
-		veil.Visible = true
-		local animation = TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		local slide = TweenService:Create(panel, animation, { Position = if show then centered else lowered })
-		local fade =
-			TweenService:Create(veil, animation, { BackgroundTransparency = if show then 0.34 else 1 })
-		panelTween = slide
-		veilTween = fade
-		fade.Completed:Once(function(state)
-			if state == Enum.PlaybackState.Completed and veilTween == fade and not show then
-				veil.Visible = false
-			end
-		end)
-		slide:Play()
-		fade:Play()
-	end
-
-	local active: string? = nil
+	local destroyed = false
 	local noticeId = 0
 	local changed = Instance.new("BindableEvent")
-	local function close()
-		if not active then
-			return
-		end
-		active = nil
-		animate(false)
+	local connections: { RBXScriptConnection } = {}
+	local closing: { [string]: () -> () } = {}
+	local cleanup: { () -> () } = {}
+	local function track(connection: RBXScriptConnection)
+		table.insert(connections, connection)
+	end
+	local function clearBody()
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then
 			GuiService.SelectedObject = nil
 		end
+		Ui.Clear(body)
+	end
+	local function close()
+		local previous = active
+		if not previous then
+			return
+		end
+		active = nil
+		veil.Visible = false
+		local reset = closing[previous]
+		if reset then
+			reset()
+		end
+		clearBody()
 		changed:Fire()
+	end
+	local function refreshLayout()
+		local size = gui.AbsoluteSize
+		if typeof(size) ~= "Vector2" or size.X <= 0 or size.Y <= 0 then
+			return
+		end
+		local inRun = player:GetAttribute("ExpressRunId") ~= nil
+		local layout =
+			PixelStyle.Layout(size.X, size.Y, UserInputService.PreferredInput == Enum.PreferredInput.Touch)
+		if inRun and active ~= "Results" then
+			PixelStyle.Place(panel, layout.RunModal)
+			veil.BackgroundTransparency = 1
+		else
+			panel.AnchorPoint = Vector2.new(0.5, 0.5)
+			panel.Position = UDim2.fromScale(0.5, 0.5)
+			panel.Size = UDim2.fromScale(0.94, 0.86)
+			veil.BackgroundTransparency = 0.34
+		end
+		if inRun and not active then
+			local lane = layout.Subtitle
+			toast.Position = UDim2.fromOffset(lane.X + lane.Width / 2, lane.Y + lane.Height)
+			toast.Size = UDim2.fromOffset(math.min(460, lane.Width), lane.Height)
+		else
+			toast.Position = UDim2.new(0.5, 0, 1, -8)
+		end
+		resizeNotice()
+	end
+	local function hideNotice()
+		noticeId += 1
+		toast.Visible = false
+		gui:SetAttribute("RunNoticeVisible", false)
+	end
+	local function resetRun()
+		hideNotice()
+		if active ~= "Results" or player:GetAttribute("ExpressRunId") ~= nil then
+			close()
+		end
+		refreshLayout()
 	end
 	local dismiss = Ui.Button(panel, "X", close)
 	dismiss.Position = UDim2.new(1, -53, 0, 8)
 	dismiss.Size = UDim2.fromOffset(44, 44)
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.AspectRatio = 1
-	square.Parent = dismiss
-	UserInputService.InputBegan:Connect(function(input, processed)
+	track(UserInputService.InputBegan:Connect(function(input, processed)
 		if active and not processed and input.KeyCode == Enum.KeyCode.ButtonB then
 			close()
 		end
-	end)
+	end))
+	track(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshLayout))
+	track(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshLayout))
+	track(player:GetAttributeChangedSignal("ExpressRunId"):Connect(resetRun))
+	track(player:GetAttributeChangedSignal("Downed"):Connect(function()
+		if player:GetAttribute("Downed") == true and active ~= "Revive" and active ~= "Results" then
+			close()
+		end
+	end))
+	local deathConnection: RBXScriptConnection? = nil
+	local characterChild: RBXScriptConnection? = nil
+	local function detachCharacter()
+		if deathConnection then
+			deathConnection:Disconnect()
+			deathConnection = nil
+		end
+		if characterChild then
+			characterChild:Disconnect()
+			characterChild = nil
+		end
+	end
+	local function closeOnDeath()
+		if active ~= "Revive" and active ~= "Results" then
+			close()
+		end
+	end
+	local function watchCharacter(character: Model)
+		detachCharacter()
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			deathConnection = humanoid.Died:Connect(closeOnDeath)
+		else
+			characterChild = character.ChildAdded:Connect(function(child)
+				if child:IsA("Humanoid") then
+					detachCharacter()
+					deathConnection = child.Died:Connect(closeOnDeath)
+				end
+			end)
+		end
+	end
+	track(player.CharacterAdded:Connect(watchCharacter))
+	track(player.CharacterRemoving:Connect(function()
+		detachCharacter()
+		closeOnDeath()
+	end))
+	if player.Character then
+		watchCharacter(player.Character)
+	end
+	track(changed.Event:Connect(refreshLayout))
+	local function destroy()
+		if destroyed then
+			return
+		end
+		destroyed = true
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		close()
+		hideNotice()
+		detachCharacter()
+		for _, finish in cleanup do
+			finish()
+		end
+		table.clear(closing)
+		table.clear(cleanup)
+		table.clear(connections)
+		changed:Destroy()
+	end
+	gui.Destroying:Once(destroy)
 	return {
 		Gui = gui,
 		Body = body,
 		Changed = changed.Event,
 		Close = close,
+		Track = track,
+		OnClose = function(key: string, reset: () -> ())
+			closing[key] = reset
+		end,
+		OnDestroy = function(finish: () -> ())
+			table.insert(cleanup, finish)
+		end,
+		Destroy = function()
+			if not destroyed then
+				destroy()
+				gui:Destroy()
+			end
+		end,
 		Active = function(): string?
 			return active
 		end,
 		Open = function(key: string, title: string, render: (ScrollingFrame) -> ())
-			if active ~= key then
-				body.CanvasPosition = Vector2.zero
+			local interruptsRevive = active == "Revive" and key ~= "Revive" and key ~= "Results"
+			if destroyed or interruptsRevive then
+				return
 			end
-			local comingFromLobby = active == nil
+			local previous = active
 			active = key
+			if previous ~= key then
+				body.CanvasPosition = Vector2.zero
+				local reset = if previous then closing[previous] else nil
+				if reset then
+					reset()
+				end
+			end
 			ornament.Visible = key == "Boarding"
 			local inset = if ornament.Visible then 55 else 18
 			heading.Position = UDim2.fromOffset(inset, 4)
 			heading.Size = UDim2.new(1, -60 - inset, 0, 54)
 			heading.Text = title
-			Ui.Clear(body)
+			local scroll = body.CanvasPosition
+			clearBody()
 			render(body)
-			if comingFromLobby then
-				animate(true)
-			end
+			resizeCanvas()
+			body.CanvasPosition = scroll
+			veil.Visible = true
 			changed:Fire()
 		end,
 		Notice = function(message: string)
+			if destroyed then
+				return
+			end
 			noticeId += 1
 			local current = noticeId
-			local aboveTouchControls = active == nil
-				and player:GetAttribute("ExpressRunId") ~= nil
-				and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-			local portrait = gui.AbsoluteSize.Y > gui.AbsoluteSize.X
-			toast.Position =
-				UDim2.new(0.5, 0, 1, if aboveTouchControls then (if portrait then -168 else -115) else -8)
+			refreshLayout()
 			toast.Text = message
 			resizeNotice()
 			toast.Visible = true
+			gui:SetAttribute("RunNoticeVisible", true)
 			task.delay(4, function()
 				if current == noticeId then
-					toast.Visible = false
+					hideNotice()
 				end
 			end)
 		end,

@@ -43,7 +43,7 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 		end
 	end
 
-	events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
+	screen.Track(events.RunHudUpdate.OnClientEvent:Connect(function(update: Types.RunHudUpdate)
 		local activeId = player:GetAttribute("ExpressRunId")
 		if type(activeId) ~= "string" then
 			return
@@ -53,7 +53,7 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 			table.clear(heard)
 			table.clear(queue)
 			nextDispatch, nearSafeZone = 0, false
-			screen.Open("Dispatch", "The Last Midnight Express", function(body)
+			screen.Open("Dispatch", "Dispatch from Santa's Sleigh", function(body)
 				for _, line in Lore.Dispatch do
 					local text = Ui.Label(body, line, 0, 17)
 					text.AutomaticSize = Enum.AutomaticSize.Y
@@ -91,24 +91,31 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 			dispatch("Station", "Safe zone ahead. Check your fuel and give the crew a breather.")
 		end
 		nearSafeZone = update.safeZoneNearby
-		if screen.Active() ~= "Dispatch" and #queue > 0 and os.clock() >= nextDispatch then
+		if
+			screen.Active() == nil
+			and player:GetAttribute("Downed") ~= true
+			and screen.Gui:GetAttribute("RunNoticeVisible") ~= true
+			and screen.Gui:GetAttribute("RunSaveStatusVisible") ~= true
+			and #queue > 0
+			and os.clock() >= nextDispatch
+		then
 			nextDispatch = os.clock() + 6
 			local message = table.remove(queue, 1)
 			if message then
 				cue("Conductor · " .. message, 6, true)
 			end
 		end
-	end)
-	events.ShopAction.OnClientEvent:Connect(function(payload)
+	end))
+	screen.Track(events.ShopAction.OnClientEvent:Connect(function(payload)
 		if payload.kind == "RunResult" and payload.result.victory then
 			screen.Notice("Conductor · The Sanctuary gates are open. Santa and the travelers are home.")
 		end
-	end)
-	player:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
-		if player:GetAttribute("ExpressRunId") == nil and screen.Active() == "Dispatch" then
-			screen.Close()
-		end
-	end)
+	end))
+	screen.Track(player:GetAttributeChangedSignal("ExpressRunId"):Connect(function()
+		runId = nil
+		table.clear(queue)
+		table.clear(heard)
+	end))
 
 	local step = 1
 	local recorded = false
@@ -175,7 +182,7 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 			show()
 		end
 	end
-	ClientState.Changed:Connect(maybeAutoOpen)
+	screen.Track(ClientState.Changed:Connect(maybeAutoOpen))
 	maybeAutoOpen()
 
 	return function()
