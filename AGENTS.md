@@ -132,23 +132,28 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: lobby overhaul (docs/plans/LOBBY-OVERHAUL.md), cloud Claude, Dec 4. Steps 1-3, 5, 6 done.
-Branch / commit and active Studio test version: claude/inspiring-johnson-0f6i7h at the head of the draft PR to
-  main (from fe466cd). No Studio test yet.
-Changes made and files touched: src/server/Core/LobbyBuilder.luau (VoxelRoof roofs; shells; sign() yaw; lamps,
-  signs, posts moved out of each other; lodge sign on the gable facing the plaza; perk stand on the lodge's inner
-  west wall; 6-course mountains, 8 hills, 60 pines); src/server/Core/tests/DreamTown.luau (clipping test, budget
-  1800); tools/blender/render_world.py (--cpu); docs/preview/lobby_*.png; docs/plans/*, docs/PLAN.md, board.
-How to see the change in a fresh play session: spawn in the lodge, look up (solid ceiling), walk to the plaza
-  (stepped roofs, lodge sign on the gable), check the shops' fronts and the hearth; or open docs/preview/lobby_*.png.
-Checks run with expected and observed results: selene 0/0, stylua clean, rojo build OK, 77/77 Lune suites pass
-  (DreamTown: 1761 parts, 0 clips). luau-lsp: 554 errors, all in files this work did not touch (NEXT-STEPS §1b).
-Known bugs and decisions that still matter: several plaza signs read from +Z, so the plaza sees their backs (ask
-  the owner). Part budget 1761/1800 leaves step 4 little room. Plan deviations are in its Progress table.
-Next task, file ownership, and done condition: step 4 plaza dressing in LobbyBuilder.luau; done when DreamTown
-  passes under 1800 parts and the renders show paths, drifts and lit corners. Then fix the luau-lsp errors.
-Owner steps needed (Studio, Creator Hub, publishing, testers): look at the lobby in Studio (roofs, signs, perk
-  stand prompt on the west wall, donation spot); merge the PR to main when happy.
+Milestone and task: stops overhaul (docs/plans/STOPS-OVERHAUL.md), Safe Stop steps 1-5, Claude, Dec 5. Parallel
+  Claude sessions on the same branch: Snow Town setback, Krampus's Krew rename, lobby step 4.
+Branch / commit and active Studio test version: claude/inspiring-johnson-0f6i7h (draft PR to main). No Studio test.
+Changes made and files touched: World/SafeStopBuilder.luau (new: walled compound, towers, gates, keepers, guards,
+  services), World/Palisade.luau (new, shared with TownService), World/SafeZoneService.luau (builds via the
+  builder, Heal, RepairSleigh, guard fire), Gameplay/TurretService.luau (Acquire/Fire shared with guards),
+  Gameplay/EnemyService.luau (no despawn in Safe Zones; sight ignore), Gameplay/ExpressConfig.luau (stops at 4 and
+  55 km, HealCost, RepairCost, Guards), World/RouteGenerator.luau (extra stops' names/themes; slots keep clear),
+  World/StationDecor.luau (clip fixes; now across the track), tests/ExpressStations.luau (new), ExpressRun,
+  ExpressSoak60km, ExpressPacing (stop-gap report), tools/preview/dump_world.luau (group station),
+  docs/preview/stops_*.png.
+How to see the change in a fresh play session: /station (dev command) to dock; walk through a gate down the ramp:
+  Sell Counter, Infirmary, General Store; Repair Yard and Coal Bunker on the platform; guards on towers and gates.
+Checks run with expected and observed results: selene 0/0, stylua clean, rojo build OK, all 78 Lune suites pass
+  (ExpressStations 122 checks: 13 themes 0 clips, <= 800 parts, prompts reachable through the gates, guards kill
+  enemies and never shoot players). ExpressPacing: Normal median 117.5 min. luau-lsp: no new errors.
+Known bugs and decisions that still matter: the middle legs run 18-24 min between stops (spec step 4 note);
+  enemies may now walk into a station (guards handle them); guards see through their own walls.
+Next task, file ownership, and done condition: owner's call on more mid-leg stops; Snow Town setback (session);
+  Krew rename (session); NEXT-STEPS 1b type errors.
+Owner steps needed (Studio, Creator Hub, publishing, testers): walk a Safe Stop in Studio (ramps, gates, store
+  shelves, heal and repair prompts, guard fire); decide on more stops for the 10-12 km legs.
 ```
 
 Merged in from `base/express-playtest-polish` (December 3 friends playtest candidate):

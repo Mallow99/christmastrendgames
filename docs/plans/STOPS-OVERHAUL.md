@@ -4,6 +4,42 @@ Owner direction, Dec 4 evening (CT), replacing the stops prompt written for Chat
 owns this work. The look follows the lobby overhaul (`docs/plans/LOBBY-OVERHAUL.md`): solid VoxelRoof roofs, no
 clipping (each builder has a clip test), and everything reachable along a clear path.
 
+## Progress
+
+| Step | State | Where |
+|---|---|---|
+| Safe Stop 1. Walls and gates | Done Dec 5 | `World/Palisade.luau` (shared with towns), `World/SafeStopBuilder.luau` |
+| Safe Stop 2. Guards | Done Dec 5 | `SafeStopBuilder` (towers, gate walks), `SafeZoneService._stepGuards`, `TurretService.Acquire/Fire`, `EnemyService` (no more despawn in a Safe Zone) |
+| Safe Stop 3. Services | Done Dec 5 | `SafeStopBuilder` (store, sell, infirmary, repair, coal, delivery), `SafeZoneService.Heal/RepairSleigh` |
+| Safe Stop 4. Frequency | Ends done Dec 5; middle legs open | `ExpressConfig.SafeZones.Stations` (4 km, 55 km), `RouteGenerator`; gaps reported by `tests/ExpressPacing` |
+| Safe Stop 5. Tests and previews | Done Dec 5 | `tests/ExpressStations.luau`, `tools/preview/dump_world.luau` group `station`, `docs/preview/stops_*.png` |
+| Snow Towns: halt and road | In progress (separate session) | `World/TownService.luau` |
+
+Built as specced, with these choices:
+
+- **Layout** (x from the track, z along it): platform x 8.5-30.5, z ±150. The yard's front wall stands at x 33 with
+  gates at z ±40; ramps run from the platform's back edge through each gate down to the yard. The end walls close
+  the platform's ends at z ±165, and the back wall stands at x 110. The corner towers have solid timber bases, so the
+  corners are closed. The theme dressing (`StationDecor`) now stands across the track, where the crew sees it from
+  the sleigh. The old station house is gone: the station's name hangs on a board above the front wall.
+- **Platform services** (next to the sleigh): the Repair Yard at z -128 and the Coal Bunker at z +128, beyond the
+  hiring (z -80) and quest (z +100) boards. The Kid Delivery Zone moved to z +16, between two canopy posts.
+- **Yard services**, along a lit path: the Sell Counter just inside the south gate, the Infirmary (respawn point;
+  heal to full for `HealCost` 40 JB) and the General Store (four shelf runs, 13 stands, the same prices). The
+  Repair Yard does a full sleigh repair for `RepairCost` 150 JB; the free half-repair on the first dock stays.
+  Coal and Repair Planks are sold both at their own stalls and in the store.
+- **Keepers**: Shopkeeper Mabel, Clerk Tinsel, Nurse Ivy, Mechanic Bolt, Collier Soot (anchored NPCs, no Humanoid).
+- **Guards**: Range 80, Damage 34, every 0.8 s (`SafeZones.Guards`). They see through their own station's walls,
+  so they can shoot at the wall. Kills give no bounty. `IsSafe` (no spawning, no lightning, ranged enemies hold
+  fire) is unchanged.
+- **Extra stops**: Sleighbell Halt (4 km, Candy theme) and Last Watch Fort (55 km, Fort theme). Station indexes
+  shifted by one; everything reads them from the same list.
+- **Step 4 is only half met.** At the simulated pace a 10-12 km leg is 19-23 minutes between stops, so the
+  "every 8 to 12 minutes" rule would need about four more Safe Stops (near 13, 23, 34 and 45 km). Those are the Snow
+  Towns' sites, so that is the owner's call (`tests/ExpressPacing` prints the gaps).
+- Codex's `feat/stops-overhaul` branch (Dec 4) built stops from the older prompt (towns selling at 1.25x, Town
+  Deputies). It was not merged, because owner answers 2 and 3 rule that out.
+
 ## The two kinds of stop
 
 | | **Safe Stop** (the stations) | **Snow Town** |
