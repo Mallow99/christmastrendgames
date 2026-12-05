@@ -14,8 +14,9 @@ and the owner's look in Studio.
 ## 1a. Stops overhaul (Claude, started Dec 5)
 
 ChatGPT never started its pass, so Claude took the stops (stations and Snow Towns) back. Done: Snow Towns are
-bigger and spaced out (48-stud street, alleys between buildings), and town clipping is at 0 with a test in
-`tests/ExpressTowns`. Next, in order: station clip pass, then service spots (shop, sell, revive, heal, fuel) in
+bigger and spaced out (48-stud street, alleys between buildings), walled with one gate facing the line, and town
+clipping is at 0 with a test in `tests/ExpressTowns`. Open question for the owner: towns still have enemy gangs
+inside the buildings ("Loot the shops, mind the gang"); with walls and defenders, should those go? Next, in order: station clip pass, then service spots (shop, sell, revive, heal, fuel) in
 stations and towns, then defender NPCs, then stop frequency (no gap over about 12 minutes). Previews are in
 `docs/preview/town_*.png`.
 

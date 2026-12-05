@@ -6,12 +6,13 @@
 -- stop between stations.
 --
 -- The Toy Bank is built as a shell around BankVaultService's 5-digit vault, which that service spawns on its own
--- at (laneX + 38, siteZ) with its door facing -Z: the bank's front door opens onto the vault door. Town sites
--- with a vault use the vault's z (VAULT_SITES, checked against BankVaultService by tests/ExpressTowns); the
--- others put a Post Office in the bank's slot.
+-- at (laneX + BankVaultService.SiteX, siteZ) with its door facing -Z: the bank's front door opens onto the vault
+-- door. Town sites with a vault use the vault's z (VAULT_SITES, checked against BankVaultService by
+-- tests/ExpressTowns); the others put a Post Office in the bank's slot.
 --
 -- Coordinates: x is lane-relative (+ away from the track on side +1), z is along the line relative to the site.
 
+local BankVaultService = require(script.Parent.Parent.Gameplay.BankVaultService)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
@@ -35,10 +36,22 @@ local NORTH_FRONT = -15 -- north-row fronts face -Z (the bank's front wall sits 
 -- 48 between the fronts: two 5-stud boardwalks and 38 studs of open street, room for a crew, its sleds and a gang
 -- to fight in without everything stacking up (owner, Dec 5: the old 16-stud street was too squashed).
 local SOUTH_FRONT = -63 -- south-row fronts face +Z
-local STREET_X0 = 12
-local STREET_X1 = 162
-local ARCH_HALF = 22 -- arch posts stand just outside the open street, clear of both boardwalks
-local FOOTPRINT = table.freeze({ xMin = 8, xMax = 196, zMin = -96, zMax = 18 })
+local STREET_X0 = 10 -- the street starts outside the gate, where the crew steps off the sleds
+local STREET_X1 = 178
+-- A log palisade rings the town (owner, Dec 5: towns are walled like Dead Rails' forts; enemies still come, through
+-- the gate, and the town's defenders shoot them). The only gate faces the line, under the welcome arch.
+local WALL = table.freeze({
+	x0 = 16, -- trackside wall line (the sleds pass at x -7..7)
+	x1 = 224,
+	z0 = -116,
+	z1 = 36,
+	height = 13,
+	thick = 1.6,
+	post = 2.6,
+	bay = 16,
+})
+local ARCH_HALF = 25 -- the gate posts stand just outside the street, so the wall never crosses it
+local FOOTPRINT = table.freeze({ xMin = 8, xMax = WALL.x1 + 4, zMin = WALL.z0 - 4, zMax = WALL.z1 + 4 })
 
 local GUARD_RADIUS = 46
 
@@ -74,7 +87,7 @@ type BuildingSpec = {
 	hollow: boolean?,
 }
 
--- Toy Bank interior points, in the bank's frame (centre x 39, front z -15): the vault spans local x -10..9.5
+-- Toy Bank interior points, in the bank's frame (centre x SiteX + 1, front z -15): the vault spans local x -10..9.5
 -- and z 5.5..24.5, its dials face the lobby at z ~5.8, and its teller crate stands at (13, 3).
 local BANK_LOOT = table.freeze({
 	Vector3.new(-12, 1.8, 3.5),
@@ -112,6 +125,8 @@ local TownService = {}
 TownService.__index = TownService
 TownService.Sites = SITES
 TownService.Footprint = FOOTPRINT
+TownService.Wall = WALL
+TownService.Gate = table.freeze({ x = WALL.x0, zMin = STREET_Z - ARCH_HALF, zMax = STREET_Z + ARCH_HALF })
 
 export type TownService = typeof(setmetatable({} :: Fields, TownService))
 
@@ -851,6 +866,86 @@ local function dressPost(ctx: Ctx, frame: CFrame, spec: BuildingSpec)
 	)
 end
 
+-- The palisade: log panels between posts, a snow cap on each panel, and a capped post every bay or less. It runs
+-- from one gate post (the arch) round the town to the other, so the arch posts close both ends.
+local function palisade(ctx: Ctx)
+	local o = ctx.origin
+	local gateNorth = Vector2.new(WALL.x0, STREET_Z + ARCH_HALF)
+	local gateSouth = Vector2.new(WALL.x0, STREET_Z - ARCH_HALF)
+	local corners = {
+		gateNorth,
+		Vector2.new(WALL.x0, WALL.z1),
+		Vector2.new(WALL.x1, WALL.z1),
+		Vector2.new(WALL.x1, WALL.z0),
+		Vector2.new(WALL.x0, WALL.z0),
+		gateSouth,
+	}
+	local logColor = Color3.fromRGB(92, 64, 42)
+	local gateInset = (WALL.post + 0.8) / 2 -- the arch footings are wider than a wall post
+	for leg = 1, #corners - 1 do
+		local a, b = corners[leg], corners[leg + 1]
+		local length = (b - a).Magnitude
+		local dir = (b - a).Unit
+		local bays = math.ceil(length / WALL.bay)
+		local step = length / bays
+		for k = 0, bays - 1 do
+			local p0 = a + dir * (k * step)
+			local p1 = a + dir * ((k + 1) * step)
+			-- A post at the start of every bay except the first gate post (the arch stands there).
+			if not (leg == 1 and k == 0) then
+				part(
+					ctx,
+					o,
+					"WallPost",
+					Vector3.new(WALL.post, WALL.height + 2.5, WALL.post),
+					CFrame.new(p0.X, (WALL.height + 2.5) / 2, p0.Y),
+					COLORS.Trim,
+					Enum.Material.Wood
+				)
+				part(
+					ctx,
+					o,
+					"WallPostCap",
+					Vector3.new(WALL.post + 0.4, 0.8, WALL.post + 0.4),
+					CFrame.new(p0.X, WALL.height + 2.9, p0.Y),
+					Palette.Snow,
+					Enum.Material.Snow,
+					DECO
+				)
+			end
+			local startInset = if leg == 1 and k == 0 then gateInset else WALL.post / 2
+			local endInset = if leg == #corners - 1 and k == bays - 1 then gateInset else WALL.post / 2
+			local s0 = p0 + dir * startInset
+			local s1 = p1 - dir * endInset
+			local mid = (s0 + s1) / 2
+			local span = (s1 - s0).Magnitude
+			local along = math.abs(dir.X) > 0.5
+			local function sized(across: number, height: number): Vector3
+				return if along then Vector3.new(span, height, across) else Vector3.new(across, height, span)
+			end
+			part(
+				ctx,
+				o,
+				"WallPanel",
+				sized(WALL.thick, WALL.height),
+				CFrame.new(mid.X, WALL.height / 2, mid.Y),
+				logColor,
+				Enum.Material.WoodPlanks
+			)
+			part(
+				ctx,
+				o,
+				"WallSnow",
+				sized(WALL.thick + 0.4, 0.5),
+				CFrame.new(mid.X, WALL.height + 0.25, mid.Y),
+				Palette.Snow,
+				Enum.Material.Snow,
+				DECO
+			)
+		end
+	end
+end
+
 -- Street, arch, lamps, tree: everything between the buildings.
 local function streetscape(ctx: Ctx, site: TownSite)
 	local o = ctx.origin
@@ -880,14 +975,14 @@ local function streetscape(ctx: Ctx, site: TownSite)
 	end
 
 	-- Welcome arch over the street's trackside end.
-	local archX = STREET_X0 + 6
+	local archX = WALL.x0
 	-- Posts stand on their footings either side of the street; the beam spans between them.
 	for _, dz in { -ARCH_HALF, ARCH_HALF } do
 		part(
 			ctx,
 			o,
 			"ArchPost",
-			Vector3.new(1.6, 18.8, 1.6),
+			Vector3.new(WALL.post, 18.8, WALL.post),
 			CFrame.new(archX, 10.6, STREET_Z + dz),
 			COLORS.Trim,
 			Enum.Material.Wood
@@ -896,7 +991,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 			ctx,
 			o,
 			"ArchFooting",
-			Vector3.new(2.6, 1.2, 2.6),
+			Vector3.new(WALL.post + 0.8, 1.2, WALL.post + 0.8),
 			CFrame.new(archX, 0.6, STREET_Z + dz),
 			Palette.Stone,
 			Enum.Material.Slate
@@ -916,7 +1011,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		ctx,
 		o,
 		"ArchBeam",
-		Vector3.new(1.2, 1.2, ARCH_HALF * 2 - 1.6),
+		Vector3.new(1.2, 1.2, ARCH_HALF * 2 - WALL.post),
 		CFrame.new(archX, 19.4, STREET_Z),
 		COLORS.Trim,
 		Enum.Material.Wood
@@ -925,7 +1020,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		ctx,
 		o,
 		"ArchSign",
-		Vector3.new(0.4, 4, 20),
+		Vector3.new(0.4, 4, 24),
 		CFrame.new(archX - 0.6, 16.6, STREET_Z),
 		Palette.Black,
 		Enum.Material.Wood,
@@ -967,7 +1062,7 @@ local function streetscape(ctx: Ctx, site: TownSite)
 		end
 	end
 	-- Hitching rails for the reindeer.
-	for _, x in { 93, 119 } do
+	for _, x in { 109, 135 } do
 		part(
 			ctx,
 			o,
@@ -1068,7 +1163,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = if hasBank then "Bank" else "PostOffice",
 			title = if hasBank then site.bankName :: string else `{site.name} Post Office`,
-			x = 39,
+			x = BankVaultService.SiteX + 1,
 			front = NORTH_FRONT,
 			dir = 1,
 			width = 34,
@@ -1083,7 +1178,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Sheriff",
 			title = "Sheriff",
-			x = 85,
+			x = 101,
 			front = NORTH_FRONT,
 			dir = 1,
 			width = 26,
@@ -1097,7 +1192,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Store",
 			title = "Mercantile",
-			x = 129,
+			x = 145,
 			front = NORTH_FRONT,
 			dir = 1,
 			width = 30,
@@ -1111,7 +1206,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Gunsmith",
 			title = "Nutcracker Arms",
-			x = 36,
+			x = 52,
 			front = SOUTH_FRONT,
 			dir = -1,
 			width = 26,
@@ -1125,7 +1220,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Clinic",
 			title = "Elf Clinic",
-			x = 79,
+			x = 95,
 			front = SOUTH_FRONT,
 			dir = -1,
 			width = 24,
@@ -1139,7 +1234,7 @@ local function specsFor(site: TownSite, guardBonus: number): { BuildingSpec }
 		{
 			key = "Saloon",
 			title = "Cocoa Saloon",
-			x = 125,
+			x = 141,
 			front = SOUTH_FRONT,
 			dir = -1,
 			width = 32,
@@ -1190,6 +1285,7 @@ function TownService.Build(
 	town:SetAttribute("HasBank", site.bankName ~= nil)
 	local ctx: Ctx = { model = town, origin = origin, loot = {}, guards = {} }
 	streetscape(ctx, site)
+	palisade(ctx)
 	local built = {}
 	for _, spec in specsFor(site, 0) do
 		-- Each building gets its own sub-model, so it reads as one in the explorer (and tests can find it).
@@ -1277,7 +1373,7 @@ function TownService._spawn(self: TownService, feature: any): Instance?
 		for index = 0, 3 do
 			table.insert(
 				street,
-				origin * CFrame.new(40 + index * 34, 0.6, STREET_Z + (if index % 2 == 0 then -6 else 6))
+				origin * CFrame.new(56 + index * 34, 0.6, STREET_Z + (if index % 2 == 0 then -6 else 6))
 			)
 		end
 		run.enemies:RegisterAmbush(

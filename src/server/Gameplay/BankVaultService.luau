@@ -47,6 +47,9 @@ type Fields = {
 
 local BankVaultService = {}
 BankVaultService.__index = BankVaultService
+-- How far off the lane a vault stands (x, studs). The Toy Bank in TownService is built around it, so the town
+-- reads this instead of its own copy.
+BankVaultService.SiteX = 54
 
 export type BankVaultService = typeof(setmetatable({} :: Fields, BankVaultService))
 
@@ -320,7 +323,10 @@ function BankVaultService.Step(self: BankVaultService)
 	for _, site in self.sites do
 		if not site.spawned and frontZ + 500 >= site.z then
 			site.spawned = true
-			self:SpawnAt(Vector3.new(run.laneX + 38, ExpressConfig.Track.GroundY, site.z), site.name)
+			self:SpawnAt(
+				Vector3.new(run.laneX + BankVaultService.SiteX, ExpressConfig.Track.GroundY, site.z),
+				site.name
+			)
 		end
 	end
 	local rearCutoff = run.train:RearZ() - 750

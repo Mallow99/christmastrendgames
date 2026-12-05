@@ -270,15 +270,16 @@ for _, part in vaultModel:GetDescendants() do
 end
 -- The bank's door opens straight onto the vault door.
 local door = vaultModel:FindFirstChild("VaultDoor")
-check(math.abs(door.Position.X - (run.laneX + 39)) < 6, "bank door lines up with the vault door")
+check(math.abs(door.Position.X - bankCF.Position.X) < 6, "bank door lines up with the vault door")
 
 -- 7. Spawning filled the shops and registered a guard pack per building plus the street.
 local townItems = 0
 for _, item in run.itemsFolder:GetChildren() do
 	if
 		item:IsA("BasePart")
-		and math.abs(item.Position.Z - firstTown.site.z) < 80
-		and item.Position.X > run.laneX + 10
+		and item.Position.Z > firstTown.site.z + fp.zMin
+		and item.Position.Z < firstTown.site.z + fp.zMax
+		and item.Position.X > run.laneX + fp.xMin
 	then
 		townItems += 1
 	end
@@ -296,6 +297,46 @@ check((run.folder:GetAttribute("TownsVisited") or 0) >= 1, "the run card counts 
 RunManager.EndRun(runId, true, "towns visited")
 task.wait(8.5)
 frames(2)
+
+-- The palisade rings every building, and nothing solid stands in the gate (owner, Dec 5: walled like Dead Rails'
+-- forts, one way in from the line).
+do
+	local wall, gate = TownService.Wall, TownService.Gate
+	local walled = TownService.Build(TownService.Sites[1], CFrame.new(0, 0, 0))
+	local panels = 0
+	for _, child in walled:GetChildren() do
+		if child:IsA("Model") then
+			local cf, size = child:GetBoundingBox()
+			check(
+				cf.Position.X - size.X / 2 > wall.x0
+					and cf.Position.X + size.X / 2 < wall.x1
+					and cf.Position.Z - size.Z / 2 > wall.z0
+					and cf.Position.Z + size.Z / 2 < wall.z1,
+				`{child.Name} stands inside the palisade`
+			)
+		end
+	end
+	for _, d in walled:GetDescendants() do
+		if d:IsA("BasePart") and d.CanCollide then
+			if d.Name == "WallPanel" then
+				panels += 1
+			end
+			local p, half = d.Position, d.Size / 2
+			local inGate = p.X - half.X < gate.x + 1
+				and p.X + half.X > gate.x - 1
+				and p.Z - half.Z < gate.zMax - 2
+				and p.Z + half.Z > gate.zMin + 2
+				and p.Y - half.Y < 7
+			check(not inGate or d.Name == "MainStreet", `{d.Name} leaves the gate open`)
+		end
+	end
+	local perimeter = 2 * (wall.x1 - wall.x0 + wall.z1 - wall.z0)
+	check(
+		panels >= math.ceil(perimeter / wall.bay) - 4,
+		`the palisade runs all the way round ({panels} panels)`
+	)
+	walled:Destroy()
+end
 
 -- No two town parts may clip into each other (Dec 4: the headless build had 257 pairs: walls overlapping at
 -- every corner, posts sunk into walls and roofs). Same oriented-box test as DreamTown's lobby check: block-shaped
