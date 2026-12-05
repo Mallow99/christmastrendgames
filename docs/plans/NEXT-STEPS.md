@@ -11,14 +11,16 @@ See `docs/plans/LOBBY-OVERHAUL.md` (Progress table at the top). Roofs are solid,
 composites only, and `DreamTown` now fails on any new clip. Left: step 4 plaza dressing (39 parts of budget left)
 and the owner's look in Studio.
 
-## 1a. Stops overhaul (Claude, started Dec 5)
+## 1a. Stops overhaul (Claude, started Dec 5 UTC)
 
-ChatGPT never started its pass, so Claude took the stops (stations and Snow Towns) back. Done: Snow Towns are
-bigger and spaced out (48-stud street, alleys between buildings), walled with one gate facing the line, and town
-clipping is at 0 with a test in `tests/ExpressTowns`. Open question for the owner: towns still have enemy gangs
-inside the buildings ("Loot the shops, mind the gang"); with walls and defenders, should those go? Next, in order: station clip pass, then service spots (shop, sell, revive, heal, fuel) in
-stations and towns, then defender NPCs, then stop frequency (no gap over about 12 minutes). Previews are in
-`docs/preview/town_*.png`.
+Spec: `docs/plans/STOPS-OVERHAUL.md`. The owner's word "town" meant the **Safe Stops** (stations): walled,
+guarded, with shops, sell, revive and repair. **Snow Towns** stay as optional gang-held stops beside the line.
+Done: Snow Towns are bigger and spaced out, walled with one gate, and town clipping is at 0 with a test in
+`tests/ExpressTowns`. Next: Safe Stop walls, guards and services (the spec's steps 1 to 5), then set the Snow Towns
+back from the line with a halt and a road. Three questions for the owner are at the bottom of the spec.
+
+Enemy theme: `docs/plans/KRAMPUS-HELPERS.md` (zombie elves become Krampus's Naughty Elves). Waiting on the owner
+to pick names.
 
 ## 1b. Strict type check is red (found Dec 4)
 

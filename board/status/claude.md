@@ -14,7 +14,10 @@ work (`docs/plans/NEXT-STEPS.md` §1b).
 **Dec 4 evening:** lobby re-layout (`9d0a3b1`): bigger open plaza, leaderboards and donations face players.
 ~~ChatGPT has the stops overhaul~~ (Dec 5: ChatGPT never started; Claude owns the stops now, see NEXT-STEPS §1a).
 
-**Dec 5:** Snow Towns bigger, spaced out and walled (palisade, one gate), town clipping 257 -> 0 with a test in
+**Dec 4 evening CT:** spec for the stops in `docs/plans/STOPS-OVERHAUL.md` (Safe Stops = walled, guarded, shops;
+Snow Towns = optional, gangs) and the enemy theme in `docs/plans/KRAMPUS-HELPERS.md`. Next: NEXT-STEPS §1a.
+
+**Dec 5 UTC:** Snow Towns bigger, spaced out and walled (palisade, one gate), town clipping 257 -> 0 with a test in
 `tests/ExpressTowns`. Vault x moved to `BankVaultService.SiteX` (54).
 
 **Handoff:** step 4 (plaza dressing, ~39 parts of budget left) and the owner's Studio look. Then NEXT-STEPS §1b.
