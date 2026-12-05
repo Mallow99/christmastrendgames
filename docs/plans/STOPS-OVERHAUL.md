@@ -13,7 +13,7 @@ clipping (each builder has a clip test), and everything reachable along a clear 
 | Safe Stop 3. Services | Done Dec 5 | `SafeStopBuilder` (store, sell, infirmary, repair, coal, delivery), `SafeZoneService.Heal/RepairSleigh` |
 | Safe Stop 4. Frequency | Ends done Dec 5; middle legs open | `ExpressConfig.SafeZones.Stations` (4 km, 55 km), `RouteGenerator`; gaps reported by `tests/ExpressPacing` |
 | Safe Stop 5. Tests and previews | Done Dec 5 | `tests/ExpressStations.luau`, `tools/preview/dump_world.luau` group `station`, `docs/preview/stops_*.png` |
-| Snow Towns: halt and road | In progress (separate session) | `World/TownService.luau` |
+| Snow Towns: halt and road | Done Dec 5 (towns session; see the Snow Town section) | `World/TownService.luau`, `BankVaultService.SiteX` |
 
 Built as specced, with these choices:
 
