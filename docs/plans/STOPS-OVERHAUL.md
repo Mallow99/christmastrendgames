@@ -58,6 +58,10 @@ at least 8 wide.
 - **People.** The owner described towns as "the ones where they have like people you go to." Clarify what that
   means (open question 2).
 
+**Progress (Dec 4, Claude):** done. Towns sit 48 studs back (`TownService.Setback`) behind a halt and a 49-stud road
+to the gate, vault moved with them (`SiteX` 102), gangs kept, no NPCs or shop, toast names Krampus's Krew;
+`docs/preview/town_gate.png`, `town_aerial.png`, `town_halt.png`.
+
 ## Owner answers (Dec 4 evening CT)
 
 1. **Snow Towns keep the palisade**: an outlaw fort you storm through one gate.
