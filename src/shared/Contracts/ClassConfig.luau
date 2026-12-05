@@ -83,7 +83,7 @@ local classes: { [string]: Class } = {
 	ReindeerWrangler = {
 		DisplayName = "Reindeer Wrangler",
 		Rarity = "Rare",
-		Description = "Immune to Frost Walker chills, moves 10% faster, 125 health.",
+		Description = "Immune to Frostbitten Elf chills, moves 10% faster, 125 health.",
 		Ornaments = 125,
 		Robux = nil,
 	},

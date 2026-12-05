@@ -457,7 +457,7 @@ register("bounty", function(run, player)
 		return "No character or enemy service."
 	end
 	local spawned = run.enemies:Spawn("BountyOutlaw", root.CFrame * CFrame.new(0, 0, -24), { elite = true })
-	return if spawned then "Spawned wanted Bounty Outlaw ahead!" else "Could not spawn outlaw."
+	return if spawned then "Spawned a Wanted Krew Boss ahead!" else "Could not spawn the Krew Boss."
 end)
 
 register("siege", function(run)

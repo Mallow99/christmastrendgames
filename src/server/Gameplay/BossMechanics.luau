@@ -12,7 +12,7 @@
 --   * Phase 2 (below 50%): ammo spills loose, he speeds up and fires a wide cannon blast at the crew's centre,
 --     so a crew bunched together gets punished.
 -- Krampus (Sanctuary gate, 2-phase siege):
---   * Phase 1: rings his bells to summon Elf Zombies and Frost Walkers.
+--   * Phase 1: rings his bells to summon Naughty Elves and Frostbitten Elves (ElfZombie / FrostWalker).
 --   * Phase 2 (below 50%): his hide hardens (75% damage reduction) and a glowing weak point opens on his back.
 --     Three weak-point hits inside 6 s stun him for 5 s, during which he takes double damage. He summons more
 --     often and sweeps his chains in a telegraphed circle.
@@ -289,7 +289,7 @@ function BossMechanics._summon(self: BossMechanics, origin: Vector3, count: numb
 		return
 	end
 	RunUtil.Fx(run, { kind = "Bell", position = origin })
-	RunUtil.Toast(run, "Krampus rings his bells — his minions answer!", "Danger")
+	RunUtil.Toast(run, "Krampus rings his bells — his Krew answers!", "Danger")
 	for index = 1, count do
 		local angle = index / count * math.pi * 2
 		local position = origin + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14)

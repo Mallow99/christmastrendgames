@@ -602,7 +602,7 @@ export type EnemyDef = {
 ExpressConfig.Enemies = (
 	table.freeze({
 		ElfZombie = table.freeze({
-			DisplayName = "Christmas Elf Zombie",
+			DisplayName = "Naughty Elf",
 			Health = 60,
 			WalkSpeed = 15.5,
 			Damage = 10,
@@ -614,7 +614,7 @@ ExpressConfig.Enemies = (
 			IsBoss = false,
 		}),
 		FrostWalker = table.freeze({
-			DisplayName = "Frost Walker",
+			DisplayName = "Frostbitten Elf",
 			Health = 65,
 			WalkSpeed = 14,
 			Damage = 12,
@@ -1270,7 +1270,7 @@ local CLASS_DEFS: { [string]: { info: ClassInfo, perks: { [string]: any } } } = 
 		info = {
 			DisplayName = "Reindeer Wrangler",
 			Rarity = "Rare",
-			Description = "Immune to Frost Walker chills, moves 10% faster, 125 health.",
+			Description = "Immune to Frostbitten Elf chills, moves 10% faster, 125 health.",
 			Ornaments = 125,
 			Robux = nil,
 		},
@@ -1560,7 +1560,7 @@ ExpressConfig.Trail = table.freeze({
 do
 	local enemies = table.clone(ExpressConfig.Enemies)
 	local bandit = table.clone(enemies.Nutcracker)
-	bandit.DisplayName = "Midnight Bandit"
+	bandit.DisplayName = "Krew Raider"
 	bandit.RangedRange = 95
 	bandit.Look = table.freeze({
 		skin = Color3.fromRGB(179, 128, 90),
@@ -1572,7 +1572,7 @@ do
 	})
 	enemies.NightBandit = table.freeze(bandit)
 	local outlaw = table.clone(bandit)
-	outlaw.DisplayName = "Wanted Outlaw"
+	outlaw.DisplayName = "Wanted Krew Boss"
 	outlaw.Bounty = 90
 	enemies.BountyOutlaw = table.freeze(outlaw)
 	ExpressConfig.Enemies = table.freeze(enemies)

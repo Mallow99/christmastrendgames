@@ -44,7 +44,7 @@ add(
 	"Last Stop Depot",
 	"Depot",
 	0,
-	"Krampus raised three Frost Seals and locked Santa inside the Sanctuary. This engine is the last one still running: deliver every present you can and bring the stranded home."
+	"Krampus raised three Frost Seals and locked Santa inside the Sanctuary. Every elf who ever made the Naughty List now rides with his Krew, and they want this engine stopped: it is the last one still running. Deliver every present you can and bring the stranded home."
 )
 add(
 	"BorrowedTracks",
@@ -71,7 +71,7 @@ add(
 	"An early passenger stop",
 	"PassengerStop",
 	0.20,
-	"One traveler left the platform without a single footprint in the snow. Look for red eyes or breath fog inside a warm car before the sun goes down."
+	"One traveler left the platform without a single footprint in the snow. Krampus sends his spies aboard in borrowed faces: look for red eyes or breath fog inside a warm car before the sun goes down."
 )
 add(
 	"StationLedger",
@@ -116,7 +116,7 @@ add(
 	"A sleigh crash site",
 	"SleighCrashSite",
 	0.67,
-	"The cargo didn’t scatter far from the wreck, but the ice hid its trail. Salvage the site before moving the train and keep someone watching for guards."
+	"Naughty Elves dragged this sleigh down with chains and picked through the presents. The cargo didn’t scatter far, but the ice hid its trail. Salvage the site before moving the train and keep someone watching for the Krew."
 )
 add(
 	"VaultCipher",
@@ -125,7 +125,7 @@ add(
 	"Santa’s Lost Vault or a late frozen depot",
 	"SantasLostVault",
 	0.77,
-	"Santa sealed his best supplies beneath the old line. A vault breach can draw a guard wave, so leave an escape path before you start."
+	"Santa sealed his best supplies beneath the old line, where the Naughty List could never reach. A vault breach can draw a Krew guard wave, so leave an escape path before you start."
 )
 add(
 	"CrimsonBells",
@@ -134,7 +134,7 @@ add(
 	"A late passenger stop",
 	"PassengerStop",
 	0.86,
-	"Krampus’s coat hides a weak spot on his back. Split the crew’s attention so one elf can shoot it while another draws him around."
+	"When Krampus rings his bells, every Naughty Elf in the woods comes running. His coat hides a weak spot on his back: split the crew’s attention so one elf can shoot it while another draws him around."
 )
 add(
 	"SanctuaryLetter",
@@ -151,6 +151,7 @@ return table.freeze({
 	ById = table.freeze(byId),
 	Dispatch = table.freeze({
 		"Krampus shattered the line and trapped Santa behind three Frost Seals.",
+		"His Krew of Naughty Elves wants the last engine stopped and its presents stolen.",
 		"Deliver presents and rescue stranded travelers along the way.",
 		"Break the seals and reopen the North Pole Sanctuary before dawn.",
 	}),
