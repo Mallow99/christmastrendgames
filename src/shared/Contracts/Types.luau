@@ -80,6 +80,7 @@ export type LifetimeStats = {
 	notesFound: number,
 }
 export type Credit = "ReviveTokens" | "ExtraCarCredits"
+export type PlayerSetting = "MusicEnabled" | "SfxEnabled" | "AmbienceEnabled" | "ScreenShakeEnabled"
 export type Profile = {
 	Version: number,
 	Ornaments: number,
@@ -100,6 +101,13 @@ export type Profile = {
 	Stats: LifetimeStats,
 	ProcessedRuns: { [string]: boolean },
 	OnboardingSeen: boolean,
+	OnboardingStepsObserved: number,
+	OnboardingStepLogged: number,
+	HasPromptedFavorite: boolean,
+	MusicEnabled: boolean,
+	SfxEnabled: boolean,
+	AmbienceEnabled: boolean,
+	ScreenShakeEnabled: boolean,
 	QuestDay: number,
 	Quests: { [string]: QuestProgress },
 	DiscoveredNotes: { [string]: boolean },

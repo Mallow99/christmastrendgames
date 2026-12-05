@@ -150,15 +150,13 @@ Engine.mount(ROOT .. "/src/server", server)
 Engine.mount(ROOT .. "/src/shared", coreGame:GetService("ReplicatedStorage"))
 
 local savedProfile = Engine.require(server.Core.ProfileSchema).New()
+local lastFunnelStep: string? = nil
 local oldReq = Engine.require
 function Engine.require(mod)
 	if mod == server.Core.DataService then
 		return {
-			BecameWritable = {
-				Connect = function()
-					return { Disconnect = function() end }
-				end,
-			},
+			BecameWritable = Engine.Signal.new("BecameWritable"),
+			Saved = Engine.Signal.new("Saved"),
 			Get = function()
 				return savedProfile
 			end,
@@ -167,6 +165,9 @@ function Engine.require(mod)
 			end,
 			EditEarned = function(_, fn)
 				return fn(savedProfile)
+			end,
+			RecordOnboarding = function(_, step: string)
+				lastFunnelStep = step
 			end,
 			SaveUntil = function()
 				return true
@@ -193,6 +194,7 @@ local settled = RunSettlement.Finish(statPlayer, "run-stats-1", "receipt-stats-1
 	revives = 4,
 })
 check(settled == true, "RunSettlement.Finish succeeds with extended stats")
+assert(lastFunnelStep == "FirstRunSettled", "accepted settlement marks the onboarding milestone")
 local firedResults = {}
 for index = shopBefore + 1, #(Engine.fired.ShopAction or {}) do
 	local entry = Engine.fired.ShopAction[index]

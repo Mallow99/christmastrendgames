@@ -13,6 +13,7 @@ local names = table.freeze({
 	"RunEnded",
 	"PartyAction",
 	"ShopAction",
+	"SettingsAction",
 	"DailyRewardAction",
 	"PlayerDataSync",
 })
@@ -27,6 +28,7 @@ export type Events = {
 	RunEnded: RemoteEvent,
 	PartyAction: RemoteEvent,
 	ShopAction: RemoteEvent,
+	SettingsAction: RemoteEvent,
 	DailyRewardAction: RemoteEvent,
 	PlayerDataSync: RemoteEvent,
 }

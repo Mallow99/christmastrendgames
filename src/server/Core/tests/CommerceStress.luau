@@ -230,6 +230,10 @@ local marketplace: any = {
 	end,
 }
 local remotes = {
+	SettingsAction = {
+		OnServerEvent = signal(),
+		FireClient = function() end,
+	},
 	DailyRewardAction = {
 		OnServerEvent = signal(),
 		FireClient = function() end,
@@ -265,6 +269,7 @@ local modules: { [string]: any } = {
 		end,
 	},
 	Types = {},
+	AnalyticsService = require("../../Services/AnalyticsService/Logger").New(nil, "build", "test"),
 	ProfileStore = profileStore,
 }
 modules.MonetizationConfig.CreatorCodes.TEST_CREATOR = { ornaments = 20 }
@@ -344,6 +349,9 @@ local function loadModule(name: string): any
 			BindToClose = function() end,
 		},
 		task = fakeTask,
+		script = {
+			Parent = { Parent = { Services = { AnalyticsService = { RobloxAdapter = "AnalyticsService" } } } },
+		},
 		os = {
 			clock = function()
 				return now
@@ -374,10 +382,10 @@ local function loadModule(name: string): any
 	return module
 end
 
-loadModule("ProfileSchema")
+local schema = loadModule("ProfileSchema")
+loadModule("RateLimiter")
 local data = loadModule("DataService")
 loadModule("PassEntitlement")
-loadModule("RateLimiter")
 loadModule("AdventProgress")
 local calendar = loadModule("DailyRewardService")
 loadModule("CodeService")
@@ -551,7 +559,7 @@ saved.User_10 = legacy
 local reader = enter(10, "Reader")
 advance(4)
 assert(
-	data.Get(reader).Version == 4 and data.Get(reader).Stats.kidsRescued == 2,
+	data.Get(reader).Version == schema.Version and data.Get(reader).Stats.kidsRescued == 2,
 	"v1 profiles migrate with progress intact"
 )
 reader:SetAttribute("ExpressRunId", "lore-run")
