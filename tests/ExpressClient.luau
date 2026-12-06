@@ -1019,6 +1019,25 @@ check(
 )
 fakeGold:Destroy()
 
+-- Consuming or destroying a carried item (e.g., Magic Stove burn) clears the drag tooltip immediately.
+player.Character.Humanoid.Health = 100
+local carriedCoal = new("Part", "Coal")
+carriedCoal:SetAttribute("Draggable", true)
+carriedCoal:SetAttribute("HeldBy", player.UserId)
+carriedCoal:SetAttribute("DisplayName", "Coal Sack")
+carriedCoal:SetAttribute("FuelValue", 25)
+carriedCoal.Parent = run.Items
+frames(2)
+local tooltipGui = playerGui:FindFirstChild("ExpressDragTooltip", true)
+local tip = tooltipGui and tooltipGui:FindFirstChild("Tip")
+check(tip ~= nil and tip.Visible == true, "ExpressDragTooltip shows while holding Coal")
+carriedCoal:Destroy()
+frames(2)
+check(
+	tip ~= nil and tip.Visible == false,
+	"ExpressDragTooltip hides immediately when carried Coal is consumed"
+)
+
 -- Sprint 9 critical Hitmarker popup & gold flash path.
 fx.OnClientEvent:Fire({
 	kind = "Hitmarker",

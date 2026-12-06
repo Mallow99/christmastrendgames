@@ -722,27 +722,39 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 		root,
 		model,
 		"DashboardConsole",
-		Vector3.new(if openSleigh then 8.5 else 8.8, 0.8, 1.6),
+		Vector3.new(if openSleigh then 7.8 else 8.8, 0.8, 1.6),
 		CFrame.new(0, FLOOR + 3.9, dashboardZ) * CFrame.Angles(math.rad(-25), 0, 0),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
 	)
 	local gauges = {
-		{ name = "FuelGauge", x = -1.6, text = "FUEL 70%", bg = Palette.White, fg = Palette.Black },
-		{ name = "SpeedGauge", x = 0.8, text = "SPEED 0 · STOP", bg = Palette.White, fg = Palette.Black },
-		{
-			name = "DistanceGauge",
-			x = 3.1,
-			text = "0.0 / 60.0 KM",
-			bg = Color3.fromRGB(22, 28, 38),
-			fg = Palette.Ice,
-		},
 		{
 			name = "TimeGauge",
-			x = if openSleigh then -3.3 else -3.4,
+			x = if openSleigh then -2.85 else -3.4,
 			text = "DAY 6:00",
 			bg = Color3.fromRGB(22, 28, 38),
 			fg = Palette.Gold,
+		},
+		{
+			name = "FuelGauge",
+			x = if openSleigh then -0.95 else -1.6,
+			text = "FUEL 70%",
+			bg = Palette.White,
+			fg = Palette.Black,
+		},
+		{
+			name = "SpeedGauge",
+			x = if openSleigh then 0.95 else 0.8,
+			text = "SPEED 0 · STOP",
+			bg = Palette.White,
+			fg = Palette.Black,
+		},
+		{
+			name = "DistanceGauge",
+			x = if openSleigh then 2.85 else 3.1,
+			text = "0.0 / 60.0 KM",
+			bg = Color3.fromRGB(22, 28, 38),
+			fg = Palette.Ice,
 		},
 	}
 	for _, spec in gauges do
@@ -750,8 +762,8 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 			root,
 			model,
 			spec.name,
-			Vector3.new(if openSleigh then 1.7 else 2.0, 0.9, 0.2),
-			CFrame.new(spec.x, FLOOR + 4.35, dashboardZ + 0.15) * CFrame.Angles(math.rad(-25), 0, 0),
+			Vector3.new(if openSleigh then 1.75 else 2.0, 0.9, 0.2),
+			CFrame.new(spec.x, FLOOR + 4.72, dashboardZ - 0.28) * CFrame.Angles(math.rad(-25), 0, 0),
 			spec.bg,
 			Enum.Material.SmoothPlastic,
 			{ CanCollide = false }

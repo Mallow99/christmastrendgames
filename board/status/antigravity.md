@@ -1,8 +1,8 @@
 # Antigravity status
-Updated: 2026-12-05 19:44 CT
-State: ACTIVE
+Updated: 2026-12-06 00:29 CT
+State: IDLE
 Branch: main
-Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–E1 complete; ready for Stage E2 once owner reopens rebuilt `NorthPoleExpress.rbxl`)
+Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–E2 COMPLETE; only Phase F Owner Launch Gate remains)
 
 **Files I own right now:** none (zero scratch-workspace files touched).
 
@@ -29,12 +29,17 @@ Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–E1 complete; ready for S
 
 - Long 2-line ride-request toast (`"2 travelers by the tracks asked for a ride to Candy Cane Junction. Stop to let them..."`) clips the last words at `812x617`; 6 lined-up `Present` billboards cluster visually in the caboose aisle.
 
-**Pending Live Studio QA (Stage E2 — right after owner reopens rebuilt `NorthPoleExpress.rbxl`):**
+**Stage E2 Live Studio Play Solo QA + Fixes (latest commit on `main` — `0` Studio script errors):**
 
-- Starting Depot walkthrough (platform spawn, starting cash, Depot Outfitter Shelf buy, physics present pickup & sleigh loading, no-button Magic Stove drop-in fueling, Departure Arch, zero ambient zombies at Depot), `/loadout gunner` + `/wave 4` combat + damage numbers, `/station` Safe Stop services, `/town` + `/vault`, `/win` settlement + Run Summary Card + `ExpressPromptFavorite`.
-- Minor visual observation from Stage E1 screenshot (`QA_Combat_Wave` on prior `bd648fc` build): `DashboardConsole` + `DriverSeat` sit tightly against the sleigh bench; consider trimming `DashboardConsole` width/offset slightly during Stage E2 if needed.
+- **Starting Depot & Departure:** Verified spawn on `DepotPlatform`, `$200 JB` starting cash, `0` ambient enemies at depot, `ShopShelf_Depot` purchase (`Coal` `$35 JB` -> `$165 JB` spawning on `CounterMat`), physics `Present` grab/drop welding onto `Caboose`, `Coal` carried into `FurnaceMouth` triggering orange `ExpressFurnaceHighlight` and auto-burning (`+25%` fuel to `90%`) with zero button press (`StokePrompt = false`, `FurnaceHopper = true`), and `FULL` throttle driving smoothly through `DepartureArch` with 2-line toast wrapping cleanly.
+- **Full Run Loop (`/cmd` Pass):** Verified `/loadout gunner` + `/god` + `/wave 4` (`Icicle Shotgun` firing, 7x `ExpressPopup` damage numbers, enemy kill bounty), `/station` Safe Stop (`SellPad` selling `/loot coal 1` for `+$10 JB`, Infirmary `/hurt 60` armor-mitigated + `HealPrompt`, Repair Yard `/damage 50` + `SleighRepairPrompt`, Outfitter stands, 6 `Station Guard`s), `/town` + `/vault` (`Frostbite` setback + 5-digit `ToyBankVault`), `/boss krampus` + `/win` Victory Run Report (`59.62 km`, `+50 Ornaments`), clean return to Midnight Dream Town lobby, and clean Pad 1 re-board/leave.
+- **3 Live Bugs Caught & Fixed:**
+  1. `src/server/Gameplay/DebugCommands.luau` (`tests/DevCommands.luau`): Reparent `Express_*` `TextChatCommand`s into `TextChatService.TextChatCommands` via `ChildAdded` when Roblox creates `TextChatCommands` after frame 1.
+  2. `src/client/Gameplay/DragClient.luau` (`tests/ExpressClient.luau`): Clear `hovered` & sync `updateTooltip` every frame when carrying ends or an item is destroyed so `ExpressDragTooltip` hides immediately when coal burns in the Magic Stove.
+  3. `src/server/Train/TrainBuilder.luau` (`tests/ExpressMeshBodies.luau`): Narrow `DashboardConsole` to `7.8` design studs (`±5.46` world) inside `SleighSide` and raise/space `TimeGauge`, `FuelGauge`, `SpeedGauge`, `DistanceGauge` (`FLOOR + 4.72`, `dashboardZ - 0.28`) cleanly atop the sloped console.
+- **Verification (`84/84` Lune suites passing):** `stylua --check src tests` clean, `selene src tests` 0/0, `luau-lsp analyze` 0 errors across all 188 Rojo-mapped scripts, all 84 Lune suites passing (`DevCommands`, `ExpressClient` 102 checks, `ExpressMeshBodies` 111 checks, `ExpressPhysicsDepot` 20 checks, `ExpressRun`, `ExpressMobileHud`, etc.), `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` rebuilt.
 
-**Remaining Monday Dec 7 Launch Checklist (Owner steps):**
+**Remaining Monday Dec 7 Launch Checklist (Phase F — Owner-only steps):**
 
 - Creator Hub Game Pass & Dev Product IDs in `src/shared/Contracts/MonetizationConfig.luau` (currently `0`).
 - Roblox Group ID in `src/shared/Contracts/SocialConfig.luau` (`GroupId = 0`).

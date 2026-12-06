@@ -333,6 +333,25 @@ check(
 	"TextChatService registers enabled commands directly under TextChatCommands"
 )
 
+-- Late TextChatCommands creation: commands reparent once Roblox creates the TextChatCommands folder.
+commandsFolder:Destroy()
+local lateMod = Engine.Mock.new("ModuleScript", "DebugCommandsLate")
+lateMod.__path = dcSrc.__path
+lateMod.Parent = dcSrc.Parent
+local lateDc = Engine.require(lateMod)
+lateDc.Start()
+check(
+	TextChatService:FindFirstChild("Express_station") ~= nil,
+	"DebugCommands falls back to TextChatService root before TextChatCommands exists"
+)
+local lateFolder = Engine.Mock.new("Folder", "TextChatCommands")
+lateFolder.Parent = TextChatService
+check(
+	lateFolder:FindFirstChild("Express_station") ~= nil
+		and TextChatService:FindFirstChild("Express_station") == nil,
+	"TextChatCommands ChildAdded reparents all Express_* commands into TextChatCommands"
+)
+
 for _, w in Engine.warnings do
 	print("WARN  " .. w)
 end

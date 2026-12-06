@@ -1152,8 +1152,10 @@ function DebugCommands.Start()
 		useTextChat = versionOk and chatVersion == Enum.ChatVersion.TextChatService
 	end
 	if useTextChat and textChat then
-		-- Parent directly under TextChatCommands (or TextChatService fallback) so Roblox dispatches /commands cleanly.
-		local targetParent = textChat:FindFirstChild("TextChatCommands") or textChat
+		-- Parent directly under TextChatCommands (reparenting once Roblox creates it if it's absent on frame 1).
+		local commandsFolder = textChat:FindFirstChild("TextChatCommands")
+		local targetParent: Instance = commandsFolder or textChat
+		local created: { TextChatCommand } = {}
 		local all = table.clone(order)
 		for _, name in lodgeOrder do
 			table.insert(all, name)
@@ -1170,6 +1172,23 @@ function DebugCommands.Start()
 				end
 			end)
 			command.Parent = targetParent
+			table.insert(created, command)
+		end
+		if not commandsFolder then
+			local conn: RBXScriptConnection? = nil
+			conn = textChat.ChildAdded:Connect(function(child: Instance)
+				if child.Name == "TextChatCommands" then
+					if conn then
+						conn:Disconnect()
+						conn = nil
+					end
+					for _, command in created do
+						if command.Parent == textChat then
+							command.Parent = child
+						end
+					end
+				end
+			end)
 		end
 	else
 		-- LegacyChatService (default for Rojo-built places) fires Player.Chatted instead of TextChatCommand.

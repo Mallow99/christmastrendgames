@@ -24,7 +24,7 @@
   # Targeted or full Lune suite sweep:
   lune run tests/<Suite>
   ```
-- **Current Verified Baseline:** `85b527a` (`main` == `origin/main`), **84 / 84** Lune suites passing, `selene` 0/0, `stylua` clean, `NorthPoleExpress.rbxl` built.
+- **Current Verified Baseline:** `main` == `origin/main` (Stage E2 signed off), **84 / 84** Lune suites passing, `selene` 0/0, `stylua` clean, `luau-lsp analyze` 0 errors, `NorthPoleExpress.rbxl` rebuilt.
 
 ---
 
@@ -39,7 +39,7 @@ Update this table + `board/status/antigravity.md`, rebuild `NorthPoleExpress.rbx
 | **C** | Combat, Sleigh & Physics Feel Polish | `[x]` | `81a76ae` | Capped/snappier damage popups (`MAX_POPUPS=12`), cargo-loaded toast + FX on `Drop`/`Weld`, tighter cargo billboard range (`14` studs), wrapped `Toast` (`AutomaticSize.Y`) |
 | **D** | Weapon Feel (`WeaponClient` Reload Spin + Recoil) & ParticleBudget | `[x]` | `81a76ae` | Verified `playReload` spin/pump + `CameraJuiceClient` shotgun recoil/shake, scaled snow/cowcatcher emitters via `ParticleBudget`, verified `luau-lsp` 0 errors + 84/84 Lune suites |
 | **E1** | Live Studio QA Stage 1 (Bugs Caught & Fixed) | `[x]` | *this commit* | Tested Lobby -> Pad 1 departure (`NPX-1-39B1`, 0 script errors), caught & fixed (1) ambient enemies spawning at Depot & breaching Caboose (`EnemyService._ambientSpawns` guard + `ExpressPhysicsDepot` check), (2) `TextChatCommand`s hidden in `ExpressDebugCommands` folder instead of `TextChatCommands` (`DebugCommands.Start` + `DevCommands` check) |
-| **E2** | Live Studio QA Stage 2 (After Owner Reopens Rebuilt `.rbxl`) | `[ ]` | — | Starting Depot walkthrough (`PresentDock`, `CoalBin`, `ShopShelf_Depot` buy, physics load, Magic Stove drop-in), `/loadout gunner` + `/wave 4` + damage numbers, `/station` Safe Stop, `/town` + `/vault`, `/win` summary card |
+| **E2** | Live Studio QA Stage 2 (Full Play Solo + Fixes) | `[x]` | *this commit* | Verified Starting Depot (`$200 JB`, 0 ambient zombies, `ShopShelf_Depot` buy, physics `Present` deck-weld, no-button Magic Stove auto-burn, `DepartureArch`), `/god`, `/loadout gunner`, `/wave 4` + `ExpressPopup` numbers, `/station` Safe Stop (`SellPad`, Infirmary, Repair Yard, Guards), `/town` + `/vault`, `/boss krampus` + `/win` summary card + lobby re-board (`0` console errors). Fixed 3 live bugs: `DebugCommands.Start()` `TextChatCommands` frame-1 race, `DragClient` stale tooltip on burn/destroy, and `TrainBuilder` sleigh cab gauges/console clearance |
 | **F** | Owner Launch Gate (Manual in Creator Hub / Roblox) | `[owner]` | — | Creator Hub IDs, `LobbyMusic`, `CreatorCommands = false`, icon/thumbnails, 2-player & phone test |
 
 ---

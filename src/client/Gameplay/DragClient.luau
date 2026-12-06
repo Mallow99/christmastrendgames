@@ -373,6 +373,9 @@ local function update()
 	bindCarryButtons(carrying ~= nil and canShowFallbackCarryButtons())
 	updateFurnaceHighlight(carrying)
 	if carrying then
+		if hovered then
+			hovered = nil
+		end
 		setHighlight(nil)
 		updateTooltip(carrying, true)
 		local _, _, root = ClientRun.GetCharacterParts()
@@ -421,10 +424,14 @@ local function update()
 		if target ~= hovered then
 			hovered = target
 			setHighlight(target)
+		else
+			updateTooltip(hovered, false)
 		end
 	elseif hovered then
 		hovered = nil
 		setHighlight(nil)
+	else
+		updateTooltip(nil, false)
 	end
 end
 

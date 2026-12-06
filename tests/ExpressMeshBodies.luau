@@ -325,6 +325,16 @@ for index = 1, 3 do
 		check(not overlaps(feet, head, lo, hi), `sleigh respawn point {index} is clear of {c.Name}`)
 	end
 end
+local console = sleigh.DashboardConsole
+check(console.Size.X / 2 < 5.7, "DashboardConsole fits cleanly inside the sleigh side walls")
+for _, gName in { "TimeGauge", "FuelGauge", "SpeedGauge", "DistanceGauge" } do
+	local gauge = sleigh[gName]
+	local above = (gauge.Position - console.Position):Dot(console.CFrame.UpVector)
+	check(
+		above >= (console.Size.Y + gauge.Size.Y) / 2 - 0.02,
+		`{gName} sits cleanly atop DashboardConsole without sinking into the wood`
+	)
+end
 sleigh:Destroy()
 
 MeshLoader.Prime("Sleigh_PassengerCar", fakeMesh("Sleigh_PassengerCar"))
