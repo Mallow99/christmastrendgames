@@ -1,12 +1,12 @@
 # Live Project State & Relay Queue
-Updated: 2026-12-02 CT · **Active game: North Pole Express on `main`** (consolidated by `claude`, branch `claude/game-consolidation-playtest-sbe3h0`)
+Updated: 2026-12-05 19:16 CT · **Active game: North Pole Express on `main` (`85b527a`)**
 
-## 0. Current (Dec 2) — read this first
-- Playtest candidate on `base/express-playtest-polish` adds lodge invites, a collapsible side menu and boarding fixes. See `docs/PLAYTEST.md` on the branch for device checks.
-- `main` = Claude's 60 km route lane + ChatGPT's beta/holiday-calendar lane. No open parallel lanes; no file leases.
-- `bash scripts/check.sh`: exit 0 (strict Luau 0 errors, Rojo build, all Lune suites incl. `ExpressPlaytest`, `DreamTown`, `CommerceStress`).
-- Owner's first Studio pass and friends run: `docs/PLAYTEST.md`. Handoff: `AGENTS.md` → Latest handoff.
-- Everything below this section describes the retired Gift Wrap Rush (Nov 30) and is history.
+## 0. Current (Dec 5 Evening — Monday Dec 7 Launch Push) — read this first
+- **Resumable Master Plan:** `docs/plans/LAUNCH-EXECUTION-PLAN.md` (tracks Phases A -> F with per-phase commits, verification gates, and pickup instructions so any session can resume cleanly).
+- **Live Agent Status:** `board/status/antigravity.md`.
+- **Current Build (`85b527a` on `main`):** Physics-first carrying (no starting Sack inventory bag), no-button Magic Stove drop-in fueling, and festive North Pole Starting Depot (`PresentDock`, `CoalBin`, `ShopShelf_Depot` with starting cash). **84 / 84** Lune suites passing, `stylua` clean, `selene` 0/0, `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` rebuilt (`911,934` bytes).
+- **Hard Boundary:** NEVER touch `C:\Users\poyob\AppData\Roaming\Claude\scratch-workspaces\`. Always commit & push straight to `main` and rebuild `C:\Users\poyob\Documents\NorthPoleExpress.rbxl`.
+- Everything below line 12 describes historical Nov 30 / Dec 2 notes kept for archive reference.
 
 
 ## 1. Canonical spec & active game
