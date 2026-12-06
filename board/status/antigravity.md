@@ -1,12 +1,18 @@
 # Antigravity status
-Updated: 2026-12-06 00:29 CT
+Updated: 2026-12-06 17:53 CT
 State: IDLE
 Branch: main
-Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–E2 COMPLETE; only Phase F Owner Launch Gate remains)
+Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–E2 COMPLETE; Phase F Owner Launch Gate remains) + Closed-Loop Agent Harness (`docs/AGENT-LOOP.md`)
 
 **Files I own right now:** none (zero scratch-workspace files touched).
 
 **Landed on `main`:**
+
+- **Closed-Loop Agent Engineering & Studio QA Harness (`tools/agent_loop/`, `scripts/loop.cmd`, `scripts/check.cmd`, `scripts/loop.ps1`, `scripts/check.ps1`, `board/queue.json`, `docs/AGENT-LOOP.md`, `prompts/AGENT-LOOP.md`):**
+  1. Native Windows check pipeline (`check --fast` / `check --full`) covering strict-mode + forbidden-path guardrails, `stylua`, `selene` (0/0), `luau-lsp analyze` (0 errors), `rojo build` (with fallback to `build/game.rbxl` if Studio locks the canonical `.rbxl`), and affected or all 85 Lune test suites with JSON/Markdown reports in `build/agent-loop/`.
+  2. Live Roblox Studio MCP integration (`studio_mcp.py`, `studio_sync.py`, `studio_qa.py`) supporting Edit-mode script drift detection & live hot-sync (194/194 scripts checked, no Studio restart needed), automated `smoke`/`depot`/`full`/`mobile` Play Solo QA suites with screenshot capture and runtime console-error gating, and `RojoManagedPlugin.rbxm` installed in `%LOCALAPPDATA%\Roblox\Plugins`.
+  3. Task queue (`board/queue.json`) separating autonomous-ready engineering tasks (`NPE-001`..`NPE-004`) from `owner_only` Phase F launch work (`NPE-OWNER-001`), plus `watch` and bounded `autopilot` modes.
+  4. Verified green: Python unit tests (5/5 OK), `check --full` (85/85 Lune suites + `luau-lsp` 0 errors + `selene` 0/0 + `stylua`), `studio-sync --dry-run` (194/194 in sync), `studio-qa --suite depot` (PASS, 12.36s, `console_errors=0`, `01_lobby.png` & `02_depot.png`), `check --fast` (13.61s), `status`, `preflight`, `queue list`, `autopilot --dry-run`.
 
 - Verified Codex's consolidated Phase 1 merges on `main` (`8462569`, `ab8597d`, `5f52a2a`, `fa34c7c`; all 3 temporary worktrees/branches removed; 82/82 baseline Lune suites passed).
 - Live Studio Play Solo fixes (`77d5c27`, `bd648fc`):

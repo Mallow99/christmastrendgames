@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "updated": "2026-12-06T17:42:00-06:00",
+  "tasks": [
+    {
+      "id": "NPE-OWNER-001",
+      "title": "Phase F Owner Launch Gate (Creator Hub IDs, GroupId, LobbyMusic, CreatorCommands=false, 3-account & phone pass)",
+      "priority": "P0",
+      "status": "pending",
+      "owner_only": true,
+      "qa_suite": "full",
+      "files": [
+        "src/shared/Contracts/MonetizationConfig.luau",
+        "src/shared/Contracts/SocialConfig.luau",
+        "src/shared/Contracts/AssetIds.luau",
+        "src/server/Gameplay/ExpressConfig.luau",
+        "docs/plans/LAUNCH-EXECUTION-PLAN.md"
+      ],
+      "depends_on": [],
+      "acceptance": "lune run scripts/launch-preflight exits 0; Creator Hub store, icon/thumbnails, maturity form, 3-account reserved-server check, and phone pass verified.",
+      "notes": "Owner-only manual steps in Creator Hub and live Roblox.",
+      "commit": "",
+      "updated": "2026-12-06T17:42:00-06:00"
+    },
+    {
+      "id": "NPE-001",
+      "title": "Add second floors to eligible route POIs (PoiFactory / PlaceBuilder)",
+      "priority": "P1",
+      "status": "pending",
+      "owner_only": false,
+      "qa_suite": "depot",
+      "files": [
+        "src/server/World/PoiFactory.luau",
+        "src/server/World/PlaceBuilder.luau",
+        "src/server/World/TownService.luau"
+      ],
+      "depends_on": [],
+      "acceptance": "Eligible route POIs generate accessible second floors matching TownService storeys=2 pattern with zero clipping and all Lune + check.ps1 gates green.",
+      "notes": "From docs/plans/NEXT-STEPS.md section 4.",
+      "commit": "",
+      "updated": "2026-12-06T17:42:00-06:00"
+    },
+    {
+      "id": "NPE-002",
+      "title": "Group enemy corpse and loot drops as readable piles",
+      "priority": "P2",
+      "status": "pending",
+      "owner_only": false,
+      "qa_suite": "full",
+      "files": [
+        "src/server/Gameplay/EnemyService.luau",
+        "src/server/Gameplay/ExpressConfig.luau"
+      ],
+      "depends_on": [],
+      "acceptance": "Corpse/drop piles visually cluster cleanly around defeated enemies without overlapping or clipping through terrain; tests and Studio QA pass.",
+      "notes": "From docs/plans/NEXT-STEPS.md section 4 and docs/POLISH-LIST.md item 34.",
+      "commit": "",
+      "updated": "2026-12-06T17:42:00-06:00"
+    },
+    {
+      "id": "NPE-003",
+      "title": "Add Krampus's Krew gameplay hooks (present thieves & sleigh-target aggro)",
+      "priority": "P2",
+      "status": "pending",
+      "owner_only": false,
+      "qa_suite": "full",
+      "files": [
+        "src/server/Gameplay/EnemyService.luau",
+        "src/server/Gameplay/PresentService.luau",
+        "docs/plans/KRAMPUS-HELPERS.md"
+      ],
+      "depends_on": [],
+      "acceptance": "Krampus's Krew units target the sleigh and attempt to steal/disrupt presents per docs/plans/KRAMPUS-HELPERS.md with tests and Studio QA green.",
+      "notes": "From docs/plans/NEXT-STEPS.md section 1a.",
+      "commit": "",
+      "updated": "2026-12-06T17:42:00-06:00"
+    },
+    {
+      "id": "NPE-004",
+      "title": "Evaluate and tune middle-leg Safe Stop pacing (13-45 km)",
+      "priority": "P2",
+      "status": "pending",
+      "owner_only": false,
+      "qa_suite": "smoke",
+      "files": [
+        "src/server/Gameplay/ExpressConfig.luau",
+        "src/server/World/RouteGenerator.luau",
+        "tests/ExpressPacing.luau"
+      ],
+      "depends_on": [],
+      "acceptance": "Safe Stop pacing between 13-45 km documented and tested via lune run tests/ExpressPacing with check.ps1 green.",
+      "notes": "From docs/plans/STOPS-OVERHAUL.md step 4.",
+      "commit": "",
+      "updated": "2026-12-06T17:42:00-06:00"
+    }
+  ]
+}
