@@ -59,5 +59,38 @@ local waiting = assert(manager.GetRun(manager.StartRun({ q }, { difficulty = "No
 Engine.clock += config.StarterGuide.Duration + 1
 guide.Step(waiting)
 assert(waiting.folder:GetAttribute("StarterStep") == nil, "waiting out the guide clears StarterStep")
+
+local stoker = Engine.newPlayer(game, 4423, "Stoker")
+local loader = Engine.newPlayer(game, 4424, "Loader")
+local coop = assert(manager.GetRun(manager.StartRun({ stoker, loader }, { difficulty = "Normal" })))
+task.wait()
+local earlyCoal = assert(coop.itemsFolder:FindFirstChild(config.StarterGuide.FuelItem))
+local stove = assert(coop.train:GetFurnaceMouth())
+stoker.Character:PivotTo(earlyCoal.CFrame)
+assert(drag.Grab(stoker, earlyCoal))
+earlyCoal.Position = stove.Position
+stoker.Character:PivotTo(stove.CFrame * roblox.CFrame.new(0, 0, -2))
+RunService.Heartbeat:Fire(1 / 30)
+assert(earlyCoal.Parent == nil, "the first crew member fuels the stove")
+assert(
+	coop.folder:GetAttribute("StarterStep") == "Load",
+	"fueling first keeps the outstanding loading objective"
+)
+
+local lateGift = assert(coop.itemsFolder:FindFirstChild("Present"))
+loader.Character:PivotTo(lateGift.CFrame)
+assert(drag.Grab(loader, lateGift))
+local coopCab = coop.train:GetCars()[2].PrimaryPart
+lateGift.Position = coopCab.Position + roblox.Vector3.new(0, 1.5, 0)
+loader.Character:PivotTo(coopCab.CFrame)
+assert(
+	drag.Drop(loader) and coop.presents:CountAboard() == 1,
+	"the second crew member loads the first present"
+)
+assert(coop.folder:GetAttribute("StarterStep") == "Drive", "the crew is ready to drive after both objectives")
+
+local tips = Engine.require(modules.HintService).Tips
+assert(string.find(tips.Fuel, "Magic Stove", 1, true), "the fuel tip points new players to the working stove")
+assert(not string.find(tips.Fuel, "Sack", 1, true), "the fuel tip works without a starting sack")
 assert(#Engine.warnings == 0, table.concat(Engine.warnings, "\n"))
-print("8 starter walkthrough checks passed")
+print("Starter walkthrough passed for solo and co-op in both objective orders")

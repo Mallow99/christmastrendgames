@@ -1969,12 +1969,12 @@ do
 	check(#tips() == 1, "tips are spaced out")
 	frames(30 * 20)
 	local shown = tips()
-	check(#shown == 2 and string.find(shown[2], "furnace") ~= nil, "low fuel brings the furnace tip")
+	check(#shown == 2 and shown[2] == HintService.Tips.Fuel, "low fuel brings the stove tip")
 	tr.train.fuel = 30
 	frames(30 * 25)
 	local fuelTips = 0
 	for _, text in tips() do
-		if string.find(text, "furnace") then
+		if text == HintService.Tips.Fuel then
 			fuelTips += 1
 		end
 	end

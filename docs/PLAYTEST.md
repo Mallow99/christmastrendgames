@@ -92,10 +92,16 @@ Play it as a new kid first, no debug commands, for 10 minutes. Then use the comm
 
 ### First run (Normal)
 
-- [ ] You appear on the train with the HUD (distance `x / 60 km`, fuel, clock, seats). The dispatch card can be skipped.
+- [ ] You appear on the Starting Depot platform with the HUD (distance `x / 60 km`, fuel, clock, seats).
+      Skip the dispatch card. A fresh Traveler has 200 JB. Buy coal for 35 JB and pick it up from the counter.
+- [ ] Hold click on a present and release it over a car deck, or tap it and use **Drop** on a phone.
+      The cargo should stay aboard. Try a quick click and release under simulated latency and check that it
+      leaves no item stuck in your hands.
+- [ ] Carry coal into the Magic Stove in the cab and watch the fuel rise on contact.
+      With two players, have one fuel the stove first. The guide should still ask the crew to load a present.
+      Once both jobs are done, it should prompt you to drive. Repeat with the jobs reversed.
 - [ ] **Riding is the biggest unknown.** Throttle to FULL (E in the cab or the touch panel) and walk the whole
       train. If you slide off, stop, set `ExpressConfig.Train.CarryMode = "ClientDelta"`, and retry.
-- [ ] Fuel: `/loot coal 2`, grab it (hold click / tap), carry it to the furnace, drop it: fuel rises.
 - [ ] Passengers: `/kids 3`, stop beside them, board (E). One may be a Mimic — kick it (hold X).
 - [ ] `/station`: dock at a Safe Zone, sell, buy a car, take a side quest, look at the hiring board.
 - [ ] **Safe Stop walk (new Dec 5).** `/stop 2`, step off onto the platform, walk through a gate and down the ramp.
@@ -238,7 +244,7 @@ published copy) and keep `AllowedUserIds` empty.
 
 - [ ] **Sleigh / Train Feel**: pull throttle to full and stop at stations — verify cowcatcher snow puffs, speed-scaled chuff/sleigh bells, brake sparks + squeal at STOP, and the platform `SAFE ZONE` arrival bell/banner.
 - [ ] **Combat Juice**: shoot/swing at a Naughty Elf — verify muzzle/reload grip motion, golden sparks + snow puff, pop-up damage numbers, enemy knockback/flinch stagger, and `Frozen Remains` / `Coal` / `BanditRifle` drops.
-- [ ] **Emergency Corpse Fuel**: when fuel drops below half, grab/sack dropped `Frozen Remains` (`F`) and burn in the firebox (`G`) for +10% fuel.
+- [ ] **Emergency Corpse Fuel**. Carry dropped `Frozen Remains` into the Magic Stove for +10% fuel.
 - [ ] **Bandages, Cocoa & Armor**: equip `KnitHelmet` / `PaddedCoat` (`ARMOR %` badge appears mid-left below `$JB`), use `HotCocoa` while `Frosted` to heal and thaw, and hold `F` (`1.6s`) on a `Bandage Roll` near a downed teammate to revive them.
 - [ ] **Candy Bonds & Mounts**: redeem `Candy Bond` (`BONDS xN` badge + Ornaments), mount a wild Reindeer or glowing Aurora Rudolph (`MOUNTED` badge), and corral Rudolph into a Safe Zone for a 450 JB + 30 Ornament bounty.
 - [ ] **Storms & Barricades**: weld `Barbed Wire Coil` / `Plank` / `Steel Shutter` anywhere on a car, weld a `Lightning Rod` near a snow turret during `CracklingStorm` to supercharge the turret, and survive the Frozen Drawbridge Final Siege (`GateCrank` at the Sanctuary approach).

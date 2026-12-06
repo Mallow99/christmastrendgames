@@ -27,6 +27,8 @@ local highlight: Highlight? = nil
 local furnaceHighlight: Highlight? = nil
 local holdDistance = 7
 local dragRemote: RemoteEvent? = nil
+local mouseGrabRequested = false
+local carryButtonsBound = false
 
 local GRAB_RANGE = 14
 local ACTION_DROP = "ExpressDrop"
@@ -252,6 +254,10 @@ end
 
 -- On-screen buttons for touch players, shown only while carrying something.
 local function bindCarryButtons(enable: boolean)
+	if carryButtonsBound == enable then
+		return
+	end
+	carryButtonsBound = enable
 	for _, button in TOUCH_BUTTONS do
 		if enable then
 			ContextActionService:BindAction(button.name, function(_, state)
@@ -299,7 +305,10 @@ local function onInputBegan(input: InputObject, processed: boolean)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		if not held then
-			if not tryGrab(nil) and isSackEquipped() and not ClientRun.IsDowned() then
+			if tryGrab(nil) then
+				mouseGrabRequested = true
+				table.clear(samples)
+			elseif isSackEquipped() and not ClientRun.IsDowned() then
 				send("Unstore", nil)
 				WeaponClient.PlayToss(ClientRun.EquippedTool())
 			end
@@ -315,42 +324,53 @@ local function onTouchTap(positions: { Vector2 }, processed: boolean)
 	tryGrab(positions[1])
 end
 
--- Core's lodge UI ships its own touch panel (Grab / Drop / Weld / Fuel). When it is on screen, ours stays hidden.
-local function externalTouchPanelVisible(): boolean
+-- The shared touch panel owns carry buttons whenever it is visible.
+local function canShowFallbackCarryButtons(): boolean
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch or ClientRun.IsDowned() then
+		return false
+	end
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local panel = playerGui and playerGui:FindFirstChild("TouchControls", true)
-	return panel ~= nil and panel:IsA("GuiObject") and panel.Visible
+	return not (panel and panel:IsA("GuiObject") and panel.Visible) and not PixelStyle.ModalOpen(playerGui)
+end
+
+local function releaseMouseGrab(velocity: Vector3?)
+	if held or mouseGrabRequested then
+		-- Grab and Drop share one ordered remote. Release even before HeldBy has replicated back.
+		send("Drop", nil, velocity)
+		table.clear(samples)
+	end
+	mouseGrabRequested = false
 end
 
 local function onInputEnded(input: InputObject, _processed: boolean)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 and held then
-		send("Drop", nil, flickVelocity())
-		table.clear(samples)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		releaseMouseGrab(flickVelocity())
 	end
 end
 
 local function update()
 	local folder = itemsFolder()
+	if not folder then
+		mouseGrabRequested = false
+	end
 	local myId = localPlayer.UserId
 	-- Find the item the server says we are holding.
 	local current = held
 	if current and (current.Parent ~= folder or current:GetAttribute("HeldBy") ~= myId) then
 		held = nil
-		bindCarryButtons(false)
 	end
 	if not held and folder then
 		for _, child in folder:GetChildren() do
 			if child:IsA("BasePart") and child:GetAttribute("HeldBy") == myId then
 				held = child
-				if UserInputService.TouchEnabled and not externalTouchPanelVisible() then
-					bindCarryButtons(true)
-				end
 				break
 			end
 		end
 	end
 
 	local carrying = held
+	bindCarryButtons(carrying ~= nil and canShowFallbackCarryButtons())
 	updateFurnaceHighlight(carrying)
 	if carrying then
 		setHighlight(nil)
@@ -423,6 +443,11 @@ function DragClient.Start()
 	UserInputService.InputBegan:Connect(onInputBegan)
 	UserInputService.TouchTap:Connect(onTouchTap)
 	UserInputService.InputEnded:Connect(onInputEnded)
+	UserInputService.WindowFocusReleased:Connect(function()
+		if mouseGrabRequested then
+			releaseMouseGrab(nil)
+		end
+	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
 		if not processed and held and input.UserInputType == Enum.UserInputType.MouseWheel then
 			holdDistance = math.clamp(holdDistance + input.Position.Z * 0.75, 4, 10)

@@ -1,5 +1,5 @@
 --!strict
--- A short, optional departure walkthrough: Load presents -> Put coal in Magic Stove -> Drive.
+-- An optional departure walkthrough that tracks loading and fueling independently for the crew.
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local RunUtil = require(script.Parent.RunUtil)
 
@@ -8,12 +8,13 @@ local StarterGuide = {}
 
 type Guide = {
 	deadline: number,
-	step: string,
+	loaded: boolean,
+	fueled: boolean,
 }
 local guides: { [RunUtil.Run]: Guide } = {}
 
-local function setStep(run: RunUtil.Run, guide: Guide, step: string)
-	guide.step = step
+local function publishStep(run: RunUtil.Run, guide: Guide)
+	local step = if not guide.loaded then "Load" elseif not guide.fueled then "Fuel" else "Drive"
 	run.folder:SetAttribute("StarterStep", step)
 end
 
@@ -39,10 +40,11 @@ function StarterGuide.Start(run: RunUtil.Run)
 	end
 	local guide: Guide = {
 		deadline = workspace:GetServerTimeNow() + Config.Duration,
-		step = "Load",
+		loaded = false,
+		fueled = false,
 	}
 	guides[run] = guide
-	setStep(run, guide, "Load")
+	publishStep(run, guide)
 	run.cleaner:Add(function()
 		StarterGuide.Stop(run)
 	end)
@@ -50,8 +52,9 @@ end
 
 function StarterGuide.RecordLoaded(run: RunUtil.Run)
 	local guide = guides[run]
-	if guide and guide.step == "Load" then
-		setStep(run, guide, "Fuel")
+	if guide and not guide.loaded then
+		guide.loaded = true
+		publishStep(run, guide)
 	end
 end
 
@@ -59,11 +62,9 @@ function StarterGuide.RecordPickup(_run: RunUtil.Run, _itemId: any) end
 
 function StarterGuide.RecordBurn(run: RunUtil.Run)
 	local guide = guides[run]
-	if
-		guide
-		and (guide.step == "Load" or guide.step == "Fuel" or guide.step == "Pack" or guide.step == "Burn")
-	then
-		setStep(run, guide, "Drive")
+	if guide and not guide.fueled then
+		guide.fueled = true
+		publishStep(run, guide)
 	end
 end
 

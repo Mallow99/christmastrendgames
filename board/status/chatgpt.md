@@ -1,6 +1,6 @@
 # ChatGPT status
 
-Updated: 2026-12-05 23:04 CT
+Updated: 2026-12-05 23:54 CT
 State: IDLE
 Branch: main
 
@@ -26,15 +26,22 @@ The Claude file fence was checked against the combined diff.
 - Shared modals reset stale Leave confirmations and gift recipients, use explicit scroll canvas sizing and clean up
   connections. Shop status, Krew wording and button feedback were updated.
 
-**Verification:** The current release candidate at `fe0c516` passed all 84 Lune suites, including 20 Starting
-Depot checks for the platform, shelf purchase, loading presents and automatic stove fueling. StyLua and Selene
-passed, and strict analysis reported zero errors. The standard strict check now derives its exclusions from the
-Rojo sourcemap and includes all 188 mapped scripts, including the active analytics and sound modules. The
-canonical `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` contains the latest depot and Settings code.
+**First departure follow-up**
+
+- The crew can load and fuel in either order. The guide keeps showing the remaining job until both are done.
+- A mouse release before the grab replicates queues the drop. Losing window focus also drops the mouse-held cargo.
+- Touch carry buttons now switch when the shared panel appears, input changes, or a modal opens mid-carry.
+- Fuel and looting tips match the Magic Stove and physical cargo flow at the Starting Depot.
+
+**Verification:** The first departure follow-up passed all 84 Lune suites, including 100 client checks, 441
+end-to-end gameplay checks and 20 Starting Depot checks. StyLua and Selene passed, and strict Luau analysis
+reported zero errors across all 188 scripts mapped into the place. The canonical
+`C:\Users\poyob\Documents\NorthPoleExpress.rbxl` contains the latest depot and input fixes.
 
 **Handoff:** Studio MCP verified lobby startup, profile readiness, all four SoundGroups and a solo departure in
 the open session. Output errors were traced to Assistant commands. The open session was using the older depot,
-so the new depot still needs live Stage E2 sign-off. Real 2–4 player riding and disconnects, the drawbridge,
-native phone inputs and visual passes still need testing. A private published test is needed for live analytics,
-the favorite dialog, Roblox receipts and asset permissions. The launch configuration still has creator commands
-enabled, placeholder commerce IDs and no lobby music ID.
+so the new depot still needs live Stage E2 sign-off. The updated playtest checklist covers fast mouse release
+under simulated latency and fueling before loading in co-op. Real 2–4 player riding and disconnects, the
+drawbridge, native phone inputs and visual passes still need testing. A private published test is needed for
+live analytics, the favorite dialog, Roblox receipts and asset permissions. The launch configuration still
+has creator commands enabled, placeholder commerce IDs and no lobby music ID.

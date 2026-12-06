@@ -123,6 +123,7 @@ local SIGNALS = {
 	InputBegan = true,
 	InputEnded = true,
 	InputChanged = true,
+	WindowFocusReleased = true,
 	TouchTap = true,
 }
 local DEFAULTS = {

@@ -12,11 +12,11 @@ local seen: { [number]: { [string]: boolean } } = {} -- userId -> tip -> shown (
 
 HintService.Tips = table.freeze({
 	Drive = "Tip: sit in the Driver Seat (W/S to drive, H horn, L lights) or use the cab throttle levers (E/Q).",
-	Fuel = "Tip: fuel is dropping! Carry coal or dump it from your Sack (F) straight into the cab furnace (G).",
+	Fuel = "Tip: fuel is dropping! Carry coal into the Magic Stove in the cab.",
 	Passengers = "Tip: someone by the tracks wants a ride. Stop and let them on (E or tap), or roll past.",
 	House = "Tip: a house ahead wants presents! Sneak one under the tree, or flick it down the chimney.",
 	Sneak = "Tip: the night owl is noticing you! Get out of its sight, or wait for it to doze off.",
-	Loot = "Tip: loot stop ahead! Hold LMB to grab, press F to pack in your Sack (10 max), or Z to weld aboard.",
+	Loot = "Tip: loot stop ahead! Carry loot to the sleigh, then Weld it so it stays aboard.",
 	Station = "Tip: Safe Zone ahead. Stop at the platform to drop off riders, restock presents and resupply.",
 	Mimics = "Tip: Mimics hide among riders and turn at nightfall. Kick anything suspicious off (hold X).",
 	Revive = "Tip: a teammate is down! Hold E (or tap) on them to revive before time runs out.",
@@ -25,7 +25,7 @@ HintService.Tips = table.freeze({
 	Storm = "Tip: Crackling Storm! Weld a Lightning Rod aboard to divert bolts and supercharge nearby turrets.",
 	Reindeer = "Tip: Wild Reindeer nearby! Mount with [E] to scout off-line, or press [G] to tether it to your ride.",
 	Siege = "Tip: Frozen Drawbridge ahead! Crank the gate and hold the line until it lowers.",
-	CorpseFuel = "Tip: Running low on coal? Bag Frozen Remains from fallen foes [F] and burn them [G] for emergency fuel.",
+	CorpseFuel = "Tip: low on coal? Carry Frozen Remains into the Magic Stove for emergency fuel.",
 }) :: { [string]: string }
 
 type Fields = {

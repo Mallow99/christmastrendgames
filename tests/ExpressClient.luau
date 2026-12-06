@@ -680,7 +680,6 @@ check(
 
 -- Touch: taps grab loot; our carry buttons step aside for Core's touch panel.
 do
-	UIS.TouchEnabled = true
 	local touchCas = game:GetService("ContextActionService")
 	for _, child in run.Items:GetChildren() do
 		child:Destroy()
@@ -694,6 +693,29 @@ do
 	loot:SetAttribute("Draggable", true)
 	loot:SetAttribute("HeldBy", 0)
 	loot.Parent = run.Items
+	local beforeMouse = #sentToServer
+	local mouseButton = { UserInputType = roblox.Enum.UserInputType.MouseButton1 }
+	UIS.InputBegan:Fire(mouseButton, false)
+	check(sentToServer[#sentToServer].payload.action == "Grab", "mouse sends Grab for the aimed depot item")
+	UIS.InputEnded:Fire(mouseButton, false)
+	check(
+		#sentToServer == beforeMouse + 2 and sentToServer[#sentToServer].payload.action == "Drop",
+		"a quick mouse release queues Drop even before the server's Grab acknowledgment"
+	)
+	UIS.InputEnded:Fire(mouseButton, false)
+	check(#sentToServer == beforeMouse + 2, "a stray release does not send a second Drop")
+	UIS.InputBegan:Fire(mouseButton, false)
+	UIS.WindowFocusReleased:Fire()
+	local focusDrop = sentToServer[#sentToServer]
+	check(
+		#sentToServer == beforeMouse + 4
+			and focusDrop.payload.action == "Drop"
+			and focusDrop.payload.throw == nil,
+		"losing window focus releases a pending mouse grab without throwing"
+	)
+
+	UIS.TouchEnabled = true
+	UIS.PreferredInput = roblox.Enum.PreferredInput.Touch
 	local sentBefore = #sentToServer
 	UIS.TouchTap:Fire({ Vector2.new(640, 360) }, false)
 	local grabbed = sentToServer[#sentToServer]
@@ -722,6 +744,36 @@ do
 	)
 	throwAction("ExpressThrowTouch", roblox.Enum.UserInputState.Begin)
 	check(sentToServer[#sentToServer].payload.action == "Drop", "touch Throw sends Drop with velocity")
+	local latePanel = new("Frame", "TouchControls")
+	latePanel.Visible = true
+	latePanel.Parent = playerGui
+	frames(2)
+	check(
+		touchCas.__actions.ExpressWeldTouch == nil,
+		"the shared touch panel replaces fallback buttons mid-carry"
+	)
+	latePanel.Visible = false
+	frames(2)
+	check(
+		touchCas.__actions.ExpressWeldTouch ~= nil,
+		"fallback buttons return if the shared panel closes mid-carry"
+	)
+	UIS.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
+	frames(2)
+	check(
+		touchCas.__actions.ExpressWeldTouch == nil,
+		"switching to mouse input hides touch buttons mid-carry"
+	)
+	UIS.PreferredInput = roblox.Enum.PreferredInput.Touch
+	latePanel:Destroy()
+	local modalGui = new("ScreenGui", "NorthPoleExpress")
+	modalGui.Parent = playerGui
+	local carryModal = new("Frame", "ModalLayer")
+	carryModal.Visible = true
+	carryModal.Parent = modalGui
+	frames(2)
+	check(touchCas.__actions.ExpressWeldTouch == nil, "fallback carry buttons yield to an open modal")
+	modalGui:Destroy()
 	loot:SetAttribute("HeldBy", 0)
 	frames(2)
 	check(touchCas.__actions.ExpressWeldTouch == nil, "touch carry buttons hide after dropping")
