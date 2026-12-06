@@ -629,8 +629,11 @@ end
 
 function EnemyService._ambientSpawns(self: EnemyService, dt: number)
 	local run = self.run
-	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
 	local front = run.train:FrontZ()
+	if not run.departedDepot or front <= ExpressConfig.Track.StartZ + 80 then
+		return
+	end
+	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
 	local danger = RouteGenerator.LegAt(run.route, front).Danger
 	-- Every night after the first comes on a little harder.
 	local nightRamp = 1

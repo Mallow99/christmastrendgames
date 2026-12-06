@@ -1,8 +1,8 @@
 # Antigravity status
-Updated: 2026-12-05 19:33 CT
+Updated: 2026-12-05 19:44 CT
 State: ACTIVE
 Branch: main
-Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–D complete; running Phase E live Studio QA)
+Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–E1 complete; ready for Stage E2 once owner reopens rebuilt `NorthPoleExpress.rbxl`)
 
 **Files I own right now:** none (zero scratch-workspace files touched).
 
@@ -29,9 +29,10 @@ Plan: `docs/plans/LAUNCH-EXECUTION-PLAN.md` (Phases A–D complete; running Phas
 
 - Long 2-line ride-request toast (`"2 travelers by the tracks asked for a ride to Candy Cane Junction. Stop to let them..."`) clips the last words at `812x617`; 6 lined-up `Present` billboards cluster visually in the caboose aisle.
 
-**Pending Live Studio QA (right after owner reopens rebuilt `NorthPoleExpress.rbxl`):**
+**Pending Live Studio QA (Stage E2 — right after owner reopens rebuilt `NorthPoleExpress.rbxl`):**
 
-- Starting Depot walkthrough (platform spawn, starting cash, Depot Outfitter Shelf buy, physics present pickup & sleigh loading, no-button Magic Stove drop-in fueling, Departure Arch), `/loadout gunner` + `/wave 4` combat, `/station` Safe Stop services, `/town` + `/vault`, `/win` settlement + Run Summary Card + `ExpressPromptFavorite`.
+- Starting Depot walkthrough (platform spawn, starting cash, Depot Outfitter Shelf buy, physics present pickup & sleigh loading, no-button Magic Stove drop-in fueling, Departure Arch, zero ambient zombies at Depot), `/loadout gunner` + `/wave 4` combat + damage numbers, `/station` Safe Stop services, `/town` + `/vault`, `/win` settlement + Run Summary Card + `ExpressPromptFavorite`.
+- Minor visual observation from Stage E1 screenshot (`QA_Combat_Wave` on prior `bd648fc` build): `DashboardConsole` + `DriverSeat` sit tightly against the sleigh bench; consider trimming `DashboardConsole` width/offset slightly during Stage E2 if needed.
 
 **Remaining Monday Dec 7 Launch Checklist (Owner steps):**
 

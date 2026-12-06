@@ -4,6 +4,7 @@
 -- outside Studio. The dev clock must move the dates the calendar and quests use.
 --   lune run tests/DevCommands
 
+local roblox = require("@lune/roblox")
 local Engine = require("./support/ExpressEngine")
 local ROOT = string.gsub(require("@lune/process").cwd, "/$", "")
 
@@ -310,6 +311,27 @@ local beforeChatted = profiles[owner].Ornaments
 DebugCommands.Start()
 owner.Chatted:Fire("/ornaments 25")
 check(profiles[owner].Ornaments == beforeChatted + 25, "LegacyChatService Player.Chatted triggers commands")
+
+-- Modern TextChatService registration parents commands directly under TextChatCommands (no wrapper folder).
+local TextChatService = Engine.Mock.new("TextChatService", "TextChatService")
+game.__services.TextChatService = TextChatService
+local commandsFolder = Engine.Mock.new("Folder", "TextChatCommands")
+commandsFolder.Parent = TextChatService
+TextChatService.ChatVersion = roblox.Enum.ChatVersion.TextChatService
+-- Reset module loaded cache locally to verify Start() under TextChatService.
+local dcSrc = SSS.Gameplay.DebugCommands
+local freshMod = Engine.Mock.new("ModuleScript", "DebugCommandsFresh")
+freshMod.__path = dcSrc.__path
+freshMod.Parent = dcSrc.Parent
+local freshDc = Engine.require(freshMod)
+freshDc.Start()
+local sampleCmd = commandsFolder:FindFirstChild("Express_station")
+check(
+	sampleCmd ~= nil
+		and sampleCmd.PrimaryAlias == "/station"
+		and TextChatService:FindFirstChild("ExpressDebugCommands") == nil,
+	"TextChatService registers enabled commands directly under TextChatCommands"
+)
 
 for _, w in Engine.warnings do
 	print("WARN  " .. w)

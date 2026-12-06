@@ -88,6 +88,8 @@ check(
 	root ~= nil and root.Position.X > run.laneX + 10 and root.Position.Y >= 3.5,
 	"Player spawns on the Starting Depot platform"
 )
+run.enemies:Step(30)
+check(run.enemies.count == 0, "Starting Depot stays safe from ambient enemy spawns before departure")
 check(
 	run.jingleBucks == ExpressConfig.Difficulty.Normal.StartBucks,
 	"Player starts with full Normal difficulty starting cash ($200 JB)"

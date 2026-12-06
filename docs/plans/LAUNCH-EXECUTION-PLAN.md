@@ -36,10 +36,10 @@ Update this table + `board/status/antigravity.md`, rebuild `NorthPoleExpress.rbx
 | --- | --- | --- | --- | --- |
 | **A** | Write Resumable Launch Plan & Board Sync | `[x]` | `69e5c29` | `docs/plans/LAUNCH-EXECUTION-PLAN.md` + `board/STATE.md` |
 | **B** | Restore Strict Luau Type Safety (`luau-lsp` → 0 errors) | `[x]` | `f1a5794` | Fixed all 551 strict type errors across `src/` (`ExpressConfig`, `MeshLoader`, `TrainBuilder`, `ReindeerModel`, `DebugCommands`, `LightningStormService`, `FinalSiegeService`, `DerailmentService`, `RunUtil`, `BuildUtil` Palette `Crimson`/`Timber`/`Slate`) |
-| **C** | Combat, Sleigh & Physics Feel Polish | `[x]` | *this commit* | Capped/snappier damage popups (`MAX_POPUPS=12`), cargo-loaded toast + FX on `Drop`/`Weld`, tighter cargo billboard range (`14` studs), wrapped `Toast` (`AutomaticSize.Y`) |
-| **D** | Weapon Feel (`WeaponClient` Reload Spin + Recoil) & ParticleBudget | `[x]` | *this commit* | Verified `playReload` spin/pump + `CameraJuiceClient` shotgun recoil/shake, scaled snow/cowcatcher emitters via `ParticleBudget`, verified `luau-lsp` 0 errors + 84/84 Lune suites |
-| **E1** | Live Studio QA Stage 1 (Current Open Build) | `[ ]` | — | `/loadout gunner`, `/wave 4`, `/station`, `/town` + `/vault`, `/win` summary card, console output = 0 errors |
-| **E2** | Live Studio QA Stage 2 (After Owner Reopens Rebuilt `.rbxl`) | `[ ]` | — | Starting Depot walkthrough, Outfitter buy, physics present load, drop-in Magic Stove burn, Phase C/D visual check |
+| **C** | Combat, Sleigh & Physics Feel Polish | `[x]` | `81a76ae` | Capped/snappier damage popups (`MAX_POPUPS=12`), cargo-loaded toast + FX on `Drop`/`Weld`, tighter cargo billboard range (`14` studs), wrapped `Toast` (`AutomaticSize.Y`) |
+| **D** | Weapon Feel (`WeaponClient` Reload Spin + Recoil) & ParticleBudget | `[x]` | `81a76ae` | Verified `playReload` spin/pump + `CameraJuiceClient` shotgun recoil/shake, scaled snow/cowcatcher emitters via `ParticleBudget`, verified `luau-lsp` 0 errors + 84/84 Lune suites |
+| **E1** | Live Studio QA Stage 1 (Bugs Caught & Fixed) | `[x]` | *this commit* | Tested Lobby -> Pad 1 departure (`NPX-1-39B1`, 0 script errors), caught & fixed (1) ambient enemies spawning at Depot & breaching Caboose (`EnemyService._ambientSpawns` guard + `ExpressPhysicsDepot` check), (2) `TextChatCommand`s hidden in `ExpressDebugCommands` folder instead of `TextChatCommands` (`DebugCommands.Start` + `DevCommands` check) |
+| **E2** | Live Studio QA Stage 2 (After Owner Reopens Rebuilt `.rbxl`) | `[ ]` | — | Starting Depot walkthrough (`PresentDock`, `CoalBin`, `ShopShelf_Depot` buy, physics load, Magic Stove drop-in), `/loadout gunner` + `/wave 4` + damage numbers, `/station` Safe Stop, `/town` + `/vault`, `/win` summary card |
 | **F** | Owner Launch Gate (Manual in Creator Hub / Roblox) | `[owner]` | — | Creator Hub IDs, `LobbyMusic`, `CreatorCommands = false`, icon/thumbnails, 2-player & phone test |
 
 ---
