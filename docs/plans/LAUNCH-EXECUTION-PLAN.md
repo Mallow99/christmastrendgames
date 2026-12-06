@@ -99,6 +99,7 @@ Update this table + `board/status/antigravity.md`, rebuild `NorthPoleExpress.rbx
 - **Stage E2 (after owner closes & reopens rebuilt `NorthPoleExpress.rbxl`):** Verify Starting Depot spawn, `\$200 JB` starting cash, `ShopShelf_Depot` purchase, physics present loading onto Sleigh/Caboose, no-button Magic Stove drop-in fueling, Departure Arch, plus Phase C/D visual polish (damage numbers, sleigh gallop/snow, toast wrapping, reload spin) with 0 Studio console errors. From the sleigh bench, walk up to the left-side Magic Stove and drop coal into the hopper. Sit in the driver seat and check the gauges and throttle prompts.
 
 - **December 6 sleigh cab pass:** Moved the dashboard and driver seat forward and set the stove on the left. The mesh fixture checks verify bench and front rail clearance, a walk-up route to the hopper, and an open aisle. The mesh, depot and starter-guide suites passed, and the canonical place was rebuilt. The live E2 checklist remains open.
+- **December 6 cab follow-up (Claude, cloud):** `ExpressMeshBodies` §3b now also checks that no cab pieces clip each other (levers, seat, stove, gauges), nothing pokes through the sleigh's sides, and the three cab respawn points land on open floor. Codex's layout passed the clip checks. The respawns did not: point 3 was on Santa's rear bench and point 2 was in his sack. They moved to open floor that works in both the sleigh and the Part cab (297 checks).
 
 ---
 

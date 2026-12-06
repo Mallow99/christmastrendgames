@@ -600,8 +600,11 @@ local function buildLocomotive(cf: CFrame): Model
 		{ ClassName = "TrussPart" }
 	)
 
-	-- Cab spawn points (players start here).
-	for index, offset in { Vector3.new(-2, FLOOR, -9), Vector3.new(2, FLOOR, -9), Vector3.new(0, FLOOR, -11) } do
+	-- Cab spawn points (respawns and rejoins land here): open floor in both the Part cab and the sleigh, clear of
+	-- the driver seat and stove hopper, the sleigh's rear bench and Santa's sack.
+	for index, offset in
+		{ Vector3.new(-2.2, FLOOR, -9.6), Vector3.new(0.2, FLOOR, -9.6), Vector3.new(0.2, FLOOR, -8.4) }
+	do
 		attachmentAt(root, `Spawn{index}`, CFrame.new(offset))
 	end
 	return model

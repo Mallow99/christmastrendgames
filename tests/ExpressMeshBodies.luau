@@ -219,6 +219,112 @@ check(
 	blockedAt(sleigh, 0.4, sleigh.DriverSeat.Position.Z) == nil,
 	"the aisle between the stove and seat is clear"
 )
+
+-- 3b. The driving cab inside the sleigh: no cab pieces clip each other (levers, seat, stove, gauges), nothing pokes
+-- through the sleigh's sides, and respawns land on open floor (not in Santa's sack or on the rear bench).
+local CAB = {
+	"Furnace",
+	"FurnaceHopper",
+	"FurnaceMouth",
+	"ThrottleUp",
+	"ThrottleDown",
+	"HornCord",
+	"HeadlightSwitch",
+	"DashboardConsole",
+	"FuelGauge",
+	"SpeedGauge",
+	"DistanceGauge",
+	"TimeGauge",
+	"DriverSeat",
+	"DriverSeatPedestal",
+	"DriverSeatBack",
+}
+-- Pieces built to sit in or on each other: the stove's hopper and glowing mouth, the console resting on the stove
+-- with its gauges, and the seat on its pedestal against its back.
+local NESTED = {
+	["Furnace+FurnaceHopper"] = true,
+	["Furnace+FurnaceMouth"] = true,
+	["FurnaceHopper+FurnaceMouth"] = true,
+	["DashboardConsole+Furnace"] = true,
+	["DriverSeat+DriverSeatPedestal"] = true,
+	["DriverSeat+DriverSeatBack"] = true,
+}
+for _, gauge in { "FuelGauge", "SpeedGauge", "DistanceGauge", "TimeGauge" } do
+	NESTED["DashboardConsole+" .. gauge] = true
+	NESTED[gauge .. "+DashboardConsole"] = true
+end
+local function box(car, part)
+	local cf = car.PrimaryPart.CFrame:ToObjectSpace(part.CFrame)
+	local h = part.Size / 2
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local p = cf:PointToWorldSpace(Vector3.new(sx * h.X, sy * h.Y, sz * h.Z))
+				lo = lo:Min(p)
+				hi = hi:Max(p)
+			end
+		end
+	end
+	return lo, hi
+end
+local function overlaps(aLo, aHi, bLo, bHi)
+	local d = aHi:Min(bHi) - aLo:Max(bLo)
+	return d.X > 0.02 and d.Y > 0.02 and d.Z > 0.02
+end
+local cabBoxes = {}
+for _, name in CAB do
+	local part = sleigh:FindFirstChild(name)
+	check(part ~= nil and part.Transparency < 1, `the sleigh shows its cab {name}`)
+	local lo, hi = box(sleigh, part)
+	cabBoxes[name] = { lo, hi }
+end
+for i, a in CAB do
+	for j = i + 1, #CAB do
+		local b = CAB[j]
+		if not NESTED[a .. "+" .. b] and not NESTED[b .. "+" .. a] then
+			local A, B = cabBoxes[a], cabBoxes[b]
+			check(not overlaps(A[1], A[2], B[1], B[2]), `the sleigh cab's {a} and {b} don't clip`)
+		end
+	end
+end
+local sideInner = math.huge
+for _, c in sleigh.MeshColliders:GetChildren() do
+	if c.Name == "Collider_SleighSide" then
+		local lo, hi = box(sleigh, c)
+		sideInner = math.min(sideInner, if lo.X > 0 then lo.X else -hi.X)
+	end
+end
+for _, name in CAB do
+	local lo, hi = cabBoxes[name][1], cabBoxes[name][2]
+	check(
+		math.max(-lo.X, hi.X) <= sideInner,
+		`the sleigh cab's {name} stays inside the sleigh's sides ({string.format(
+			"%.2f",
+			math.max(-lo.X, hi.X)
+		)} <= {string.format("%.2f", sideInner)})`
+	)
+end
+for index = 1, 3 do
+	local attachment = sleigh.PrimaryPart:FindFirstChild(`Spawn{index}`)
+	local p = attachment.CFrame.Position
+	local hit = blockedAt(sleigh, p.X, p.Z)
+	check(
+		hit == nil,
+		`sleigh respawn point {index} is on open floor{if hit then " - blocked by " .. hit else ""}`
+	)
+	local feet = Vector3.new(p.X - 1, p.Y, p.Z - 0.5)
+	local head = Vector3.new(p.X + 1, p.Y + 5, p.Z + 0.5)
+	for _, name in CAB do
+		local lo, hi = cabBoxes[name][1], cabBoxes[name][2]
+		check(not overlaps(feet, head, lo, hi), `sleigh respawn point {index} is clear of the cab's {name}`)
+	end
+	for _, c in sleigh.MeshColliders:GetChildren() do
+		local lo, hi = box(sleigh, c)
+		check(not overlaps(feet, head, lo, hi), `sleigh respawn point {index} is clear of {c.Name}`)
+	end
+end
 sleigh:Destroy()
 
 MeshLoader.Prime("Sleigh_PassengerCar", fakeMesh("Sleigh_PassengerCar"))

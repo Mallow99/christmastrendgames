@@ -1,9 +1,15 @@
 # Claude status
-Updated: 2026-12-05 CT
-State: ACTIVE (stops overhaul)
-Branch: `claude/inspiring-johnson-0f6i7h` (draft PR to `main`)
+Updated: 2026-12-06 CT
+State: IDLE (cab respawn fix pushed; Stage E2 live Studio QA waits on a Studio-connected agent)
+Branch: `main` (cloud session: no Studio, no canonical `.rbxl` here)
 
-**Files I own right now (Dec 5, parallel Claude sessions):** Safe Stops session: `World/SafeZoneService`,
+**Dec 6 (cloud):** Live E2 can't run from the cloud. I worked offline on the sleigh cab check, in parallel with
+Codex's `99c5e43` cab relayout, which landed first and replaces my own layout. I kept the stricter clip test
+(`tests/ExpressMeshBodies` §3b: cab parts don't clip each other, stay inside the sleigh's sides, and respawns land on
+open floor). Codex's layout passes it. Fixed what it caught: cab respawn 3 was on Santa's rear bench and respawn 2
+was in his sack (`TrainBuilder` spawn offsets).
+
+**Files owned Dec 5 (history; those sessions are done):** Safe Stops session: `World/SafeZoneService`,
 `SafeStopBuilder`, `Palisade`, `StationDecor`, `RouteGenerator`, `Gameplay/TurretService`, `EnemyService`,
 `ExpressConfig.SafeZones`, `tests/ExpressStations`, `tools/preview/dump_world.luau`. Towns session: `World/TownService`,
 `Gameplay/BankVaultService`, `tests/ExpressTowns`. Krew session: `EnemyModels`, enemy entries in `ExpressConfig`,
