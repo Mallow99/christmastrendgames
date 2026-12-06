@@ -35,9 +35,9 @@ Update this table + `board/status/antigravity.md`, rebuild `NorthPoleExpress.rbx
 | Phase | Title | Status | Commit | Summary & Notes |
 | --- | --- | --- | --- | --- |
 | **A** | Write Resumable Launch Plan & Board Sync | `[x]` | `69e5c29` | `docs/plans/LAUNCH-EXECUTION-PLAN.md` + `board/STATE.md` |
-| **B** | Restore Strict Luau Type Safety (`luau-lsp` → 0 errors) | `[x]` | *this commit* | Fixed all 551 strict type errors across `src/` (`ExpressConfig`, `MeshLoader`, `TrainBuilder`, `ReindeerModel`, `DebugCommands`, `LightningStormService`, `FinalSiegeService`, `DerailmentService`, `RunUtil`, `BuildUtil` Palette `Crimson`/`Timber`/`Slate`) |
-| **C** | Combat, Sleigh & Physics Feel Polish | `[ ]` | — | Floating damage numbers, physics cargo load toast/FX, item billboard clamp, toast wrapping, sleigh reindeer bob & snow spray |
-| **D** | Weapon Feel (`WeaponClient` Reload Spin + Recoil) & ParticleBudget | `[ ]` | — | Reload spin/tilt + shotgun recoil kick + ParticleBudget alignment + full 84-suite verification |
+| **B** | Restore Strict Luau Type Safety (`luau-lsp` → 0 errors) | `[x]` | `f1a5794` | Fixed all 551 strict type errors across `src/` (`ExpressConfig`, `MeshLoader`, `TrainBuilder`, `ReindeerModel`, `DebugCommands`, `LightningStormService`, `FinalSiegeService`, `DerailmentService`, `RunUtil`, `BuildUtil` Palette `Crimson`/`Timber`/`Slate`) |
+| **C** | Combat, Sleigh & Physics Feel Polish | `[x]` | *this commit* | Capped/snappier damage popups (`MAX_POPUPS=12`), cargo-loaded toast + FX on `Drop`/`Weld`, tighter cargo billboard range (`14` studs), wrapped `Toast` (`AutomaticSize.Y`) |
+| **D** | Weapon Feel (`WeaponClient` Reload Spin + Recoil) & ParticleBudget | `[x]` | *this commit* | Verified `playReload` spin/pump + `CameraJuiceClient` shotgun recoil/shake, scaled snow/cowcatcher emitters via `ParticleBudget`, verified `luau-lsp` 0 errors + 84/84 Lune suites |
 | **E1** | Live Studio QA Stage 1 (Current Open Build) | `[ ]` | — | `/loadout gunner`, `/wave 4`, `/station`, `/town` + `/vault`, `/win` summary card, console output = 0 errors |
 | **E2** | Live Studio QA Stage 2 (After Owner Reopens Rebuilt `.rbxl`) | `[ ]` | — | Starting Depot walkthrough, Outfitter buy, physics present load, drop-in Magic Stove burn, Phase C/D visual check |
 | **F** | Owner Launch Gate (Manual in Creator Hub / Roblox) | `[owner]` | — | Creator Hub IDs, `LobbyMusic`, `CreatorCommands = false`, icon/thumbnails, 2-player & phone test |

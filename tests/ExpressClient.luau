@@ -976,6 +976,26 @@ fx.OnClientEvent:Fire({
 	amount = 75,
 })
 frames(2)
+check(
+	camera:FindFirstChild("ExpressPopup") ~= nil,
+	"Hitmarker FX spawns a floating ExpressPopup damage number"
+)
+TrainEffectsClient.Toast(
+	"2 travelers by the tracks asked for a ride to Candy Cane Junction. Stop to let them aboard!",
+	"Info"
+)
+local wrappedToast = effects.Toasts:FindFirstChildOfClass("TextLabel")
+check(
+	wrappedToast ~= nil
+		and wrappedToast.TextWrapped == true
+		and wrappedToast.AutomaticSize == roblox.Enum.AutomaticSize.Y,
+	"TrainEffectsClient.Toast uses wrapped AutomaticSize to prevent 2-line clipping"
+)
+local ParticleBudget = Engine.require(RS.Utils.ParticleBudget)
+check(
+	ParticleBudget.ScaleCount(100, 1) < ParticleBudget.ScaleCount(100, 10),
+	"ParticleBudget scales effect emission cleanly across quality levels"
+)
 
 print(("\n%d client checks passed. %d warnings."):format(passed, #Engine.warnings))
 for _, w in Engine.warnings do

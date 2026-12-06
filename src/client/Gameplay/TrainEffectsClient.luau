@@ -17,6 +17,7 @@ local pixelColor = PixelStyle.Color
 local NpcAnimator = require(script.Parent.NpcAnimator)
 
 local BiomeLighting = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomeLighting"))
+local ParticleBudget = require(ReplicatedStorage:WaitForChild("Utils"):WaitForChild("ParticleBudget"))
 local RunningGear = require(script.Parent.TrainRunningGearClient)
 local WeaponClient = require(script.Parent.WeaponClient)
 
@@ -180,24 +181,28 @@ function TrainEffectsClient.Toast(text: string, tone: string?)
 		end
 	end
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -4, 0, 34)
+	label.Size = UDim2.new(1, -4, 0, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.BackgroundColor3 = pixelColor.Night
 	label.BackgroundTransparency = 0
 	label.TextColor3 = TONE_COLORS[tone or "Info"] or TONE_COLORS.Info
 	label.TextStrokeTransparency = 1
 	label.Font = Enum.Font.Code
 	label.TextWrapped = true
-	label.TextScaled = true
+	label.TextScaled = false
+	label.TextSize = 14
 	label.Text = text
 	label.LayoutOrder = math.floor(os.clock() * 100)
+	local sizeConstraint = Instance.new("UISizeConstraint")
+	sizeConstraint.MinSize = Vector2.new(0, 30)
+	sizeConstraint.MaxSize = Vector2.new(999, 64)
+	sizeConstraint.Parent = label
 	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 5)
+	padding.PaddingBottom = UDim.new(0, 5)
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = label
-	local constraint = Instance.new("UITextSizeConstraint")
-	constraint.MaxTextSize = 16
-	constraint.MinTextSize = 12
-	constraint.Parent = label
 	PixelStyle.Outline(label, pixelColor.Edge)
 	label.Parent = holder
 	task.delay(3.6, function()
@@ -287,9 +292,19 @@ end
 TrainEffectsClient.Telegraph = telegraph
 TrainEffectsClient.Burst = burst
 
+local activePopups: { Part } = {}
+local MAX_POPUPS = 12
+
 local function popupText(position: Vector3, text: string, color: Color3)
+	while #activePopups >= MAX_POPUPS do
+		local oldest = table.remove(activePopups, 1)
+		if oldest and oldest.Parent then
+			oldest:Destroy()
+		end
+	end
 	local anchor = effectPart("ExpressPopup", Vector3.one * 0.2, CFrame.new(position), color)
 	anchor.Transparency = 1
+	table.insert(activePopups, anchor)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(200, 40)
 	billboard.AlwaysOnTop = true
@@ -298,17 +313,26 @@ local function popupText(position: Vector3, text: string, color: Color3)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.3
+	label.TextStrokeTransparency = 0.2
 	label.TextScaled = true
 	label.Font = Enum.Font.Arcade
 	label.Text = text
 	label.Parent = billboard
 	billboard.Parent = anchor
-	TweenService:Create(anchor, TweenInfo.new(1.4), { CFrame = CFrame.new(position + Vector3.new(0, 5, 0)) })
+	TweenService:Create(
+		anchor,
+		TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ CFrame = CFrame.new(position + Vector3.new(0, 3.6, 0)) }
+	):Play()
+	TweenService:Create(label, TweenInfo.new(0.85), { TextTransparency = 1, TextStrokeTransparency = 1 })
 		:Play()
-	TweenService:Create(label, TweenInfo.new(1.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
-		:Play()
-	Debris:AddItem(anchor, 1.5)
+	Debris:AddItem(anchor, 0.9)
+	anchor.Destroying:Once(function()
+		local idx = table.find(activePopups, anchor)
+		if idx then
+			table.remove(activePopups, idx)
+		end
+	end)
 end
 
 local function flashScreen(color: Color3, strength: number)
@@ -877,14 +901,15 @@ local function updateLighting(folder: Folder, dt: number)
 	local t = os.clock()
 	local gust = 0.6 + 0.4 * math.sin(t * 0.35) + 0.25 * math.sin(t * 1.7)
 	local wind = if isNight then Vector3.new(-14, 0, -10) else Vector3.new(-3, 0, -2)
+	local qualityScale = ParticleBudget.ScaleCount(100) / 100
 	local emitter = snowEmitter
 	if emitter then
-		emitter.Rate = (if isNight then 260 else 50) * (1 + (1 - vis) * 2)
+		emitter.Rate = (if isNight then 260 else 50) * (1 + (1 - vis) * 2) * qualityScale
 		emitter.Acceleration = wind * gust + Vector3.new(0, if isNight then -6 else -3, 0)
 	end
 	local flakes = flakeEmitter
 	if flakes then
-		flakes.Rate = (if isNight then 90 else 22) * (1 + (1 - vis))
+		flakes.Rate = (if isNight then 90 else 22) * (1 + (1 - vis)) * qualityScale
 		flakes.Acceleration = wind * gust * 0.8 + Vector3.new(0, -2, 0)
 	end
 end
@@ -1117,8 +1142,10 @@ local function updateCowcatcher(loco: Instance?, speed: number)
 	end
 	local camera = workspace.CurrentCamera
 	local active = spray :: ParticleEmitter
+	local qualityScale = ParticleBudget.ScaleCount(100) / 100
+	local absSpeed = math.abs(speed)
 	active.Rate = if camera and (front.Position - camera.CFrame.Position).Magnitude <= 200
-		then math.clamp((speed - 7) * 0.55, 0, 27)
+		then math.clamp((absSpeed - 2) * 0.62, 0, 30) * qualityScale
 		else 0
 end
 local lastStackAt = 0

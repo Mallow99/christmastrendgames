@@ -939,7 +939,8 @@ function ItemFactory.Create(itemId: string, cf: CFrame, rng: Random?): BasePart
 	end
 	root:SetAttribute("Placeholder", true)
 	decorate(itemId, root, random)
-	BuildUtil.Billboard(root, def.DisplayName, def.Size.Y / 2 + 1.2, Palette.White, 24)
+	local labelRange = if def.Deliver then 14 else 24
+	BuildUtil.Billboard(root, def.DisplayName, def.Size.Y / 2 + 1.2, Palette.White, labelRange)
 	return root
 end
 

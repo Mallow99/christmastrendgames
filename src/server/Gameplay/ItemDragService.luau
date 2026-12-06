@@ -402,6 +402,13 @@ function ItemDragService.Drop(player: Player, throw: any?): boolean
 			item:SetAttribute("Welded", true)
 			if item:GetAttribute("DeliverValue") ~= nil then
 				StarterGuide.RecordLoaded(run)
+				local aboard = if run.presents then run.presents:CountAboard() else 1
+				RunUtil.Fx(run, { kind = "Weld", position = item.Position })
+				RunUtil.ToastTo(
+					player,
+					`Loaded {itemName(item)} onto {ExpressConfig.Vehicle.Nouns.Lead}! ({aboard} aboard)`,
+					"Good"
+				)
 			end
 		end
 	end
@@ -597,9 +604,6 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	part.Anchored = false
 	BuildUtil.Weld(car.PrimaryPart :: BasePart, part, "ItemWeld")
 	part:SetAttribute("Welded", true)
-	if part:GetAttribute("DeliverValue") ~= nil then
-		StarterGuide.RecordLoaded(run)
-	end
 	local barricades = (run :: any).barricades
 	if barricades and type(itemId) == "string" then
 		local barricadeKind = if itemId == "BarbedWire"
@@ -610,7 +614,17 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 			barricades:Register(part, car, barricadeKind)
 		end
 	end
-	RunUtil.ToastTo(player, `Welded the {itemName(part)} to the train.`, "Good")
+	if part:GetAttribute("DeliverValue") ~= nil then
+		StarterGuide.RecordLoaded(run)
+		local aboard = if run.presents then run.presents:CountAboard() else 1
+		RunUtil.ToastTo(
+			player,
+			`Loaded {itemName(part)} onto {ExpressConfig.Vehicle.Nouns.Lead}! ({aboard} aboard)`,
+			"Good"
+		)
+	else
+		RunUtil.ToastTo(player, `Welded the {itemName(part)} to the train.`, "Good")
+	end
 	RunUtil.Fx(run, { kind = "Weld", position = part.Position })
 	return true
 end
