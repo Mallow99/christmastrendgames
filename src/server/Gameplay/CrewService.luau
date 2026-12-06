@@ -179,6 +179,12 @@ local function setCharacterState(player: Player, downed: boolean)
 end
 
 local function trainSpawnCFrame(run: RunUtil.Run, index: number): CFrame
+	if not run.departedDepot and run.world and type((run.world :: any).GetDepotSpawns) == "function" then
+		local depotSpawns = (run.world :: any):GetDepotSpawns()
+		if type(depotSpawns) == "table" and #depotSpawns > 0 then
+			return depotSpawns[(index - 1) % #depotSpawns + 1]
+		end
+	end
 	local train = run.train
 	if train then
 		local spawns = train:GetSpawnCFrames()

@@ -588,7 +588,7 @@ local function buildLocomotive(cf: CFrame): Model
 	)
 	BuildUtil.Sign(plateLeft, "NORTH POLE EXPRESS", Enum.NormalId.Left, Palette.DeepRed)
 
-	-- Coal furnace built into the cab front wall; its mouth faces the crew.
+	-- Coal furnace / Magic Stove built into the cab front wall; physical fuel dropped or placed in it burns automatically.
 	Child(
 		root,
 		model,
@@ -597,6 +597,16 @@ local function buildLocomotive(cf: CFrame): Model
 		CFrame.new(0, FLOOR + 1.8, cabFront - 1.2),
 		Palette.Coal,
 		Enum.Material.Slate
+	)
+	Child(
+		root,
+		model,
+		"FurnaceHopper",
+		Vector3.new(3.2, 0.5, 1.4),
+		CFrame.new(0, FLOOR + 1.0, cabFront - 2.6),
+		Palette.Iron,
+		Enum.Material.Metal,
+		{ CanCollide = false }
 	)
 	local mouth = Child(
 		root,
@@ -610,9 +620,21 @@ local function buildLocomotive(cf: CFrame): Model
 	)
 	local glow = BuildUtil.PointLight(mouth, Color3.fromRGB(255, 130, 60), 2, 14)
 	glow.Name = "Glow"
-	local stokePrompt = BuildUtil.Prompt(mouth, "Burn Held Item", "Coal Furnace", 0, Enum.KeyCode.G, 9)
-	stokePrompt.Name = "StokePrompt"
-	stokePrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "Embers"
+	embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 190, 80), Color3.fromRGB(255, 90, 30))
+	embers.LightEmission = 0.9
+	embers.Size =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.1) })
+	embers.Transparency =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	embers.Lifetime = NumberRange.new(0.5, 1.1)
+	embers.Speed = NumberRange.new(1.5, 3)
+	embers.Rate = 6
+	embers.EmissionDirection = Enum.NormalId.Top
+	embers.Parent = mouth
+	BuildUtil.Billboard(mouth, "MAGIC STOVE\nDROP FUEL IN", 2.2, Color3.fromRGB(255, 185, 85), 26)
 
 	local controls = {
 		{

@@ -55,7 +55,7 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	local grab = Ui.Button(dragging, "Grab", function()
 		local held = DragClient.GetHeld()
 		if held then
-			events.DragAction:FireServer({ action = "Store", target = held })
+			events.DragAction:FireServer({ action = "Drop" })
 			return
 		end
 		local _, hit = aim()
@@ -66,15 +66,26 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 			})
 		end
 	end)
-	Ui.Split(grab, 5)
-	for _, action in { "Drop", "Weld", "Fuel" } do
-		Ui.Split(
-			Ui.Button(dragging, action, function()
-				events.DragAction:FireServer({ action = action })
-			end),
-			5
-		)
-	end
+	Ui.Split(grab, 4)
+	Ui.Split(
+		Ui.Button(dragging, "Throw", function()
+			local held = DragClient.GetHeld()
+			local camera = workspace.CurrentCamera
+			if held and camera then
+				events.DragAction:FireServer({
+					action = "Drop",
+					throw = camera.CFrame.LookVector * 55,
+				})
+			end
+		end),
+		4
+	)
+	Ui.Split(
+		Ui.Button(dragging, "Weld", function()
+			events.DragAction:FireServer({ action = "Weld" })
+		end),
+		4
+	)
 	Ui.Split(
 		Ui.Button(dragging, "Board kid", function()
 			local _, hit = aim()
@@ -83,7 +94,7 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 				events.RescueAction:FireServer({ action = "BoardPassenger", npc = npc })
 			end
 		end),
-		5
+		4
 	)
 
 	local train = Ui.Row(panel, "Train", 44)
@@ -178,7 +189,7 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	track(RunService.Heartbeat:Connect(function()
 		if panel.Visible then
 			local sack = isSackEquipped()
-			grab.Text = if sack or DragClient.GetHeld() then "Pack" else "Grab"
+			grab.Text = if DragClient.GetHeld() then "Drop" elseif sack then "Pack" else "Grab"
 			fire.Text = if sack then "Unpack" else "Fire"
 		end
 	end))

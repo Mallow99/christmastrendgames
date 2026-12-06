@@ -31,6 +31,7 @@ local KEEP_VISIBLE: { [string]: boolean } = {
 	Chassis = true,
 	FurnaceMouth = true,
 	Furnace = true,
+	FurnaceHopper = true,
 	ThrottleUp = true,
 	ThrottleDown = true,
 	HornCord = true,

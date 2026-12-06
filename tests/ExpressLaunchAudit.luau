@@ -310,15 +310,21 @@ check(own(solo).padId == 1, "the solo player boards from a physical pad")
 step(GameConfig.PadOpenSeatSeconds + GameConfig.ArrivalSeconds + 1)
 local soloRun = assert(RunManager.GetRunForPlayer(solo))
 check(
-	own(solo) == nil and soloRun.folder:GetAttribute("StarterStep") == "Sell",
-	"departure opens the starter guide"
+	own(solo) == nil and soloRun.folder:GetAttribute("StarterStep") == "Load",
+	"departure opens the starter guide on Load"
 )
 
 local gift = assert(findItem(soloRun, "Present"))
 placeAt(solo, gift.Position)
-local beforeSale = soloRun.jingleBucks
-gift.StarterSale.Triggered:Fire(solo)
-check(gift.Parent == nil and soloRun.jingleBucks > beforeSale, "the starter gift is sold exactly once")
+fire("DragAction", solo, { action = "Grab", target = gift })
+local soloCaboose = soloRun.train:GetCars()[2]
+gift.Position = soloCaboose.PrimaryPart.Position + Vector3.new(0, 1.5, 0)
+placeAt(solo, soloCaboose.PrimaryPart.Position)
+fire("DragAction", solo, { action = "Drop" })
+check(
+	soloRun.presents:CountAboard() >= 1 and soloRun.folder:GetAttribute("StarterStep") == "Fuel",
+	"loading a present onto the sleigh advances guide to Fuel"
+)
 local coal = assert(findItem(soloRun, ExpressConfig.StarterGuide.FuelItem))
 placeAt(solo, coal.Position)
 fire("DragAction", solo, { action = "Grab", target = coal })

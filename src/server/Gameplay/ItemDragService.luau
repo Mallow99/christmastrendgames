@@ -42,6 +42,7 @@ local sacks: { [Player]: { SackEntry } } = {}
 local actionBuckets: { [Player]: { tokens: number, at: number, lastNotice: number } } = {}
 local started = false
 local connections: { RBXScriptConnection } = {}
+local furnaceClock = 0
 local sweepClock = 0
 local collisionReady = false
 
@@ -329,6 +330,30 @@ local function nearFurnace(run: RunUtil.Run, position: Vector3, extra: number): 
 	return mouth ~= nil and (mouth.Position - position).Magnitude <= ExpressConfig.Fuel.FurnaceReach + extra
 end
 
+local function snapToCarSurface(run: RunUtil.Run, car: Model, item: BasePart, player: Player?)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { item }
+	if player and player.Character then
+		table.insert(ignore, player.Character)
+	end
+	params.FilterDescendantsInstances = ignore
+	local ok, result = pcall(function()
+		return workspace:Raycast(item.Position + Vector3.new(0, 0.5, 0), Vector3.new(0, -8.5, 0), params)
+	end)
+	if
+		ok
+		and result
+		and (result.Instance:IsDescendantOf(car) or result.Instance:IsDescendantOf(run.itemsFolder))
+	then
+		item.CFrame = CFrame.new(
+			item.Position.X,
+			result.Position.Y + item.Size.Y * 0.5 + 0.02,
+			item.Position.Z
+		) * item.CFrame.Rotation
+	end
+end
+
 -- A flick: the client reports how fast it was swinging the item; the server clamps it and adds an arc.
 local function throwVelocity(throw: any): Vector3?
 	if typeof(throw) ~= "Vector3" then
@@ -367,13 +392,17 @@ function ItemDragService.Drop(player: Player, throw: any?): boolean
 		item.AssemblyLinearVelocity = velocity
 		RunUtil.Fx(run, { kind = "Throw", position = item.Position })
 	elseif item and item.Parent and ExpressConfig.Train.CarryMode == "ClientDelta" then
-		-- Without conveyor velocity, loose loot would slide off a moving car: drop it welded instead.
+		-- Without conveyor velocity, loose loot would slide off a moving car: drop it welded cleanly onto the deck.
 		local car = run.train:GetCarAtPosition(item.Position, DragConfig.WeldSearchPadding)
 		if car and car.PrimaryPart then
 			unweld(item)
+			snapToCarSurface(run, car, item, player)
 			item.Anchored = false
 			BuildUtil.Weld(car.PrimaryPart :: BasePart, item, "ItemWeld")
 			item:SetAttribute("Welded", true)
+			if item:GetAttribute("DeliverValue") ~= nil then
+				StarterGuide.RecordLoaded(run)
+			end
 		end
 	end
 	return true
@@ -568,6 +597,9 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 	part.Anchored = false
 	BuildUtil.Weld(car.PrimaryPart :: BasePart, part, "ItemWeld")
 	part:SetAttribute("Welded", true)
+	if part:GetAttribute("DeliverValue") ~= nil then
+		StarterGuide.RecordLoaded(run)
+	end
 	local barricades = (run :: any).barricades
 	if barricades and type(itemId) == "string" then
 		local barricadeKind = if itemId == "BarbedWire"
@@ -949,6 +981,7 @@ local function onItemSpawned(run: RunUtil.Run, item: BasePart)
 end
 
 local function step(dt: number)
+	local toBurn: { { run: RunUtil.Run, item: BasePart, player: Player } } = {}
 	for player, hold in holds do
 		local item = hold.item
 		local root = RunUtil.GetRoot(player)
@@ -961,6 +994,60 @@ local function step(dt: number)
 			or (root.Position - item.Position).Magnitude > DragConfig.HoldBreakRange
 		then
 			release(player)
+		else
+			local fuel = item:GetAttribute("FuelValue")
+			if type(fuel) == "number" and fuel > 0 and hold.run.train then
+				local mouth = hold.run.train:GetFurnaceMouth()
+				if
+					mouth
+					and (item.Position - mouth.Position).Magnitude
+						<= ExpressConfig.Fuel.FurnaceDropInRadius
+				then
+					table.insert(toBurn, { run = hold.run, item = item, player = player })
+				end
+			end
+		end
+	end
+	for _, entry in toBurn do
+		ItemDragService.Burn(entry.run, entry.item, entry.player)
+	end
+	-- Loose or thrown fuel items that physically enter the Magic Stove mouth burn automatically.
+	furnaceClock += dt
+	if furnaceClock >= 0.1 then
+		furnaceClock = 0
+		for _, run in RunUtil.AllRuns() do
+			if not run.ended and run.train then
+				local mouth = run.train:GetFurnaceMouth()
+				if mouth then
+					local burnRadius = ExpressConfig.Fuel.FurnaceDropInRadius + 0.4
+					for _, child in run.itemsFolder:GetChildren() do
+						if
+							child:IsA("BasePart")
+							and child:GetAttribute("HeldBy") == 0
+							and not child:GetAttribute("Welded")
+						then
+							local fuel = child:GetAttribute("FuelValue")
+							if
+								type(fuel) == "number"
+								and fuel > 0
+								and (child.Position - mouth.Position).Magnitude <= burnRadius
+							then
+								local lastHeld = child:GetAttribute("LastHeldBy")
+								local burner: Player? = nil
+								if type(lastHeld) == "number" then
+									for candidate in run.players do
+										if candidate.UserId == lastHeld then
+											burner = candidate
+											break
+										end
+									end
+								end
+								ItemDragService.Burn(run, child, burner)
+							end
+						end
+					end
+				end
+			end
 		end
 	end
 	-- Every few seconds, clear loose loot that has fallen far behind every run's train and crew.

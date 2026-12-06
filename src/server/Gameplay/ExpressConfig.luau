@@ -74,6 +74,7 @@ ExpressConfig.Fuel = table.freeze({
 	BurnPerSecond = table.freeze({ REVERSE = 0.4, STOP = 0.02, HALF = 0.42, FULL = 0.9 }) :: { [string]: number },
 	NightMultiplier = 1.15,
 	FurnaceReach = 9, -- an item this close to the furnace mouth burns on drop
+	FurnaceDropInRadius = 3.8, -- physical drop-in radius inside/against the stove mouth
 })
 
 export type CarDef = {
@@ -1427,8 +1428,8 @@ ExpressConfig.ClassAliases = table.freeze({
 	grinch = "ReformedGrinch",
 }) :: { [string]: string }
 
--- Slot 1: Sack (Dead-Rails carry bag); Slot 2: Snow Shovel. Guns come from classes, shop, and loot.
-ExpressConfig.BaseLoadout = table.freeze({ "Sack", "SnowShovel" })
+-- Physics-first carry: players start with hands empty for grabbing loot and a Snow Shovel in slot 1.
+ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel" })
 
 ExpressConfig.Shop = table.freeze({
 	PassengerCar = 300,
@@ -1783,7 +1784,7 @@ do
 end
 
 ExpressConfig.StarterGuide = table.freeze({
-	Duration = 30,
+	Duration = 120,
 	SaleReach = 9,
 	DepartureSpeed = 5,
 	FuelItem = "Coal",

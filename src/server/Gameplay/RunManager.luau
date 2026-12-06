@@ -31,6 +31,7 @@ local DerailmentService = require(script.Parent.DerailmentService)
 local EnemyService = require(script.Parent.EnemyService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
+local ItemFactory = require(script.Parent.ItemFactory)
 local HintService = require(script.Parent.HintService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
 local PresentService = require(script.Parent.PresentService)
@@ -520,6 +521,7 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 
 	LoreNoteService.Attach(run, opts.discoverNote)
 	run.world:Prewarm()
+	shopShelves:EnsureDepotShelf(WorldStreamer.GetDepotShopOrigin(run))
 end
 
 local function newRun(difficultyName: string, laneIndex: number, requestedId: string?): Run
@@ -671,7 +673,16 @@ function RunManager.StartRun(players: { Player }, options: any): string
 			run.train:AddFuel(state.perks.StartFuel)
 		end
 	end
-	run.presents:LoadCargo(#eligible)
+	run.presents:StageDepotCargo(#eligible, WorldStreamer.GetDepotGiftDockOrigin(run))
+	local coalOrigin = WorldStreamer.GetDepotCoalBinOrigin(run)
+	for _, offset in { Vector3.new(-0.9, 0.2, -0.8), Vector3.new(0, 0.2, 0.8), Vector3.new(0.9, 0.2, -0.2) } do
+		local starterCoal =
+			ItemFactory.Spawn(run, ExpressConfig.StarterGuide.FuelItem, CFrame.new(coalOrigin + offset))
+		if starterCoal then
+			starterCoal.Anchored = false
+			starterCoal:SetAttribute("DepotCoal", true)
+		end
+	end
 	StarterGuide.Start(run)
 	-- Quest hook: every dawn counts a survived night for each crew member still in the fight.
 	local nights = 0
@@ -698,7 +709,7 @@ function RunManager.StartRun(players: { Player }, options: any): string
 	end)
 	RunUtil.Toast(
 		run,
-		`All aboard the North Pole Express! ({run.difficulty}) — reach the Sanctuary {ExpressConfig.Track.FinishZ // 1000} km north.`,
+		`Welcome to North Pole Depot! (${run.difficulty}) You have ${run.jingleBucks} JB — gear up, load presents onto {ExpressConfig.Vehicle.Nouns.Lead}, fuel the {ExpressConfig.Vehicle.Nouns.Fuel}, and depart!`,
 		"Good"
 	)
 	sendHud(run)

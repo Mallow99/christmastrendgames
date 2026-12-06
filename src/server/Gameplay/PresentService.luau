@@ -24,18 +24,38 @@ export type PresentService = typeof(setmetatable({} :: Fields, PresentService))
 
 -- Aisle slots down the caboose's centre line, two layers high.
 local SLOT_ZS = { -6, -3.8, -1.6, 0.6, 2.8, 5 }
+local DOCK_ZS = { -6.2, -3.7, -1.2, 1.3, 3.8, 6.3 }
+local DOCK_XS = { -1.05, 1.05 }
 
 function PresentService.new(run: RunUtil.Run): PresentService
-	local self = setmetatable({ run = run } :: Fields, PresentService)
-	local crew = 0
-	for _ in run.players do
-		crew += 1
+	return setmetatable({ run = run } :: Fields, PresentService)
+end
+
+-- Stages starting presents un-welded on the Starting Depot loading dock so the crew loads them with physics.
+function PresentService.StageDepotCargo(self: PresentService, crewSize: number, dockOrigin: Vector3): number
+	local run = self.run
+	local count = math.min(
+		PresentConfig.MaxStart,
+		PresentConfig.StartAboard + PresentConfig.PerExtraPlayer * math.max(0, crewSize - 1)
+	)
+	local staged = 0
+	for layer = 0, 1 do
+		for _, dz in DOCK_ZS do
+			for _, dx in DOCK_XS do
+				if staged >= count then
+					return staged
+				end
+				local pos = dockOrigin + Vector3.new(dx, 1.05 + layer * 2.05, dz)
+				local item = ItemFactory.Spawn(run, "Present", CFrame.new(pos))
+				if item then
+					item.Anchored = false
+					item:SetAttribute("DepotCargo", true)
+					staged += 1
+				end
+			end
+		end
 	end
-	-- Players join after the subsystems are built; StartRun calls LoadCargo once the crew is aboard.
-	if crew > 0 then
-		self:LoadCargo(crew)
-	end
-	return self
+	return staged
 end
 
 local function cargoCar(run: RunUtil.Run): Model?

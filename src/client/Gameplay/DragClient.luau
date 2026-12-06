@@ -1,10 +1,10 @@
 --!strict
--- Grab, carry, drop, weld and burn physical loot.
---   Mouse: hold Left Click on loot (no weapon equipped) to carry it, release to drop.
---   Touch: tap loot to pick it up, then use the on-screen carry controls.
+-- Grab, carry, drop, weld and physically fuel loot.
+--   Mouse: hold Left Click on loot (no weapon equipped) to carry it, release to drop, scroll wheel to adjust reach.
+--   Touch: tap loot to pick it up, then use Drop / Throw / Weld controls.
 --   Flick: swing the mouse and let go mid-swing to throw (presents down chimneys!). T throws straight ahead.
---   Keys: F welds the carried (or pointed-at) item to the train, G burns it in the furnace.
---   Gamepad: R2 grabs/drops what is in the centre of the screen, B throws, Y welds, X burns.
+--   Keys: Z welds the carried (or pointed-at) item to the sleigh; put fuel directly into the Magic Stove to burn.
+--   Gamepad: R2 grabs/drops what is in the centre of the screen, B throws, Y welds.
 -- The server owns validation; this module only moves the AlignPosition target of the item the server handed us.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -24,13 +24,13 @@ local started = false
 local hovered: BasePart? = nil
 local held: BasePart? = nil
 local highlight: Highlight? = nil
+local furnaceHighlight: Highlight? = nil
 local holdDistance = 7
 local dragRemote: RemoteEvent? = nil
 
 local GRAB_RANGE = 14
 local ACTION_DROP = "ExpressDrop"
 local ACTION_WELD = "ExpressWeld"
-local ACTION_FUEL = "ExpressFuel"
 local ACTION_STORE = "ExpressStore"
 local ACTION_GRAB_PAD = "ExpressGrabPad"
 local ACTION_THROW = "ExpressThrow"
@@ -168,11 +168,14 @@ function DragClient.DescribeItem(target: BasePart, carrying: boolean, hasSack: b
 		table.insert(tags, "WELDED")
 	end
 	local hasUse = target:FindFirstChild("UsePrompt") ~= nil
+	local isFuel = type(fuel) == "number" and fuel > 0
 	local actionHint = if carrying
-		then "[LMB] Drop  ·  [Z] Weld  ·  [G] Burn  ·  [F] Bag"
+		then (if isFuel
+			then "[LMB] Drop  ·  Put in Magic Stove to Fuel  ·  [T] Throw  ·  [Z] Weld"
+			else "[LMB] Place / Drop  ·  [T] Throw  ·  [Z] Weld to Sleigh")
 		elseif hasSack then "[F] Pack in Sack  ·  [LMB] Grab / Unpack"
-		elseif hasUse then "[F] Use/Take  ·  [LMB] Grab  ·  [Z] Weld"
-		else "[LMB] Grab  ·  [F] Store  ·  [Z] Weld"
+		elseif hasUse then "[LMB] Grab & Carry  ·  [F] Use/Take  ·  [Z] Weld"
+		else "[LMB] Grab & Carry  ·  [Z] Weld"
 	local tagText = if #tags > 0 then " (" .. table.concat(tags, " · ") .. ")" else ""
 	return `{titleText}{tagText}\n{actionHint}`
 end
@@ -216,9 +219,36 @@ local TOUCH_BUTTONS = {
 	{ name = ACTION_DROP, title = "Drop", action = "Drop", position = UDim2.new(1, -170, 1, -210) },
 	{ name = "ExpressThrowTouch", title = "Throw", action = "Throw", position = UDim2.new(1, -100, 1, -250) },
 	{ name = "ExpressWeldTouch", title = "Weld", action = "Weld", position = UDim2.new(1, -240, 1, -150) },
-	{ name = "ExpressPackTouch", title = "Pack", action = "Store", position = UDim2.new(1, -170, 1, -150) },
-	{ name = "ExpressFuelTouch", title = "Burn", action = "Fuel", position = UDim2.new(1, -240, 1, -230) },
 }
+
+local function updateFurnaceHighlight(carrying: BasePart?)
+	local mouth: BasePart? = nil
+	local fuel = if carrying then carrying:GetAttribute("FuelValue") else nil
+	if type(fuel) == "number" and fuel > 0 then
+		local runFolder = ClientRun.GetRunFolder()
+		local train = runFolder and runFolder:FindFirstChild("Train")
+		local loco = train and train:FindFirstChild("Locomotive")
+		local candidate = loco and loco:FindFirstChild("FurnaceMouth")
+		if candidate and candidate:IsA("BasePart") then
+			mouth = candidate
+		end
+	end
+	if not mouth and not furnaceHighlight then
+		return
+	end
+	if not furnaceHighlight then
+		local created = Instance.new("Highlight")
+		created.Name = "ExpressFurnaceHighlight"
+		created.FillTransparency = 0.55
+		created.OutlineColor = Color3.fromRGB(255, 190, 70)
+		created.FillColor = Color3.fromRGB(255, 130, 40)
+		created.DepthMode = Enum.HighlightDepthMode.Occluded
+		furnaceHighlight = created
+	end
+	local h = furnaceHighlight :: Highlight
+	h.Adornee = mouth
+	h.Parent = mouth
+end
 
 -- On-screen buttons for touch players, shown only while carrying something.
 local function bindCarryButtons(enable: boolean)
@@ -321,6 +351,7 @@ local function update()
 	end
 
 	local carrying = held
+	updateFurnaceHighlight(carrying)
 	if carrying then
 		setHighlight(nil)
 		updateTooltip(carrying, true)
@@ -392,6 +423,11 @@ function DragClient.Start()
 	UserInputService.InputBegan:Connect(onInputBegan)
 	UserInputService.TouchTap:Connect(onTouchTap)
 	UserInputService.InputEnded:Connect(onInputEnded)
+	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
+		if not processed and held and input.UserInputType == Enum.UserInputType.MouseWheel then
+			holdDistance = math.clamp(holdDistance + input.Position.Z * 0.75, 4, 10)
+		end
+	end)
 	RunService.RenderStepped:Connect(update)
 
 	ContextActionService:BindAction(ACTION_WELD, function(_, state)
@@ -405,7 +441,7 @@ function DragClient.Start()
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.Z, Enum.KeyCode.ButtonY)
 	ContextActionService:BindAction(ACTION_STORE, function(_, state)
-		if state ~= Enum.UserInputState.Begin or not ClientRun.GetRunId() then
+		if state ~= Enum.UserInputState.Begin or not ClientRun.GetRunId() or not isSackEquipped() then
 			return Enum.ContextActionResult.Pass
 		end
 		if held then
@@ -420,22 +456,9 @@ function DragClient.Start()
 			send("Store", target)
 			return Enum.ContextActionResult.Sink
 		end
-		if isSackEquipped() then
-			send("Unstore", nil)
-			return Enum.ContextActionResult.Sink
-		end
-		return Enum.ContextActionResult.Pass
+		send("Unstore", nil)
+		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.F)
-	ContextActionService:BindAction(ACTION_FUEL, function(_, state)
-		if state == Enum.UserInputState.Begin and ClientRun.GetRunId() then
-			local target = actionTarget()
-			if target or isSackEquipped() then
-				send("Fuel", target)
-				return Enum.ContextActionResult.Sink
-			end
-		end
-		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonX)
 	ContextActionService:BindAction(ACTION_THROW, function(_, state)
 		if state == Enum.UserInputState.Begin and held then
 			throwStraight()

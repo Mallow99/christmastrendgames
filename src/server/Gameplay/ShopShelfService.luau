@@ -23,8 +23,10 @@ ShopShelfService.__index = ShopShelfService
 export type ShopShelfService = typeof(setmetatable({} :: Fields, ShopShelfService))
 
 local ITEM_COLORS: { [string]: Color3 } = {
+	Coal = Palette.Coal,
 	Bandage = Palette.Snow,
 	HotCocoa = Palette.Crimson,
+	RepairPlanks = Palette.Wood,
 	BarbedWire = Palette.Steel,
 	LightningRod = Palette.Gold,
 	AmmoBox = Palette.Gold,
@@ -267,6 +269,93 @@ function ShopShelfService.EnsureStationShelf(
 	if stationIndex > 0 then
 		self.builtStations[stationIndex] = model
 	end
+	return model
+end
+
+function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vector3): Model
+	local existing = self.folder:FindFirstChild("ShopShelf_Depot")
+	if existing and existing:IsA("Model") then
+		return existing
+	end
+	local model = BuildUtil.Model("ShopShelf_Depot", self.folder)
+	local center = origin
+	local counter = BuildUtil.Static(
+		model,
+		"ShelfCounter",
+		Vector3.new(4, 3.2, 22),
+		CFrame.new(center + Vector3.new(0, 1.6, 0)),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
+	)
+	BuildUtil.Static(
+		model,
+		"ShelfUpper",
+		Vector3.new(1.6, 0.4, 21.4),
+		CFrame.new(center + Vector3.new(0.8, 4.4, 0)),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	local signPost = BuildUtil.Static(
+		model,
+		"ShelfSign",
+		Vector3.new(0.6, 1.8, 12),
+		CFrame.new(center + Vector3.new(0, 6.2, 0)),
+		Palette.Pine,
+		Enum.Material.Wood
+	)
+	BuildUtil.Billboard(signPost, "DEPOT OUTFITTER · SPEND STARTING CASH", 2.2, Palette.Gold, 110)
+
+	local counterMat = BuildUtil.Static(
+		model,
+		"CounterMat",
+		Vector3.new(3.2, 0.2, 5.2),
+		CFrame.new(center + Vector3.new(-3.8, 0.12, 0)),
+		Palette.Pine,
+		Enum.Material.Neon,
+		{ CanCollide = false }
+	)
+	BuildUtil.Billboard(counterMat, "PICKUP COUNTER · GRAB SUPPLIES", 2.0, Palette.Ice, 70)
+
+	local stock = {
+		{ id = "Coal", price = 35 },
+		{ id = "Bandage", price = ExpressConfig.Outfitter.Bandage },
+		{ id = "HotCocoa", price = ExpressConfig.Outfitter.HotCocoa },
+		{ id = "RepairPlanks", price = 35 },
+		{ id = "BarbedWire", price = ExpressConfig.StormDefenses.BarbedWireCost },
+		{ id = "AmmoBox", price = 45 },
+		{ id = "KnitHelmet", price = ExpressConfig.Outfitter.KnitHelmet },
+	}
+	for index, entry in stock do
+		local def = ExpressConfig.Items[entry.id]
+		if def then
+			local offsetZ = (index - (#stock + 1) / 2) * 2.9
+			local itemSize = Vector3.new(
+				math.clamp(def.Size.X, 0.9, 1.8),
+				math.clamp(def.Size.Y, 0.6, 1.8),
+				math.clamp(def.Size.Z, 0.9, 1.8)
+			)
+			local display = BuildUtil.Static(
+				model,
+				`Display_{entry.id}`,
+				itemSize,
+				CFrame.new(center + Vector3.new(-0.6, 3.2 + itemSize.Y * 0.5, offsetZ)),
+				ITEM_COLORS[entry.id] or Palette.Gold,
+				Enum.Material.SmoothPlastic,
+				{ CanCollide = false }
+			)
+			display:SetAttribute("ShopItemId", entry.id)
+			display:SetAttribute("ShopPrice", entry.price)
+			BuildUtil.Billboard(display, `{def.DisplayName}\n${entry.price} JB`, 2.0, Palette.Gold, 65)
+			local prompt =
+				BuildUtil.Prompt(display, `Buy ${entry.price} JB`, def.DisplayName, 0.25, Enum.KeyCode.E, 10)
+			prompt.Name = "BuyPrompt"
+			prompt.Triggered:Connect(function(player)
+				self:Purchase(player, entry.id, entry.price, counterMat.Position + Vector3.new(0, 1.6, 0))
+			end)
+		end
+	end
+
+	model.PrimaryPart = counter
 	return model
 end
 

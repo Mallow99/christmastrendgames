@@ -783,43 +783,284 @@ function WorldStreamer._clearTerrain(self: WorldStreamer, index: number)
 	)
 end
 
--- The start depot: a short platform behind the starting point so the first view is not the void.
+function WorldStreamer.GetDepotGiftDockOrigin(run: RunUtil.Run): Vector3
+	return Vector3.new(run.laneX + 14.5, 5.95, -5)
+end
+
+function WorldStreamer.GetDepotCoalBinOrigin(run: RunUtil.Run): Vector3
+	return Vector3.new(run.laneX + 14.5, 4.9, 14)
+end
+
+function WorldStreamer.GetDepotShopOrigin(run: RunUtil.Run): Vector3
+	return Vector3.new(run.laneX + 29, 3.9, 4)
+end
+
+function WorldStreamer.GetDepotSpawnCFrames(run: RunUtil.Run): { CFrame }
+	local laneX = run.laneX
+	local lookAt = Vector3.new(laneX + 6, 5.5, 3)
+	local list = {}
+	for _, z in { 2, 6, -2, 10 } do
+		local pos = Vector3.new(laneX + 19, 3.9, z)
+		table.insert(list, CFrame.lookAt(pos, lookAt))
+	end
+	return list
+end
+
+function WorldStreamer.GetDepotSpawns(self: WorldStreamer): { CFrame }
+	return WorldStreamer.GetDepotSpawnCFrames(self.run)
+end
+
+-- The start depot: festive Dispatch Compound with boarding bridges, gift loading dock, starter coal bin, and outfitter space.
 function WorldStreamer._buildDepot(self: WorldStreamer)
 	local run = self.run
 	local depot = BuildUtil.Model("StartDepot", self.featuresFolder)
 	local laneX = run.laneX
+	local platCenterZ = Track.StartZ - 30 -- +10 -> Z spans -26..+46
+
+	-- Stone plinth & main timber loading platform (top Y = 3.9 flush with sleigh/caboose floors).
+	BuildUtil.Static(
+		depot,
+		"DepotFoundation",
+		Vector3.new(25.2, 1.2, 71.2),
+		CFrame.new(laneX + 22, 0.6, platCenterZ),
+		Palette.Stone,
+		Enum.Material.Slate
+	)
 	BuildUtil.Static(
 		depot,
 		"DepotPlatform",
-		Vector3.new(16, 3.9, 80),
-		CFrame.new(laneX + 17, 1.95, Track.StartZ - 30),
-		Palette.Stone,
-		Enum.Material.Concrete
+		Vector3.new(26, 3.9, 72),
+		CFrame.new(laneX + 22, 1.95, platCenterZ),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
 	)
-	local sign = BuildUtil.Static(
+
+	-- Flush boarding bridges connecting DepotPlatform (X = laneX+9) to Caboose and Sleigh decks (X = laneX+7).
+	BuildUtil.Static(
 		depot,
-		"DepotSign",
-		Vector3.new(0.6, 4, 16),
-		CFrame.new(laneX + 24, 8, Track.StartZ - 30),
-		Palette.DeepRed,
-		Enum.Material.Wood
+		"BoardingBridge",
+		Vector3.new(2.2, 0.4, 12),
+		CFrame.new(laneX + 8, 3.7, -5),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
 	)
-	for _, dz in { -6.5, 6.5 } do
+	BuildUtil.Static(
+		depot,
+		"BoardingBridge",
+		Vector3.new(2.2, 0.4, 10),
+		CFrame.new(laneX + 8, 3.7, 14),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
+	)
+
+	-- Access steps off the north and south platform ends.
+	for _, endSpec in { { z = -26, dir = -1 }, { z = 46, dir = 1 } } do
+		for step = 1, 4 do
+			BuildUtil.Static(
+				depot,
+				"DepotStep",
+				Vector3.new(8, 0.9, 1.4),
+				CFrame.new(laneX + 16, 3.45 - (step - 1) * 0.9, endSpec.z + endSpec.dir * (step * 1.2)),
+				Palette.Wood,
+				Enum.Material.WoodPlanks
+			)
+		end
+	end
+
+	-- Timber canopy posts, roof, snow cap, and warm golden lanterns.
+	local canopyCenterZ = 8
+	for _, xOffset in { 21, 34 } do
+		for _, zPos in { -18, 0, 18, 34 } do
+			BuildUtil.Static(
+				depot,
+				"CanopyPost",
+				Vector3.new(0.8, 10.6, 0.8),
+				CFrame.new(laneX + xOffset, 9.2, zPos),
+				Palette.DarkWood,
+				Enum.Material.Wood
+			)
+		end
+	end
+	BuildUtil.Static(
+		depot,
+		"DepotRoof",
+		Vector3.new(16, 0.8, 60),
+		CFrame.new(laneX + 27.5, 14.9, canopyCenterZ),
+		Palette.DeepRed,
+		Enum.Material.SmoothPlastic
+	)
+	BuildUtil.Static(
+		depot,
+		"DepotRoofSnow",
+		Vector3.new(15, 0.4, 59),
+		CFrame.new(laneX + 27.5, 15.5, canopyCenterZ),
+		Palette.Snow,
+		Enum.Material.Snow,
+		{ CanCollide = false }
+	)
+	for i = 0, 9 do
 		BuildUtil.Static(
 			depot,
-			"DepotSignPost",
-			Vector3.new(0.6, 6.5, 0.6),
-			CFrame.new(laneX + 24, 5.25, Track.StartZ - 30 + dz),
-			Palette.DarkWood,
+			"CanopyFascia",
+			Vector3.new(0.3, 0.9, 5.8),
+			CFrame.new(laneX + 19.6, 14.3, -19 + i * 6),
+			if i % 2 == 0 then Palette.Crimson else Palette.Snow,
+			Enum.Material.Fabric,
+			{ CanCollide = false }
+		)
+	end
+	for _, zPos in { -14, 0, 14, 28 } do
+		local lantern = BuildUtil.Static(
+			depot,
+			"DepotLantern",
+			Vector3.new(1.1, 1.1, 1.1),
+			CFrame.new(laneX + 20.6, 13.6, zPos),
+			Palette.Warm,
+			Enum.Material.Neon,
+			{ CanCollide = false }
+		)
+		BuildUtil.PointLight(lantern, Palette.Warm, 1.8, 36)
+	end
+
+	-- Back & end perimeter railings so the depot compound feels enclosed.
+	BuildUtil.Static(
+		depot,
+		"DepotRailBack",
+		Vector3.new(0.5, 2.4, 71),
+		CFrame.new(laneX + 34.6, 5.1, platCenterZ),
+		Palette.Wood,
+		Enum.Material.Wood
+	)
+	for _, railZ in { -25.6, 45.6 } do
+		BuildUtil.Static(
+			depot,
+			"DepotRailEnd",
+			Vector3.new(14, 2.4, 0.5),
+			CFrame.new(laneX + 27.5, 5.1, railZ),
+			Palette.Wood,
 			Enum.Material.Wood
 		)
 	end
-	BuildUtil.Sign(sign, "LAST STOP DEPOT — 60 KM TO THE SANCTUARY", Enum.NormalId.Left, Palette.Gold)
+
+	-- Overhead Depot Sign facing the sleigh & platform.
+	local sign = BuildUtil.Static(
+		depot,
+		"DepotSign",
+		Vector3.new(0.6, 2.8, 22),
+		CFrame.new(laneX + 19.6, 12.6, canopyCenterZ),
+		Palette.DeepRed,
+		Enum.Material.Wood
+	)
+	BuildUtil.Sign(
+		sign,
+		"NORTH POLE DISPATCH DEPOT — LOAD PRESENTS & GEAR UP",
+		Enum.NormalId.Left,
+		Palette.Gold
+	)
+
+	-- Gift Loading Dock right beside the Caboose bridge where starting presents wait to be carried aboard.
+	local dockOrigin = WorldStreamer.GetDepotGiftDockOrigin(run)
+	local dock = BuildUtil.Static(
+		depot,
+		"PresentDock",
+		Vector3.new(4.2, 2.0, 16),
+		CFrame.new(dockOrigin.X, 4.9, dockOrigin.Z),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
+	)
+	BuildUtil.Static(
+		depot,
+		"PresentDockCloth",
+		Vector3.new(3.6, 0.12, 15.2),
+		CFrame.new(dockOrigin.X, 5.95, dockOrigin.Z),
+		Palette.Crimson,
+		Enum.Material.Fabric,
+		{ CanCollide = false }
+	)
+	for _, dx in { -1.8, 1.8 } do
+		for _, dz in { -7.6, 7.6 } do
+			BuildUtil.Static(
+				depot,
+				"DockPost",
+				Vector3.new(0.35, 1.4, 0.35),
+				CFrame.new(dockOrigin.X + dx, 6.6, dockOrigin.Z + dz),
+				Palette.Gold,
+				Enum.Material.Metal,
+				{ CanCollide = false }
+			)
+		end
+	end
+	BuildUtil.Billboard(dock, "GIFT LOADING DOCK\nGRAB & LOAD ONTO SLEIGH", 3.6, Palette.Gold, 75)
+
+	-- Starter Coal Bin right beside the Sleigh cab & Magic Stove.
+	local coalOrigin = WorldStreamer.GetDepotCoalBinOrigin(run)
+	local coalBin = BuildUtil.Static(
+		depot,
+		"CoalBin",
+		Vector3.new(4.2, 0.3, 5.2),
+		CFrame.new(coalOrigin.X, 4.05, coalOrigin.Z),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	for _, dx in { -1.95, 1.95 } do
+		BuildUtil.Static(
+			depot,
+			"CoalBinWall",
+			Vector3.new(0.3, 0.85, 5.2),
+			CFrame.new(coalOrigin.X + dx, 4.48, coalOrigin.Z),
+			Palette.Wood,
+			Enum.Material.WoodPlanks
+		)
+	end
+	for _, dz in { -2.45, 2.45 } do
+		BuildUtil.Static(
+			depot,
+			"CoalBinWall",
+			Vector3.new(3.6, 0.85, 0.3),
+			CFrame.new(coalOrigin.X, 4.48, coalOrigin.Z + dz),
+			Palette.Wood,
+			Enum.Material.WoodPlanks
+		)
+	end
+	BuildUtil.Billboard(coalBin, "STARTER COAL\nPUT IN MAGIC STOVE", 2.8, Color3.fromRGB(255, 185, 85), 75)
+
+	-- Departure Arch spanning over the sled trail ahead of Santa's Sleigh.
+	local archZ = Track.StartZ + 16
+	for _, side in { -1, 1 } do
+		BuildUtil.Static(
+			depot,
+			"DeparturePillar",
+			Vector3.new(1.6, 16, 1.6),
+			CFrame.new(laneX + side * 12.5, 8, archZ),
+			Palette.DeepRed,
+			Enum.Material.Wood
+		)
+		local archLamp = BuildUtil.Static(
+			depot,
+			"DepartureLantern",
+			Vector3.new(1.2, 1.2, 1.2),
+			CFrame.new(laneX + side * 11.4, 15.6, archZ),
+			Palette.Warm,
+			Enum.Material.Neon,
+			{ CanCollide = false }
+		)
+		BuildUtil.PointLight(archLamp, Palette.Warm, 1.6, 30)
+	end
+	local archBanner = BuildUtil.Static(
+		depot,
+		"DepartureArch",
+		Vector3.new(26.6, 2.6, 1.2),
+		CFrame.new(laneX, 17.2, archZ),
+		Palette.DeepRed,
+		Enum.Material.Wood
+	)
+	BuildUtil.Sign(archBanner, "60 KM TO THE SANCTUARY ->", Enum.NormalId.Back, Palette.Gold)
+
 	BuildUtil.Static(
 		depot,
 		"BufferStop",
 		Vector3.new(8, 3, 2),
-		CFrame.new(laneX, 1.5, Track.StartZ - 40),
+		CFrame.new(laneX, 1.5, Track.StartZ - 60),
 		Palette.Red,
 		Enum.Material.Metal
 	)

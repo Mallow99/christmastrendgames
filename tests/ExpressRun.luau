@@ -190,8 +190,8 @@ check(toolIds.SnowShovel and toolIds.SnowballTurret, "conductor loadout: shovel 
 check(not toolIds.CandyCaneRifle, "nobody departs with a Candy-Cane Rifle unless their class grants one")
 local spawnZ = root(p1).Position.Z
 check(
-	math.abs(root(p1).Position.X - run.laneX) < 6 and spawnZ < run.train:FrontZ(),
-	"players spawn in the cab"
+	root(p1).Position.X - run.laneX > 10 and spawnZ < run.train:FrontZ(),
+	"players spawn on the starting depot platform"
 )
 check(#firedTo("RunHudUpdate", p1) > 0, "HUD updates sent")
 local hud = firedTo("RunHudUpdate", p1)[#firedTo("RunHudUpdate", p1)]
@@ -2242,8 +2242,25 @@ do
 	frames(10)
 	local expected = ExpressConfig.Presents.StartAboard + ExpressConfig.Presents.PerExtraPlayer
 	check(
+		pr.presents:CountAboard() == 0,
+		"at depot start presents wait on the loading dock instead of pre-welded aboard"
+	)
+	do
+		local staged = {}
+		for _, child in pr.itemsFolder:GetChildren() do
+			if child:GetAttribute("DepotCargo") == true then
+				table.insert(staged, child)
+			end
+		end
+		check(#staged == expected, `all {expected} starting presents spawn on the depot dock`)
+		for _, child in staged do
+			child:Destroy()
+		end
+	end
+	pr.presents:LoadCargo(2)
+	check(
 		pr.presents:CountAboard() == expected,
-		`the caboose departs loaded ({pr.presents:CountAboard()} presents)`
+		`loading cargo puts {pr.presents:CountAboard()} presents aboard`
 	)
 	frames(40)
 	local hudLog = firedTo("RunHudUpdate", pa)

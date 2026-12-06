@@ -214,16 +214,13 @@ local function updateStarterObjective(inRun: boolean)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local vehicleNoun = nounFor("VehicleNoun", "Sleigh")
 	local fuelNoun = nounFor("FuelNoun", "Magic Stove")
-	local instruction = if step == "Sell"
-		then (if touch then "Sell the starter gift · tap Sell" else "Sell the starter gift · [E]")
-		elseif step == "Pack" then (if touch
-			then "Grab the coal, then tap Pack"
-			else "Pack the coal in your Sack · [F]")
-		elseif step == "Burn" then (if touch
-			then `Tap Fuel at the {fuelNoun}`
-			else `Burn the coal at the {fuelNoun} · [G]`)
+	local instruction = if step == "Load"
+		then (if touch
+			then `Tap a present & drop it onto the {vehicleNoun}`
+			else `Grab presents & load onto the {vehicleNoun} · [LMB]`)
+		elseif step == "Fuel" or step == "Burn" then `Put coal into the {fuelNoun}`
 		elseif step == "Drive" then (if touch
-			then `Tap Throttle to drive the {vehicleNoun}`
+			then `Tap Throttle to depart the Depot`
 			else `Drive the {vehicleNoun} · driver seat [W]`)
 		else nil
 	starterLabel.Visible = instruction ~= nil
@@ -250,9 +247,9 @@ local function updateLegend(inRun: boolean, humanoid: Humanoid?)
 	if drivingTrain(humanoid) then
 		text = `[W/S] Drive {vehicleNoun}\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Alt] Unlock Mouse`
 	elseif holdingDraggable() then
-		text = `[Z] Weld to {vehicleNoun}\n[F] Store in Sack\n[T] Throw\n[G] Burn in {fuelNoun}\n[LMB] Drop`
+		text = `[LMB] Place / Drop\n[T] Throw\n[Z] Weld to {vehicleNoun}\nPut coal in {fuelNoun}`
 	else
-		text = `[Shift] Sprint\n[LMB] Drag / Use\n[F] Store in Sack / Interact\n[Z] Weld to {vehicleNoun}\n[G] Burn in {fuelNoun}\n[Alt] `
+		text = `[Shift] Sprint\n[LMB] Grab & Carry\n[Z] Weld to {vehicleNoun}\n[F] Use Item\n[Alt] `
 			.. (if unlockedByAlt then "Lock Camera" else "Unlock Mouse")
 	end
 	if text ~= lastLegendText then

@@ -310,19 +310,21 @@ check(gear.Parent == nil and hub.LocalTransparencyModifier == 0, "sleigh mode re
 local effects = playerGui.ExpressEffects
 local starter = playerGui.ExpressFirstPerson.StarterObjective
 run:SetAttribute("BossName", nil)
-run:SetAttribute("StarterStep", "Sell")
+run:SetAttribute("StarterStep", "Load")
 UIS.PreferredInput = roblox.Enum.PreferredInput.Touch
 frames(2)
 check(
-	starter.Visible and string.find(starter.Text, "tap Sell", 1, true),
-	"starter objective uses touch instructions"
+	starter.Visible and string.find(starter.Text, "present", 1, true),
+	"starter objective uses touch instructions for loading presents"
 )
-run:SetAttribute("StarterStep", "Burn")
+run:SetAttribute("StarterStep", "Fuel")
 UIS.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
 frames(2)
 check(
-	starter.Visible and string.find(starter.Text, "[G]", 1, true),
-	"starter objective follows the server fuel step"
+	starter.Visible
+		and string.find(starter.Text, "Magic Stove", 1, true)
+		and not string.find(starter.Text, "[G]", 1, true),
+	"starter objective tells players to put coal into the Magic Stove without a button prompt"
 )
 run:SetAttribute("StarterStep", nil)
 run:SetAttribute("BossName", "Krampus")
@@ -711,10 +713,15 @@ do
 		touchCas.__actions.ExpressWeldTouch ~= nil,
 		"touch carry buttons appear while carrying (no other touch panel)"
 	)
-	local packAction = touchCas.__actions.ExpressPackTouch
-	check(packAction ~= nil, "standalone touch exposes Pack while carrying")
-	packAction("ExpressPackTouch", roblox.Enum.UserInputState.Begin)
-	check(sentToServer[#sentToServer].payload.action == "Store", "touch Pack stores the held item")
+	local throwAction = touchCas.__actions.ExpressThrowTouch
+	check(
+		throwAction ~= nil
+			and touchCas.__actions.ExpressPackTouch == nil
+			and touchCas.__actions.ExpressFuelTouch == nil,
+		"standalone touch exposes Throw/Weld/Drop while omitting Pack/Fuel buttons"
+	)
+	throwAction("ExpressThrowTouch", roblox.Enum.UserInputState.Begin)
+	check(sentToServer[#sentToServer].payload.action == "Drop", "touch Throw sends Drop with velocity")
 	loot:SetAttribute("HeldBy", 0)
 	frames(2)
 	check(touchCas.__actions.ExpressWeldTouch == nil, "touch carry buttons hide after dropping")
@@ -763,14 +770,18 @@ do
 	})
 	RunService.Heartbeat:Fire(1 / 60)
 	local corePanel = touchGui.TouchControls
-	local grabOrPack = corePanel.Interact:FindFirstChildOfClass("TextButton")
-	check(corePanel.Visible and grabOrPack.Text == "Pack", "Core touch controls label carried loot as Pack")
-	grabOrPack.Activated:Fire()
-	local packed = sentToServer[#sentToServer].payload
-	check(
-		packed.action == "Store" and packed.target == loot,
-		"Core Pack can store without aiming at the held item"
-	)
+	local grabOrDrop = corePanel.Interact:FindFirstChildOfClass("TextButton")
+	check(corePanel.Visible and grabOrDrop.Text == "Drop", "Core touch controls label carried loot as Drop")
+	local hasFuelButton = false
+	for _, btn in corePanel.Interact:GetChildren() do
+		if btn:IsA("TextButton") and (btn.Text == "Fuel" or btn.Text == "Burn") then
+			hasFuelButton = true
+		end
+	end
+	check(not hasFuelButton, "Core touch controls omit any Fuel/Burn button")
+	grabOrDrop.Activated:Fire()
+	local droppedPayload = sentToServer[#sentToServer].payload
+	check(droppedPayload.action == "Drop", "Core Drop button releases carried physics loot")
 	loot:SetAttribute("HeldBy", 0)
 	frames(2)
 	local touchSack = new("Tool", "TouchSack")
@@ -944,8 +955,10 @@ check(
 		and string.find(carryDesc, "+10 Fuel", 1, true) ~= nil
 		and string.find(carryDesc, "12 lb", 1, true) ~= nil
 		and string.find(carryDesc, "WELDED", 1, true) ~= nil
-		and string.find(carryDesc, "[LMB] Drop", 1, true) ~= nil,
-	"DragClient.DescribeItem formats carried loot metadata and hints"
+		and string.find(carryDesc, "[LMB] Drop", 1, true) ~= nil
+		and string.find(carryDesc, "Put in Magic Stove", 1, true) ~= nil
+		and string.find(carryDesc, "[G]", 1, true) == nil,
+	"DragClient.DescribeItem formats carried loot metadata and physics stove hint"
 )
 local sackDesc = DragClient.DescribeItem(fakeGold, false, true)
 check(
