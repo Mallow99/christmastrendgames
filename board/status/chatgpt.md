@@ -4,11 +4,20 @@ Updated: 2026-12-06 CT
 State: IDLE
 Branch: main
 
+**December 6 launch preflight**
+
+- Stage E2 passed in Studio on `3965dd8`, with results recorded in the launch plan and Antigravity's status.
+- Added the read-only `lune run scripts/launch-preflight` checklist. It reports 39 local settings to resolve
+  on the current build, including 36 pass/product IDs, the group and lobby music IDs, and creator commands.
+- Verified the preflight's blocked and ready exit codes, including the optional legacy receipt-only IDs.
+  StyLua, Selene, mapped Luau analysis, Rojo build, Assets, and all 613 RequirePaths checks passed.
+- Phase F remains open for the owner's Creator Hub settings, release configuration, and private playtest.
+
 **December 6 sleigh cab pass**
 
 - Moved the dashboard and gauges to the front of the uploaded sleigh, moved the driver seat forward, and put the Magic Stove on the left with a clear approach to its hopper. The part-built cab keeps its original layout.
 - Passed StyLua, Selene (0 errors and 0 warnings), strict Luau analysis for mapped sources, `ExpressMeshBodies` (106 checks), `ExpressPhysicsDepot` (20 checks), and `ExpressStarterGuide` (solo and co-op, both objective orders). Rebuilt the canonical `NorthPoleExpress.rbxl` (913,323 bytes).
-- Stage E2 still needs live Studio QA. Reopen the canonical place and check the bench clearance, seated gauges and controls, and a walk-up coal drop from the Starting Depot.
+- Stage E2 later verified the Starting Depot, drop-in coal, and sleigh cab in Studio.
 
 **Milestone:** North Pole Express December 7 launch pass. The gameplay audit (`ad70d39`), launch systems
 (`cb65e60`) and mobile UI audit (`79b9ff6`) were integrated from local worktrees off `00c7f1d`.
@@ -46,7 +55,7 @@ reported zero errors across all 188 scripts mapped into the place. The canonical
 
 **Handoff:** Studio MCP verified lobby startup, profile readiness, all four SoundGroups and a solo departure in
 the open session. Output errors were traced to Assistant commands. The open session was using the older depot,
-so the new depot still needs live Stage E2 sign-off. The updated playtest checklist covers fast mouse release
+and the updated depot subsequently passed Stage E2. The updated playtest checklist covers fast mouse release
 under simulated latency and fueling before loading in co-op. Real 2–4 player riding and disconnects, the
 drawbridge, native phone inputs and visual passes still need testing. A private published test is needed for
 live analytics, the favorite dialog, Roblox receipts and asset permissions. The launch configuration still

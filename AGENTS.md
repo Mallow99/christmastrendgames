@@ -132,14 +132,14 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: December 7 launch, sleigh cab clearance and Magic Stove access.
-Branch / commit and active Studio test version: main, this commit. Canonical .rbxl rebuilt. Stage E2 Studio QA pending.
-Changes made and files touched: TrainBuilder.luau, ExpressMeshBodies.luau, launch plan, ChatGPT status, and this handoff.
-How to see the change in a fresh play session: reopen NorthPoleExpress.rbxl, board from the Starting Depot, walk to the stove on the left, drop coal, and try the driver seat.
-Checks run with expected and observed results: StyLua, Selene 0/0, mapped Luau analysis 0 errors, ExpressMeshBodies 106, ExpressPhysicsDepot 20, ExpressStarterGuide solo/co-op, Rojo build passed.
-Known bugs and decisions that still matter: the sleigh layout applies when the mesh loads. Live gauge readability, approach, and drop-in feel await Studio verification.
-Next task, file ownership, and done condition: Studio QA agents complete Stage E2 from the launch plan and record results. Launch gate F stays with the owner.
-Owner steps needed: reopen the canonical place for Stage E2 and complete the Creator Hub and private test checklist in Phase F.
+Milestone and task: December 7 North Pole Express launch configuration preflight.
+Branch / commit and active Studio test version: main, this commit. Stage E2 passed on 3965dd8 and the canonical .rbxl was rebuilt.
+Changes made and files touched: scripts/launch-preflight.luau, launch plan, ChatGPT status, and this handoff.
+How to see the change in a fresh play session: run lune run scripts/launch-preflight from the repo root before a private playtest.
+Checks run with expected and observed results: blocked and ready preflight cases, StyLua, Selene, mapped Luau analysis, Assets, RequirePaths, and Rojo build passed.
+Known bugs and decisions that still matter: 39 local configuration fixes remain. Legacy receipt-only IDs may stay at 0. Live Roblox checks remain in Phase F.
+Next task, file ownership, and done condition: Phase F is owner-led. Rerun the preflight after receiving the approved IDs and complete the private launch checks.
+Owner steps needed: provide commerce, group, and music IDs, complete Creator Hub store/settings and the private co-op and phone passes.
 ```
 
 Merged in from `base/express-playtest-polish` (December 3 friends playtest candidate):
