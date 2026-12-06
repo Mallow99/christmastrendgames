@@ -143,11 +143,11 @@ function DerailmentService.SpawnAt(
 ): Model
 	local run = self.run
 	local name = if wreckName and wreckName ~= "" then wreckName else "Abandoned Spur Wreck"
-	local guards = if spec and spec.guards then spec.guards else { "FrostWalker", "NightBandit" }
-	local loot = if spec and spec.loot
+	local guards: { string } = if spec and spec.guards then spec.guards else { "FrostWalker", "NightBandit" }
+	local loot: { string } = if spec and spec.loot
 		then spec.loot
 		else { "CoalCrate", "BarbedWire", "GoldIngot", "Bandage" }
-	local chestLoot = if spec and spec.chestLoot
+	local chestLoot: { string } = if spec and spec.chestLoot
 		then spec.chestLoot
 		else { "CandyBond", "GoldIngot", "AmmoBox" }
 

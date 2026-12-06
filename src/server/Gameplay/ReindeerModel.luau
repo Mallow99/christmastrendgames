@@ -23,7 +23,7 @@ local HOOF = Color3.fromRGB(30, 22, 18)
 local HIP_HEIGHT = 2.8
 
 function ReindeerModel.Build(feet: CFrame, options: { rudolph: boolean? }?): Model
-	local opts = options or {}
+	local opts: { rudolph: boolean? } = options or {}
 	local model = BuildUtil.Model("Reindeer")
 	model:SetAttribute("Reindeer", true)
 	local root = BuildUtil.Part({

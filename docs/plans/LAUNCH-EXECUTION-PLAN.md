@@ -34,8 +34,8 @@ Update this table + `board/status/antigravity.md`, rebuild `NorthPoleExpress.rbx
 
 | Phase | Title | Status | Commit | Summary & Notes |
 | --- | --- | --- | --- | --- |
-| **A** | Write Resumable Launch Plan & Board Sync | `[x]` | *this commit* | `docs/plans/LAUNCH-EXECUTION-PLAN.md` + `board/STATE.md` |
-| **B** | Restore Strict Luau Type Safety (`luau-lsp` → 0 errors) | `[ ]` | — | Fix 551 errors across 11 files (`ExpressConfig`, `MeshLoader`, `TrainBuilder`, etc.) |
+| **A** | Write Resumable Launch Plan & Board Sync | `[x]` | `69e5c29` | `docs/plans/LAUNCH-EXECUTION-PLAN.md` + `board/STATE.md` |
+| **B** | Restore Strict Luau Type Safety (`luau-lsp` → 0 errors) | `[x]` | *this commit* | Fixed all 551 strict type errors across `src/` (`ExpressConfig`, `MeshLoader`, `TrainBuilder`, `ReindeerModel`, `DebugCommands`, `LightningStormService`, `FinalSiegeService`, `DerailmentService`, `RunUtil`, `BuildUtil` Palette `Crimson`/`Timber`/`Slate`) |
 | **C** | Combat, Sleigh & Physics Feel Polish | `[ ]` | — | Floating damage numbers, physics cargo load toast/FX, item billboard clamp, toast wrapping, sleigh reindeer bob & snow spray |
 | **D** | Weapon Feel (`WeaponClient` Reload Spin + Recoil) & ParticleBudget | `[ ]` | — | Reload spin/tilt + shotgun recoil kick + ParticleBudget alignment + full 84-suite verification |
 | **E1** | Live Studio QA Stage 1 (Current Open Build) | `[ ]` | — | `/loadout gunner`, `/wave 4`, `/station`, `/town` + `/vault`, `/win` summary card, console output = 0 errors |

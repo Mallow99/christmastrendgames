@@ -79,7 +79,7 @@ local function Child(
 	material: Enum.Material?,
 	options: { [string]: any }?
 ): BasePart
-	local opts = options or {}
+	local opts: { [string]: any } = options or {}
 	if opts.KeepX then
 		local clean = table.clone(opts)
 		clean.KeepX = nil

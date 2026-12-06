@@ -64,7 +64,7 @@ local function spawnBoltVisual(parent: Instance, targetPos: Vector3, diverted: b
 end
 
 function LightningStormService.new(run: RunUtil.Run, opts: StormOptions?): LightningStormService
-	local cfg = opts or {}
+	local cfg: StormOptions = opts or {}
 	return setmetatable(
 		{
 			run = run,

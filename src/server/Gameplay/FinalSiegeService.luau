@@ -54,7 +54,7 @@ local function deckCFrame(laneX: number, gateZ: number, groundY: number, progres
 end
 
 function FinalSiegeService.new(run: RunUtil.Run, gateZ: number, opts: SiegeOptions?): FinalSiegeService
-	local cfg = opts or {}
+	local cfg: SiegeOptions = opts or {}
 	local laneX = run.laneX
 	local groundY = ExpressConfig.Track.GroundY
 	local duration = cfg.duration or HOLD_SECONDS

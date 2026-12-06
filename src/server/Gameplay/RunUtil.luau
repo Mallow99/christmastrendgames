@@ -83,6 +83,9 @@ export type Run = {
 	hands: any, -- HiredHandService
 	sideQuests: any, -- SideQuestService
 	rareFinds: any, -- RareFindService
+	reindeer: any,
+	lightning: any,
+	siege: any,
 }
 
 local RunUtil = {}

@@ -23,7 +23,7 @@ local ExpressConfig = require(script.Parent.ExpressConfig)
 
 local MeshLoader = {}
 
-local cache: { [string]: Model } = {}
+local cache: { [string]: Model? } = {}
 local loading: { [string]: boolean } = {}
 
 -- Part-body pieces that stay visible under a mesh (they are interactive or carry readable text).

@@ -77,7 +77,7 @@ end
 local function registerLodge(name: string, handler: LodgeHandler, help: string?)
 	lodgeCommands[name] = handler
 	table.insert(lodgeOrder, name)
-	lodgeHelp[name] = help
+	lodgeHelp[name] = help or ""
 end
 
 function DebugCommands.IsAllowed(player: Player): boolean
@@ -275,13 +275,13 @@ end)
 
 -- Enemy id from an id or display name, whole or the start of one ("naughty", "elfzombie", "brute").
 local function resolveEnemy(word: string): string?
-	local wanted = string.lower(string.gsub(word, "[%s_%-]", ""))
+	local wanted = string.lower((string.gsub(word, "[%s_%-]", "")))
 	if wanted == "" then
 		return nil
 	end
 	local partial: string? = nil
 	for _, id in sortedKeys(ExpressConfig.Enemies) do
-		local display = string.lower(string.gsub(ExpressConfig.Enemies[id].DisplayName, "[%s%-']", ""))
+		local display = string.lower((string.gsub(ExpressConfig.Enemies[id].DisplayName, "[%s%-']", "")))
 		local lowered = string.lower(id)
 		if lowered == wanted or display == wanted then
 			return id
@@ -1021,7 +1021,7 @@ end
 
 -- The help sheet, grouped by topic. `filter` narrows it to one command or to topics whose name contains it.
 function DebugCommands.Help(filter: string?): { HelpSection }
-	local wanted = string.lower(string.gsub(filter or "", "^/", ""))
+	local wanted = string.lower((string.gsub(filter or "", "^/", "")))
 	local all = table.clone(order)
 	for _, name in lodgeOrder do
 		table.insert(all, name)

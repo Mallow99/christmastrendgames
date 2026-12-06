@@ -1512,21 +1512,29 @@ function ExpressConfig.ResolveCarType(name: any): string?
 end
 
 -- Dec 3 gameplay additions extend the original frozen catalogs.
-ExpressConfig.TrailSupplies = table.freeze({
-	Bandage = { DisplayName = "Bandage Roll", Fuel = 0, Sell = 6, Heal = 25, Size = Vector3.new(1, 0.7, 1) },
-	HotCocoa = { DisplayName = "Hot Cocoa", Fuel = 0, Sell = 8, Heal = 35, Size = Vector3.new(1, 1.2, 1) },
-	KnitHelmet = { DisplayName = "Knit Helmet", Fuel = 0, Sell = 24, Size = Vector3.new(1.5, 1, 1.5) },
-	PaddedCoat = { DisplayName = "Padded Coat", Fuel = 0, Sell = 45, Size = Vector3.new(2, 1, 1.5) },
-	CandyBond = { DisplayName = "Candy Bond", Fuel = 0, Sell = 0, Size = Vector3.new(1.6, 0.2, 1) },
-	BanditRifle = {
-		DisplayName = "Dropped Candy Cane Rifle",
-		Fuel = 0,
-		Sell = 55,
-		Size = Vector3.new(3, 0.5, 0.6),
-	},
-})
+ExpressConfig.TrailSupplies = (
+	table.freeze({
+		Bandage = {
+			DisplayName = "Bandage Roll",
+			Fuel = 0,
+			Sell = 6,
+			Heal = 25,
+			Size = Vector3.new(1, 0.7, 1),
+		},
+		HotCocoa = { DisplayName = "Hot Cocoa", Fuel = 0, Sell = 8, Heal = 35, Size = Vector3.new(1, 1.2, 1) },
+		KnitHelmet = { DisplayName = "Knit Helmet", Fuel = 0, Sell = 24, Size = Vector3.new(1.5, 1, 1.5) },
+		PaddedCoat = { DisplayName = "Padded Coat", Fuel = 0, Sell = 45, Size = Vector3.new(2, 1, 1.5) },
+		CandyBond = { DisplayName = "Candy Bond", Fuel = 0, Sell = 0, Size = Vector3.new(1.6, 0.2, 1) },
+		BanditRifle = {
+			DisplayName = "Dropped Candy Cane Rifle",
+			Fuel = 0,
+			Sell = 55,
+			Size = Vector3.new(3, 0.5, 0.6),
+		},
+	}) :: any
+) :: { [string]: ItemDef }
 do
-	local items = table.clone(ExpressConfig.Items)
+	local items: { [string]: ItemDef } = table.clone(ExpressConfig.Items)
 	for id, def in ExpressConfig.TrailSupplies do
 		items[id] = table.freeze(def)
 	end
@@ -1579,22 +1587,24 @@ do
 	ExpressConfig.Enemies = table.freeze(enemies)
 end
 
-ExpressConfig.DefenseSupplies = table.freeze({
-	LightningRod = {
-		DisplayName = "Lightning Rod",
-		Fuel = 0,
-		Sell = 45,
-		Size = Vector3.new(0.8, 4.5, 0.8),
-	},
-	BarbedWire = {
-		DisplayName = "Barbed Wire Coil",
-		Fuel = 0,
-		Sell = 22,
-		Size = Vector3.new(2.6, 1.1, 1.4),
-	},
-})
+ExpressConfig.DefenseSupplies = (
+	table.freeze({
+		LightningRod = {
+			DisplayName = "Lightning Rod",
+			Fuel = 0,
+			Sell = 45,
+			Size = Vector3.new(0.8, 4.5, 0.8),
+		},
+		BarbedWire = {
+			DisplayName = "Barbed Wire Coil",
+			Fuel = 0,
+			Sell = 22,
+			Size = Vector3.new(2.6, 1.1, 1.4),
+		},
+	}) :: any
+) :: { [string]: ItemDef }
 do
-	local items = table.clone(ExpressConfig.Items)
+	local items: { [string]: ItemDef } = table.clone(ExpressConfig.Items)
 	for id, def in ExpressConfig.DefenseSupplies do
 		items[id] = table.freeze(def)
 	end
@@ -1607,11 +1617,18 @@ ExpressConfig.StormDefenses = table.freeze({
 	RudolphOrnaments = 30,
 })
 
-ExpressConfig.CorpseFuel = table.freeze({
-	FrozenRemains = { DisplayName = "Frozen Remains", Fuel = 10, Sell = 0, Size = Vector3.new(2.2, 1.0, 1.4) },
-})
+ExpressConfig.CorpseFuel = (
+	table.freeze({
+		FrozenRemains = {
+			DisplayName = "Frozen Remains",
+			Fuel = 10,
+			Sell = 0,
+			Size = Vector3.new(2.2, 1.0, 1.4),
+		},
+	}) :: any
+) :: { [string]: ItemDef }
 do
-	local items = table.clone(ExpressConfig.Items)
+	local items: { [string]: ItemDef } = table.clone(ExpressConfig.Items)
 	for id, def in ExpressConfig.CorpseFuel do
 		items[id] = table.freeze(def)
 	end
@@ -1628,32 +1645,36 @@ ExpressConfig.HitFeel = table.freeze({
 	CorpseDropChance = 0.65,
 })
 
-ExpressConfig.BountyLoot = table.freeze({
-	OutlawBadge = {
-		DisplayName = "Outlaw Bounty Badge",
-		Fuel = 0,
-		Sell = 140,
-		Size = Vector3.new(1.2, 0.25, 1.2),
-	},
-})
+ExpressConfig.BountyLoot = (
+	table.freeze({
+		OutlawBadge = {
+			DisplayName = "Outlaw Bounty Badge",
+			Fuel = 0,
+			Sell = 140,
+			Size = Vector3.new(1.2, 0.25, 1.2),
+		},
+	}) :: any
+) :: { [string]: ItemDef }
 do
-	local items = table.clone(ExpressConfig.Items)
+	local items: { [string]: ItemDef } = table.clone(ExpressConfig.Items)
 	for id, def in ExpressConfig.BountyLoot do
 		items[id] = table.freeze(def)
 	end
 	ExpressConfig.Items = table.freeze(items)
 end
 
-ExpressConfig.ArmorExtra = table.freeze({
-	FrostChestplate = {
-		DisplayName = "Frost Chestplate",
-		Fuel = 0,
-		Sell = 68,
-		Size = Vector3.new(2, 1.4, 1.2),
-	},
-})
+ExpressConfig.ArmorExtra = (
+	table.freeze({
+		FrostChestplate = {
+			DisplayName = "Frost Chestplate",
+			Fuel = 0,
+			Sell = 68,
+			Size = Vector3.new(2, 1.4, 1.2),
+		},
+	}) :: any
+) :: { [string]: ItemDef }
 do
-	local items = table.clone(ExpressConfig.Items)
+	local items: { [string]: ItemDef } = table.clone(ExpressConfig.Items)
 	for id, def in ExpressConfig.ArmorExtra do
 		items[id] = table.freeze(def)
 	end
@@ -1668,16 +1689,18 @@ do
 	ExpressConfig.Outfitter = table.freeze(outfitter) :: { [string]: number }
 end
 
-ExpressConfig.VaultLoot = table.freeze({
-	GoldIngot = {
-		DisplayName = "Gold Ingot",
-		Fuel = 0,
-		Sell = 120,
-		Size = Vector3.new(2, 0.7, 1),
-	},
-})
+ExpressConfig.VaultLoot = (
+	table.freeze({
+		GoldIngot = {
+			DisplayName = "Gold Ingot",
+			Fuel = 0,
+			Sell = 120,
+			Size = Vector3.new(2, 0.7, 1),
+		},
+	}) :: any
+) :: { [string]: ItemDef }
 do
-	local items = table.clone(ExpressConfig.Items)
+	local items: { [string]: ItemDef } = table.clone(ExpressConfig.Items)
 	for id, def in ExpressConfig.VaultLoot do
 		items[id] = table.freeze(def)
 	end
