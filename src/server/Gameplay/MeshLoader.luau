@@ -145,6 +145,128 @@ local function baseName(name: string): string
 	return (string.gsub(name, "[%.%d]+$", ""))
 end
 
+type Swatch = { color: Color3, material: Enum.Material }
+
+local PIECE_SWATCHES: { [string]: Swatch } = {
+	SleighRed = { color = Color3.fromRGB(168, 13, 18), material = Enum.Material.SmoothPlastic },
+	White = { color = Color3.fromRGB(242, 242, 242), material = Enum.Material.SmoothPlastic },
+	DeepRed = { color = Color3.fromRGB(87, 8, 13), material = Enum.Material.SmoothPlastic },
+	Gold = { color = Color3.fromRGB(242, 184, 56), material = Enum.Material.Metal },
+	Velvet = { color = Color3.fromRGB(26, 82, 41), material = Enum.Material.Fabric },
+	Wood = { color = Color3.fromRGB(84, 51, 28), material = Enum.Material.WoodPlanks },
+	Fur = { color = Color3.fromRGB(107, 69, 38), material = Enum.Material.SmoothPlastic },
+	Belly = { color = Color3.fromRGB(219, 194, 153), material = Enum.Material.SmoothPlastic },
+	Antler = { color = Color3.fromRGB(199, 168, 115), material = Enum.Material.Wood },
+	NoseGlow = { color = Color3.fromRGB(255, 20, 13), material = Enum.Material.Neon },
+	Hoof = { color = Color3.fromRGB(20, 15, 13), material = Enum.Material.SmoothPlastic },
+	Black = { color = Color3.fromRGB(13, 13, 15), material = Enum.Material.Metal },
+	Iron = { color = Color3.fromRGB(33, 36, 41), material = Enum.Material.Metal },
+	Snow = { color = Color3.fromRGB(237, 242, 250), material = Enum.Material.Snow },
+	Sack = { color = Color3.fromRGB(140, 97, 51), material = Enum.Material.Fabric },
+	Lamp = { color = Color3.fromRGB(255, 199, 102), material = Enum.Material.Neon },
+}
+
+local EXACT_PIECE_PALETTE: { [string]: string } = {
+	SleighSide = "SleighRed",
+	SleighFront = "SleighRed",
+	CarriageSide = "SleighRed",
+	SackGift0 = "SleighRed",
+	Trace = "SleighRed",
+	LeadTrace = "SleighRed",
+	SackTie = "DeepRed",
+	SideTrim = "Gold",
+	SideTrimLow = "Gold",
+	FrontTrim = "Gold",
+	Filigree = "Gold",
+	FiligreeStud = "Gold",
+	BenchStud = "Gold",
+	SackGift2 = "Gold",
+	RunnerKnob = "Gold",
+	RunnerStrut = "Gold",
+	SingleTree = "Gold",
+	CanopyPost = "Gold",
+	Valance = "Gold",
+	PlatformRail = "Gold",
+	PlatformPost = "Gold",
+	Bench = "Velvet",
+	BenchBack = "Velvet",
+	SackGift1 = "Velvet",
+	SleighFloor = "Wood",
+	CarriageFloor = "Wood",
+	RudolphNose = "NoseGlow",
+	Runner = "Black",
+	RunnerCurl = "Black",
+	StovePipe = "Iron",
+	StoveCap = "Iron",
+	CanopySnow = "Snow",
+	SantaSack = "Sack",
+	Lantern = "Lamp",
+}
+
+local SUFFIX_PALETTE: { { suffix: string, key: string } } = {
+	{ suffix = "Collar", key = "SleighRed" },
+	{ suffix = "Saddle", key = "SleighRed" },
+	{ suffix = "Bell", key = "Gold" },
+	{ suffix = "Body", key = "Fur" },
+	{ suffix = "Leg", key = "Fur" },
+	{ suffix = "Neck", key = "Fur" },
+	{ suffix = "Head", key = "Fur" },
+	{ suffix = "Ear", key = "Fur" },
+	{ suffix = "Belly", key = "Belly" },
+	{ suffix = "Tail", key = "Belly" },
+	{ suffix = "Snout", key = "Belly" },
+	{ suffix = "Antler", key = "Antler" },
+	{ suffix = "Tine", key = "Antler" },
+	{ suffix = "Hoof", key = "Hoof" },
+	{ suffix = "Nose", key = "Hoof" },
+	{ suffix = "Eye", key = "Black" },
+}
+
+local function swatchForPiece(fullName: string): Swatch?
+	local base = baseName(fullName)
+	local exact = EXACT_PIECE_PALETTE[base]
+	if exact then
+		return PIECE_SWATCHES[exact]
+	end
+	if base == "Canopy" then
+		local idx = tonumber(string.match(fullName, "%.(%d+)$")) or 0
+		return PIECE_SWATCHES[if idx % 2 == 1 then "White" else "SleighRed"]
+	end
+	if string.match(base, "^Reindeer%d+") or string.match(base, "^Rudolph") then
+		for _, entry in SUFFIX_PALETTE do
+			if string.sub(base, -#entry.suffix) == entry.suffix then
+				return PIECE_SWATCHES[entry.key]
+			end
+		end
+	end
+	return nil
+end
+
+local function isDefaultGrey(color: any): boolean
+	if typeof(color) ~= "Color3" then
+		return false
+	end
+	return math.abs(color.R - 163 / 255) < 0.03
+		and math.abs(color.G - 162 / 255) < 0.03
+		and math.abs(color.B - 165 / 255) < 0.03
+end
+
+local function applyPiecePalette(mesh: Model, pivot: BasePart)
+	for _, descendant in mesh:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant ~= pivot then
+			local hasAppearance = descendant:FindFirstChildOfClass("SurfaceAppearance") ~= nil
+			local hasTexture = descendant:IsA("MeshPart") and descendant.TextureID ~= ""
+			if not hasAppearance and not hasTexture and isDefaultGrey(descendant.Color) then
+				local swatch = swatchForPiece(descendant.Name)
+				if swatch then
+					descendant.Color = swatch.color
+					descendant.Material = swatch.material
+				end
+			end
+		end
+	end
+end
+
 local function hasInteraction(part: BasePart): boolean
 	return part:FindFirstChildOfClass("ProximityPrompt") ~= nil
 		or part:IsA("Seat")
@@ -290,6 +412,12 @@ function MeshLoader.Apply(model: Model, key: string): boolean
 		mesh:Destroy()
 		return false -- no origin marker: can't place it safely
 	end
+	-- Uploaded FBX Pivot parts can carry a Blender 90-degree X rotation while the MeshParts are already upright.
+	-- Strip Pivot's rotation so PivotTo() aligns position without pitching the whole model vertically.
+	pivot.CFrame = CFrame.new(pivot.Position)
+	pcall(function()
+		(pivot :: any).PivotOffset = CFrame.new()
+	end)
 	mesh.PrimaryPart = pivot
 	-- How the mesh's own frame turns onto the car's (a quarter if it was imported across the line, half if back to
 	-- front).
@@ -306,7 +434,7 @@ function MeshLoader.Apply(model: Model, key: string): boolean
 		end
 		local factor = authored / long
 		if math.abs(factor - 1) > 0.05 then
-			if factor < 0.01 or factor > 100 then
+			if factor < 0.001 or factor > 100 then
 				mesh:Destroy()
 				return false
 			end
@@ -361,6 +489,7 @@ function MeshLoader.Apply(model: Model, key: string): boolean
 			end
 		end
 	end
+	applyPiecePalette(mesh, pivot)
 	mesh.Parent = model
 	if profile then
 		buildColliders(model, mesh, pivot, root, profile)

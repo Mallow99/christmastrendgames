@@ -214,6 +214,51 @@ check(
 	"a mesh imported across the car is turned to run along it"
 )
 turned:Destroy()
+
+-- 5. 100x cm-scaled FBX upload with a 90-degree X-rotated Pivot and default grey MeshParts.
+local cmSleigh = Instance.new("Model")
+cmSleigh.Name = "SantaSleigh"
+local cmPivot = Instance.new("Part")
+cmPivot.Name = "Pivot"
+cmPivot.Size = Vector3.new(20, 20, 20)
+cmPivot.CFrame = CFrame.Angles(math.pi / 2, 0, 0)
+cmPivot.Parent = cmSleigh
+for _, piece in pieces.SantaSleigh do
+	local lo = Vector3.new(piece.min[1], piece.min[2], piece.min[3]) * 100
+	local hi = Vector3.new(piece.max[1], piece.max[2], piece.max[3]) * 100
+	local part = Instance.new("Part")
+	part.Name = piece.name
+	part.Size = ((hi - lo):Max(Vector3.new(5, 5, 5)))
+	part.CFrame = CFrame.new((lo + hi) / 2)
+	part.Color = roblox.Color3.fromRGB(163, 162, 165)
+	part.Material = roblox.Enum.Material.Plastic
+	part.Parent = cmSleigh
+end
+MeshLoader.Prime("SantaSleigh", cmSleigh)
+local fixedSleigh = TrainBuilder.Build("Locomotive", CFrame.new(0, 10, 0))
+check(
+	fixedSleigh:GetAttribute("MeshBody") == "SantaSleigh",
+	"cm-scaled sleigh with rotated Pivot still applies"
+)
+local meshBody = fixedSleigh:FindFirstChild("MeshBody")
+local bodyBox = meshBody and meshBody:GetExtentsSize() or Vector3.new()
+check(
+	bodyBox.Y > 0 and bodyBox.Y < 18 and bodyBox.Z > 38 and bodyBox.Z < 46,
+	`cm-scaled sleigh stays upright and ~42 studs long ({bodyBox.X}, {bodyBox.Y}, {bodyBox.Z})`
+)
+check(blockedAt(fixedSleigh, 0, -5) == nil, "cm-scaled sleigh keeps interior standing room")
+local rudolphNose = meshBody and meshBody:FindFirstChild("RudolphNose", true)
+local sleighSide = meshBody and meshBody:FindFirstChild("SleighSide", true)
+check(
+	rudolphNose and rudolphNose.Material == roblox.Enum.Material.Neon and rudolphNose.Color.R > 0.9,
+	"RudolphNose receives glowing Neon red palette"
+)
+check(
+	sleighSide and sleighSide.Color.R > 0.6 and sleighSide.Color.G < 0.1,
+	"SleighSide receives crimson palette"
+)
+fixedSleigh:Destroy()
+
 for _, entry in CARS do
 	MeshLoader.Prime(entry.key, nil)
 end
