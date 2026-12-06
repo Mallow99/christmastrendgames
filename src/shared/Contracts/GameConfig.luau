@@ -54,6 +54,14 @@ return table.freeze({
 	ProfileStoreName = "NorthPoleExpress_Player_v1",
 	ProfileLoadTimeoutSec = 20,
 	ReceiptSaveTimeoutSec = 8,
+	-- Reserved run servers (published game only; Studio keeps every crew in one server on its own lane).
+	-- Set false to ship the shared-server lane flow instead (then set a small max players per server in Creator Hub).
+	ReservedRunServers = true,
+	RunManifestStore = "RunManifests", -- MemoryStore hash map: reserved server id -> crew manifest
+	RunManifestTtlSec = 900, -- a crew that never arrives leaves no manifest behind
+	RunServerWaitSec = 20, -- the run server waits this long for the whole crew (starts sooner when all are in)
+	BoardingTeleportTimeoutSec = 30, -- a boarder still in the lodge after this is released back to the pads
+	TeleportRetryDelaySec = 2,
 	PurchasePromptTimeoutSec = 120,
 	PassLookupRetrySec = 5,
 })

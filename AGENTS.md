@@ -132,14 +132,14 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: December 7 North Pole Express launch configuration preflight.
-Branch / commit and active Studio test version: main, this commit. Stage E2 passed on 3965dd8 and the canonical .rbxl was rebuilt.
-Changes made and files touched: scripts/launch-preflight.luau, launch plan, ChatGPT status, and this handoff.
-How to see the change in a fresh play session: run lune run scripts/launch-preflight from the repo root before a private playtest.
-Checks run with expected and observed results: blocked and ready preflight cases, StyLua, Selene, mapped Luau analysis, Assets, RequirePaths, and Rojo build passed.
-Known bugs and decisions that still matter: 39 local configuration fixes remain. Legacy receipt-only IDs may stay at 0. Live Roblox checks remain in Phase F.
-Next task, file ownership, and done condition: Phase F is owner-led. Rerun the preflight after receiving the approved IDs and complete the private launch checks.
-Owner steps needed: provide commerce, group, and music IDs, complete Creator Hub store/settings and the private co-op and phone passes.
+Milestone and task: December 7 launch. Each crew gets its own reserved server (Dead Rails style). Builds on the launch preflight (a4d2ddf).
+Branch / commit and active Studio test version: main, this commit. The canonical .rbxl was rebuilt.
+Changes made and files touched: new Core modules ServerMode, RunManifest, RunTeleport and RunServer. MainBootstrap now branches into lobby or run mode. PartyService takes a launcher and blocks boarders. RunBridge passes the receipt to the lobby return and gains AddCrewMember. RunSettlement gains ObserveReports. GameConfig adds the ReservedRunServers switch and timings. Client: UI/BoardingScreen (SetTeleportGui, reopens the report in the lodge) and ReplicatedFirst/TeleportArrival (src/first). Tests: ExpressReservedServers (new) and DreamTown (teleport rollback and success).
+How to see the change in a fresh play session: Studio Play Solo is unchanged (lanes). Teleports only happen in a published copy; see docs/PLAYTEST.md → "Reserved run servers".
+Checks run with expected and observed results: bash scripts/check.sh exit 0. Selene 0/0, StyLua clean, luau-lsp 0 errors, Rojo build OK, all 85 Lune suites pass (ExpressReservedServers 79 checks).
+Known bugs and decisions that still matter: not yet run against live Roblox. Optional rejoin prompt (step 7) not built. A return teleport that fails twice kicks the player; their progress is already saved. GameConfig.ReservedRunServers = false falls back to shared-server lanes.
+Next task, file ownership, and done condition: the owner runs the three-account private check. If anything fails, flip the switch and set a small max players per server.
+Owner steps needed: publish a private copy and run the reserved-server checklist in docs/PLAYTEST.md. The other Phase F items still stand: IDs, Creator Hub store and settings, and the phone pass.
 ```
 
 Merged in from `base/express-playtest-polish` (December 3 friends playtest candidate):

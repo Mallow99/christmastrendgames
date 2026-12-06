@@ -22,6 +22,7 @@ local ParticleBudget = require(ReplicatedStorage.Utils.ParticleBudget)
 local SocialService = game:GetService("SocialService")
 local SocialConfig = require(ReplicatedStorage.Contracts.SocialConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
+local BoardingScreen = require("./BoardingScreen")
 local ClassShop = require("./ClassShopUiClient")
 local Codex = require("./CodexUiClient")
 local ClientState = require("./ClientState")
@@ -34,6 +35,7 @@ local Lobby = require("./LobbyUiClient")
 local MobileControls = require("./MobileControlsClient")
 local PixelStyle = require("./PixelStyle")
 local Revive = require("./ReviveUiClient")
+local RunSummary = require("./RunSummaryUiClient")
 local Quest = require("./QuestUiClient")
 local Settings = require("./SettingsUiClient")
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
@@ -282,4 +284,16 @@ end)
 script.Destroying:Once(screen.Destroy)
 ClientState.Start()
 refresh()
+BoardingScreen.Install()
+-- Back from a reserved run server: reopen the run report the crew saw as the train pulled in.
+local arriving = if workspace:GetAttribute("ExpressServerMode") == "Run"
+	then nil
+	else BoardingScreen.ArrivingReport(BoardingScreen.LocalTeleportData())
+if arriving then
+	task.delay(1.5, function()
+		if player:GetAttribute("ExpressRunId") == nil then
+			RunSummary.Render(screen, arriving.result :: any, arriving.rewardRecorded, arriving.starterOffer)
+		end
+	end)
+end
 script:SetAttribute("Ready", true)

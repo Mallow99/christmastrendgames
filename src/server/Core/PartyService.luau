@@ -22,7 +22,14 @@ type Party = {
 
 type PlayerOptions = { classId: string, startingCar: boolean, armoredCaboose: boolean }
 type GetOptions = (Player) -> PlayerOptions?
+-- Starts a departing crew's run: in this server (Studio lanes) by default, or by teleport to a reserved run server.
+export type Launch = ({ Player }, Types.RunOptions, number) -> (boolean, string?)
 local PartyService = {}
+
+-- A player whose teleport to a run server is under way. They stay in the lodge until it completes.
+local function isBoarding(player: Player): boolean
+	return player:GetAttribute("ExpressBoarding") ~= nil
+end
 
 local PAD_OPEN_COLOR = Color3.fromRGB(123, 211, 232)
 local PAD_WAIT_COLOR = Color3.fromRGB(255, 208, 129)
@@ -32,8 +39,13 @@ local PAD_DEPART_COLOR = Color3.fromRGB(240, 108, 96)
 function PartyService.Start(
 	lobby: LobbyBuilder.Lobby,
 	getOptions: GetOptions,
-	recordBoardedCrew: ((Player) -> ())?
+	recordBoardedCrew: ((Player) -> ())?,
+	launch: Launch?
 )
+	local startCrew: Launch = launch
+		or function(members: { Player }, options: Types.RunOptions, _partyId: number): (boolean, string?)
+			return RunBridge.StartRun(members, options)
+		end
 	local remote = Remotes.Get().PartyAction
 	local allow = RateLimiter.New(6, 3)
 	local rateNoticeAt: { [Player]: number } = {}
@@ -248,6 +260,7 @@ function PartyService.Start(
 		if
 			player.Parent ~= Players
 			or player:GetAttribute("ExpressRunId") ~= nil
+			or isBoarding(player)
 			or membership[player]
 			or parties[target.id] ~= target
 			or target.phase ~= "Lobby"
@@ -305,7 +318,7 @@ function PartyService.Start(
 						recordBoardedCrew(member)
 					end
 				end
-				return RunBridge.StartRun(members, options)
+				return startCrew(members, options, party.id)
 			end)
 			local reset, resetError = pcall(function()
 				lobby.ResetArrival()
@@ -367,6 +380,10 @@ function PartyService.Start(
 		end
 		if player:GetAttribute("ExpressRunId") ~= nil then
 			message(player, "Return to the lodge to board another train.")
+			return
+		end
+		if isBoarding(player) then
+			message(player, "Your train is boarding. Hold on a moment.")
 			return
 		end
 		local party = membership[player]
@@ -472,7 +489,7 @@ function PartyService.Start(
 			while true do
 				task.wait(0.25)
 				for _, player in Players:GetPlayers() do
-					if player:GetAttribute("ExpressRunId") == nil then
+					if player:GetAttribute("ExpressRunId") == nil and not isBoarding(player) then
 						local pos = playerPosition(player)
 						if pos then
 							local current = membership[player]

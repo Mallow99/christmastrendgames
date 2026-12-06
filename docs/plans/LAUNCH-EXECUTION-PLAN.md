@@ -116,3 +116,5 @@ playtest checks below separately.
 - [ ] Set `ExpressConfig.Debug.CreatorCommands = false` in `src/server/Gameplay/ExpressConfig.luau` before public open.
 - [ ] Upload Store icon (`512x512`), 2–5 thumbnails (`1920x1080`), set maturity questionnaire & private servers in Creator Hub.
 - [ ] Run a 2-player co-op & physical phone pass in a private published test copy.
+- [ ] Run the reserved run server checks in `docs/PLAYTEST.md` → "Reserved run servers" with three accounts.
+      If any of them fail, set `GameConfig.ReservedRunServers = false` and set a small max players per server.

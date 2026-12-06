@@ -224,6 +224,24 @@ What to watch with friends:
 - [ ] Someone leaves mid-run: the rest carry on; if nobody's left standing the run ends and everyone's home.
 - [ ] Frame rate and train smoothness for the friend who isn't hosting.
 
+### Reserved run servers (published copy only)
+
+A published lobby sends each departing crew to its own reserved server (`ServerMode`, `RunTeleport`,
+`RunServer`). Studio Play Solo and Clients and Servers keep the old one-server lanes, because teleports don't work
+in Studio. Check these in the private published copy with three accounts:
+
+- [ ] Accounts A and B board one pad. Both see the **Boarding the North Pole Express...** screen and arrive in the
+      same new server. The run starts as soon as both have loaded, or after 20 seconds with whoever arrived.
+- [ ] Account C boards a different pad and lands in a different server from A and B.
+- [ ] Nobody else can get into either run. Joining A from the Roblox friends list either fails or bounces back
+      to a lobby with "This train is reserved for another crew."
+- [ ] Buy something during the run, such as a revive or an extra car. It is granted in the run server.
+- [ ] Win or lose. The report appears, then A and B land together in a lobby with the report open again, and
+      their Ornaments and stats are saved. Rejoin to confirm.
+- [ ] Tap **Leave** mid-run. That player goes back to a lobby and the others keep riding.
+- [ ] If anything here fails, set `GameConfig.ReservedRunServers = false`, rebuild, and set a small max players
+      per server in Creator Hub. That ships the shared-server lanes instead.
+
 ## 4. What the headless playtest already covers
 
 `tests/ExpressPlaytest.luau` (in `check.sh`) drives the real lodge, RunBridge and RunManager as a new

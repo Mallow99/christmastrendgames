@@ -9,6 +9,8 @@ local QuestService = require("./QuestService")
 local GroupBonusService = require("./GroupBonusService")
 
 local RunSettlement = {}
+-- A reserved run server carries each player's report across the teleport so the lodge can reopen it.
+local reportObserver: ((Player, any) -> ())? = nil
 local lastNights: { [Player]: { runId: string, number: number } } = {}
 
 type Checkpoint = { receiptId: string, promptFavorite: boolean }
@@ -167,7 +169,7 @@ function RunSettlement.Finish(
 		checkpoints[player] = checkpoint
 		task.spawn(saveCheckpoint, player, checkpoint)
 	end
-	Remotes.Get().ShopAction:FireClient(player, {
+	local report = {
 		kind = "RunResult",
 		rewardRecorded = accepted,
 		starterOffer = accepted and starterOffer,
@@ -193,8 +195,23 @@ function RunSettlement.Finish(
 			kidsRescued = kids,
 			ornamentsEarned = if accepted then payout else 0,
 		},
-	})
+	}
+	Remotes.Get().ShopAction:FireClient(player, report)
+	local observer = reportObserver
+	if observer then
+		local ok, problem = pcall(function()
+			observer(player, report)
+			return nil
+		end)
+		if not ok then
+			warn("[North Pole Express] Run report observer failed: " .. tostring(problem))
+		end
+	end
 	return accepted
+end
+
+function RunSettlement.ObserveReports(observer: ((Player, any) -> ())?)
+	reportObserver = observer
 end
 
 return table.freeze(RunSettlement)

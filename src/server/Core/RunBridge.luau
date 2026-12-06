@@ -45,13 +45,16 @@ type Manager = {
 	RemovePlayer: (Player) -> (),
 	OnRunEnded: ((string, EndDetail) -> ()) -> () -> (),
 	RevivePlayer: (Player) -> boolean,
+	AddPlayerToRun: (string, Player, string?) -> boolean,
 	AttachExtraCar: (string, string) -> boolean,
 }
+-- The second argument is the settlement receipt, so a run server can wait for it to save before teleporting.
+type LobbyReturn = (Player, string?) -> ()
 
 local RunBridge = {}
 local registered: { [string]: string } = {}
 local manager: Manager? = nil
-local returnToLobby: ((Player) -> ())? = nil
+local returnToLobby: LobbyReturn? = nil
 local lastWarning: string? = nil
 local loadInProgress = false
 
@@ -78,7 +81,7 @@ local function applyPricing(gameplay: Instance)
 	config.Shop = table.freeze(shop)
 end
 
-local function retireRun(current: Manager, runId: string, detail: EndDetail, lobbyReturn: (Player) -> ())
+local function retireRun(current: Manager, runId: string, detail: EndDetail, lobbyReturn: LobbyReturn)
 	local receiptId = registered[runId]
 	if not receiptId then
 		return
@@ -102,7 +105,7 @@ local function retireRun(current: Manager, runId: string, detail: EndDetail, lob
 				end
 				RunSettlement.Finish(player, runId, receiptId, result)
 				current.RemovePlayer(player)
-				lobbyReturn(player)
+				lobbyReturn(player, receiptId)
 			end
 		end
 	end)
@@ -144,7 +147,7 @@ local function findManager(): Manager?
 	return result
 end
 
-function RunBridge.Start(lobbyReturn: (Player) -> ())
+function RunBridge.Start(lobbyReturn: LobbyReturn)
 	returnToLobby = lobbyReturn
 	findManager()
 	game:BindToClose(function()
@@ -241,6 +244,26 @@ function RunBridge.LeaveRun(player: Player): (boolean, string?)
 	end
 	lobbyReturn(player)
 	return true, nil
+end
+
+-- A crew member who reaches a reserved run server after the train left the depot (slow load or reconnect) joins
+-- the crew's run. Only the run server calls this, and only for players on its manifest.
+function RunBridge.AddCrewMember(player: Player, classId: string?): boolean
+	local current = findManager()
+	if not current or current.GetRunForPlayer(player) then
+		return false
+	end
+	for runId in registered do
+		local run = current.GetRun(runId)
+		if run and not run.ended then
+			local ok, added = pcall(current.AddPlayerToRun, runId, player, classId)
+			if not ok then
+				warn("[North Pole Express] AddPlayerToRun failed: " .. tostring(added))
+			end
+			return ok and added == true
+		end
+	end
+	return false
 end
 
 function RunBridge.RevivePlayer(player: Player): (boolean, string?)

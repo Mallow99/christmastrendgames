@@ -57,6 +57,18 @@ end
 
 local launches: { { crew: { any }, options: any } } = {}
 local bridgeAllowsDeparture = true
+local function mockStartRun(crew: { any }, options: any): (boolean, string?)
+	if not bridgeAllowsDeparture then
+		return false, "Test run unavailable."
+	end
+	table.insert(launches, { crew = crew, options = options })
+	for _, player in crew do
+		player:SetAttribute("ExpressRunId", "test-run")
+	end
+	return true
+end
+-- Set to a RunTeleport departure to board crews the way a published lobby does.
+local teleportDeparture: any = nil
 local builderModule = server.Core.LobbyBuilder
 local partyModule = server.Core.PartyService
 local originalEnv = Engine.makeEnv
@@ -88,14 +100,7 @@ function Engine.makeEnv(scriptInstance: any)
 			end
 			return {
 				StartRun = function(crew: { any }, options: any)
-					if not bridgeAllowsDeparture then
-						return false, "Test run unavailable."
-					end
-					table.insert(launches, { crew = crew, options = options })
-					for _, player in crew do
-						player:SetAttribute("ExpressRunId", "test-run")
-					end
-					return true
+					return mockStartRun(crew, options)
 				end,
 			}
 		end
@@ -435,12 +440,22 @@ local third = add(5, "Third")
 local fourth = add(6, "Fourth")
 
 local party = Engine.require(partyModule)
-local returnToLobby = party.Start(lobby, function(player: any)
-	if player.Parent == players and player:GetAttribute("ExpressDataReady") then
-		return { classId = "Traveler", startingCar = false, armoredCaboose = false }
+local returnToLobby = party.Start(
+	lobby,
+	function(player: any)
+		if player.Parent == players and player:GetAttribute("ExpressDataReady") then
+			return { classId = "Traveler", startingCar = false, armoredCaboose = false }
+		end
+		return nil
+	end,
+	nil,
+	function(crew: { any }, options: any, partyId: number)
+		if teleportDeparture then
+			return teleportDeparture:Launch(crew, options, partyId)
+		end
+		return mockStartRun(crew, options)
 	end
-	return nil
-end)
+)
 advance(0)
 assert(solo.Character and solo.RespawnLocation == lobby.Spawn, "joining players should load at the lodge")
 local remote = Engine.require(shared.Contracts.Remotes).Get().PartyAction
@@ -560,6 +575,85 @@ assert(
 	"failed run startup should reopen boarding and reset the platform"
 )
 bridgeAllowsDeparture = true
+
+-- Published lobby: the crew teleports to its own reserved server. TeleportAsync failing twice puts the crew back
+-- on the pads with the boarding message, and nobody is left marked as boarding.
+local RunTeleport = Engine.require(server.Core.RunTeleport)
+local teleportCalls: { { players: { any }, options: any } } = {}
+local teleportFails = true
+local manifests: { [string]: any } = {}
+local publishedDeparture = RunTeleport.NewDeparture({
+	placeId = 4242,
+	store = {
+		SetAsync = function(_self: any, key: string, value: any)
+			manifests[key] = value
+			return true
+		end,
+		GetAsync = function(_self: any, key: string)
+			return manifests[key]
+		end,
+		RemoveAsync = function(_self: any, key: string)
+			manifests[key] = nil
+		end,
+	},
+	teleport = function(_placeId: number, crew: { any }, options: any)
+		table.insert(teleportCalls, { players = table.clone(crew), options = options })
+		if teleportFails then
+			error("HTTP 503 (Service Unavailable)")
+		end
+		return {}
+	end,
+	newOptions = function(reservedServerId: string?)
+		return { ReservedServerId = reservedServerId }
+	end,
+	generateId = function()
+		return "RESERVED-" .. tostring(#teleportCalls + 1)
+	end,
+	now = function()
+		return Engine.clock
+	end,
+	wait = taskMock.wait,
+	delay = function() end,
+	notify = function() end,
+	isPresent = function(player: any)
+		return player.Parent == players
+	end,
+})
+teleportDeparture = publishedDeparture
+send(stranger, { action = "Depart" })
+advance(5 + config.TeleportRetryDelaySec + 0.5)
+assert(#teleportCalls == 2 and #teleportCalls[1].players == 4, "a failing crew teleport is retried once")
+assert(
+	#launches == 2 and own(stranger).phase == "Lobby" and gate.CanCollide,
+	"a crew whose teleport fails goes back to phase Lobby with the platform reset"
+)
+assert(
+	latest(stranger, "Message").text == "The station could not finish boarding. Try again."
+		and latest(stranger, "Message").reopenBoarding == true,
+	"a failed teleport shows the could-not-finish-boarding message"
+)
+for _, member in { stranger, solo, third, fourth } do
+	assert(
+		member:GetAttribute("ExpressBoarding") == nil,
+		"a failed teleport leaves nobody marked as boarding"
+	)
+end
+assert(next(manifests) == nil, "a failed teleport removes its manifest")
+local teleportWarnings = 0
+for index = #Engine.warnings, 1, -1 do
+	local text = Engine.warnings[index]
+	if
+		string.find(text, "Teleport failed, retrying", 1, true)
+		or string.find(text, "Crew teleport failed", 1, true)
+	then
+		table.remove(Engine.warnings, index)
+		teleportWarnings += 1
+	end
+end
+assert(teleportWarnings == 2, "a failed crew teleport is logged for the retry and the rollback")
+teleportDeparture = nil
+
+bridgeAllowsDeparture = true
 send(stranger, { action = "Depart" })
 advance(5)
 assert(
@@ -591,6 +685,45 @@ assert(
 	#launches == 4 and launches[4].options.difficulty == "Nightmare",
 	"pad-hosted crew should depart with its configured difficulty"
 )
+
+-- A successful published departure: one teleport to a fresh reserved server id, with a manifest under that id.
+returnToLobby(third)
+returnToLobby(fourth)
+advance(0)
+teleportFails = false
+teleportDeparture = publishedDeparture
+create(third, 2, false)
+local teleportPartyId = own(third).id
+send(fourth, { action = "Join", id = teleportPartyId })
+send(third, { action = "Depart" })
+advance(5)
+local hop = teleportCalls[#teleportCalls]
+assert(#teleportCalls == 3 and #launches == 4, "a published crew boards by teleport, not a lane run")
+assert(#hop.players == 2 and hop.players[1] == third, "the crew teleports together, leader first")
+local reservedId = hop.options.ReservedServerId
+local written = manifests[reservedId]
+assert(
+	type(reservedId) == "string"
+		and written
+		and written.id == reservedId
+		and written.partyId == teleportPartyId
+		and written.userIds[1] == third.UserId
+		and written.userIds[2] == fourth.UserId
+		and written.difficulty == "Hard",
+	"the crew manifest is written under the reserved server id with the party and its leader"
+)
+assert(
+	third:GetAttribute("ExpressBoarding") == reservedId
+		and fourth:GetAttribute("ExpressBoarding") == reservedId,
+	"boarders are marked until the teleport takes them"
+)
+assert(latest(third, "Parties").ownId == nil, "a teleported crew's party closes in the lodge")
+send(third, { action = "Create", size = 2, friendsOnly = false, difficulty = "Normal" })
+assert(
+	latest(third, "Message").text == "Your train is boarding. Hold on a moment.",
+	"a boarder cannot host another crew mid-teleport"
+)
+teleportDeparture = nil
 
 local calendar = Engine.require(shared.Contracts.MonetizationConfig).Calendar
 local holidaySign = town:FindFirstChild("Holiday Calendar Board", true)

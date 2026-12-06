@@ -85,6 +85,9 @@
         "GlobalShadows": true
       }
     },
+    "ReplicatedFirst": {
+      "$path": "src/first"
+    },
     "StarterPlayer": {
       "$properties": {
         "EnableMouseLockOption": true,
