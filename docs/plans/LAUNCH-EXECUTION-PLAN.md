@@ -96,7 +96,9 @@ Update this table + `board/status/antigravity.md`, rebuild `NorthPoleExpress.rbx
 ## Phase E — Live Studio MCP End-to-End QA
 
 - **Stage E1 (current open build if `hasPresentDock == false`):** Run live Play Solo tests via Studio MCP: `/loadout gunner` + `/wave 4` combat, `/station` Safe Stop docking & shop/heal/repair walk, `/town` + `/vault`, `/win` settlement + Summary Card + `ExpressPromptFavorite`. Log results & screenshots, fix any live bugs, push to `main`.
-- **Stage E2 (after owner closes & reopens rebuilt `NorthPoleExpress.rbxl`):** Verify Starting Depot spawn, `\$200 JB` starting cash, `ShopShelf_Depot` purchase, physics present loading onto Sleigh/Caboose, no-button Magic Stove drop-in fueling, Departure Arch, plus Phase C/D visual polish (damage numbers, sleigh gallop/snow, toast wrapping, reload spin) with 0 Studio console errors.
+- **Stage E2 (after owner closes & reopens rebuilt `NorthPoleExpress.rbxl`):** Verify Starting Depot spawn, `\$200 JB` starting cash, `ShopShelf_Depot` purchase, physics present loading onto Sleigh/Caboose, no-button Magic Stove drop-in fueling, Departure Arch, plus Phase C/D visual polish (damage numbers, sleigh gallop/snow, toast wrapping, reload spin) with 0 Studio console errors. From the sleigh bench, walk up to the left-side Magic Stove and drop coal into the hopper. Sit in the driver seat and check the gauges and throttle prompts.
+
+- **December 6 sleigh cab pass:** Moved the dashboard and driver seat forward and set the stove on the left. The mesh fixture checks verify bench and front rail clearance, a walk-up route to the hopper, and an open aisle. The mesh, depot and starter-guide suites passed, and the canonical place was rebuilt. The live E2 checklist remains open.
 
 ---
 

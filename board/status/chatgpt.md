@@ -1,8 +1,14 @@
 # ChatGPT status
 
-Updated: 2026-12-05 23:54 CT
+Updated: 2026-12-06 CT
 State: IDLE
 Branch: main
+
+**December 6 sleigh cab pass**
+
+- Moved the dashboard and gauges to the front of the uploaded sleigh, moved the driver seat forward, and put the Magic Stove on the left with a clear approach to its hopper. The part-built cab keeps its original layout.
+- Passed StyLua, Selene (0 errors and 0 warnings), strict Luau analysis for mapped sources, `ExpressMeshBodies` (106 checks), `ExpressPhysicsDepot` (20 checks), and `ExpressStarterGuide` (solo and co-op, both objective orders). Rebuilt the canonical `NorthPoleExpress.rbxl` (913,323 bytes).
+- Stage E2 still needs live Studio QA. Reopen the canonical place and check the bench clearance, seated gauges and controls, and a walk-up coal drop from the Starting Depot.
 
 **Milestone:** North Pole Express December 7 launch pass. The gameplay audit (`ad70d39`), launch systems
 (`cb65e60`) and mobile UI audit (`79b9ff6`) were integrated from local worktrees off `00c7f1d`.
@@ -36,7 +42,7 @@ The Claude file fence was checked against the combined diff.
 **Verification:** The first departure follow-up passed all 84 Lune suites, including 100 client checks, 441
 end-to-end gameplay checks and 20 Starting Depot checks. StyLua and Selene passed, and strict Luau analysis
 reported zero errors across all 188 scripts mapped into the place. The canonical
-`C:\Users\poyob\Documents\NorthPoleExpress.rbxl` contains the latest depot and input fixes.
+`C:\Users\poyob\Documents\NorthPoleExpress.rbxl` contains the depot and input fixes along with the sleigh cab update.
 
 **Handoff:** Studio MCP verified lobby startup, profile readiness, all four SoundGroups and a solo departure in
 the open session. Output errors were traced to Assistant commands. The open session was using the older depot,

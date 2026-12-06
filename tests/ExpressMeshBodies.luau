@@ -181,6 +181,44 @@ local front = sleigh.MeshColliders:FindFirstChild("Collider_SleighFront")
 local frontZ = sleigh.PrimaryPart.CFrame:PointToObjectSpace(front.Position).Z
 check(blockedAt(sleigh, 0, frontZ) ~= nil, "the sleigh's front keeps the crew out of the reindeer")
 check(front.Size.Y >= 7, "the front collider is head-high, so nobody steps over it")
+local bench = sleigh.MeshColliders.Collider_Bench
+local benchFront = bench.Position.Z + bench.Size.Z / 2
+local railBack = front.Position.Z - front.Size.Z / 2
+for _, name in
+	{
+		"DashboardConsole",
+		"FuelGauge",
+		"SpeedGauge",
+		"DistanceGauge",
+		"TimeGauge",
+		"DriverSeat",
+		"DriverSeatBack",
+		"DriverSeatPedestal",
+		"Furnace",
+		"FurnaceMouth",
+		"FurnaceHopper",
+	}
+do
+	local part = sleigh[name]
+	local cf, size = part.CFrame, part.Size
+	local reach = (
+		math.abs(cf.RightVector.Z) * size.X
+		+ math.abs(cf.UpVector.Z) * size.Y
+		+ math.abs(cf.LookVector.Z) * size.Z
+	) / 2
+	check(
+		part.Position.Z - reach > benchFront and part.Position.Z + reach < railBack,
+		`{name} fits between the bench and front rail`
+	)
+end
+local hopper = sleigh.FurnaceHopper.Position
+for _, z in { -12, -10, -8, hopper.Z } do
+	check(blockedAt(sleigh, hopper.X, z) == nil, `the approach to the Magic Stove is clear at Z={z}`)
+end
+check(
+	blockedAt(sleigh, 0.4, sleigh.DriverSeat.Position.Z) == nil,
+	"the aisle between the stove and seat is clear"
+)
 sleigh:Destroy()
 
 MeshLoader.Prime("Sleigh_PassengerCar", fakeMesh("Sleigh_PassengerCar"))

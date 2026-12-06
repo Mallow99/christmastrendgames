@@ -32,6 +32,7 @@ local TrainBuilder = {}
 
 local FLOOR = 0.5 -- floor top above the chassis centre
 local WALL_HEIGHT = 7.6
+local LOCOMOTIVE_CAB_FRONT = -4
 local CAR_WIDTH = 10 -- design width; the built car is CAR_WIDTH * SCALE_X wide
 
 -- Every car is authored in "design" coordinates (10 wide, ExpressConfig.Cars[...].Length long) and stretched on
@@ -541,7 +542,7 @@ local function buildLocomotive(cf: CFrame): Model
 	catcher:SetAttribute("Placeholder", true)
 
 	-- Cab: rear 9 studs, open at the back so the crew can climb in from the next car.
-	local cabFront = -4
+	local cabFront = LOCOMOTIVE_CAB_FRONT
 	local cabBack = -half + 0.5
 	for _, side in { -1, 1 } do
 		sideWall(
@@ -588,13 +589,38 @@ local function buildLocomotive(cf: CFrame): Model
 	)
 	BuildUtil.Sign(plateLeft, "NORTH POLE EXPRESS", Enum.NormalId.Left, Palette.DeepRed)
 
-	-- Coal furnace / Magic Stove built into the cab front wall; physical fuel dropped or placed in it burns automatically.
+	Child(
+		root,
+		model,
+		"RoofLadder",
+		Vector3.new(2.0, WALL_HEIGHT, 0.8),
+		CFrame.new(-3.8, FLOOR + WALL_HEIGHT / 2, cabBack - 0.5),
+		Palette.DarkWood,
+		Enum.Material.Wood,
+		{ ClassName = "TrussPart" }
+	)
+
+	-- Cab spawn points (players start here).
+	for index, offset in { Vector3.new(-2, FLOOR, -9), Vector3.new(2, FLOOR, -9), Vector3.new(0, FLOOR, -11) } do
+		attachmentAt(root, `Spawn{index}`, CFrame.new(offset))
+	end
+	return model
+end
+
+local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: boolean)
+	-- The sleigh has a front rail and open floor ahead of the bench. Keep the stove to the left of the driver.
+	local stoveX = if openSleigh then -2.45 else 0
+	local stoveZ = if openSleigh then -3.75 else LOCOMOTIVE_CAB_FRONT - 1.2
+	local dashboardZ = if openSleigh then -1.4 else LOCOMOTIVE_CAB_FRONT - 0.8
+	local driverSeatZ = if openSleigh then -4.1 else -7.4
+
+	-- Magic Stove: physical fuel dropped or placed in the mouth burns automatically.
 	Child(
 		root,
 		model,
 		"Furnace",
-		Vector3.new(4.4, 3.6, 2),
-		CFrame.new(0, FLOOR + 1.8, cabFront - 1.2),
+		Vector3.new(if openSleigh then 3.4 else 4.4, 3.6, 2),
+		CFrame.new(stoveX, FLOOR + 1.8, stoveZ),
 		Palette.Coal,
 		Enum.Material.Slate
 	)
@@ -603,7 +629,7 @@ local function buildLocomotive(cf: CFrame): Model
 		model,
 		"FurnaceHopper",
 		Vector3.new(3.2, 0.5, 1.4),
-		CFrame.new(0, FLOOR + 1.0, cabFront - 2.6),
+		CFrame.new(stoveX, FLOOR + 1.0, stoveZ - 1.4),
 		Palette.Iron,
 		Enum.Material.Metal,
 		{ CanCollide = false }
@@ -613,7 +639,7 @@ local function buildLocomotive(cf: CFrame): Model
 		model,
 		"FurnaceMouth",
 		Vector3.new(2.6, 1.6, 0.3),
-		CFrame.new(0, FLOOR + 1.9, cabFront - 2.3),
+		CFrame.new(stoveX, FLOOR + 1.9, stoveZ - 1.1),
 		Color3.fromRGB(255, 120, 40),
 		Enum.Material.Neon,
 		{ CanCollide = false }
@@ -688,13 +714,13 @@ local function buildLocomotive(cf: CFrame): Model
 		prompt.UIOffset = Vector2.new(0, 0)
 		lever:SetAttribute("Control", control.Name)
 	end
-	-- Sloped wooden dashboard console + 4 diegetic gauges (Fuel, Speed, Distance, Time) + DriverSeat + RoofLadder.
+	-- Sloped dashboard with fuel, speed, distance and time gauges.
 	Child(
 		root,
 		model,
 		"DashboardConsole",
-		Vector3.new(8.8, 0.8, 1.6),
-		CFrame.new(0, FLOOR + 3.9, cabFront - 0.8) * CFrame.Angles(math.rad(-25), 0, 0),
+		Vector3.new(if openSleigh then 8.5 else 8.8, 0.8, 1.6),
+		CFrame.new(0, FLOOR + 3.9, dashboardZ) * CFrame.Angles(math.rad(-25), 0, 0),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
 	)
@@ -710,7 +736,7 @@ local function buildLocomotive(cf: CFrame): Model
 		},
 		{
 			name = "TimeGauge",
-			x = -3.4,
+			x = if openSleigh then -3.3 else -3.4,
 			text = "DAY 6:00",
 			bg = Color3.fromRGB(22, 28, 38),
 			fg = Palette.Gold,
@@ -721,8 +747,8 @@ local function buildLocomotive(cf: CFrame): Model
 			root,
 			model,
 			spec.name,
-			Vector3.new(2.0, 0.9, 0.2),
-			CFrame.new(spec.x, FLOOR + 4.35, cabFront - 0.65) * CFrame.Angles(math.rad(-25), 0, 0),
+			Vector3.new(if openSleigh then 1.7 else 2.0, 0.9, 0.2),
+			CFrame.new(spec.x, FLOOR + 4.35, dashboardZ + 0.15) * CFrame.Angles(math.rad(-25), 0, 0),
 			spec.bg,
 			Enum.Material.SmoothPlastic,
 			{ CanCollide = false }
@@ -734,7 +760,7 @@ local function buildLocomotive(cf: CFrame): Model
 		model,
 		"DriverSeat",
 		Vector3.new(2.1, 0.6, 2.0),
-		CFrame.new(2.2, FLOOR + 1.1, -7.4) * CFrame.Angles(0, math.pi, 0),
+		CFrame.new(2.2, FLOOR + 1.1, driverSeatZ) * CFrame.Angles(0, math.pi, 0),
 		Palette.DeepRed,
 		Enum.Material.Fabric,
 		{ ClassName = "Seat" }
@@ -744,7 +770,7 @@ local function buildLocomotive(cf: CFrame): Model
 		model,
 		"DriverSeatPedestal",
 		Vector3.new(1.0, 0.8, 1.0),
-		CFrame.new(2.2, FLOOR + 0.4, -7.4),
+		CFrame.new(2.2, FLOOR + 0.4, driverSeatZ),
 		Palette.Iron,
 		Enum.Material.Metal
 	)
@@ -753,27 +779,11 @@ local function buildLocomotive(cf: CFrame): Model
 		model,
 		"DriverSeatBack",
 		Vector3.new(2.1, 1.6, 0.4),
-		CFrame.new(2.2, FLOOR + 2.0, -8.2),
+		CFrame.new(2.2, FLOOR + 2.0, driverSeatZ - 0.8),
 		Palette.DeepRed,
 		Enum.Material.Fabric
 	)
 	driverSeat:SetAttribute("ExpressDriverSeat", true)
-	Child(
-		root,
-		model,
-		"RoofLadder",
-		Vector3.new(2.0, WALL_HEIGHT, 0.8),
-		CFrame.new(-3.8, FLOOR + WALL_HEIGHT / 2, cabBack - 0.5),
-		Palette.DarkWood,
-		Enum.Material.Wood,
-		{ ClassName = "TrussPart" }
-	)
-
-	-- Cab spawn points (players start here).
-	for index, offset in { Vector3.new(-2, FLOOR, -9), Vector3.new(2, FLOOR, -9), Vector3.new(0, FLOOR, -11) } do
-		attachmentAt(root, `Spawn{index}`, CFrame.new(offset))
-	end
-	return model
 end
 
 local function buildCabooseVariant(cf: CFrame, carType: string): Model
@@ -1615,7 +1625,14 @@ function TrainBuilder.Build(carType: string, cf: CFrame, parent: Instance?): Mod
 	festoon(model, carType)
 	voxelTrim(model, carType)
 	-- An uploaded Blender body replaces the look (not the gameplay parts) once it has loaded.
-	MeshLoader.Apply(model, meshKey(carType))
+	local meshApplied = MeshLoader.Apply(model, meshKey(carType))
+	if builder == buildLocomotive then
+		buildLocomotiveCab(
+			model,
+			assert(model.PrimaryPart, "Locomotive is missing its chassis"),
+			SLEIGH and meshApplied
+		)
+	end
 	if parent then
 		model.Parent = parent
 	end
