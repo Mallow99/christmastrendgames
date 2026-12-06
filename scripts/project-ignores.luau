@@ -1,10 +1,36 @@
 --!strict
--- Prints each `globIgnorePaths` entry of default.project.json, one per line. check.sh uses this so strict
--- analysis skips exactly the files the place excludes (their requires cannot resolve in the place's sourcemap).
+-- Prints Lua source files absent from the built place's sourcemap, one per line.
+-- An explicit Rojo mapping can include a module inside a glob-ignored folder.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
-local project = serde.decode("json", fs.readFile("default.project.json"))
-for _, path in project.globIgnorePaths or {} do
-	print(path)
+type SourcemapNode = {
+	filePaths: { string }?,
+	children: { SourcemapNode }?,
+}
+
+local included: { [string]: boolean } = {}
+local function collect(node: SourcemapNode)
+	for _, path in node.filePaths or {} do
+		included[path:gsub("\\", "/")] = true
+	end
+	for _, child in node.children or {} do
+		collect(child)
+	end
 end
+
+local function printExcluded(directory: string)
+	local children = fs.readDir(directory)
+	table.sort(children)
+	for _, name in children do
+		local path = directory .. "/" .. name
+		if fs.isDir(path) then
+			printExcluded(path)
+		elseif name:match("%.lua[u]?$") and not included[path] then
+			print(path)
+		end
+	end
+end
+
+collect(serde.decode("json", fs.readFile("build/sourcemap.json")) :: SourcemapNode)
+printExcluded("src")

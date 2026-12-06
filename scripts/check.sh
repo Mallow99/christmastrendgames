@@ -24,11 +24,12 @@ if command -v luau-lsp >/dev/null 2>&1; then
     curl -fLsS https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.d.luau -o "$download"
     mv "$download" "$types"
   fi
-  # Skip files the project excludes from the place: they are not in the sourcemap, so their requires cannot resolve.
+  # Analyze every mounted module, including explicit mappings under ignored folders.
+  excluded=$(lune run scripts/project-ignores.luau)
   ignores=()
   while IFS= read -r path; do
-    [[ -n $path ]] && ignores+=("--ignore=$path" "--ignore=$path/**")
-  done < <(lune run scripts/project-ignores.luau)
+    [[ -n $path ]] && ignores+=("--ignore=$path")
+  done <<< "$excluded"
   luau-lsp analyze --platform roblox --definitions="@roblox=$types" --sourcemap=build/sourcemap.json \
     "${ignores[@]}" src
 else

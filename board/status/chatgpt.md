@@ -1,6 +1,6 @@
 # ChatGPT status
 
-Updated: 2026-12-05 16:39 CT
+Updated: 2026-12-05 23:04 CT
 State: IDLE
 Branch: main
 
@@ -26,14 +26,15 @@ The Claude file fence was checked against the combined diff.
 - Shared modals reset stale Leave confirmations and gift recipients, use explicit scroll canvas sizing and clean up
   connections. Shop status, Krew wording and button feedback were updated.
 
-**Verification:** Gameplay audit 95 checks. Mobile HUD 560 checks. Ship-bar suite covered settings reload,
-onboarding, SoundGroups, favorite timing and particle scaling. The full integrated Lune run passed all 82 suites,
-including four checks against the built place. StyLua and Selene passed, with zero new Luau LSP errors in changed
-files. The baseline still has 543 strict diagnostics. The verified gameplay and UI are on `main` at `fa34c7c`.
-The build goes to `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` on every push to main.
+**Verification:** The current release candidate at `fe0c516` passed all 84 Lune suites, including 20 Starting
+Depot checks for the platform, shelf purchase, loading presents and automatic stove fueling. StyLua and Selene
+passed, and strict analysis reported zero errors. The standard strict check now derives its exclusions from the
+Rojo sourcemap and includes all 188 mapped scripts, including the active analytics and sound modules. The
+canonical `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` contains the latest depot and Settings code.
 
-**Handoff:** Studio MCP briefly listed the reopened canonical file, then the Studio target became unavailable
-before Play Solo could start. The live smoke and Output review are pending, along with real 2–4 player riding and
-disconnects, the drawbridge, native phone inputs and visual passes. A private published test is needed for live
-analytics, the favorite dialog, Roblox receipts and asset permissions. The documented launch configuration still
-has creator commands enabled, placeholder commerce IDs and no lobby music ID.
+**Handoff:** Studio MCP verified lobby startup, profile readiness, all four SoundGroups and a solo departure in
+the open session. Output errors were traced to Assistant commands. The open session was using the older depot,
+so the new depot still needs live Stage E2 sign-off. Real 2–4 player riding and disconnects, the drawbridge,
+native phone inputs and visual passes still need testing. A private published test is needed for live analytics,
+the favorite dialog, Roblox receipts and asset permissions. The launch configuration still has creator commands
+enabled, placeholder commerce IDs and no lobby music ID.
