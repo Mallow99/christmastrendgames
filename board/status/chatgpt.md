@@ -1,7 +1,7 @@
 # ChatGPT status
 
 Updated: 2026-12-05 16:39 CT
-State: ACTIVE
+State: IDLE
 Branch: main
 
 **Milestone:** North Pole Express December 7 launch pass. The gameplay audit (`ad70d39`), launch systems
@@ -27,10 +27,13 @@ The Claude file fence was checked against the combined diff.
   connections. Shop status, Krew wording and button feedback were updated.
 
 **Verification:** Gameplay audit 95 checks. Mobile HUD 560 checks. Ship-bar suite covered settings reload,
-onboarding, SoundGroups, favorite timing and particle scaling. Full integration Lune run in progress. The build
-goes to `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` on every push to main.
+onboarding, SoundGroups, favorite timing and particle scaling. The full integrated Lune run passed all 82 suites,
+including four checks against the built place. StyLua and Selene passed, with zero new Luau LSP errors in changed
+files. The baseline still has 543 strict diagnostics. The verified gameplay and UI are on `main` at `fa34c7c`.
+The build goes to `C:\Users\poyob\Documents\NorthPoleExpress.rbxl` on every push to main.
 
-**Handoff:** Studio MCP sees the local place. Reopen the rebuilt canonical file before Play Solo. Still verify
-real 2–4 player riding and disconnects, the drawbridge, native phone inputs and visual passes. A private published
-test is needed for live analytics, the favorite dialog, Roblox receipts and asset permissions. The documented
-launch configuration still has creator commands enabled, placeholder commerce IDs and no lobby music ID.
+**Handoff:** Studio MCP briefly listed the reopened canonical file, then the Studio target became unavailable
+before Play Solo could start. The live smoke and Output review are pending, along with real 2–4 player riding and
+disconnects, the drawbridge, native phone inputs and visual passes. A private published test is needed for live
+analytics, the favorite dialog, Roblox receipts and asset permissions. The documented launch configuration still
+has creator commands enabled, placeholder commerce IDs and no lobby music ID.
