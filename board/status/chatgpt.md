@@ -1,8 +1,16 @@
 # ChatGPT status
 
-Updated: 2026-12-06 CT
+Updated: 2026-12-06 19:31 CT
 State: IDLE
 Branch: main
+
+**December 6 Roblox store listing**
+
+- Wrote `docs/launch/STORE-LISTING.md` (`8986548`) with the title, two descriptions, five captions, and update notes.
+- The isolated `ee5c345` build passed `bash scripts/check.sh`, including all 85 Lune suites and the three commerce
+  suites. Rojo rebuilt `C:\Users\poyob\Documents\NorthPoleExpress.rbxl`.
+- Preflight on that build reports 36 missing commerce IDs, plus the group ID, lobby music, and creator commands.
+  Creator Hub setup, private multiplayer and phone checks, and publishing remain with the owner.
 
 **December 6 launch preflight**
 

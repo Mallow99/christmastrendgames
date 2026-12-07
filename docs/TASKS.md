@@ -6,6 +6,7 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
+- [x] **Roblox store listing.** (`8986548`) Title, short and long descriptions, five thumbnail captions, and launch update notes in `docs/launch/STORE-LISTING.md`.
 - [x] **Depot trading post and fuel economy (Dec 6, launch).** (this commit)
   - Coal is bought at the Coal Bin (35 JB, `ExpressConfig.Depot.CoalPrice`) and is never free. Starting fuel is 50, so
     crews must buy before Sleighbell Halt at 4 km; one sack gets there.

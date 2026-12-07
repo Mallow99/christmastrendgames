@@ -135,6 +135,13 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
+**Dec 6 launch handoff (Codex).** The title, descriptions, five thumbnail captions and update notes are in
+`docs/launch/STORE-LISTING.md`. `lune run scripts/launch-preflight` reports 12 game passes and 24 developer products
+missing IDs, plus the group ID, lobby music and creator commands. The owner supplies the Creator Hub IDs and
+any group/audio IDs, then completes the private multiplayer and physical-phone checks. Claude or the owner
+handles `CreatorCommands` before the public release.
+`bash scripts/check.sh` passed all 85 Lune suites in the isolated checkout and rebuilt the canonical place.
+
 ```text
 Milestone and task: Dec 6 Studio playthrough fixes (Claude). The Codex harness handoff from 81249f2 follows below and still applies.
 Changes: SafeStopBuilder (General Store layout, prompt reach and hold), ItemDragService and TrainController.GetHull (presents seated inside cars), TrainBuilder (sleigh driver seat x 2.9), docs/ROUTE.md (seven Safe Stops), tools/agent_loop Studio lease (config, studio_qa, studio_sync, loop studio-lease, test), docs/AGENT-LOOP.md. Tests: ExpressStations floor sweep, ExpressReindeerAndFeel present seating, ExpressMeshBodies aisle width, test_loop lease.
