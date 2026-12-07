@@ -1453,7 +1453,7 @@ ExpressConfig.Debug = table.freeze({
 	-- Chat commands (/help) are always on in Studio. List user IDs here to allow them in a private live test place.
 	AllowedUserIds = table.freeze({}) :: { number },
 	-- The experience owner gets the commands in a published copy too (the friends' test place). LAUNCH: set false.
-	CreatorCommands = true,
+	CreatorCommands = false,
 })
 
 ExpressConfig.Hud = table.freeze({
