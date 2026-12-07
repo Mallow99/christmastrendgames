@@ -38,11 +38,13 @@ export type Handle = {
 local NO_MANIFEST = "This train has already left. Heading back to the lodge."
 local NOT_ON_CREW = "This train is reserved for another crew. Heading back to the lodge."
 local DEPART_FAILED = "The train could not depart. Heading back to the lodge."
+local OWN_TRAIN = "All aboard! This train is reserved for your crew."
 
 local RunServer = {}
 RunServer.NoManifestMessage = NO_MANIFEST
 RunServer.NotOnCrewMessage = NOT_ON_CREW
 RunServer.DepartFailedMessage = DEPART_FAILED
+RunServer.OwnTrainMessage = OWN_TRAIN
 
 function RunServer.Start(deps: Deps): Handle
 	local phase: Phase = "Reading"

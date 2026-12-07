@@ -241,6 +241,10 @@ A published lobby sends each departing crew to its own reserved server (`ServerM
 `RunServer`). Studio Play Solo and Clients and Servers keep the old one-server lanes, because teleports don't work
 in Studio. Check these in the private published copy with three accounts:
 
+- [ ] Solo: board a pad. You see the **Boarding the North Pole Express...** screen, land standing **on** the depot
+      platform (a brief freeze while the ground loads is expected), and get the notice "All aboard! This train is
+      reserved for your crew." Press F9: the client log shows `Arrived on a Run server`. If you ever fall through,
+      a reindeer courier sets you back down and the run continues.
 - [ ] Accounts A and B board one pad. Both see the **Boarding the North Pole Express...** screen and arrive in the
       same new server. The run starts as soon as both have loaded, or after 20 seconds with whoever arrived.
 - [ ] Account C boards a different pad and lands in a different server from A and B.

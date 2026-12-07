@@ -37,6 +37,8 @@ end
 while not ready() and os.clock() < deadline and gui.Parent do
 	task.wait(0.2)
 end
+-- One line in the F9 console, so a live test can confirm which kind of server the teleport landed on.
+print(`[North Pole Express] Arrived on a {workspace:GetAttribute("ExpressServerMode") or "unknown"} server`)
 
 local fade = TweenInfo.new(0.6)
 for _, item in gui:GetDescendants() do

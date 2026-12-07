@@ -6,6 +6,13 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
+- [x] **Live depot fall fix (Dec 7).** (this commit) On the live game, run-start placed players under the depot
+  platform; they fell into the void, died and a solo run ended. `CrewService.PlaceCharacter` now marks the root with
+  `ExpressPlaceHold` when it sets a player down on still ground, and `GroundHoldClient` keeps the character frozen on the
+  device until a ray hits solid ground (cap `Recovery.PlaceHoldCap`). `RecoveryService` catches anyone below
+  `Recovery.VoidCatchY` and sets them back down instead of letting them die. Reserved run servers now greet the crew
+  with "All aboard! This train is reserved for your crew." and print the server mode to the F9 console. Tests:
+  ExpressRun void catch. **Owner:** publish and run a solo board on the live game (see `docs/PLAYTEST.md`).
 - [x] **Roblox store listing.** (`8986548`) Title, short and long descriptions, five thumbnail captions, and launch update notes in `docs/launch/STORE-LISTING.md`.
 - [x] **Depot trading post and fuel economy (Dec 6, launch).** (this commit)
   - Coal is bought at the Coal Bin (35 JB, `ExpressConfig.Depot.CoalPrice`) and is never free. Starting fuel is 50, so

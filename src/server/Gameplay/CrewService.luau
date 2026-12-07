@@ -195,12 +195,41 @@ local function trainSpawnCFrame(run: RunUtil.Run, index: number): CFrame
 	return CFrame.new(run.laneX + 8, 6, ExpressConfig.Track.StartZ - 10)
 end
 
-local function placeCharacter(character: Model, target: CFrame)
+-- While set on a HumanoidRootPart, the owning client (GroundHoldClient) keeps the character frozen until it can see
+-- ground beneath it. The server clears it after Recovery.PlaceHoldCap whatever happens.
+CrewService.PlaceHoldAttribute = "ExpressPlaceHold"
+local placeHoldToken = 0
+
+local function holdForGround(root: BasePart)
+	placeHoldToken += 1
+	local token = placeHoldToken
+	root:SetAttribute(CrewService.PlaceHoldAttribute, token)
+	task.delay(ExpressConfig.Recovery.PlaceHoldCap, function()
+		if root:GetAttribute(CrewService.PlaceHoldAttribute) == token then
+			root:SetAttribute(CrewService.PlaceHoldAttribute, nil)
+		end
+	end)
+end
+
+-- Moves a character to stand on `target` (a floor-level CFrame). With `hold`, the player's device also keeps it
+-- frozen there until the ground has reached it, so a phone on a live server never falls through a depot it has not
+-- loaded yet. Hold only onto ground that is not moving: a held player on a rolling train would be left behind.
+function CrewService.PlaceCharacter(
+	_player: Player,
+	character: Model,
+	target: CFrame,
+	hold: boolean,
+	lift: number?
+)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	if not root or not root:IsA("BasePart") or not character.Parent then
 		return
 	end
-	character:PivotTo(target * CFrame.new(0, 3.2, 0))
+	local destination = target * CFrame.new(0, lift or 3.2, 0)
+	if hold then
+		holdForGround(root)
+	end
+	character:PivotTo(destination)
 	root.AssemblyLinearVelocity = Vector3.zero
 end
 
@@ -281,7 +310,8 @@ function CrewService._setupCharacter(run: RunUtil.Run, player: Player, character
 			end
 			target = trainSpawnCFrame(run, index)
 		end
-		placeCharacter(character, target :: CFrame)
+		local train = run.train
+		CrewService.PlaceCharacter(player, character, target :: CFrame, train == nil or train:IsStopped(0.5))
 		if cleaner:IsDestroyed() or run.ended then
 			return
 		end

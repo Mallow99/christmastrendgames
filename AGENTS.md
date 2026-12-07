@@ -135,6 +135,14 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 
 ## Latest handoff (replace each session)
 
+```text
+Milestone and task: Dec 7 live depot-fall fix (Claude). Live players were placed under the depot platform at run start, fell into the void and died, which ended solo runs.
+Branch / commit: main, this commit. Canonical C:\Users\poyob\Documents\NorthPoleExpress.rbxl rebuilt.
+Changes: CrewService.PlaceCharacter tags the root with ExpressPlaceHold on still ground; new src/client/Gameplay/GroundHoldClient.luau freezes the character on the device until a ray hits ground (cap Recovery.PlaceHoldCap = 8). RecoveryService void catch below Recovery.VoidCatchY = -60. Run servers send "All aboard! This train is reserved for your crew." and TeleportArrival prints the server mode to F9. Workspace.StreamingEnabled is false in the place, so this was not a streaming race (see PLAN.md decision).
+Checks: ExpressRun 445/445, including the new void-catch checks. Full gate: stylua, selene and luau-lsp clean; 83/85 Lune suites. BetaContent (placeholder IDs vs the live monetization IDs) and ExpressMobileHud ("Cancel restores the purchase button") fail the same way on clean main. Studio: the hold froze then released on the platform (y 6.9); the void drop to -100 was caught in 0.4 s at full health and the run continued. studio-qa depot fails only hasCaboose, because the owner's save spawns ArmoredCaboose (QA script issue).
+Owner steps: publish the rebuilt place, then the solo live check in docs/PLAYTEST.md (land on the platform, see the crew notice, F9 shows "Arrived on a Run server").
+```
+
 **Dec 6 launch handoff (Codex).** The title, descriptions, five thumbnail captions and update notes are in
 `docs/launch/STORE-LISTING.md`. `lune run scripts/launch-preflight` reports 12 game passes and 24 developer products
 missing IDs, plus the group ID, lobby music and creator commands. The owner supplies the Creator Hub IDs and

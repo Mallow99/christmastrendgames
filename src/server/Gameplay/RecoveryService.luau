@@ -41,6 +41,52 @@ function RecoveryService.new(run: RunUtil.Run): RecoveryService
 	)
 end
 
+-- Fell through the world (under the depot before the ground loaded, a gap in the terrain, ...): bring them back
+-- instead of letting them die in the void. At the depot or on a stopped train they are set down on a spawn and held
+-- until it has loaded; on a moving train the reindeer courier hauls them aboard as usual.
+function RecoveryService._catchFromVoid(self: RecoveryService, player: Player, index: number)
+	local run = self.run
+	local character = player.Character
+	if not character then
+		return
+	end
+	local spawns: { CFrame }? = nil
+	local world = run.world :: any
+	if not run.departedDepot and world and type(world.GetDepotSpawns) == "function" then
+		spawns = world:GetDepotSpawns()
+	elseif run.train:IsStopped(0.5) then
+		spawns = run.train:GetSpawnCFrames()
+	end
+	if not spawns or #spawns == 0 then
+		self:_haulBack(player)
+		return
+	end
+	local spot = spawns[(index - 1) % #spawns + 1]
+	CrewService.PlaceCharacter(player, character, spot, true)
+	RunUtil.Toast(
+		run,
+		`{player.DisplayName} slipped through the snow — a reindeer courier set them back down!`,
+		"Warning"
+	)
+end
+
+function RecoveryService._stepVoid(self: RecoveryService)
+	local run = self.run
+	local index = 0
+	for player, state in run.players do
+		index += 1
+		local root = RunUtil.GetRoot(player)
+		if
+			root
+			and (state.state == "Up" or state.state == "Downed")
+			and root.Position.Y < Recovery.VoidCatchY
+		then
+			self.separated[player] = nil
+			self:_catchFromVoid(player, index)
+		end
+	end
+end
+
 function RecoveryService._haulBack(self: RecoveryService, player: Player)
 	local run = self.run
 	local cars = run.train:GetCars()
@@ -211,6 +257,7 @@ function RecoveryService.Step(self: RecoveryService, dt: number)
 	if self.run.ended then
 		return
 	end
+	self:_stepVoid()
 	self:_stepSeparation(dt)
 	self:_stepFuel(dt)
 	self:_stepRejoin()

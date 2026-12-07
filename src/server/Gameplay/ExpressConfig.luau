@@ -1028,6 +1028,12 @@ ExpressConfig.Recovery = table.freeze({
 	LeftBehindDistance = 300, -- a crew member this far from every car...
 	LeftBehindSeconds = 10, -- ...for this long is hauled back aboard
 	LeftBehindDamage = 15, -- frostbite (never lethal)
+	-- Placing a character at the depot, a station or a stopped train asks the player's device to keep it frozen
+	-- until it can see the ground there (GroundHoldClient), so a phone on a live server never falls through a depot
+	-- it has not loaded yet. The hold is always lifted after this long, whatever happens.
+	PlaceHoldCap = 8,
+	-- A crew member below this height fell through the world: they are brought back, not killed.
+	VoidCatchY = -60,
 	SupplyDropAfter = 25, -- seconds stopped with an empty furnace and nothing burnable nearby
 	SupplyDropCooldown = 120,
 	SupplyDropSearchRadius = 160,

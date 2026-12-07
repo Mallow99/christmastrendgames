@@ -105,6 +105,9 @@ local function startLobby()
 		launch = function(members: { Player }, options, partyId: number): (boolean, string?)
 			if not store then
 				-- MemoryStore is down: keep the game playable by running this crew on a lane here.
+				warn(
+					"[North Pole Express] No run manifest store; crew runs on a lodge lane instead of its own server"
+				)
 				return RunBridge.StartRun(members, options)
 			end
 			return departure:Launch(members, options, partyId)
@@ -230,7 +233,24 @@ local function startRunServer()
 		isReady = function(player: Player): boolean
 			return DataService.Get(player) ~= nil
 		end,
-		startRun = RunBridge.StartRun,
+		startRun = function(players: { Player }, options: any): (boolean, string?)
+			local started, problem = RunBridge.StartRun(players, options)
+			if started then
+				print(
+					string.format(
+						"[North Pole Express] Run server %s: crew of %d departed",
+						game.PrivateServerId,
+						#players
+					)
+				)
+				for _, player in players do
+					if isPresent(player) then
+						partyRemote:FireClient(player, { kind = "Message", text = RunServer.OwnTrainMessage })
+					end
+				end
+			end
+			return started, problem
+		end,
 		addToRun = RunBridge.AddCrewMember,
 		sendToLobby = sendToLobby,
 		now = os.clock,

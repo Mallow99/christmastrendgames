@@ -1873,6 +1873,32 @@ do
 		pk.Character.Humanoid.Health == math.max(1, health - recovery.LeftBehindDamage),
 		"...with a little frostbite"
 	)
+	-- Fell through the world on a stopped train: set back down on a spawn and held until it loads, never killed.
+	rec.train.speed = 0
+	rec.train:SetThrottle("STOP", nil)
+	frames(30)
+	local voidHealth = pk.Character.Humanoid.Health
+	pk.Character:PivotTo(CFrame.new(rec.laneX, recovery.VoidCatchY - 40, rec.train:FrontZ()))
+	for _ = 1, 30 do -- recovery checks twice a second
+		frames(1)
+		if root(pk).Position.Y > 0 then
+			break
+		end
+	end
+	local _, voidGap = rec.train:GetNearestCar(root(pk).Position)
+	check(
+		root(pk).Position.Y > 0 and voidGap < 15,
+		"a crew member who falls through the world is set back aboard"
+	)
+	check(rec.players[pk].state == "Up" and not rec.ended, "...still up, and the run goes on")
+	check(pk.Character.Humanoid.Health == voidHealth, "...without frostbite")
+	check(
+		root(pk):GetAttribute("ExpressPlaceHold") ~= nil,
+		"...and their device is told to hold them until the ground there loads"
+	)
+	task.wait(recovery.PlaceHoldCap + 0.2)
+	frames(1)
+	check(root(pk):GetAttribute("ExpressPlaceHold") == nil, "...and the hold always lifts after its cap")
 	-- Dry furnace with nothing to burn: emergency coal arrives.
 	for _, leftover in rec.itemsFolder:GetChildren() do
 		leftover:Destroy()

@@ -91,6 +91,13 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 
 ## Decisions log
 
+- **2026-12-07 (Central)** — **Ground hold on the device, not the server:** the place has `StreamingEnabled = false`,
+  so the live depot fall was not a streaming race but the phone getting its moved character before the newly built
+  depot. The server only tags the root (`ExpressPlaceHold`); the owning client anchors it locally until a downward ray
+  hits ground, because server-side anchoring would strip network ownership and desync the character. Holds apply only
+  on still ground (depot, docked station, stopped train), since a held player on a rolling train would be left behind.
+  A void catch (`Recovery.VoidCatchY = -60`) backs it up so a fall never ends a run.
+
 - **2026-12-06 evening (Central)** — **Studio playthrough fixes:**
   - **General Store.** It stocks 29 items, which sat 1.9 studs apart with an 8-stud prompt reach, so pressing E at Coal could buy the Passenger Car. Shelves are now 4-stud two-sided tables, one stand per face slot about 5.3 studs apart, with a 3-stud reach. A floor sweep test proves no spot has two buy prompts in reach. Buys of 150 JB or more need a 0.8 s hold.
   - **Presents.** A present welded from beside a car or above its roof is pulled inside the hull and settled on the deck. Barbed wire and crates keep their placement, since players put those outside on purpose.
