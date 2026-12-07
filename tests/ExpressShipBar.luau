@@ -68,8 +68,8 @@ check("version 4 migrates defaults while preserving valid explicit false prefere
 	legacy.OnboardingStepLogged = nil
 	schema.Migrate(legacy)
 	assert(
-		schema.Version == 5 and schema.Validate(legacy),
-		"migration should produce a valid version 5 profile"
+		schema.Version == 6 and schema.Validate(legacy),
+		"migration should produce a valid version 6 profile"
 	)
 	assert(
 		legacy.Ornaments == 73 and legacy.MusicEnabled == false,
@@ -80,6 +80,18 @@ check("version 4 migrates defaults while preserving valid explicit false prefere
 		"migration should fill missing preferences"
 	)
 	assert(legacy.HasPromptedFavorite == false, "migration should initialize the missing favorite flag")
+	assert(legacy.CalendarStartAt == 0, "migration should initialize missing CalendarStartAt")
+end)
+
+check("version 5 migrates cleanly to version 6 with CalendarStartAt initialized", function()
+	local v5 = schema.New()
+	v5.Version = 5
+	v5.CalendarStartAt = nil
+	schema.Migrate(v5)
+	assert(
+		schema.Version == 6 and schema.Validate(v5) and v5.CalendarStartAt == 0,
+		"v5 migration should initialize CalendarStartAt to 0"
+	)
 end)
 
 check("invalid settings values and fictitious funnel progress are rejected", function()

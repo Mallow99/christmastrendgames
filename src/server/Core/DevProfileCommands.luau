@@ -149,9 +149,9 @@ local function passKeys(): { string }
 	return keys
 end
 
-local function calendarIds(): { string }
+local function calendarIds(schedule: MonetizationConfig.CalendarSchedule): { string }
 	local ids = {}
-	for id in MonetizationConfig.Calendar.ByDate do
+	for id in schedule.ByDate do
 		table.insert(ids, id)
 	end
 	table.sort(ids)
@@ -387,45 +387,50 @@ function DevProfileCommands.Install(register: (name: string, handler: Handler, h
 
 	register("calendar", function(player, args)
 		local action = string.lower(args[1] or "")
-		local ids = calendarIds()
 		if action == "reset" then
 			table.remove(args, 1)
 			return apply(player, args, "Calendar reset", function(data)
 				data.CalendarClaims = {}
+				data.CalendarStartAt = 0
 				return true
 			end)
 		elseif action == "open" then
 			table.remove(args, 1)
 			local wanted = args[1]
 			if not wanted then
-				return "Usage: /calendar open <2026-12-05|all|today> [@name|@all]"
+				return "Usage: /calendar open <2026-12-06|all|today> [@name|@all]"
 			end
 			table.remove(args, 1)
-			local chosen: { string } = {}
-			if string.lower(wanted) == "all" then
-				chosen = ids
-			elseif string.lower(wanted) == "today" then
-				local now = DevClock.Epoch()
-				for _, id in ids do
-					local day = MonetizationConfig.Calendar.ByDate[id]
-					if now >= day.StartsAt and now < day.EndsAt then
+			local now = DevClock.Epoch()
+			return apply(player, args, "Opened calendar dates", function(data)
+				if data.CalendarStartAt == 0 then
+					data.CalendarStartAt = MonetizationConfig.Calendar.DayStart(now)
+				end
+				local schedule = MonetizationConfig.Calendar.ForStart(data.CalendarStartAt)
+				local ids = calendarIds(schedule)
+				local chosen: { string } = {}
+				if string.lower(wanted) == "all" then
+					chosen = ids
+				elseif string.lower(wanted) == "today" then
+					for _, id in ids do
+						local day = schedule.ByDate[id]
+						if now >= day.StartsAt and now < day.EndsAt then
+							table.insert(chosen, id)
+						end
+					end
+				else
+					local id = lookup(ids, wanted)
+					if id then
 						table.insert(chosen, id)
 					end
 				end
-			else
-				local id = lookup(ids, wanted)
-				if id then
-					table.insert(chosen, id)
+				if #chosen == 0 then
+					return false, `dates run {ids[1]} to {ids[#ids]}`
 				end
-			end
-			if #chosen == 0 then
-				return `No calendar date matches. Dates run {ids[1]} to {ids[#ids]}.`
-			end
-			return apply(player, args, `Opened {#chosen} date(s)`, function(data)
 				local opened = 0
 				for _, id in chosen do
 					-- Claim as if it were that day, so the real reward code runs.
-					local day = MonetizationConfig.Calendar.ByDate[id]
+					local day = schedule.ByDate[id]
 					if AdventProgress.Claim(data, day.StartsAt + 1, id, false) then
 						opened += 1
 					end
@@ -624,6 +629,7 @@ function DevProfileCommands.Install(register: (name: string, handler: Handler, h
 			end
 			data.ProcessedReceipts = keep.ProcessedReceipts
 			data.ProcessedRuns = keep.ProcessedRuns
+			data.CalendarStartAt = MonetizationConfig.Calendar.DayStart(DevClock.Epoch())
 			return true
 		end)
 	end, "wipe a save to brand new")

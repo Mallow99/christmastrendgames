@@ -38,12 +38,20 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 	local season = "Christmas"
 	local renderedDay = 0
 	local countdown: TextLabel? = nil
+	local countdownTarget: number? = nil
+
+	local function scheduleFor(data: ClientState.Snapshot, now: number): (number, Config.CalendarSchedule)
+		local startAt = if data.calendarStartAt > 0 then data.calendarStartAt else Calendar.DayStart(now)
+		return startAt, Calendar.ForStart(startAt)
+	end
 
 	local function draw()
 		local now = DevClock.ServerNow()
-		renderedDay = math.floor((now - Calendar.Midnight) / 86400)
+		local data = ClientState.Get()
+		local startAt, schedule = scheduleFor(data, now)
+		renderedDay = math.floor((now - schedule.ChristmasStartsAt) / 86400)
 		local isNewYear = season == "NewYear"
-		local days = if isNewYear then Calendar.NewYear else Calendar.Christmas
+		local days: { Config.CalendarDay } = if isNewYear then schedule.NewYear else schedule.Christmas
 		local palette = {
 			Base = Ui.Color.Night,
 			Shade = Ui.Color.Panel,
@@ -51,10 +59,12 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			Accent = if isNewYear then Ui.Color.Ice else Ui.Color.Gold,
 		}
 		screen.Open("Daily", "Holiday calendar", function(body)
-			local data = ClientState.Get()
 			local options = Ui.Row(body, "Seasons", 44)
 			for _, option in
-				{ { id = "Christmas", title = "Christmas" }, { id = "NewYear", title = "New Year" } }
+				{
+					{ id = "Christmas", title = "Advent (1–12)" },
+					{ id = "NewYear", title = "Bonus (13–19)" },
+				}
 			do
 				Ui.Split(
 					Ui.Button(options, option.title, function()
@@ -75,7 +85,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			trim.Position = UDim2.fromOffset(0, 2)
 			local title = Ui.Label(
 				banner,
-				if isNewYear then "Midnight Express · 2027" else "Christmas Advent",
+				if isNewYear then "Bonus Week · 7 Days" else "Login Bonus Advent",
 				36,
 				20,
 				palette.Ink
@@ -84,17 +94,24 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			title.TextXAlignment = Enum.TextXAlignment.Center
 			title.Font = Enum.Font.Arcade
 			title.ZIndex = 4
-			local dates = if isNewYear then "Dec 26 – Jan 1" else "Dec 14 – 25"
-			local subtitle = Ui.Label(banner, dates .. " · Central Time", 31, 14, palette.Accent)
+			local dates = days[1].Label .. " – " .. days[#days].Label
+			local subtitle = Ui.Label(banner, dates .. " · Personal Schedule", 31, 14, palette.Accent)
 			subtitle.Position = UDim2.fromOffset(0, 48)
 			subtitle.TextXAlignment = Enum.TextXAlignment.Center
 			subtitle.ZIndex = 4
 
 			countdown = nil
-			if isNewYear and now < Calendar.Midnight then
+			countdownTarget = nil
+			for _, day in days do
+				if day.StartsAt > now then
+					countdownTarget = day.StartsAt
+					break
+				end
+			end
+			if countdownTarget then
 				countdown = Ui.Label(
 					body,
-					"Until midnight  ·  " .. countdownText(Calendar.Midnight, now),
+					"Next reward in " .. countdownText(countdownTarget, now),
 					34,
 					17,
 					palette.Accent
@@ -102,14 +119,14 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			elseif isNewYear and now < days[#days].EndsAt then
 				Ui.Label(
 					body,
-					"Happy New Year! Claim the Midnight 2027 livery today.",
+					"Final bonus day! Claim the Midnight 2027 livery today.",
 					40,
 					15,
 					palette.Accent
 				)
 			end
 
-			local missed = Calendar.HasMissedDay(data.calendarClaims, now)
+			local missed = Calendar.HasMissedDay(data.calendarClaims, now, startAt)
 			if data.status ~= "Ready" then
 				Ui.Label(body, "Claiming requires a writable save.", 40, 15, Ui.Color.Muted)
 			elseif data.calendarTickets > 0 then
@@ -125,7 +142,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 				)
 			elseif
 				missed
-				and now < Calendar.CatchupSalesEnd
+				and now < schedule.CatchupSalesEnd
 				and ShopButton.IsAvailable("BuyProduct", "CalendarCatchup")
 			then
 				ShopButton.Create(screen, body, "BuyProduct", "CalendarCatchup", "Buy a Missed Day Ticket")
@@ -161,7 +178,7 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 					else "Upcoming"
 				Ui.Label(
 					card,
-					day.Label .. "  ·  " .. status,
+					string.format("Day %d · %s  ·  %s", day.DayNumber, day.Label, status),
 					24,
 					16,
 					if today or day.Milestone then palette.Accent else Ui.Color.Ink
@@ -191,7 +208,9 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 
 	local function open()
 		autoOpened = true
-		season = if DevClock.ServerNow() >= Calendar.NewYearStartsAt then "NewYear" else "Christmas"
+		local now = DevClock.ServerNow()
+		local _, schedule = scheduleFor(ClientState.Get(), now)
+		season = if now >= schedule.NewYearStartsAt then "NewYear" else "Christmas"
 		draw()
 	end
 	local function maybeOpen()
@@ -206,7 +225,10 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			return
 		end
 		local now = DevClock.ServerNow()
-		local days = if now >= Calendar.NewYearStartsAt then Calendar.NewYear else Calendar.Christmas
+		local _, schedule = scheduleFor(data, now)
+		local days: { Config.CalendarDay } = if now >= schedule.NewYearStartsAt
+			then schedule.NewYear
+			else schedule.Christmas
 		for _, day in days do
 			if now >= day.StartsAt and now < day.EndsAt and not data.calendarClaims[day.Id] then
 				open()
@@ -232,10 +254,11 @@ function DailyRewardUiClient.Start(screen: Ui.Screen)
 			task.wait(1)
 			if screen.Active() == "Daily" then
 				local now = DevClock.ServerNow()
-				if renderedDay ~= math.floor((now - Calendar.Midnight) / 86400) then
+				local _, schedule = scheduleFor(ClientState.Get(), now)
+				if renderedDay ~= math.floor((now - schedule.ChristmasStartsAt) / 86400) then
 					draw()
-				elseif countdown then
-					countdown.Text = "Until midnight  ·  " .. countdownText(Calendar.Midnight, now)
+				elseif countdown and countdownTarget then
+					countdown.Text = "Next reward in " .. countdownText(countdownTarget, now)
 				end
 			end
 		end

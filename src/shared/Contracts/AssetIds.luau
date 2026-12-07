@@ -1,8 +1,14 @@
 --!strict
 
 return table.freeze({
-	-- Placeholder pop track 1836879421 removed; set a verified Christmas audio asset ID when uploaded.
-	LobbyMusic = 0,
+	-- Official Roblox Creator Store holiday tracks (free, public across experiences; swap ID below to change vibe):
+	--   9038470423      Santa's Sleigh (APMOfficial, 128s, glockenspiel/pizzicato/sleigh bells — default)
+	--   1839945406      Jingle Bells (APMOfficial, 116s, cozy jazz piano)
+	--   82111562353311  Deck the Halls Festive Lo-Fi Chillout (DistrokidOfficial, chill 16+ lobby)
+	--   1836275417      Haunted Sleigh Bells (APMOfficial, eerie Krampus vibe)
+	--   9046740461      Winter Holidays (APMOfficial, classic orchestral)
+	--   74804424391590  Sleigh Bells Under the Aurora (DistrokidOfficial)
+	LobbyMusic = 9038470423,
 	ArrivalHorn = 0,
 	UiHover = 0,
 	UiClick = 0,

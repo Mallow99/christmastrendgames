@@ -57,8 +57,8 @@ Agents working at the same time talk through `board/` using the **Relay Protocol
 - Anything random that can be bought with Robux, **or with an in-game currency that Robux can buy**, is a paid random item. If one is ever added (for example in a later game), it must show every outcome's odds as percentages summing to 100% before purchase, and check `PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted` and offer a direct-buy or free alternative where restricted.
 - `MarketplaceService.ProcessReceipt` must be idempotent: grant, save, then return `PurchaseGranted`. Never return `PurchaseGranted` before the grant is saved. Consumable charges (Extra Tips) are consumed only after a validated payout.
 - Progression boosts (2x Cash, Master Wrapper, Extra Tips, Auto-wrap, Apprentice, New Season bonus) **never apply to Rush**. Stacking is additive, exactly as in `DESIGN.md`.
-- **Never create, edit or delete game passes or developer products in code, via Open Cloud, or via an MCP tool.** Roblox cannot delete them once created. The owner creates them in Creator Hub after the lineup is final and pastes the IDs into the config.
-- Never publish a place, change experience settings, change audience/maturity settings, spend Robux, start ads, or touch the owner's Roblox account. Those are owner steps; list them in your summary instead.
+- Agents **may** create or update Game Passes, Developer Products, and upload assets via Open Cloud (`ROBLOX_API_KEY` or Studio MCP `open_cloud_invoke`) when explicitly requested by the owner for a target Universe ID (note: Roblox cannot delete passes/products once created, so confirm the lineup and Universe ID first).
+- Never spend Robux, start ads, or alter 2SV/age-check settings without explicit owner direction; publishing places and setting audience/maturity remain owner-directed steps.
 - Never commit secrets: no Open Cloud API keys, cookies, tokens. Read keys from the environment if a tool needs them.
 
 ### Working style

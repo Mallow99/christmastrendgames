@@ -85,41 +85,69 @@ local newYearRewards: { AdventReward } = {
 export type CalendarDay = {
 	Id: string,
 	Label: string,
+	DayNumber: number,
 	StartsAt: number,
 	EndsAt: number,
 	Reward: AdventReward,
 	Milestone: boolean,
 }
 
+export type CalendarSchedule = {
+	Christmas: { CalendarDay },
+	NewYear: { CalendarDay },
+	ByDate: { [string]: CalendarDay },
+	ChristmasStartsAt: number,
+	NewYearStartsAt: number,
+	Midnight: number,
+	EndsAt: number,
+	CatchupSalesEnd: number,
+}
+
 -- Each window starts at local midnight in Chicago (06:00 UTC during this winter event).
 local daySeconds = 86400
-local christmasStart = 1797228000 -- Dec 14, 2026
-local newYearStart = 1798264800 -- Dec 26, 2026
-local midnight = 1798783200 -- Jan 1, 2027
-local catchupSalesEnd = 1799388000 -- Jan 8, 2027
-local byDate: { [string]: CalendarDay } = {}
+local centralOffset = 6 * 3600
+local christmasStart = 1797228000 -- Dec 14, 2026 06:00 UTC
+local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 
-local function makeDays(
+local function dayStart(epoch: number): number
+	return math.floor((epoch - centralOffset) / daySeconds) * daySeconds + centralOffset
+end
+
+-- Howard Hinnant's civil-from-days algorithm: converts integer Unix days (since 1970-01-01) to (year, month, day).
+local function civilFromUnixDay(z: number): (number, number, number)
+	local shifted = z + 719468
+	local era = (if shifted >= 0 then shifted else shifted - 146096) // 146097
+	local doe = shifted - era * 146097
+	local yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+	local y = yoe + era * 400
+	local doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+	local mp = (5 * doy + 2) // 153
+	local d = doy - (153 * mp + 2) // 5 + 1
+	local m = mp + (if mp < 10 then 3 else -9)
+	y += if m <= 2 then 1 else 0
+	return y, m, d
+end
+
+local function makeDaysFromStart(
 	rewards: { AdventReward },
 	startAt: number,
-	startDate: number,
-	newYear: boolean
+	dayOffset: number,
+	newYear: boolean,
+	byDate: { [string]: CalendarDay }
 ): { CalendarDay }
 	local days = {}
 	for index, reward in rewards do
-		local date = startDate + index - 1
-		local january = date > 31
-		local dayOfMonth = if january then date - 31 else date
-		local id = if january
-			then string.format("2027-01-%02d", dayOfMonth)
-			else string.format("2026-12-%02d", dayOfMonth)
 		local opens = startAt + (index - 1) * daySeconds
+		local unixDay = (opens - centralOffset) // daySeconds
+		local year, month, dayOfMonth = civilFromUnixDay(unixDay)
+		local id = string.format("%04d-%02d-%02d", year, month, dayOfMonth)
 		local day = table.freeze({
 			Id = id,
-			Label = (if january then "Jan " else "Dec ") .. dayOfMonth,
+			Label = MONTHS[month] .. " " .. tostring(dayOfMonth),
+			DayNumber = dayOffset + index,
 			StartsAt = opens,
 			EndsAt = opens + daySeconds,
-			Reward = table.freeze(reward),
+			Reward = table.freeze(table.clone(reward)),
 			Milestone = index == #rewards or (not newYear and index == 7),
 		})
 		byDate[id] = day
@@ -128,11 +156,30 @@ local function makeDays(
 	return table.freeze(days)
 end
 
-local christmasDays = makeDays(adventRewards, christmasStart, 14, false)
-local newYearDays = makeDays(newYearRewards, newYearStart, 26, true)
+local function forStart(startAt: number?): CalendarSchedule
+	local base = if startAt and startAt > 0 then dayStart(startAt) else christmasStart
+	local bonusStart = base + #adventRewards * daySeconds
+	local totalDays = #adventRewards + #newYearRewards
+	local byDate: { [string]: CalendarDay } = {}
+	local christmas = makeDaysFromStart(adventRewards, base, 0, false, byDate)
+	local newYear = makeDaysFromStart(newYearRewards, bonusStart, #adventRewards, true, byDate)
+	return table.freeze({
+		Christmas = christmas,
+		NewYear = newYear,
+		ByDate = table.freeze(byDate),
+		ChristmasStartsAt = base,
+		NewYearStartsAt = bonusStart,
+		Midnight = base + (totalDays - 1) * daySeconds,
+		EndsAt = base + totalDays * daySeconds,
+		CatchupSalesEnd = base + (totalDays + 7) * daySeconds,
+	})
+end
 
-local function hasMissedDay(claimed: { [string]: boolean }, now: number): boolean
-	for id, day in byDate do
+local defaultSchedule = forStart(christmasStart)
+
+local function hasMissedDay(claimed: { [string]: boolean }, now: number, startAt: number?): boolean
+	local schedule = forStart(startAt)
+	for id, day in schedule.ByDate do
 		if day.EndsAt <= now and not claimed[id] then
 			return true
 		end
@@ -301,13 +348,15 @@ end
 return table.freeze({
 	WelcomeDescription = welcomeDescription,
 	Calendar = table.freeze({
-		Christmas = christmasDays,
-		NewYear = newYearDays,
-		ByDate = table.freeze(byDate),
-		ChristmasStartsAt = christmasStart,
-		NewYearStartsAt = newYearStart,
-		Midnight = midnight,
-		CatchupSalesEnd = catchupSalesEnd,
+		Christmas = defaultSchedule.Christmas,
+		NewYear = defaultSchedule.NewYear,
+		ByDate = defaultSchedule.ByDate,
+		ChristmasStartsAt = defaultSchedule.ChristmasStartsAt,
+		NewYearStartsAt = defaultSchedule.NewYearStartsAt,
+		Midnight = defaultSchedule.Midnight,
+		CatchupSalesEnd = defaultSchedule.CatchupSalesEnd,
+		DayStart = dayStart,
+		ForStart = forStart,
 		HasMissedDay = hasMissedDay,
 		Describe = adventDescription,
 	}),

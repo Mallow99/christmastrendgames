@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClassConfig = require(ReplicatedStorage.Contracts.ClassConfig)
 local MonetizationConfig = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Types = require(ReplicatedStorage.Contracts.Types)
-local ProfileSchema = { Version = 5 }
+local ProfileSchema = { Version = 6 }
 
 function ProfileSchema.New(): Types.Profile
 	return {
@@ -18,6 +18,7 @@ function ProfileSchema.New(): Types.Profile
 		OwnedClasses = { Traveler = true },
 		Entitlements = {},
 		ProcessedReceipts = {},
+		CalendarStartAt = 0,
 		CalendarClaims = {},
 		CalendarTickets = 0,
 		OwnedTrainLiveries = { Classic = true },
@@ -97,7 +98,8 @@ function ProfileSchema.Validate(data: Types.Profile): boolean
 	end
 	local stats = data.Stats
 	if
-		not map(data.CalendarClaims, boolean)
+		not count(data.CalendarStartAt)
+		or not map(data.CalendarClaims, boolean)
 		or not count(data.CalendarTickets)
 		or not count(data.RunsCompleted)
 		or not boolean(data.StarterPackBought)
@@ -208,6 +210,10 @@ function ProfileSchema.Migrate(data: Types.Profile)
 		data.HasPromptedFavorite = data.HasPromptedFavorite == true
 		data.OnboardingStepsObserved = 0
 		data.OnboardingStepLogged = 0
+		data.Version = 5
+	end
+	if data.Version == 5 then
+		data.CalendarStartAt = if count(data.CalendarStartAt) then data.CalendarStartAt else 0
 		data.Version = ProfileSchema.Version
 	end
 end

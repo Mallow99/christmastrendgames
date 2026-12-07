@@ -308,10 +308,14 @@ function MonetizationService.Start()
 			return
 		elseif key == "CalendarCatchup" then
 			local epochNow = DevClock.Epoch()
+			local startAt = if profile.CalendarStartAt > 0
+				then profile.CalendarStartAt
+				else Config.Calendar.DayStart(epochNow)
+			local schedule = Config.Calendar.ForStart(startAt)
 			if
-				epochNow >= Config.Calendar.CatchupSalesEnd
+				epochNow >= schedule.CatchupSalesEnd
 				or profile.CalendarTickets > 0
-				or not Config.Calendar.HasMissedDay(profile.CalendarClaims, epochNow)
+				or not Config.Calendar.HasMissedDay(profile.CalendarClaims, epochNow, startAt)
 				or player:GetAttribute("ExpressRunId") ~= nil
 			then
 				reply(player, "A ticket is available when you have an unopened past date at the lodge.")

@@ -686,6 +686,11 @@ local calendarConfig = modules.MonetizationConfig.Calendar
 local function setCalendarTime(epoch: number)
 	unixOrigin = epoch - math.floor(now)
 end
+local rookieSchedule = calendarConfig.ForStart(rookie.snapshot.calendarStartAt)
+assert(
+	rookie.snapshot.calendarStartAt == calendarConfig.DayStart(unixOrigin + math.floor(now)),
+	"first login should anchor the player's personal login bonus start"
+)
 local codeBalance = rookie.snapshot.ornaments
 shopAction(" test_creator ", "RedeemCode")
 shopAction("TEST_CREATOR", "RedeemCode")
@@ -702,27 +707,34 @@ local promptCount = #prompts
 shopAction("WelcomePack")
 shopAction("AdventEarly")
 shopAction("CalendarCatchup")
-claim("2026-12-14")
+local day1 = rookieSchedule.Christmas[1]
+local day2 = rookieSchedule.Christmas[2]
+local day3 = rookieSchedule.Christmas[3]
+local day4 = rookieSchedule.Christmas[4]
+local day5 = rookieSchedule.Christmas[5]
+local day7 = rookieSchedule.Christmas[7]
+local day12 = rookieSchedule.Christmas[12]
+local day19 = rookieSchedule.NewYear[7]
+claim(day2.Id)
 assert(
 	#prompts == promptCount and next(rookie.snapshot.calendarClaims) == nil,
 	"future dates stay locked, and tickets cannot be purchased without a missed date"
 )
 
-setCalendarTime(calendarConfig.ChristmasStartsAt)
-claim("2026-12-14")
-claim("2026-12-14")
-claim("2026-12-15")
+claim(day1.Id)
+claim(day1.Id)
+claim(day2.Id)
 assert(
-	rookie.snapshot.calendarClaims["2026-12-14"] and rookie.snapshot.ornaments == codeBalance + 20 + 15,
-	"the first date unlocks at Central midnight and awards its contents once"
+	rookie.snapshot.calendarClaims[day1.Id] and rookie.snapshot.ornaments == codeBalance + 20 + 15,
+	"day 1 unlocks immediately on first login and awards its contents once"
 )
-assert(saved.User_12.CalendarClaims["2026-12-14"], "the free claim requests a durable checkpoint")
+assert(saved.User_12.CalendarClaims[day1.Id], "the free claim requests a durable checkpoint")
 
-setCalendarTime(calendarConfig.ByDate["2026-12-17"].StartsAt)
-claim("2026-12-15")
-assert(not rookie.snapshot.calendarClaims["2026-12-15"], "a missed date requires a ticket")
-claim("2026-12-17")
-assert(rookie.snapshot.calendarClaims["2026-12-17"], "today opens freely even when earlier days were missed")
+setCalendarTime(day4.StartsAt)
+claim(day2.Id)
+assert(not rookie.snapshot.calendarClaims[day2.Id], "a missed date requires a ticket")
+claim(day4.Id)
+assert(rookie.snapshot.calendarClaims[day4.Id], "today opens freely even when earlier days were missed")
 shopAction("CalendarCatchup")
 assert(#prompts == promptCount + 1 and prompts[#prompts].id == 106, "missed dates are eligible for tickets")
 marketplace.PromptProductPurchaseFinished:Fire(12, 106, true)
@@ -748,35 +760,35 @@ assert(
 		and rookie.snapshot.reviveTokens == beforeTicket.reviveTokens,
 	"checkout grants only the ticket"
 )
-claim("2026-12-17", true)
-claim("2026-12-18", true)
+claim(day4.Id, true)
+claim(day5.Id, true)
 assert(rookie.snapshot.calendarTickets == 1, "a ticket cannot be used on an opened or future date")
-claim("2026-12-15", true)
-claim("2026-12-15", true)
+claim(day2.Id, true)
+claim(day2.Id, true)
 assert(
-	rookie.snapshot.calendarClaims["2026-12-15"]
-		and not rookie.snapshot.calendarClaims["2026-12-16"]
+	rookie.snapshot.calendarClaims[day2.Id]
+		and not rookie.snapshot.calendarClaims[day3.Id]
 		and rookie.snapshot.calendarTickets == 0
 		and rookie.snapshot.ornaments == beforeTicket.ornaments
 		and rookie.snapshot.reviveTokens == beforeTicket.reviveTokens + 1,
 	"the ticket grants only the chosen day's items"
 )
 
-setCalendarTime(calendarConfig.ByDate["2026-12-20"].StartsAt)
-claim("2026-12-20")
-assert(rookie.snapshot.ownedClasses.ToyPacker, "the Christmas milestone grants the class")
-setCalendarTime(calendarConfig.ByDate["2026-12-25"].StartsAt)
-claim("2026-12-25")
+setCalendarTime(day7.StartsAt)
+claim(day7.Id)
+assert(rookie.snapshot.ownedClasses.ToyPacker, "the day 7 milestone grants the class")
+setCalendarTime(day12.StartsAt)
+claim(day12.Id)
 shopAction("GoldenPolar", "EquipTrainLivery")
-assert(rookie.snapshot.selectedTrainLivery == "GoldenPolar", "the Christmas prize is selectable")
-setCalendarTime(calendarConfig.Midnight)
-claim("2027-01-01")
+assert(rookie.snapshot.selectedTrainLivery == "GoldenPolar", "the day 12 prize is selectable")
+setCalendarTime(day19.StartsAt)
+claim(day19.Id)
 shopAction("Midnight2027", "EquipTrainLivery")
-assert(rookie.snapshot.selectedTrainLivery == "Midnight2027", "New Year's Day grants its own livery")
+assert(rookie.snapshot.selectedTrainLivery == "Midnight2027", "day 19 grants its own livery")
 
-setCalendarTime(calendarConfig.CatchupSalesEnd)
+setCalendarTime(rookieSchedule.CatchupSalesEnd)
 shopAction("CalendarCatchup")
-assert(#prompts == promptCount + 1, "new sales close after Jan 7 Central")
+assert(#prompts == promptCount + 1, "new sales close after the player's catchup window")
 local ornaments = rookie.snapshot.ornaments
 attempt({ PlayerId = 12, ProductId = 106, PurchaseId = "late-ticket" }, decisions.PurchaseGranted)
 advance(4)
@@ -784,10 +796,28 @@ assert(
 	rookie.snapshot.calendarTickets == 1 and rookie.snapshot.ornaments == ornaments,
 	"a paid receipt arriving after sales close retains its ticket"
 )
-claim("2026-12-16", true)
+claim(day3.Id, true)
 assert(
-	rookie.snapshot.calendarClaims["2026-12-16"] and rookie.snapshot.ornaments == ornaments + 20,
+	rookie.snapshot.calendarClaims[day3.Id] and rookie.snapshot.ornaments == ornaments + 20,
 	"owned tickets stay redeemable for missed dates after sales close"
+)
+
+local lateJoiner = enter(14, "LateJoiner")
+advance(1)
+local lateSchedule = calendarConfig.ForStart(lateJoiner.snapshot.calendarStartAt)
+assert(
+	lateJoiner.snapshot.calendarStartAt > rookie.snapshot.calendarStartAt
+		and lateSchedule.Christmas[1].Id ~= day1.Id,
+	"a later player gets their own generated login bonus dates starting on their first login"
+)
+remotes.DailyRewardAction.OnServerEvent:Fire(
+	lateJoiner,
+	{ action = "Claim", date = lateSchedule.Christmas[1].Id }
+)
+advance(1)
+assert(
+	lateJoiner.snapshot.calendarClaims[lateSchedule.Christmas[1].Id] and lateJoiner.snapshot.ornaments == 15,
+	"a later player can claim their personal Day 1 reward immediately on first login"
 )
 
 rookie:SetAttribute("ExpressRunId", "first-wipe")
@@ -828,7 +858,7 @@ leave(rookie)
 rookie = enter(12, "Rookie")
 advance(1)
 assert(
-	rookie.snapshot.calendarClaims["2027-01-01"]
+	rookie.snapshot.calendarClaims[day19.Id]
 		and rookie.snapshot.starterPackBought
 		and rookie.snapshot.selectedTrainLivery == "Midnight2027",
 	"Dated claims, paint, and the starter entitlement survive rejoin"

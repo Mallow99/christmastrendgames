@@ -12,7 +12,10 @@ function AdventProgress.Claim(
 	date: string,
 	useTicket: boolean
 ): (boolean, string?)
-	local day = Config.Calendar.ByDate[date]
+	if data.CalendarStartAt == 0 then
+		data.CalendarStartAt = Config.Calendar.DayStart(now)
+	end
+	local day = Config.Calendar.ForStart(data.CalendarStartAt).ByDate[date]
 	if not day or now < day.StartsAt then
 		return false, "That date has not opened yet."
 	end

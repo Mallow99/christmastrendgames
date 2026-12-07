@@ -5,8 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
+local MonetizationConfig = require(ReplicatedStorage.Contracts.MonetizationConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Types = require(ReplicatedStorage.Contracts.Types)
+local DevClock = require(ReplicatedStorage.Utils.DevClock)
 local ProfileSchema = require("./ProfileSchema")
 local RateLimiter = require("./RateLimiter")
 local Analytics = require(script.Parent.Parent.Services.AnalyticsService.RobloxAdapter)
@@ -115,6 +117,7 @@ function DataService.Publish(player: Player)
 		ownedClasses = if data then data.OwnedClasses else { Traveler = true },
 		selectedClass = if data then data.SelectedClass else "Traveler",
 		entitlements = if data then data.Entitlements else {},
+		calendarStartAt = if data then data.CalendarStartAt else 0,
 		calendarClaims = if data then data.CalendarClaims else {},
 		calendarTickets = if data then data.CalendarTickets else 0,
 		ownedTrainLiveries = if data then data.OwnedTrainLiveries else { Classic = true },
@@ -405,12 +408,16 @@ function DataService.Start()
 				or profile.Data.Version == 2
 				or profile.Data.Version == 3
 				or profile.Data.Version == 4
+				or profile.Data.Version == 5
 				or (profile.Data.Version == nil and next(profile.Data) == nil)
 			then
 				profile:Reconcile()
 				ProfileSchema.Migrate(profile.Data)
 			end
 			if ProfileSchema.Validate(profile.Data) then
+				if profile.Data.CalendarStartAt == 0 then
+					profile.Data.CalendarStartAt = MonetizationConfig.Calendar.DayStart(DevClock.Epoch())
+				end
 				ProfileSchema.RecoverCredits(profile.Data)
 				profile:AddUserId(player.UserId)
 				state.profile = profile

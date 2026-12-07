@@ -207,6 +207,14 @@ check(
 )
 run(owner, "/calendar open today")
 check(profiles[owner].CalendarClaims["2026-12-24"] == true, "/calendar open today follows the dev clock")
+run(owner, "/calendar reset")
+run(owner, "/time 2026-12-06")
+run(owner, "/calendar open today")
+check(
+	profiles[owner].CalendarClaims["2026-12-06"] == true and profiles[owner].CalendarStartAt > 0,
+	"/calendar open today generates per-player schedule from current dev clock"
+)
+run(owner, "/time 2026-12-24")
 run(owner, "/time +1d")
 check(DevClock.Epoch() >= day.EndsAt, "/time +1d moves a day on")
 run(owner, "/time reset")

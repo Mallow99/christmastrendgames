@@ -16,7 +16,7 @@ Deliver presents to snowed-in homes and pick up stranded travelers. Watch who yo
 
 Choose from 22 elf classes and take on the Abominable Snowman, the Nutcracker King, and Krampus. Biomes and stops vary from run to run, and each crew gets its own reserved run server.
 
-Check the Holiday Calendar for Christmas and New Year rewards during their event windows.
+Open the Holiday Calendar every day: 12 days of Christmas rewards, then 7 New Year bonus days, starting the day you first join.
 
 ## Thumbnail captions
 
@@ -30,7 +30,7 @@ Check the Holiday Calendar for Christmas and New Year rewards during their event
 
 - Board with your crew and take on the full 60 km route in a reserved run server.
 - Choose from 22 elf classes and battle three bosses on the way to the Sanctuary.
-- Christmas calendar rewards start December 14. New Year calendar rewards start December 26.
+- The Holiday Calendar starts the day you first join: 12 days of Christmas rewards, then 7 New Year bonus days.
 
 ### Roblox update announcement
 

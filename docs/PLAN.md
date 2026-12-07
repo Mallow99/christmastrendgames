@@ -83,8 +83,7 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 ## Owner-only steps (agents list these, never do them)
 
 - Roblox developer age check, 2SV, Premium or publishing fee
-- Creating game passes and developer products in Creator Hub, pasting IDs into config
-- Publishing, audience/maturity settings, the content questionnaire
+- Publishing, audience/maturity settings, the content questionnaire, and confirming the Universe ID / lineup before agents create Game Passes or Developer Products via Open Cloud and paste IDs into config
 - Thumbnail and icon upload, Share Links
 - Ads, expedited review, any Robux or money
 - Running Studio, Studio MCP and playtests on the owner's PC

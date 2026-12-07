@@ -92,6 +92,7 @@ export type Profile = {
 	OwnedClasses: { [string]: boolean },
 	Entitlements: { [string]: boolean },
 	ProcessedReceipts: { [string]: boolean },
+	CalendarStartAt: number,
 	CalendarClaims: { [string]: boolean },
 	CalendarTickets: number,
 	OwnedTrainLiveries: { [string]: boolean },
