@@ -85,6 +85,21 @@ Tasks marked `"owner_only": true` (such as Phase F Creator Hub IDs and publishin
 
 ---
 
+## Sharing Studio: the lease
+
+There is one Studio window on this PC and several agents. Before driving Studio by hand for more than a few
+minutes, for example a long playtest, take the lease. `studio-qa` and `studio-sync --stop-play`/apply then skip Studio
+instead of starting and stopping Play under you. Leases last at most 4 hours and expire on their own.
+
+```powershell
+.\scripts\loop.cmd studio-lease take --holder claude-playtest --minutes 120 --note "beat-the-game run"
+.\scripts\loop.cmd studio-lease show
+.\scripts\loop.cmd studio-lease release --holder claude-playtest
+```
+
+Any agent can take it, including one not using this harness, by writing `build/studio-lease.json` in the same
+format. Always check `studio-lease show` before starting Play yourself.
+
 ## Live Studio Sync: MCP vs. Rojo Plugin
 
 - **Immediate (`studio-sync`):** Works against the already-open Studio instance via `%LOCALAPPDATA%\Roblox\mcp.bat` (`execute_luau` in Edit mode). It compares normalized UTF-8 Adler-32 + byte length against `build/sourcemap.json` and patches drifted `Script`, `LocalScript`, and `ModuleScript` `.Source` values directly in Edit mode.

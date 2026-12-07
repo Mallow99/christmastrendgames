@@ -117,6 +117,26 @@ class AgentLoopUnitTests(unittest.TestCase):
         lit = studio_sync.lua_long_string(tricky)
         self.assertTrue(lit.startswith("[==[") and lit.endswith("]==]"))
 
+    def test_studio_lease_blocks_other_agents_until_it_expires(self) -> None:
+        # Playtest, Dec 6: studio-qa started and stopped Play every few seconds under a long manual playtest.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "studio-lease.json"
+            self.assertIsNone(config.studio_lease_block("codex", now=1000, path=path))
+            config.take_studio_lease("claude-playtest", 30, "beat the game", now=1000, path=path)
+            reason = config.studio_lease_block("codex", now=1000 + 60, path=path)
+            self.assertIsNotNone(reason)
+            self.assertIn("claude-playtest", reason or "")
+            self.assertIsNone(config.studio_lease_block("claude-playtest", now=1060, path=path))
+            with self.assertRaises(RuntimeError):
+                config.take_studio_lease("codex", 10, now=1060, path=path)
+            # Leases expire on their own, so a crashed agent never locks Studio for good.
+            self.assertIsNone(config.studio_lease_block("codex", now=1000 + 31 * 60, path=path))
+            # Lengths are capped.
+            capped = config.take_studio_lease("codex", 10_000, now=5000, path=path)
+            self.assertEqual(capped["until"], 5000 + 60 * config.STUDIO_LEASE_MAX_MINUTES)
+            self.assertFalse(config.release_studio_lease("claude-playtest", path=path, now=5000))
+            self.assertTrue(config.release_studio_lease("codex", path=path, now=5000))
+
 
 if __name__ == "__main__":
     unittest.main()

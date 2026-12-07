@@ -91,6 +91,33 @@ local welded = ItemDragService.Weld(player, wireItem)
 check(welded, "BarbedWire welded onto car")
 check(run.barricades:Count() == 1, "ItemDragService.Weld registered BarbedWire in BarricadeService")
 
+-- Playtest: presents were welded floating beside the caboose and on its roof while the HUD counted them aboard.
+-- A present welded from beside a wall or above the roof is pulled inside the hull and settled on the deck.
+local cars = run.train:GetCars()
+local caboose = cars[#cars]
+local hull, hullSize = run.train:GetHull(caboose)
+check(hull ~= nil and hullSize ~= nil, "the train reports a car's hull box")
+local function insideHull(part)
+	local offset = hull:PointToObjectSpace(part.Position)
+	return math.abs(offset.X) <= hullSize.X / 2 - 1
+		and math.abs(offset.Z) <= hullSize.Z / 2 - 1
+		and offset.Y <= hullSize.Y / 2 - 1
+end
+for _, spot in
+	{
+		{ name = "beside the wall", offset = Vector3.new(hullSize.X / 2 + 2, 0, 0) },
+		{ name = "above the roof", offset = Vector3.new(0, hullSize.Y / 2 + 2, 0) },
+	}
+do
+	local present = ItemFactory.Spawn(run, "Present", hull * CFrame.new(spot.offset))
+	check(present and present:GetAttribute("DeliverValue") ~= nil, `a present spawns {spot.name}`)
+	check(not insideHull(present), `the present starts outside the hull ({spot.name})`)
+	player.Character:PivotTo(present.CFrame * CFrame.new(0, 0, -2))
+	check(ItemDragService.Weld(player, present), `a present held {spot.name} can still be loaded`)
+	check(present:GetAttribute("Welded") == true, `the present is welded ({spot.name})`)
+	check(insideHull(present), `a present loaded {spot.name} ends up inside the car`)
+end
+
 -- ReindeerMountService: spawn, gallop forward, deliver Rare Rudolph to SafeZone.
 local mountService = run.reindeer
 check(mountService ~= nil, "ReindeerMountService attached to run")

@@ -136,7 +136,12 @@ Adapted from [frrazer/roblox-game-boilerplate at `d389bbd`](https://github.com/f
 ## Latest handoff (replace each session)
 
 ```text
-Milestone and task: Closed-loop native-Windows agent engineering & live Roblox Studio QA harness (`tools/agent_loop/`).
+Milestone and task: Dec 6 Studio playthrough fixes (Claude). The Codex harness handoff from 81249f2 follows below and still applies.
+Changes: SafeStopBuilder (General Store layout, prompt reach and hold), ItemDragService and TrainController.GetHull (presents seated inside cars), TrainBuilder (sleigh driver seat x 2.9), docs/ROUTE.md (seven Safe Stops), tools/agent_loop Studio lease (config, studio_qa, studio_sync, loop studio-lease, test), docs/AGENT-LOOP.md. Tests: ExpressStations floor sweep, ExpressReindeerAndFeel present seating, ExpressMeshBodies aisle width, test_loop lease.
+Checks: bash scripts/check.sh exit 0 (selene 0/0, stylua clean, luau-lsp 0 errors, 85/85 Lune suites); Python harness tests 6/6.
+Still open: asset 203785492 warning (not from the game; see PLAN.md), night 1 balance (needs real player data), and the playthrough has not reached a boss yet (best 11.27 km). Before driving Studio by hand, take the lease: `.\scripts\loop.cmd studio-lease take --holder <you> --note "..."`.
+
+Milestone and task (previous): Closed-loop native-Windows agent engineering & live Roblox Studio QA harness (`tools/agent_loop/`).
 Branch / commit and active Studio test version: main, this commit. Canonical C:\Users\poyob\Documents\NorthPoleExpress.rbxl rebuilt; Rojo 7.7.1 Studio plugin installed in %LOCALAPPDATA%\Roblox\Plugins.
 Changes made and files touched: added tools/agent_loop/{__init__,config,checks,queue,studio_mcp,studio_sync,studio_qa,loop,test_loop}.py, scripts/{loop.cmd,check.cmd,loop.ps1,check.ps1}, board/queue.json, docs/AGENT-LOOP.md, prompts/AGENT-LOOP.md, plus AGENTS.md & board/status/antigravity.md updates.
 How to see the change in a fresh play session: run `.\scripts\loop.cmd status`, `.\scripts\loop.cmd check --fast`, `.\scripts\loop.cmd studio-sync --dry-run --stop-play`, or `.\scripts\loop.cmd studio-qa --suite depot`.

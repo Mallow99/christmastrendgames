@@ -6,7 +6,8 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
-- [x] **Reserved server per crew.** (this commit) Published lobbies teleport each crew to its own reserved server, using `TeleportOptions.ReservedServerId` with a GUID and a MemoryStore manifest. Run servers return the crew to a public lobby together after saving. Studio keeps the lanes. **Owner:** the private three-account check in `docs/PLAYTEST.md`. Optional rejoin prompt is still open.
+- [x] **Studio playthrough fixes (Dec 6).** (this commit) The General Store re-laid out so only one buy prompt is ever in reach, with a longer hold for buys of 150 JB or more. Presents loaded from beside or above a car are pulled inside it. The sleigh stove-to-seat aisle is widened to 3.6 studs. `docs/ROUTE.md` lists all seven Safe Stops. Added a Studio lease to `tools/agent_loop`. Asset `203785492` is not from the game; night 1 balance is left for real player data.
+- [x] **Reserved server per crew.** (`5757de4`) Published lobbies teleport each crew to its own reserved server, using `TeleportOptions.ReservedServerId` with a GUID and a MemoryStore manifest. Run servers return the crew to a public lobby together after saving. Studio keeps the lanes. **Owner:** the private three-account check in `docs/PLAYTEST.md`. Optional rejoin prompt is still open.
 - [x] **Aurora Line cosmetics.** (`287c25d`) Locomotive paint, personal Warmth Lantern skin, and 3D previews in Train Shop → Paint & Gear. Studio visual sign-off and Creator Hub IDs are pending.
 - [x] Fix leaving and joining pad crews, add lodge invites and a collapsible side menu, and check the phone HUD. Gameplay regressions are covered in `tests/ExpressPlaytest.luau` (`c51303f`, `cf89dd2`). Device checks are in `docs/PLAYTEST.md`.
 

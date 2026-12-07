@@ -440,6 +440,14 @@ def run_studio_qa(
         "error": None,
     }
 
+    blocked = config.studio_lease_block()
+    if blocked:
+        # Someone is driving Studio by hand: don't start or stop Play under them.
+        report["error"] = blocked
+        report["skipped"] = True
+        report["duration_s"] = round(time.perf_counter() - t0, 3)
+        return report
+
     with StudioMcpClient() as client:
         studio = client.find_canonical_studio()
         studio_id = studio["id"]

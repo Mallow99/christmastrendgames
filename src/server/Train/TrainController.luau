@@ -395,6 +395,16 @@ function TrainController.GetCarAtPosition(self: TrainController, position: Vecto
 	return nil
 end
 
+-- The car's hull box (centre and size), the same box GetCarAtPosition and GetNearestCar measure against.
+function TrainController.GetHull(self: TrainController, car: Model): (CFrame?, Vector3?)
+	local index = table.find(self.cars, car)
+	local root = index and self.roots[index]
+	if not root then
+		return nil, nil
+	end
+	return hullCFrame(root), TrainBuilder.GetHullSize(car)
+end
+
 function TrainController.GetNearestCar(self: TrainController, position: Vector3): (Model?, number)
 	local best, bestDistance = nil, math.huge
 	for index, car in self.cars do

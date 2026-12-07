@@ -354,6 +354,34 @@ local function snapToCarSurface(run: RunUtil.Run, car: Model, item: BasePart, pl
 	end
 end
 
+-- Cars accept a present held within WeldSearchPadding of their (already padded) hull, which includes the air
+-- beside the walls and above the roof. A present is cargo, so before it is welded it is pulled inside the hull,
+-- clear of the walls and under the roof, and settled onto the deck or the cargo below. (Playtest: presents were
+-- welded floating beside the caboose and on its roof while the HUD counted them aboard.) Barricade items such as
+-- barbed wire and crates keep their placement: outside the walls is where players want them.
+local HULL_WALL_CLEARANCE = 1.1 -- the hull box's 0.5 padding plus the wall
+local HULL_ROOF_CLEARANCE = 1
+
+local function seatPresentInCar(run: RunUtil.Run, car: Model, item: BasePart, player: Player?)
+	local hull, size = run.train:GetHull(car)
+	if not hull or not size then
+		return
+	end
+	local offset = hull:PointToObjectSpace(item.Position)
+	local half = size / 2 - item.Size / 2
+	local halfX = math.max(0, half.X - HULL_WALL_CLEARANCE)
+	local halfZ = math.max(0, half.Z - HULL_WALL_CLEARANCE)
+	local inside = Vector3.new(
+		math.clamp(offset.X, -halfX, halfX),
+		math.clamp(offset.Y, -half.Y, math.max(-half.Y, half.Y - HULL_ROOF_CLEARANCE)),
+		math.clamp(offset.Z, -halfZ, halfZ)
+	)
+	if inside ~= offset then
+		item.CFrame = CFrame.new(hull:PointToWorldSpace(inside)) * item.CFrame.Rotation
+	end
+	snapToCarSurface(run, car, item, player)
+end
+
 -- A flick: the client reports how fast it was swinging the item; the server clamps it and adds an arc.
 local function throwVelocity(throw: any): Vector3?
 	if typeof(throw) ~= "Vector3" then
@@ -396,7 +424,11 @@ function ItemDragService.Drop(player: Player, throw: any?): boolean
 		local car = run.train:GetCarAtPosition(item.Position, DragConfig.WeldSearchPadding)
 		if car and car.PrimaryPart then
 			unweld(item)
-			snapToCarSurface(run, car, item, player)
+			if item:GetAttribute("DeliverValue") ~= nil then
+				seatPresentInCar(run, car, item, player)
+			else
+				snapToCarSurface(run, car, item, player)
+			end
 			item.Anchored = false
 			BuildUtil.Weld(car.PrimaryPart :: BasePart, item, "ItemWeld")
 			item:SetAttribute("Welded", true)
@@ -600,6 +632,9 @@ function ItemDragService.Weld(player: Player, target: any?): boolean
 		return ItemDragService._fitShutter(run, player, part, car)
 	end
 	unweld(part)
+	if part:GetAttribute("DeliverValue") ~= nil then
+		seatPresentInCar(run, car, part, player)
+	end
 	part.CanCollide = true
 	part.Anchored = false
 	BuildUtil.Weld(car.PrimaryPart :: BasePart, part, "ItemWeld")

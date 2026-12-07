@@ -78,6 +78,17 @@ local SELL = table.freeze({ x0 = 60, x1 = 85, z = -50 })
 local REPAIR_Z = -128
 local DELIVERY_Z = 16 -- the pad sits between two canopy posts
 local COAL_Z = 128
+-- General Store layout. The store stocks ~29 items; packed onto one-row shelves they sat 1.9 studs apart with an
+-- 8-stud prompt reach, so an E press at the coal stand could buy the Passenger Car. Now every item gets a stand on
+-- one face of a deep two-sided table, at least STAND_MARGIN from the ends and 5+ studs from its neighbour, and a
+-- prompt reaches only the stand the player walks up to. Big buys need a longer hold so a stray tap never spends
+-- 150+ JB.
+local SHELF_DEPTH = 4
+local STAND_MARGIN = 2.5
+local STAND_REACH = 3
+local STAND_HOLD = 0.3
+local BIG_BUY_PRICE = 150
+local BIG_BUY_HOLD = 0.8
 
 SafeStopBuilder.Layout = table.freeze({
 	platformX = PLATFORM_X,
@@ -480,39 +491,47 @@ local function generalStore(
 		Palette.DeepGreen,
 		Palette.Gold
 	)
-	-- Four shelf runs across the room with 8-stud aisles and a 14-stud aisle in from the door; the keeper stands
-	-- behind a counter at the back.
+	-- Four two-sided display tables across the room with 6-stud aisles and a 12-stud aisle in from the door; the
+	-- keeper stands behind a counter at the back. Each item has its own stand on one face of a table, spaced so
+	-- that wherever a player stands, at most one buy prompt is in reach (see STAND_REACH).
 	local shelfZ = { 78, 88, 104, 114 }
-	local shelfX0, shelfX1 = 68, 86
+	local shelfX0, shelfX1 = 65, 86
 	for _, z in shelfZ do
 		piece(
 			model,
 			origin,
 			"Shelf",
-			Vector3.new(shelfX1 - shelfX0, 3.5, 2),
+			Vector3.new(shelfX1 - shelfX0, 3.5, SHELF_DEPTH),
 			CFrame.new((shelfX0 + shelfX1) / 2, 0.4 + 1.75, z),
 			Palette.Wood,
 			Enum.Material.WoodPlanks
 		)
 	end
-	local perShelf = math.ceil(#items / #shelfZ)
+	local faces = #shelfZ * 2
+	local perFace = math.max(1, math.ceil(#items / faces))
+	local usable = shelfX1 - shelfX0 - 2 * STAND_MARGIN
+	local spacing = if perFace > 1 then usable / (perFace - 1) else 0
 	for index, item in items do
-		local shelf = (index - 1) // perShelf + 1
-		local slot = (index - 1) % perShelf
-		local x = shelfX0 + 2.5 + slot * ((shelfX1 - shelfX0 - 5) / math.max(1, perShelf - 1))
+		local face = (index - 1) // perFace -- 0-based: table = face // 2, side = face % 2
+		local slot = (index - 1) % perFace
+		local side = if face % 2 == 0 then -1 else 1
+		local x = shelfX0 + STAND_MARGIN + slot * spacing
+		local z = shelfZ[face // 2 + 1] + side * (SHELF_DEPTH / 2 - 0.8)
 		local stand = piece(
 			model,
 			origin,
 			`Stand_{item.key}`,
 			Vector3.new(1.6, 1.6, 1.6),
-			CFrame.new(x, 0.4 + 3.5 + 0.8, shelfZ[shelf]),
+			CFrame.new(x, 0.4 + 3.5 + 0.8, z),
 			Palette.Gold,
 			Enum.Material.Neon,
 			DECO
 		)
 		stand.Transparency = 0.2
 		stand:SetAttribute("Service", "Store")
-		local prompt = BuildUtil.Prompt(stand, `Buy ({item.price} JB)`, item.label, 0.3, Enum.KeyCode.E, 8)
+		local hold = if item.price >= BIG_BUY_PRICE then BIG_BUY_HOLD else STAND_HOLD
+		local prompt =
+			BuildUtil.Prompt(stand, `Buy ({item.price} JB)`, item.label, hold, Enum.KeyCode.E, STAND_REACH)
 		prompt.Name = "ShopPrompt"
 		prompt:SetAttribute("ShopKey", item.key)
 		table.insert(prompts, prompt)

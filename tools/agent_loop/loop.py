@@ -208,6 +208,29 @@ def cmd_studio_sync(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_studio_lease(args: argparse.Namespace) -> int:
+    if args.action == "take":
+        try:
+            lease = config.take_studio_lease(args.holder, args.minutes, args.note)
+        except RuntimeError as exc:
+            print(f"[BLOCKED] {exc}")
+            return 1
+        until = datetime.fromtimestamp(lease["until"]).strftime("%H:%M")
+        print(f"[OK] Studio leased to {lease['holder']} until {until}")
+        return 0
+    if args.action == "release":
+        released = config.release_studio_lease(args.holder)
+        print("[OK] lease released" if released else f"[SKIP] {args.holder} holds no lease")
+        return 0
+    lease = config.read_studio_lease()
+    if not lease:
+        print("Studio is free (no active lease)")
+    else:
+        until = datetime.fromtimestamp(lease["until"]).strftime("%H:%M")
+        print(f"Studio leased by {lease.get('holder')} until {until}: {lease.get('note') or 'no note'}")
+    return 0
+
+
 def cmd_studio_qa(args: argparse.Namespace) -> int:
     report = studio_qa.run_studio_qa(
         suite=args.suite,
@@ -490,6 +513,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_sync.add_argument("--stop-play", action="store_true", help="Stop Play mode if needed before syncing")
     p_sync.add_argument("files", nargs="*", help="Optional subset of repo-relative files to sync")
 
+    p_lease = sub.add_parser(
+        "studio-lease", help="Show, take or release the shared Studio lease (studio-qa/sync skip while it is held)"
+    )
+    p_lease.add_argument("action", choices=("show", "take", "release"))
+    p_lease.add_argument("--holder", default=os.environ.get("AGENT_NAME", "agent"), help="Who holds the lease")
+    p_lease.add_argument("--minutes", type=float, default=120, help="Lease length (max 240)")
+    p_lease.add_argument("--note", default="", help="What the holder is doing in Studio")
+
     p_qa = sub.add_parser("studio-qa", help="Run live Roblox Studio Play Solo QA suite")
     p_qa.add_argument("--suite", choices=("smoke", "depot", "full", "mobile"), default="smoke")
     p_qa.add_argument("--sync", action="store_true", help="Sync drifted scripts into Studio before Play Solo")
@@ -560,6 +591,7 @@ def main(argv: list[str] | None = None) -> int:
         "serve": cmd_serve,
         "watch": cmd_watch,
         "autopilot": cmd_autopilot,
+        "studio-lease": cmd_studio_lease,
     }
     return handlers[args.command](args)
 

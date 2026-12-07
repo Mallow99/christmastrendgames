@@ -219,6 +219,28 @@ check(
 	blockedAt(sleigh, 0.4, sleigh.DriverSeat.Position.Z) == nil,
 	"the aisle between the stove and seat is clear"
 )
+-- Playtest: this aisle is the only walkway between the front of the cab and the rest of the sleigh, and at ~2.7
+-- studs a player got boxed in. A character is 2 studs wide; keep at least 3.5 studs between stove and seat.
+do
+	local rootCF = sleigh.PrimaryPart.CFrame
+	local stoveRight = rootCF:PointToObjectSpace(sleigh.Furnace.Position).X + sleigh.Furnace.Size.X / 2
+	local seatLeft = math.huge
+	for _, name in { "DriverSeat", "DriverSeatPedestal", "DriverSeatBack" } do
+		seatLeft =
+			math.min(seatLeft, rootCF:PointToObjectSpace(sleigh[name].Position).X - sleigh[name].Size.X / 2)
+	end
+	check(
+		seatLeft - stoveRight >= 3.5,
+		`the stove-to-seat aisle is at least 3.5 studs wide ({string.format("%.2f", seatLeft - stoveRight)})`
+	)
+	local clearWidth = 0
+	for x = -1, 3, 0.25 do
+		if blockedAt(sleigh, x, sleigh.DriverSeat.Position.Z) == nil then
+			clearWidth += 0.25
+		end
+	end
+	check(clearWidth >= 1.5, "a player can walk the aisle with room to spare, not only dead centre")
+end
 
 -- 3b. The driving cab inside the sleigh: no cab pieces clip each other (levers, seat, stove, gauges), nothing pokes
 -- through the sleigh's sides, and respawns land on open floor (not in Santa's sack or on the rear bench).

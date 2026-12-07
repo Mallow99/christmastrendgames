@@ -513,6 +513,72 @@ check(
 -- Services work in a run.
 local stand = station.model:FindFirstChild("Stand_Coal", true)
 check(stand ~= nil, "the General Store has a coal stand")
+
+-- Playtest: pressing E at the coal stand bought the Passenger Car (29 stands sat 1.9 studs apart, each reaching
+-- 8 studs). Sweep the store floor at a player's root height: no spot may have two buy prompts in reach, and every
+-- stand must be reachable on its own. Big buys need a deliberate hold.
+local stands, shelves = {}, {}
+for _, descendant in station.model:GetDescendants() do
+	if string.sub(descendant.Name, 1, 6) == "Stand_" and descendant:FindFirstChild("ShopPrompt") then
+		table.insert(stands, descendant)
+	elseif descendant.Name == "Shelf" and descendant:IsA("BasePart") then
+		table.insert(shelves, descendant)
+	end
+end
+check(#stands >= 13 and #shelves == 4, "every shop item has a General Store stand on the display tables")
+local rootY = stands[1].Position.Y - 1.3 -- floor 0.4 + 3 (root height); stands sit at 0.4 + 4.3
+local function blocked(point)
+	for _, shelf in shelves do
+		-- A character (about 2 x 1 studs) cannot stand inside a table or within half a stud of its sides.
+		local d = point - shelf.Position
+		if math.abs(d.X) < shelf.Size.X / 2 + 0.5 and math.abs(d.Z) < shelf.Size.Z / 2 + 0.5 then
+			return true
+		end
+	end
+	return false
+end
+local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+for _, shelf in shelves do
+	minX = math.min(minX, shelf.Position.X - shelf.Size.X / 2 - 4)
+	maxX = math.max(maxX, shelf.Position.X + shelf.Size.X / 2 + 4)
+	minZ = math.min(minZ, shelf.Position.Z - shelf.Size.Z / 2 - 6)
+	maxZ = math.max(maxZ, shelf.Position.Z + shelf.Size.Z / 2 + 6)
+end
+local crowded, soloReach = 0, {}
+for x = minX, maxX, 0.25 do
+	for sweepZ = minZ, maxZ, 0.25 do
+		local point = Vector3.new(x, rootY, sweepZ)
+		if not blocked(point) then
+			local inReach = {}
+			for _, s in stands do
+				if (s.Position - point).Magnitude <= s.ShopPrompt.MaxActivationDistance then
+					table.insert(inReach, s)
+				end
+			end
+			if #inReach > 1 then
+				crowded += 1
+			elseif #inReach == 1 then
+				soloReach[inReach[1]] = true
+			end
+		end
+	end
+end
+check(crowded == 0, `no spot in the store has two buy prompts in reach ({crowded} crowded spots)`)
+local unreachable = {}
+for _, s in stands do
+	if not soloReach[s] then
+		table.insert(unreachable, s.Name)
+	end
+end
+check(#unreachable == 0, "every stand can be reached on its own: " .. table.concat(unreachable, ", "))
+local bigBuysHeld = true
+for _, s in stands do
+	local price = tonumber(string.match(s.ShopPrompt.ActionText, "%((%d+) JB%)")) or 0
+	if price >= 150 and s.ShopPrompt.HoldDuration < 0.75 then
+		bigBuysHeld = false
+	end
+end
+check(bigBuysHeld, "items of 150 JB or more need a deliberate hold to buy")
 run.jingleBucks = 1000
 humanoid.Health = humanoid.MaxHealth / 2
 p1.Character:PivotTo(station.spawnCFrame)

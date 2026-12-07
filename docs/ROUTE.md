@@ -10,7 +10,7 @@ The line from the Last Stop Depot to the North Pole Sanctuary. All numbers live 
 | `World/RouteGenerator.luau` | Rolls the run's plan from the seed: leg variants, every slot, limits, hired hands, station names. Pure, deterministic. |
 | `World/WorldStreamer.luau` + `World/BiomeProps.luau` | Streams chunks dressed in the rolled biome (19 prop types); leg signs; leg announcements; leg fuel modifier. |
 | `World/PoiFactory.luau` + `World/PlaceBuilder.luau` | Places every loot, fuel and rare place; 8 templates recoloured per place; guards come from the leg's roster. |
-| `World/SafeZoneService.luau` + `World/StationDecor.luau` | Five themed stations (name, palette, decor) plus Hiring and Quest Boards. |
+| `World/SafeZoneService.luau` + `World/StationDecor.luau` | Seven Safe Stops (five themed after the rolled legs, two fixed) plus Hiring and Quest Boards. |
 | `Gameplay/EnemyService.luau` | Leg danger ramp, Elites, biome rosters, Lob / Aura / Stealth / Swarm / CarDamage. |
 | `Gameplay/BossService.luau` + `BossMechanics.luau` | Abominable Snowman, Nutcracker King, Krampus. |
 | `Gameplay/HiredHandService.luau` | Hired hands: boards, wanderers, Blitzen, abilities, modifiers. |
@@ -21,7 +21,8 @@ The line from the Last Stop Depot to the North Pole Sanctuary. All numbers live 
 
 ## Decision: fixed spine, rolled legs, rolled slots
 
-The structure never changes: six legs, five stations, three bosses, the Sanctuary. Legs 2–5 each roll one of
+The structure never changes: six legs, seven Safe Stops (one at the end of each of legs 1–5, plus Sleighbell Halt
+at 4 km and Last Watch Fort at 55 km; `ExpressConfig.SafeZones.Stations`), three bosses, the Sanctuary. Legs 2–5 each roll one of
 three variants (81 combinations), each with its own scenery, enemy mix, two unique places and a themed station
 with its own name. Inside a leg every slot rolls a structure from a weighted table, within per-leg limits.
 Players learn the shape of the run; the details are new every time.
@@ -29,12 +30,16 @@ Players learn the shape of the run; the details are new every time.
 ## The spine
 
 ```
- 0        8            18             28               40             50              60 km
+ 0    4   8            18             28               40             50    55        60 km
  | LEG 1  |   LEG 2     |    LEG 3     |     LEG 4      |    LEG 5     |     LEG 6     |
  |Foothill|  Lowlands   |  Highlands   |   Deep Woods   |  Long Night  |   Blackwood   |
-Depot  Station 1   Snowman Station 2  Station 3    Nutcracker Station 4  Station 5   Krampus Sanctuary
-                   17.7 km 18 km      28 km        King 39.7  40 km      50 km       59.7    60 km
+Depot Stop 1 Stop 2  Snowman Stop 3   Stop 4      Nutcracker Stop 5   Stop 6 Stop 7 Krampus Sanctuary
+      4 km  8 km    17.7 km 18 km     28 km       King 39.7  40 km    50 km  55 km  59.7    60 km
 ```
+
+Stop 1 is Sleighbell Halt (Candy theme) and stop 7 is Last Watch Fort (Fort theme), with fixed names. Stops 2–6
+end legs 1–5 and take the name and theme of the leg variant the run rolled. Dev commands number them the same
+way (`/stop 1` … `/stop 7`).
 
 | Leg | km | Variants (one rolled) | Danger: HP / dmg / spawn / Elite | Fuel burn | Ends at |
 |---|---|---|---|---|---|

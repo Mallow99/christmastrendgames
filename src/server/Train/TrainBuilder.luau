@@ -616,6 +616,9 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 	local stoveZ = if openSleigh then -3.75 else LOCOMOTIVE_CAB_FRONT - 1.2
 	local dashboardZ = if openSleigh then -1.4 else LOCOMOTIVE_CAB_FRONT - 0.8
 	local driverSeatZ = if openSleigh then -4.1 else -7.4
+	-- In the sleigh the seat sits toward the right side, leaving a 3.5+ stud aisle past the stove: at x 2.2 the only
+	-- way between the front of the cab and the rest of the sleigh was ~2.7 studs wide and players got boxed in.
+	local driverSeatX = if openSleigh then 2.9 else 2.2
 
 	-- Magic Stove: physical fuel dropped or placed in the mouth burns automatically.
 	Child(
@@ -775,7 +778,7 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 		model,
 		"DriverSeat",
 		Vector3.new(2.1, 0.6, 2.0),
-		CFrame.new(2.2, FLOOR + 1.1, driverSeatZ) * CFrame.Angles(0, math.pi, 0),
+		CFrame.new(driverSeatX, FLOOR + 1.1, driverSeatZ) * CFrame.Angles(0, math.pi, 0),
 		Palette.DeepRed,
 		Enum.Material.Fabric,
 		{ ClassName = "Seat" }
@@ -785,7 +788,7 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 		model,
 		"DriverSeatPedestal",
 		Vector3.new(1.0, 0.8, 1.0),
-		CFrame.new(2.2, FLOOR + 0.4, driverSeatZ),
+		CFrame.new(driverSeatX, FLOOR + 0.4, driverSeatZ),
 		Palette.Iron,
 		Enum.Material.Metal
 	)
@@ -794,7 +797,7 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 		model,
 		"DriverSeatBack",
 		Vector3.new(2.1, 1.6, 0.4),
-		CFrame.new(2.2, FLOOR + 2.0, driverSeatZ - 0.8),
+		CFrame.new(driverSeatX, FLOOR + 2.0, driverSeatZ - 0.8),
 		Palette.DeepRed,
 		Enum.Material.Fabric
 	)
