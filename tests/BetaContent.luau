@@ -39,8 +39,8 @@ for index, id in Classes.Order do
 		assert(entry[field] == live[field], id .. " differs in " .. field)
 	end
 	assert(
-		if entry.Robux then Passes[id].Id == 0 and Passes[id].Robux == entry.Robux else Passes[id] == nil,
-		"only the configured direct class offers should have placeholder IDs"
+		if entry.Robux then Passes[id].Id > 0 and Passes[id].Robux == entry.Robux else Passes[id] == nil,
+		"every direct class offer should carry its live pass ID, and only those classes are sold directly"
 	)
 	local member = Engine.newPlayer(game, 6000 + index, id)
 	table.insert(group, member)

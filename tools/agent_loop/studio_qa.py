@@ -250,7 +250,8 @@ local enemyCount = if enemiesFolder then #enemiesFolder:GetChildren() else 0
 local checks = {
 	hasRunFolder = runFolder ~= nil,
 	hasLocomotive = has("Locomotive"),
-	hasCaboose = has("Caboose"),
+	-- Owners of the Armored Caboose pass get a car named ArmoredCaboose instead.
+	hasCaboose = has("Caboose") or has("ArmoredCaboose"),
 	hasDepotPlatform = has("DepotPlatform"),
 	hasPresentDock = has("PresentDock"),
 	hasCoalBin = has("CoalBin"),
@@ -440,7 +441,7 @@ def run_studio_qa(
         "error": None,
     }
 
-    blocked = config.studio_lease_block()
+    blocked = config.studio_lease_block(config.studio_holder())
     if blocked:
         # Someone is driving Studio by hand: don't start or stop Play under them.
         report["error"] = blocked

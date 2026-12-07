@@ -91,6 +91,9 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 
 ## Decisions log
 
+- **2026-12-07 (Central)** — **Tests treat direct class passes as live, not placeholders:** since `0564f0d` wired the
+  Universe 10780667718 IDs, a `0` ID on a sold class would hide it from players (`ShopButton.IsAvailable` needs a
+  real ID outside Studio), so `BetaContent` now fails on a placeholder instead of requiring one.
 - **2026-12-07 (Central)** — **Ground hold on the device, not the server:** the place has `StreamingEnabled = false`,
   so the live depot fall was not a streaming race but the phone getting its moved character before the newly built
   depot. The server only tags the root (`ExpressPlaceHold`); the owning client anchors it locally until a downward ray

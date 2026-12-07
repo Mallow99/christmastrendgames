@@ -339,7 +339,9 @@ screen.Open("PurchaseProbe", "Purchase", function(body)
 	buy = shop.Create(screen, body, "BuyProduct", "ExtraCarInstant", "1 car credit")
 end)
 check(buy.Text == "1 car credit · Pending", "A submitted checkout survives changing panels")
-marketplace.PromptProductPurchaseFinished:Fire(player.UserId, 0, false)
+local extraCarId = Engine.require(replicated.Contracts.MonetizationConfig).DevProducts.ExtraCarInstant.Id
+-- The cancel arrives with the live product ID, which the pending checkout must match.
+marketplace.PromptProductPurchaseFinished:Fire(player.UserId, extraCarId, false)
 check(buy.Interactable and buy.Text == "1 car credit · 49 Robux", "Cancel restores the purchase button")
 buy.Activated:Fire()
 remotes.ShopAction.OnClientEvent:Fire({ kind = "ProductGranted", key = "ExtraCarInstant" })

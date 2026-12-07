@@ -191,7 +191,7 @@ def check_or_sync(
     stop_play: bool = False,
 ) -> dict[str, Any]:
     """Compare disk scripts against Studio Edit DataModel and optionally live-patch drifted ones."""
-    blocked = config.studio_lease_block() if (apply or stop_play) else None
+    blocked = config.studio_lease_block(config.studio_holder()) if (apply or stop_play) else None
     if blocked:
         # Patching scripts or stopping Play would break someone else's session in progress.
         raise StudioMcpError(blocked)

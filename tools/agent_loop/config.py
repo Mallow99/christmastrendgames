@@ -79,8 +79,16 @@ def release_studio_lease(holder: str, path: Path | None = None, now: float | Non
     return True
 
 
+def studio_holder() -> str:
+    """Who this process is when it takes or checks the Studio lease (`AGENT_NAME`, as `loop studio-lease` uses)."""
+    return os.environ.get("AGENT_NAME", "agent")
+
+
 def studio_lease_block(holder: str | None = None, now: float | None = None, path: Path | None = None) -> str | None:
-    """A reason to keep off Studio, if another holder has the lease; None when Studio is free for `holder`."""
+    """A reason to keep off Studio, if another holder has the lease; None when Studio is free for `holder`.
+
+    With no holder, every lease blocks; callers acting for this agent pass `studio_holder()`.
+    """
     lease = read_studio_lease(now, path)
     if not lease or (holder is not None and lease.get("holder") == holder):
         return None

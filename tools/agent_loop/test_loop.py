@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.agent_loop import checks, config, queue, studio_qa, studio_sync
 
@@ -136,6 +138,18 @@ class AgentLoopUnitTests(unittest.TestCase):
             self.assertEqual(capped["until"], 5000 + 60 * config.STUDIO_LEASE_MAX_MINUTES)
             self.assertFalse(config.release_studio_lease("claude-playtest", path=path, now=5000))
             self.assertTrue(config.release_studio_lease("codex", path=path, now=5000))
+
+    def test_studio_holder_lets_the_lease_holder_through(self) -> None:
+        # Dec 7: studio-qa and studio-sync checked the lease with no holder, so they refused even the holder.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "studio-lease.json"
+            with mock.patch.dict(os.environ, {"AGENT_NAME": "claude-qa"}):
+                self.assertEqual(config.studio_holder(), "claude-qa")
+                config.take_studio_lease(config.studio_holder(), 30, now=1000, path=path)
+                self.assertIsNone(config.studio_lease_block(config.studio_holder(), now=1060, path=path))
+                self.assertIsNotNone(config.studio_lease_block(now=1060, path=path))
+            with mock.patch.dict(os.environ, {"AGENT_NAME": "codex"}):
+                self.assertIsNotNone(config.studio_lease_block(config.studio_holder(), now=1060, path=path))
 
 
 if __name__ == "__main__":

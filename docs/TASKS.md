@@ -6,7 +6,13 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
-- [x] **Live depot fall fix (Dec 7).** (this commit) On the live game, run-start placed players under the depot
+- [x] **Check gate green again (Dec 7).** (this commit) `tests/BetaContent.luau` now requires every direct class
+  offer to carry its live pass ID instead of the old `0` placeholder (no IDs changed). `tests/ExpressMobileHud.luau`
+  cancels with the live `ExtraCarInstant` product ID, which `ShopButton` matches; the UI was right. `studio-qa --suite
+  depot` accepts `ArmoredCaboose` as the caboose, and `studio-qa`/`studio-sync` check the Studio lease as
+  `AGENT_NAME` (`config.studio_holder()`), so the holder can run them. Checks: 85/85 Lune suites, Python 7/7,
+  `studio-qa --suite depot` PASS in Studio as lease holder.
+- [x] **Live depot fall fix (Dec 7).** (`001a9fc`) On the live game, run-start placed players under the depot
   platform; they fell into the void, died and a solo run ended. `CrewService.PlaceCharacter` now marks the root with
   `ExpressPlaceHold` when it sets a player down on still ground, and `GroundHoldClient` keeps the character frozen on the
   device until a ray hits solid ground (cap `Recovery.PlaceHoldCap`). `RecoveryService` catches anyone below

@@ -517,7 +517,7 @@ def build_parser() -> argparse.ArgumentParser:
         "studio-lease", help="Show, take or release the shared Studio lease (studio-qa/sync skip while it is held)"
     )
     p_lease.add_argument("action", choices=("show", "take", "release"))
-    p_lease.add_argument("--holder", default=os.environ.get("AGENT_NAME", "agent"), help="Who holds the lease")
+    p_lease.add_argument("--holder", default=config.studio_holder(), help="Who holds the lease")
     p_lease.add_argument("--minutes", type=float, default=120, help="Lease length (max 240)")
     p_lease.add_argument("--note", default="", help="What the holder is doing in Studio")
 
