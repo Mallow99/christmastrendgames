@@ -13,23 +13,23 @@ return table.freeze({
 	UiHover = 0,
 	UiClick = 0,
 	-- Uploaded Blender meshes (tools/blender/*.py -> assets/Meshes/*.fbx -> tools/upload/upload_assets.py), keyed
-	-- by car type. Each id is the Model asset the uploader returns; 0 = not uploaded yet, keep the Part body.
+	-- by car type. Uploaded under Northbound Studios Community (983867869) Dec 6.
 	-- Server/Gameplay/MeshLoader swaps them in; every model carries a tiny "Pivot" part at its design origin.
 	Meshes = table.freeze({
-		Locomotive = 135904323013716, -- tools/blender/locomotive.py, uploaded Dec 3
-		SantaSleigh = 109736986526301, -- tools/blender/sleigh.py (sleigh + reindeer team), uploaded Dec 3
-		Sleigh_PassengerCar = 80623112649910, -- tools/blender/sled_cars.py, covered sled carriage, Dec 3
-		Sleigh_Caboose = 118046507619357, -- tools/blender/sled_cars.py, Dec 3
+		Locomotive = 111961296216563, -- tools/blender/locomotive.py
+		SantaSleigh = 84128049263108, -- tools/blender/sleigh.py (sleigh + reindeer team)
+		Sleigh_PassengerCar = 94700660177670, -- tools/blender/sled_cars.py, covered sled carriage
+		Sleigh_Caboose = 98922493349026, -- tools/blender/sled_cars.py
 	}) :: { [string]: number },
-	-- Original synthesized SFX (tools/audio/synth_sfx.py -> assets/Sounds/*.wav), uploaded Dec 3 by the owner's
-	-- account. New audio can sit in Roblox moderation for a while; the client should skip ids that fail to load.
+	-- Original synthesized SFX (tools/audio/synth_sfx.py -> assets/Sounds/*.wav), uploaded under Community 983867869
+	-- Dec 6. New audio can sit in Roblox moderation for a while; the client skips ids that fail to load.
 	Sounds = table.freeze({
-		StationBell = 77388261801928,
-		BrakeSqueal = 107243393749310,
-		SnowCrunch = 99110522461001,
-		SteamChuff = 93946976630019,
-		SleighBells = 121783738000951, -- sleigh-mode replacement for the chuff (Vehicle.Kind = "Sleigh")
-		ThunderCrack = 93297354434915,
-		SiegeAlarm = 86882754895149,
+		StationBell = 121186265575805,
+		BrakeSqueal = 80551618472941,
+		SnowCrunch = 100017808882390,
+		SteamChuff = 104215571230960,
+		SleighBells = 93252457614460, -- sleigh-mode replacement for the chuff (Vehicle.Kind = "Sleigh")
+		ThunderCrack = 101985912023669,
+		SiegeAlarm = 126947574456311,
 	}) :: { [string]: number },
 })

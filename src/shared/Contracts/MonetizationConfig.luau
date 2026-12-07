@@ -188,12 +188,12 @@ local function hasMissedDay(claimed: { [string]: boolean }, now: number, startAt
 end
 
 local products: { [string]: Product } = {
-	Revive = { Id = 0, Robux = 39, Revives = 1 },
+	Revive = { Id = 3741021808, Robux = 39, Revives = 1 },
 	-- Keep the legacy ID routable for receipts issued before the new offer.
 	StarterPack = { Id = 0, Robux = 99, Ornaments = 75, Revives = 1, Cars = 1 },
-	-- Paste a separate Creator Hub product ID for each new offer.
+	-- Universe 10780667718 developer product IDs.
 	WelcomePack = {
-		Id = 0,
+		Id = 3741021816,
 		Robux = 99,
 		Ornaments = 75,
 		Revives = 2,
@@ -202,16 +202,16 @@ local products: { [string]: Product } = {
 	},
 	-- The old ID remains receipt-only. Catch-up tickets use the new ID.
 	AdventEarly = { Id = 0, Robux = 49, Label = "Legacy Advent Credit" },
-	CalendarCatchup = { Id = 0, Robux = 49, Label = "Missed Day Ticket" },
-	ExtraCarInstant = { Id = 0, Robux = 49, Cars = 1 },
-	OrnamentsSmall = { Id = 0, Robux = 49, Ornaments = 30 },
-	OrnamentsMed = { Id = 0, Robux = 149, Ornaments = 110 },
-	OrnamentsLarge = { Id = 0, Robux = 399, Ornaments = 350 },
-	Donate10 = { Id = 0, Robux = 10, DonationRobux = 10, Label = "Hot Cocoa Tip" },
-	Donate50 = { Id = 0, Robux = 50, DonationRobux = 50, Label = "Warm Hearth Tip" },
-	Donate250 = { Id = 0, Robux = 250, DonationRobux = 250, Label = "Golden Bell Gift" },
-	Donate1000 = { Id = 0, Robux = 1000, DonationRobux = 1000, Label = "Express Patron" },
-	Donate5000 = { Id = 0, Robux = 5000, DonationRobux = 5000, Label = "Santa's Benefactor" },
+	CalendarCatchup = { Id = 3741021828, Robux = 49, Label = "Missed Day Ticket" },
+	ExtraCarInstant = { Id = 3741021835, Robux = 49, Cars = 1 },
+	OrnamentsSmall = { Id = 3741021838, Robux = 49, Ornaments = 30 },
+	OrnamentsMed = { Id = 3741021847, Robux = 149, Ornaments = 110 },
+	OrnamentsLarge = { Id = 3741021853, Robux = 399, Ornaments = 350 },
+	Donate10 = { Id = 3741021868, Robux = 10, DonationRobux = 10, Label = "Hot Cocoa Tip" },
+	Donate50 = { Id = 3741021878, Robux = 50, DonationRobux = 50, Label = "Warm Hearth Tip" },
+	Donate250 = { Id = 3741021890, Robux = 250, DonationRobux = 250, Label = "Golden Bell Gift" },
+	Donate1000 = { Id = 3741021897, Robux = 1000, DonationRobux = 1000, Label = "Express Patron" },
+	Donate5000 = { Id = 3741021903, Robux = 5000, DonationRobux = 5000, Label = "Santa's Benefactor" },
 }
 
 export type CodeReward = { ornaments: number?, reviveTokens: number?, holidayOnly: boolean? }
@@ -236,37 +236,36 @@ local donationOrder = table.freeze({
 })
 
 local passes: { [string]: Pass } = {
-	-- Paste the Creator Hub pass ID here after the cosmetic set is approved.
-	[auroraId] = { Id = 0, Robux = 249, LiveryId = auroraId },
-	DoubleOrnaments = { Id = 0, Robux = 149 },
-	StartingPassengerCar = { Id = 0, Robux = CarUpgradeConfig.PassengerCar.Robux },
-	ArmoredCaboose = { Id = 0, Robux = CarUpgradeConfig.ArmoredCaboose.Robux },
+	[auroraId] = { Id = 2107503970, Robux = 249, LiveryId = auroraId },
+	DoubleOrnaments = { Id = 2108955057, Robux = 149 },
+	StartingPassengerCar = { Id = 2109105004, Robux = CarUpgradeConfig.PassengerCar.Robux },
+	ArmoredCaboose = { Id = 2110243936, Robux = CarUpgradeConfig.ArmoredCaboose.Robux },
 }
 
 -- Class passes and their gift products use different Creator Hub IDs.
 local classPassIds: { [string]: number } = {
-	Conductor = 0,
-	ElfMedic = 0,
-	SantasGuard = 0,
-	RichKid = 0,
-	KrampusHunter = 0,
-	HeadElf = 0,
-	SnowQueensElf = 0,
-	SantasApprentice = 0,
+	Conductor = 2111271905,
+	ElfMedic = 2110659860,
+	SantasGuard = 2107954112,
+	RichKid = 2109050962,
+	KrampusHunter = 2108973163,
+	HeadElf = 2109620869,
+	SnowQueensElf = 2111339784,
+	SantasApprentice = 2110098357,
 }
 local giftProductIds: { [string]: number } = {
-	[auroraId] = 0,
-	DoubleOrnaments = 0,
-	StartingPassengerCar = 0,
-	ArmoredCaboose = 0,
-	Conductor = 0,
-	ElfMedic = 0,
-	SantasGuard = 0,
-	RichKid = 0,
-	KrampusHunter = 0,
-	HeadElf = 0,
-	SnowQueensElf = 0,
-	SantasApprentice = 0,
+	[auroraId] = 3741021907,
+	DoubleOrnaments = 3741021914,
+	StartingPassengerCar = 3741021923,
+	ArmoredCaboose = 3741021929,
+	Conductor = 3741021932,
+	ElfMedic = 3741021938,
+	SantasGuard = 3741021949,
+	RichKid = 3741021958,
+	KrampusHunter = 3741021968,
+	HeadElf = 3741021975,
+	SnowQueensElf = 3741021983,
+	SantasApprentice = 3741021988,
 }
 
 for classId, class in ClassConfig.ById do
