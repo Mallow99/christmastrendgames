@@ -795,6 +795,11 @@ function WorldStreamer.GetDepotShopOrigin(run: RunUtil.Run): Vector3
 	return Vector3.new(run.laneX + 29, 3.9, 4)
 end
 
+-- The depot's sell pad, on the open north end of the platform (station-sized, SafeZones.SellPadSize).
+function WorldStreamer.GetDepotSellCFrame(run: RunUtil.Run): CFrame
+	return CFrame.new(run.laneX + 24, 4.1, 32)
+end
+
 function WorldStreamer.GetDepotSpawnCFrames(run: RunUtil.Run): { CFrame }
 	local laneX = run.laneX
 	local lookAt = Vector3.new(laneX + 6, 5.5, 3)
@@ -1022,7 +1027,38 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 			Enum.Material.WoodPlanks
 		)
 	end
-	BuildUtil.Billboard(coalBin, "STARTER COAL\nPUT IN MAGIC STOVE", 2.8, Color3.fromRGB(255, 185, 85), 75)
+	BuildUtil.Billboard(
+		coalBin,
+		`COAL · ${ExpressConfig.Depot.CoalPrice} JB A SACK\nBUY, THEN PUT IN THE MAGIC STOVE`,
+		2.8,
+		Color3.fromRGB(255, 185, 85),
+		75
+	)
+
+	-- Sell pad: drop loot here for Jingle Bucks, same as at every station.
+	local sellCF = WorldStreamer.GetDepotSellCFrame(run)
+	local padSize = ExpressConfig.SafeZones.SellPadSize
+	local sellPad = BuildUtil.Static(
+		depot,
+		"DepotSellPad",
+		Vector3.new(padSize.X, 0.2, padSize.Z),
+		sellCF * CFrame.new(0, -0.1, 0),
+		Palette.Gold,
+		Enum.Material.Neon,
+		{ CanCollide = false, Transparency = 0.55 }
+	)
+	for _, side in { -1, 1 } do
+		BuildUtil.Static(
+			depot,
+			"DepotSellPadEdge",
+			Vector3.new(padSize.X + 0.6, 0.3, 0.3),
+			sellCF * CFrame.new(0, 0, side * (padSize.Z / 2 + 0.15)),
+			Palette.DarkWood,
+			Enum.Material.WoodPlanks,
+			{ CanCollide = false }
+		)
+	end
+	BuildUtil.Billboard(sellPad, "SELL PAD\nDROP LOOT HERE FOR JINGLE BUCKS", 3, Palette.Gold, 90)
 
 	-- Departure Arch spanning over the sled trail ahead of Santa's Sleigh.
 	local archZ = Track.StartZ + 16

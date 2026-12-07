@@ -31,7 +31,6 @@ local DerailmentService = require(script.Parent.DerailmentService)
 local EnemyService = require(script.Parent.EnemyService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
-local ItemFactory = require(script.Parent.ItemFactory)
 local HintService = require(script.Parent.HintService)
 local PassengerRescueService = require(script.Parent.PassengerRescueService)
 local PresentService = require(script.Parent.PresentService)
@@ -505,9 +504,11 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 				RunUtil.RecordOnboarding(run, player, "FirstSafeStop")
 			end
 		end
+		-- Across the track, clear of the telegraph-pole line (lane x -24/-16, a pole every 100 studs, so one stood in
+		-- the middle of every station's counter).
 		shopShelves:EnsureStationShelf(
 			station.index,
-			Vector3.new(run.laneX - 24, ExpressConfig.Track.GroundY, station.z)
+			Vector3.new(run.laneX - 32, ExpressConfig.Track.GroundY, station.z)
 		)
 		RunUtil.Fx(run, {
 			kind = "StationArrival",
@@ -521,7 +522,13 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 
 	LoreNoteService.Attach(run, opts.discoverNote)
 	run.world:Prewarm()
-	shopShelves:EnsureDepotShelf(WorldStreamer.GetDepotShopOrigin(run))
+	-- The depot is a trading post: the Outfitter counter, the Coal Bin (fuel is bought, never free) and a sell pad.
+	shopShelves:EnsureDepotShelf(
+		WorldStreamer.GetDepotShopOrigin(run),
+		WorldStreamer.GetDepotCoalBinOrigin(run),
+		ExpressConfig.Depot.CoalPrice
+	)
+	run.safeZones:AddSellPad(WorldStreamer.GetDepotSellCFrame(run))
 end
 
 local function newRun(difficultyName: string, laneIndex: number, requestedId: string?): Run
@@ -674,15 +681,7 @@ function RunManager.StartRun(players: { Player }, options: any): string
 		end
 	end
 	run.presents:StageDepotCargo(#eligible, WorldStreamer.GetDepotGiftDockOrigin(run))
-	local coalOrigin = WorldStreamer.GetDepotCoalBinOrigin(run)
-	for _, offset in { Vector3.new(-0.9, 0.2, -0.8), Vector3.new(0, 0.2, 0.8), Vector3.new(0.9, 0.2, -0.2) } do
-		local starterCoal =
-			ItemFactory.Spawn(run, ExpressConfig.StarterGuide.FuelItem, CFrame.new(coalOrigin + offset))
-		if starterCoal then
-			starterCoal.Anchored = false
-			starterCoal:SetAttribute("DepotCoal", true)
-		end
-	end
+	-- No free coal: the crew buys its first fuel at the depot's Coal Bin (ExpressConfig.Fuel.Start explains why).
 	StarterGuide.Start(run)
 	-- Quest hook: every dawn counts a survived night for each crew member still in the fight.
 	local nights = 0

@@ -135,6 +135,7 @@ type Fields = {
 	guardShots: number, -- shots the Station Guards have fired this run (tests, stats)
 	OnVictory: (() -> ())?,
 	victoryClaimed: boolean,
+	sellPads: { CFrame }, -- sell pads outside the stations (the starting depot's)
 }
 
 export type SafeZoneService = typeof(setmetatable({} :: Fields, SafeZoneService))
@@ -156,6 +157,7 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			dockListeners = {},
 			OnVictory = nil,
 			victoryClaimed = false,
+			sellPads = {},
 		} :: Fields,
 		SafeZoneService
 	)
@@ -794,11 +796,19 @@ function SafeZoneService._onUndock(self: SafeZoneService, station: Station)
 	end
 end
 
+-- A sell pad outside the stations (the starting depot), centred on `region`; it sells exactly like a station's.
+function SafeZoneService.AddSellPad(self: SafeZoneService, region: CFrame)
+	table.insert(self.sellPads, region)
+end
+
 function SafeZoneService._sellItems(self: SafeZoneService, station: Station)
 	local region = station.sellRegion
-	if not region then
-		return
+	if region then
+		self:_sellAt(region)
 	end
+end
+
+function SafeZoneService._sellAt(self: SafeZoneService, region: CFrame)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { self.run.itemsFolder }
@@ -842,6 +852,9 @@ function SafeZoneService.Step(self: SafeZoneService, dt: number)
 		self:_onDock(station)
 	end
 
+	for _, region in self.sellPads do
+		self:_sellAt(region)
+	end
 	for _, candidate in self.stations do
 		if candidate.model and candidate.model.Parent then
 			if candidate.sellRegion then

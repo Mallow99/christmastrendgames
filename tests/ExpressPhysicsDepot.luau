@@ -103,12 +103,135 @@ check(
 	"Depot Outfitter shelf sells starter Coal on the platform"
 )
 
+-- Fuel is bought, never free: no coal waits at the depot, and the starting fuel alone can't reach the first stop.
+local freeCoal = 0
+for _, child in run.itemsFolder:GetChildren() do
+	local id = child:GetAttribute("ItemId")
+	if id == "Coal" or id == "Firewood" or id == "StarlightCoal" then
+		freeCoal += 1
+	end
+end
+check(freeCoal == 0, "No free fuel waits at the depot")
+check(
+	run.train.fuel <= ExpressConfig.Fuel.Start and run.train.fuel > ExpressConfig.Fuel.Start - 2,
+	`The train starts with only its starting fuel ({run.train.fuel})`
+)
+local fullSpeed = ExpressConfig.Train.Speeds.FULL
+local studsPerFuel = fullSpeed / ExpressConfig.Fuel.BurnPerSecond.FULL
+local firstStopZ = ExpressConfig.SafeZones.Stations[1].Z
+local sackFuel = ExpressConfig.Items.Coal.Fuel
+check(
+	ExpressConfig.Fuel.Start * studsPerFuel < firstStopZ,
+	`starting fuel ({ExpressConfig.Fuel.Start}) can't reach the first stop at {firstStopZ / 1000} km without buying coal`
+)
+check(
+	(ExpressConfig.Fuel.Start + sackFuel) * studsPerFuel > firstStopZ,
+	"one bought sack of coal is enough to reach the first stop"
+)
+check(
+	(ExpressConfig.Fuel.Start + 2 * sackFuel) * studsPerFuel / ExpressConfig.Difficulty.Nightmare.FuelBurn
+		> firstStopZ,
+	"on Nightmare (faster burn) two bought sacks reach the first stop"
+)
+check(
+	ExpressConfig.Difficulty.Nightmare.StartBucks >= 2 * ExpressConfig.Depot.CoalPrice,
+	"even Nightmare's starting cash buys two sacks of coal"
+)
+
+-- Buying coal at the Coal Bin drops it into the bin and charges the crew.
+local coalBin = depot:FindFirstChild("CoalBin")
 local itemsBeforeBuy = #run.itemsFolder:GetChildren()
 local bucksBeforeBuy = run.jingleBucks
 coalDisplay.BuyPrompt.Triggered:Fire(player)
+local boughtCoal = nil
+for _, child in run.itemsFolder:GetChildren() do
+	if child:GetAttribute("ItemId") == "Coal" then
+		boughtCoal = child
+	end
+end
 check(
-	run.jingleBucks < bucksBeforeBuy and #run.itemsFolder:GetChildren() == itemsBeforeBuy + 1,
-	"Spending starting cash at Depot Outfitter spawns a physical supply item"
+	run.jingleBucks == bucksBeforeBuy - ExpressConfig.Depot.CoalPrice
+		and #run.itemsFolder:GetChildren() == itemsBeforeBuy + 1,
+	"Buying coal at the depot charges the coal price and spawns one sack"
+)
+check(
+	boughtCoal ~= nil
+		and math.abs(boughtCoal.Position.X - coalBin.Position.X) < 2.2
+		and math.abs(boughtCoal.Position.Z - coalBin.Position.Z) < 2.7,
+	"Bought coal lands in the Coal Bin"
+)
+-- ...and burning it in the Magic Stove adds its fuel.
+local fuelBeforeBurn = run.train.fuel
+check(ItemDragService.Grab(player, boughtCoal), "Player picks up the bought coal")
+boughtCoal.Position = run.train:GetFurnaceMouth().Position
+frames(3)
+check(
+	boughtCoal.Parent == nil and math.abs(run.train.fuel - (fuelBeforeBurn + sackFuel)) < 1,
+	`Burning a bought sack adds {sackFuel} fuel ({fuelBeforeBurn} -> {run.train.fuel})`
+)
+local broke = run.jingleBucks
+run.jingleBucks = 10
+local itemsWhenBroke = #run.itemsFolder:GetChildren()
+coalDisplay.BuyPrompt.Triggered:Fire(player)
+check(
+	run.jingleBucks == 10 and #run.itemsFolder:GetChildren() == itemsWhenBroke,
+	"A crew that can't afford coal is refused"
+)
+run.jingleBucks = broke
+
+-- Nothing bought at the depot sells back for more than it costs.
+for _, display in depotShelf:GetChildren() do
+	local id, price = display:GetAttribute("ShopItemId"), display:GetAttribute("ShopPrice")
+	if id then
+		check(ExpressConfig.Items[id].Sell < price, `{id} sells for less than its {price} JB price`)
+	end
+end
+
+-- Only one buy prompt is in reach anywhere on the depot platform.
+local platform = depot:FindFirstChild("DepotPlatform")
+local counter = depotShelf:FindFirstChild("ShelfCounter")
+local buyPrompts = {}
+for _, d in depotShelf:GetDescendants() do
+	if d:IsA("ProximityPrompt") and d.Name == "BuyPrompt" then
+		table.insert(buyPrompts, d)
+	end
+end
+check(#buyPrompts >= 7, "the depot has coal plus six supplies for sale")
+local crowded = 0
+local top = platform.Position.Y + platform.Size.Y / 2 + 3
+for x = platform.Position.X - platform.Size.X / 2, platform.Position.X + platform.Size.X / 2, 0.5 do
+	for z = platform.Position.Z - platform.Size.Z / 2, platform.Position.Z + platform.Size.Z / 2, 0.5 do
+		local d = Vector3.new(x, top, z) - counter.Position
+		local insideCounter = math.abs(d.X) < counter.Size.X / 2 + 0.5
+			and math.abs(d.Z) < counter.Size.Z / 2 + 0.5
+		if not insideCounter then
+			local inReach = 0
+			for _, prompt in buyPrompts do
+				if
+					(prompt.Parent.Position - Vector3.new(x, top, z)).Magnitude
+					<= prompt.MaxActivationDistance
+				then
+					inReach += 1
+				end
+			end
+			if inReach > 1 then
+				crowded += 1
+			end
+		end
+	end
+end
+check(crowded == 0, `no spot on the depot platform has two buy prompts in reach ({crowded} crowded)`)
+
+-- The depot sell pad buys loot like a station's.
+local sellPad = depot:FindFirstChild("DepotSellPad")
+check(sellPad ~= nil, "The depot has a sell pad")
+local loot = assert(ItemFactory.Spawn(run, "Firewood", CFrame.new(sellPad.Position + Vector3.new(0, 1.5, 0))))
+loot.Anchored = true
+local bucksBeforeSale = run.jingleBucks
+frames(30)
+check(
+	loot.Parent == nil and run.jingleBucks > bucksBeforeSale,
+	`Loot dropped on the depot sell pad is sold ({bucksBeforeSale} -> {run.jingleBucks} JB)`
 )
 
 local depotPresents = 0
@@ -163,6 +286,42 @@ check(
 	looseCoal.Parent == nil and run.train.fuel > afterHeldBurn,
 	"Loose/tossed coal entering Magic Stove burns automatically"
 )
+
+-- Drive it: on starting fuel alone the train runs dry before the first stop; with one bought sack it gets there.
+local function driveFrom(fuel)
+	local train = run.train
+	local savedBlockers = table.clone(train.blockers)
+	table.clear(train.blockers)
+	train.z = ExpressConfig.Track.StartZ
+	train.speed = 0
+	train.fuel = fuel
+	train:SetThrottle("FULL", player)
+	local seconds = 0
+	while train.fuel > 0 and train:FrontZ() < firstStopZ and seconds < 600 do
+		train:Step(0.25)
+		seconds += 0.25
+	end
+	local reached = train:FrontZ()
+	train:SetThrottle("STOP", nil)
+	train.speed = 0
+	for id, z in savedBlockers do
+		train.blockers[id] = z
+	end
+	return reached
+end
+local dryAt = driveFrom(ExpressConfig.Fuel.Start)
+check(
+	dryAt < firstStopZ,
+	`driving on starting fuel alone runs dry at {math.floor(dryAt)} studs, before the first stop`
+)
+local withCoal = driveFrom(ExpressConfig.Fuel.Start + sackFuel)
+check(
+	withCoal >= firstStopZ,
+	`with one bought sack the train reaches the first stop ({math.floor(withCoal)} studs)`
+)
+for _, message in Engine.warnings do
+	check(false, "unexpected warning while driving: " .. message)
+end
 
 RunManager.EndRun(runId, false, "depot test complete")
 check(#Engine.warnings == 0, "Zero warnings during ExpressPhysicsDepot")

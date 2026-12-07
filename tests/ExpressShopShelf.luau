@@ -83,6 +83,48 @@ check(
 	"SheriffBoard built with TurnInPrompt"
 )
 
+-- The longer counter (one buy prompt in reach at a time) must still stand clear of the station and the track.
+local shelfCounter = shelf1:FindFirstChild("ShelfCounter")
+local shelfBlockers = {}
+for _, part in
+	game:GetService("Workspace")
+		:GetPartBoundsInBox(shelfCounter.CFrame, shelfCounter.Size + Vector3.new(2, 0, 2))
+do
+	if
+		part.CanCollide
+		and not part:IsDescendantOf(shelf1)
+		and not part:IsDescendantOf(run.itemsFolder)
+		and part.Name ~= "Terrain"
+		and not string.find(part.Name, "Ground", 1, true)
+		and not string.find(part.Name, "Snow", 1, true)
+	then
+		table.insert(shelfBlockers, part:GetFullName())
+	end
+end
+check(
+	#shelfBlockers == 0,
+	"the station Outfitter counter is clear of other parts: " .. table.concat(shelfBlockers, ", ")
+)
+local shelfPrompts = {}
+for _, display in shelf1:GetChildren() do
+	local prompt = display:FindFirstChild("BuyPrompt")
+	if prompt then
+		table.insert(shelfPrompts, display)
+	end
+end
+local closestPair = math.huge
+for i, a in shelfPrompts do
+	for j, b in shelfPrompts do
+		if i < j then
+			closestPair = math.min(closestPair, (a.Position - b.Position).Magnitude)
+		end
+	end
+end
+check(
+	#shelfPrompts == 6 and closestPair >= 4.5 and shelfPrompts[1].BuyPrompt.MaxActivationDistance <= 3,
+	`Outfitter stands are {string.format("%.1f", closestPair)} studs apart with a short reach (one prompt at a time)`
+)
+
 -- Try buying with 0 JB -> rejected cleanly.
 run.jingleBucks = 0
 local itemsBefore = #run.itemsFolder:GetChildren()

@@ -2177,7 +2177,7 @@ do
 	kr.enemies.spawnClock = -1e9
 	frames(20)
 	check(
-		kr.train.fuel == math.min(ExpressConfig.Fuel.Max, ExpressConfig.Fuel.Start + 20) or kr.train.fuel > 85,
+		math.abs(kr.train.fuel - math.min(ExpressConfig.Fuel.Max, ExpressConfig.Fuel.Start + 20)) < 1,
 		"a Coal Stoker tops up the furnace at departure"
 	)
 	check(kr.train.classFuelMultiplier == 0.9, "...and trims the crew's fuel burn")

@@ -218,7 +218,7 @@ local function updateStarterObjective(inRun: boolean)
 		then (if touch
 			then `Tap a present & drop it onto the {vehicleNoun}`
 			else `Hold [LMB] to carry a present. Release over the {vehicleNoun}.`)
-		elseif step == "Fuel" or step == "Burn" then `Put coal into the {fuelNoun}`
+		elseif step == "Fuel" or step == "Burn" then `Buy coal at the Coal Bin, then put it in the {fuelNoun}`
 		elseif step == "Drive" then (if touch
 			then `Tap Throttle to depart the Depot`
 			else `Drive the {vehicleNoun} · driver seat [W]`)

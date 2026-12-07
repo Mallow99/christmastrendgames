@@ -325,6 +325,14 @@ check(
 	soloRun.presents:CountAboard() >= 1 and soloRun.folder:GetAttribute("StarterStep") == "Fuel",
 	"loading a present onto the sleigh advances guide to Fuel"
 )
+check(findItem(soloRun, ExpressConfig.StarterGuide.FuelItem) == nil, "no free coal waits at the depot")
+local coalStand = soloRun.folder.ShopShelves.ShopShelf_Depot.Display_Coal
+local bucksBeforeCoal = soloRun.jingleBucks
+coalStand.BuyPrompt.Triggered:Fire(solo)
+check(
+	soloRun.jingleBucks == bucksBeforeCoal - ExpressConfig.Depot.CoalPrice,
+	"the crew buys its first coal at the depot Coal Bin"
+)
 local coal = assert(findItem(soloRun, ExpressConfig.StarterGuide.FuelItem))
 placeAt(solo, coal.Position)
 fire("DragAction", solo, { action = "Grab", target = coal })

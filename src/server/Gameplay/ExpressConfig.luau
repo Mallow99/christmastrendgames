@@ -69,7 +69,9 @@ ExpressConfig.Train = table.freeze({
 })
 
 ExpressConfig.Fuel = table.freeze({
-	Start = 70,
+	-- ~2.8 km at full throttle (1 fuel ≈ 61 m at FULL, 67 m at HALF). Sleighbell Halt is at 4 km, so every crew
+	-- buys coal at the depot before leaving (Depot.CoalPrice; a sack is 25 fuel, ~1.6 km). There is no free coal.
+	Start = 50,
 	Max = 100,
 	BurnPerSecond = table.freeze({ REVERSE = 0.4, STOP = 0.02, HALF = 0.42, FULL = 0.9 }) :: { [string]: number },
 	NightMultiplier = 1.15,
@@ -1805,6 +1807,12 @@ do
 	weights.AuroraReindeer = 14
 	ExpressConfig.CargoWeight = table.freeze(weights)
 end
+
+-- The starting depot is a small trading post: buy coal at the Coal Bin, supplies at the Outfitter counter, and sell
+-- anything dropped on the sell pad (station rules and prices).
+ExpressConfig.Depot = table.freeze({
+	CoalPrice = 35,
+})
 
 ExpressConfig.StarterGuide = table.freeze({
 	Duration = 120,

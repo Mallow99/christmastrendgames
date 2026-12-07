@@ -37,7 +37,16 @@ p.Character:PivotTo(caboose.PrimaryPart.CFrame)
 assert(drag.Drop(p), "dropping a present onto the sleigh welds it aboard")
 assert(step() == "Fuel" and run.presents:CountAboard() == 1, "loading a present advances guide to Fuel")
 
-local coal = assert(run.itemsFolder:FindFirstChild(config.StarterGuide.FuelItem))
+-- There is no free coal: the crew buys its first sack at the depot's Coal Bin.
+local function buyCoal(r, buyer)
+	assert(
+		r.itemsFolder:FindFirstChild(config.StarterGuide.FuelItem) == nil,
+		"no free coal waits at the depot"
+	)
+	r.folder.ShopShelves.ShopShelf_Depot.Display_Coal.BuyPrompt.Triggered:Fire(buyer)
+	return assert(r.itemsFolder:FindFirstChild(config.StarterGuide.FuelItem), "bought coal lands in the bin")
+end
+local coal = buyCoal(run, p)
 local oldFuel = 1
 run.train.fuel = oldFuel
 p.Character:PivotTo(coal.CFrame)
@@ -64,7 +73,7 @@ local stoker = Engine.newPlayer(game, 4423, "Stoker")
 local loader = Engine.newPlayer(game, 4424, "Loader")
 local coop = assert(manager.GetRun(manager.StartRun({ stoker, loader }, { difficulty = "Normal" })))
 task.wait()
-local earlyCoal = assert(coop.itemsFolder:FindFirstChild(config.StarterGuide.FuelItem))
+local earlyCoal = buyCoal(coop, stoker)
 local stove = assert(coop.train:GetFurnaceMouth())
 stoker.Character:PivotTo(earlyCoal.CFrame)
 assert(drag.Grab(stoker, earlyCoal))

@@ -224,6 +224,17 @@ What to watch with friends:
 - [ ] Someone leaves mid-run: the rest carry on; if nobody's left standing the run ends and everyone's home.
 - [ ] Frame rate and train smoothness for the friend who isn't hosting.
 
+### Depot trading post (Studio or published)
+
+- [ ] The run starts at the depot with 50 fuel and the difficulty's starting cash (Normal is 200 JB). No coal is lying
+      around.
+- [ ] At the **Coal Bin** (beside the sleigh), hold E on the coal sack to buy one for 35 JB. It drops into the bin.
+      Carry it into the Magic Stove: fuel rises by 25.
+- [ ] At the **Outfitter counter**, walk along it. Only one "Buy" prompt shows at a time, and each price tag is readable.
+- [ ] Drop any loot on the gold **Sell Pad** at the far end of the platform. It sells, and a toast shows the payout.
+- [ ] Leave without buying coal and the train runs dry around 2.8 km, short of Sleighbell Halt. Buy one sack and you
+      make it.
+
 ### Reserved run servers (published copy only)
 
 A published lobby sends each departing crew to its own reserved server (`ServerMode`, `RunTeleport`,

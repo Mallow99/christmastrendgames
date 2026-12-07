@@ -20,6 +20,15 @@ type Fields = {
 local ShopShelfService = {}
 ShopShelfService.__index = ShopShelfService
 
+-- Counter layout (station Outfitters and the depot): displays DEPOT_SPACING apart with a DEPOT_REACH prompt, so a
+-- player at the counter only ever has one buy prompt in reach (the Dec 6 playtest bought the wrong item where
+-- stands were 2-3 studs apart). Price tags show only up close, so a row of them never piles up on screen.
+local DEPOT_COUNTER_LENGTH = 28
+local DEPOT_SPACING = 4.8
+local DEPOT_REACH = 3
+local COAL_STAND_REACH = 7
+local PRICE_TAG_DISTANCE = 20
+
 export type ShopShelfService = typeof(setmetatable({} :: Fields, ShopShelfService))
 
 local ITEM_COLORS: { [string]: Color3 } = {
@@ -173,7 +182,7 @@ function ShopShelfService.EnsureStationShelf(
 	local counter = BuildUtil.Static(
 		model,
 		"ShelfCounter",
-		Vector3.new(4, 3.2, 19),
+		Vector3.new(4, 3.2, DEPOT_COUNTER_LENGTH),
 		CFrame.new(center + Vector3.new(0, 1.6, 0)),
 		Palette.Wood,
 		Enum.Material.WoodPlanks
@@ -181,7 +190,7 @@ function ShopShelfService.EnsureStationShelf(
 	BuildUtil.Static(
 		model,
 		"ShelfUpper",
-		Vector3.new(1.6, 0.4, 18.6),
+		Vector3.new(1.6, 0.4, DEPOT_COUNTER_LENGTH - 0.4),
 		CFrame.new(center + Vector3.new(-0.8, 4.4, 0)),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
@@ -212,7 +221,7 @@ function ShopShelfService.EnsureStationShelf(
 	for index, entry in stock do
 		local def = ExpressConfig.Items[entry.id]
 		if def then
-			local offsetZ = (index - 3.5) * 2.9
+			local offsetZ = (index - (#stock + 1) / 2) * DEPOT_SPACING
 			local itemSize = Vector3.new(
 				math.clamp(def.Size.X, 0.9, 1.8),
 				math.clamp(def.Size.Y, 0.6, 1.8),
@@ -229,9 +238,21 @@ function ShopShelfService.EnsureStationShelf(
 			)
 			display:SetAttribute("ShopItemId", entry.id)
 			display:SetAttribute("ShopPrice", entry.price)
-			BuildUtil.Billboard(display, `{def.DisplayName}\n${entry.price} JB`, 2.0, Palette.Gold, 65)
-			local prompt =
-				BuildUtil.Prompt(display, `Buy ${entry.price} JB`, def.DisplayName, 0.35, Enum.KeyCode.E, 10)
+			BuildUtil.Billboard(
+				display,
+				`{def.DisplayName}\n${entry.price} JB`,
+				2.0,
+				Palette.Gold,
+				PRICE_TAG_DISTANCE
+			)
+			local prompt = BuildUtil.Prompt(
+				display,
+				`Buy ${entry.price} JB`,
+				def.DisplayName,
+				0.35,
+				Enum.KeyCode.E,
+				DEPOT_REACH
+			)
 			prompt.Name = "BuyPrompt"
 			prompt.Triggered:Connect(function(player)
 				self:Purchase(player, entry.id, entry.price, counterMat.Position + Vector3.new(0, 1.6, 0))
@@ -246,7 +267,7 @@ function ShopShelfService.EnsureStationShelf(
 		model,
 		"SheriffBoard",
 		Vector3.new(0.8, 5.6, 4.4),
-		CFrame.new(center + Vector3.new(0, 2.8, -12.5)),
+		CFrame.new(center + Vector3.new(0, 2.8, -(DEPOT_COUNTER_LENGTH / 2 + 3))),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
 	)
@@ -272,7 +293,14 @@ function ShopShelfService.EnsureStationShelf(
 	return model
 end
 
-function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vector3): Model
+-- The starting depot's trading post: the Outfitter counter at `origin` and the Coal Bin's buy point at `coalOrigin`
+-- (coal is the crew's first fuel; none is free). Bought items land on the pickup mat, coal in the bin.
+function ShopShelfService.EnsureDepotShelf(
+	self: ShopShelfService,
+	origin: Vector3,
+	coalOrigin: Vector3?,
+	coalPrice: number?
+): Model
 	local existing = self.folder:FindFirstChild("ShopShelf_Depot")
 	if existing and existing:IsA("Model") then
 		return existing
@@ -282,7 +310,7 @@ function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vecto
 	local counter = BuildUtil.Static(
 		model,
 		"ShelfCounter",
-		Vector3.new(4, 3.2, 22),
+		Vector3.new(4, 3.2, DEPOT_COUNTER_LENGTH),
 		CFrame.new(center + Vector3.new(0, 1.6, 0)),
 		Palette.Wood,
 		Enum.Material.WoodPlanks
@@ -290,7 +318,7 @@ function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vecto
 	BuildUtil.Static(
 		model,
 		"ShelfUpper",
-		Vector3.new(1.6, 0.4, 21.4),
+		Vector3.new(1.6, 0.4, DEPOT_COUNTER_LENGTH - 0.6),
 		CFrame.new(center + Vector3.new(0.8, 4.4, 0)),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
@@ -317,7 +345,6 @@ function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vecto
 	BuildUtil.Billboard(counterMat, "PICKUP COUNTER · GRAB SUPPLIES", 2.0, Palette.Ice, 70)
 
 	local stock = {
-		{ id = "Coal", price = 35 },
 		{ id = "Bandage", price = ExpressConfig.Outfitter.Bandage },
 		{ id = "HotCocoa", price = ExpressConfig.Outfitter.HotCocoa },
 		{ id = "RepairPlanks", price = 35 },
@@ -325,10 +352,36 @@ function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vecto
 		{ id = "AmmoBox", price = 45 },
 		{ id = "KnitHelmet", price = ExpressConfig.Outfitter.KnitHelmet },
 	}
+	if coalOrigin and coalPrice then
+		local coalDef = ExpressConfig.Items.Coal
+		local stand = BuildUtil.Static(
+			model,
+			"Display_Coal",
+			Vector3.new(1.8, 1.2, 1.6),
+			CFrame.new(coalOrigin.X, 3.9 + 0.6, coalOrigin.Z + 3.6),
+			ITEM_COLORS.Coal,
+			Enum.Material.Slate,
+			{ CanCollide = false }
+		)
+		stand:SetAttribute("ShopItemId", "Coal")
+		stand:SetAttribute("ShopPrice", coalPrice)
+		local prompt = BuildUtil.Prompt(
+			stand,
+			`Buy ${coalPrice} JB`,
+			`{coalDef.DisplayName} (+{coalDef.Fuel} fuel)`,
+			0.25,
+			Enum.KeyCode.E,
+			COAL_STAND_REACH
+		)
+		prompt.Name = "BuyPrompt"
+		prompt.Triggered:Connect(function(player)
+			self:Purchase(player, "Coal", coalPrice, coalOrigin + Vector3.new(0, 1.2, 0))
+		end)
+	end
 	for index, entry in stock do
 		local def = ExpressConfig.Items[entry.id]
 		if def then
-			local offsetZ = (index - (#stock + 1) / 2) * 2.9
+			local offsetZ = (index - (#stock + 1) / 2) * DEPOT_SPACING
 			local itemSize = Vector3.new(
 				math.clamp(def.Size.X, 0.9, 1.8),
 				math.clamp(def.Size.Y, 0.6, 1.8),
@@ -345,9 +398,21 @@ function ShopShelfService.EnsureDepotShelf(self: ShopShelfService, origin: Vecto
 			)
 			display:SetAttribute("ShopItemId", entry.id)
 			display:SetAttribute("ShopPrice", entry.price)
-			BuildUtil.Billboard(display, `{def.DisplayName}\n${entry.price} JB`, 2.0, Palette.Gold, 65)
-			local prompt =
-				BuildUtil.Prompt(display, `Buy ${entry.price} JB`, def.DisplayName, 0.25, Enum.KeyCode.E, 10)
+			BuildUtil.Billboard(
+				display,
+				`{def.DisplayName}\n${entry.price} JB`,
+				2.0,
+				Palette.Gold,
+				PRICE_TAG_DISTANCE
+			)
+			local prompt = BuildUtil.Prompt(
+				display,
+				`Buy ${entry.price} JB`,
+				def.DisplayName,
+				0.25,
+				Enum.KeyCode.E,
+				DEPOT_REACH
+			)
 			prompt.Name = "BuyPrompt"
 			prompt.Triggered:Connect(function(player)
 				self:Purchase(player, entry.id, entry.price, counterMat.Position + Vector3.new(0, 1.6, 0))

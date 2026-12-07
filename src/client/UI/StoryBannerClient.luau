@@ -53,13 +53,17 @@ function StoryBannerClient.Start(screen: Ui.Screen, cue: (string, number, boolea
 			table.clear(heard)
 			table.clear(queue)
 			nextDispatch, nearSafeZone = 0, false
-			screen.Open("Dispatch", "Dispatch from Santa's Sleigh", function(body)
-				for _, line in Lore.Dispatch do
-					local text = Ui.Label(body, line, 0, 17)
-					text.AutomaticSize = Enum.AutomaticSize.Y
-				end
-				Ui.Button(body, "Skip dispatch", screen.Close, true)
-			end)
+			-- The story panel covers a quarter of the screen at the depot, so it opens on a player's first run only;
+			-- later runs keep the short dispatch banners. (The lore stays in the Journal.)
+			if ClientState.Get().runsCompleted == 0 then
+				screen.Open("Dispatch", "Dispatch from Santa's Sleigh", function(body)
+					for _, line in Lore.Dispatch do
+						local text = Ui.Label(body, line, 0, 17)
+						text.AutomaticSize = Enum.AutomaticSize.Y
+					end
+					Ui.Button(body, "Skip dispatch", screen.Close, true)
+				end)
+			end
 		end
 		local runs = workspace:FindFirstChild("ExpressRuns")
 		local folder = runs and runs:FindFirstChild(activeId)

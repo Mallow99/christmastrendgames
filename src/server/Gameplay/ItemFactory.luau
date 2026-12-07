@@ -939,8 +939,12 @@ function ItemFactory.Create(itemId: string, cf: CFrame, rng: Random?): BasePart
 	end
 	root:SetAttribute("Placeholder", true)
 	decorate(itemId, root, random)
-	local labelRange = if def.Deliver then 14 else 24
-	BuildUtil.Billboard(root, def.DisplayName, def.Size.Y / 2 + 1.2, Palette.White, labelRange)
+	-- Plain presents go unlabelled: six of them stack on the depot dock (and later in the cars), and their name
+	-- tags piled into an unreadable smear. Lost and Golden presents keep theirs, since those are worth spotting.
+	if itemId ~= "Present" then
+		local labelRange = if def.Deliver then 14 else 24
+		BuildUtil.Billboard(root, def.DisplayName, def.Size.Y / 2 + 1.2, Palette.White, labelRange)
+	end
 	return root
 end
 
