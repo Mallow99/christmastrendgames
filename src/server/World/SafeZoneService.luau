@@ -3,14 +3,15 @@
 -- and the North Pole Sanctuary at 60 km. Leg-end stations are named and dressed after the leg variant the run
 -- rolled (ExpressConfig.StationThemes).
 --
--- A Safe Stop (World/SafeStopBuilder) is safe because of its palisade and its six Station Guards, not because of
--- magic: enemies never spawn inside SafeRadius, but they may walk in, and the guards shoot them. Its services:
---   * General Store: shelves of stands to buy cars, fuel, ammo, medkits, weapons and shutters.
---   * Sell Counter: loot left on its pad is sold for Jingle Bucks.
+-- A Safe Stop (World/SafeStopBuilder) is safe because of its palisades and its eight Station Guards, not because of
+-- magic: enemies never spawn inside SafeRadius, but they may walk in, and the guards shoot them. It has a platform
+-- on each side of the line. Store side (+X):
+--   * General Store: real goods on display to buy cars, fuel, ammo, medkits, weapons and shutters.
+--   * Sell Counter (inside the store): loot left on its pad is sold for Jingle Bucks.
 --   * Infirmary: the crew respawns here; heal to full for a fee.
---   * Repair Yard (platform): full sleigh repair for a fee, Repair Planks.
---   * Coal Bunker (platform): coal sacks.
 --   * Kid Delivery Zone (platform): while the train is docked, every rescued passenger aboard is delivered.
+--   * Workshop Presents (platform): a free sack of presents, restocked every time the train docks.
+-- Workshop side (-X): Repair Yard (full sleigh repair for a fee, Repair Planks), Coal Bunker, Hiring and Quest Boards.
 -- Docking (locomotive stopped alongside the platform) also repairs half the damage and heals the crew on the first
 -- visit, and respawns anyone eliminated since the last station.
 
@@ -181,9 +182,9 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			guards = {},
 		}
 		table.insert(self.stations, station)
-		-- The compound on the platform side, the theme's dressing across the track.
+		-- The compound spans both sides of the line (store side +X, workshop side -X).
 		local fp = Layout.footprint
-		world:AddFeature("SafeZone", config.Z, 1, { stationIndex = index }, {
+		world:AddFeature("SafeZone", config.Z, 0, { stationIndex = index }, {
 			xMin = fp.xMin,
 			xMax = fp.xMax,
 			zMin = config.Z + fp.zMin,

@@ -3,7 +3,10 @@
 --   1. Every station theme builds a walled compound with no clipping parts, under the part budget.
 --   2. Every service is there, with a keeper, and its prompt (or pad) is reachable on foot from the sleigh; the
 --      yard's services only through a gate (block the gates and they are cut off).
---   3. Six Station Guards: four on the corner towers, two on the gate walks.
+--   3. Eight Station Guards: six on the corner towers (two of them across the line), two on the gate walks.
+--   6. Both sides of the line (playtest 1): the store side (+X) has the General Store, Infirmary, Sell Counter
+--      and Workshop Presents; the workshop side (-X) has its own platform, the Repair Yard, Coal Bunker and the
+--      boards. Level crossings join them.
 --   4. In a run: guards kill enemies at the wall, never shoot a player, and enemies inside are not made to vanish.
 --   5. Stops come at most ~12 minutes apart at the ends of the line (4 km and 55 km stops).
 --   lune run tests/ExpressStations
@@ -53,7 +56,7 @@ local SafeZoneService = Engine.require(SSS.World.SafeZoneService)
 local SafeStopBuilder = Engine.require(SSS.World.SafeStopBuilder)
 local L = SafeStopBuilder.Layout
 
-local PART_BUDGET = 800
+local PART_BUDGET = 1150 -- Dec 8: both sides of the line, real shop goods (PLAN.md decisions log)
 
 local items = {}
 for _, entry in SafeZoneService.ShopEntries do
@@ -193,8 +196,8 @@ end
 -- path, building floors; the snow at y 0 otherwise). Any other colliding part whose height overlaps a player's
 -- body above that floor blocks the cell. Walking may step up at most 1 stud between cells (the ramps climb 0.27 a
 -- stud) and may drop any height.
-local WALKABLE = { Platform = true, Ramp = true, YardPath = true, ShopFloor = true }
-local GRID = { x0 = -12, x1 = 122, z0 = -182, z1 = 182 }
+local WALKABLE = { Platform = true, Ramp = true, YardPath = true, ShopFloor = true, LevelCrossing = true }
+local GRID = { x0 = -50, x1 = 122, z0 = -197, z1 = 197 }
 
 local function localPoint(part, point)
 	return part.CFrame:PointToObjectSpace(point)
@@ -417,7 +420,7 @@ for _, themeName in themes do
 		)
 
 		-- Guards.
-		check(#layout.guards == 6, "six Station Guards")
+		check(#layout.guards == 8, "eight Station Guards")
 		local onTowers, onGates = 0, 0
 		for _, guard in layout.guards do
 			check(
@@ -432,7 +435,62 @@ for _, themeName in themes do
 			end
 			check(p.Y > 14, "guards stand above the wall")
 		end
-		check(onTowers == 4 and onGates == 2, "four guards on the corner towers, two over the gates")
+		check(
+			onTowers == 6 and onGates == 2,
+			"six guards on the corner towers (two across the line), two over the gates"
+		)
+
+		-- 6. Both sides of the line.
+		local platforms = {}
+		for _, d in model:GetChildren() do
+			if d.Name == "Platform" then
+				table.insert(platforms, d)
+			end
+		end
+		table.sort(platforms, function(a, b)
+			return a.Position.X < b.Position.X
+		end)
+		check(
+			#platforms == 2
+				and math.abs(platforms[1].Position.X + platforms[2].Position.X) < 0.01
+				and platforms[1].Size == platforms[2].Size,
+			"a real platform on each side of the line, mirrored"
+		)
+		local function sideOf(part)
+			return if part.Position.X > 0 then 1 else -1
+		end
+		check(
+			sideOf(layout.healPrompt.Parent) == 1 and sideOf(layout.sellPad) == 1,
+			"store side (+X): the Infirmary and Sell Counter"
+		)
+		check(sideOf(model.Stand_Coal) == 1, "store side: the General Store")
+		check(layout.pileOrigin.Position.X > 0, "store side: the Workshop Presents pile")
+		check(sideOf(layout.repairPrompt.Parent) == -1, "workshop side (-X): the Repair Yard")
+		check(sideOf(model.CoalHeap) == -1, "workshop side: the Coal Bunker")
+		check(sideOf(layout.keepers.Repair.HumanoidRootPart) == -1, "Mechanic Bolt on the far side")
+		check(
+			layout.boardAnchor.Position.X < 0 and layout.boardAnchor.RightVector.X < -0.99,
+			"the boards' anchor is on the far platform, in the mirrored frame"
+		)
+		check(
+			reachPrompt(layout.repairPrompt) and canReach(model.CoalHeap.Position, 9),
+			"the far side is reachable on foot over a level crossing"
+		)
+		local crossingCount = 0
+		for _, d in model:GetChildren() do
+			if d.Name == "LevelCrossing" then
+				crossingCount += 1
+				check(math.abs(d.Position.X) < 0.01 and d.Size.X > 30, "a level crossing spans the line")
+			end
+		end
+		check(crossingCount == 2, "a level crossing past each platform end")
+		local farGuards = 0
+		for _, guard in layout.guards do
+			if guard.root.Position.X < 0 then
+				farGuards += 1
+			end
+		end
+		check(farGuards == 2, "two guards on the far trackside towers")
 	end
 	model:Destroy()
 end
@@ -454,7 +512,10 @@ run.train.speed = 0
 run.train:_layout(true)
 frames(60)
 local station = run.safeZones:GetDockedStation()
-check(station ~= nil and station.model ~= nil and #station.guards == 6, "a docked station has its six guards")
+check(
+	station ~= nil and station.model ~= nil and #station.guards == 8,
+	"a docked station has its eight guards"
+)
 local laneX, z = run.laneX, station.z
 
 local function root(player)

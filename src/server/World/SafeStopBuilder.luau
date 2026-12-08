@@ -1,20 +1,23 @@
 --!strict
--- The Safe Stop compound (docs/plans/STOPS-OVERHAUL.md): what makes a station safe is its walls and guards.
+-- The Safe Stop compound (docs/plans/STOPS-OVERHAUL.md): what makes a station safe is its walls and guards. Since
+-- the Dec 7 playtest ("stops feel fake, everything is on one side") it spans both sides of the line:
 --
---   * The platform runs along the track. Its trackside edge stays open so the sleigh can dock.
---   * A log palisade (World/Palisade) closes both ends of the platform and wraps a service yard behind it. Two
---     gates in the yard's front wall face the platform; a ramp runs down from the platform through each.
---   * Six Station Guards: one on a tower at each wall corner and one on the walkway over each gate.
---   * Services, each with a keeper NPC and a sign: the Repair Yard and the Coal Bunker on the platform (by the
---     sleigh), the Kid Delivery Zone on the platform, and in the yard, along a lit path from the gates, the Sell
---     Counter, the Infirmary (where the crew respawns, and heals for a fee) and the General Store (shelves you walk
---     up to).
+--   * Store side (+X): the platform runs along the track, its trackside edge open so the sleigh can dock. A log
+--     palisade (World/Palisade) closes both ends and wraps a service yard behind it; two gates face the platform
+--     and a ramp runs down through each. In the yard, along a lit path: the Infirmary (where the crew respawns, and
+--     heals for a fee) and the General Store (real goods on tables, guns on racks, car catalogues, and the Sell
+--     Counter inside). On the platform: the Kid Delivery Zone and the Workshop Presents pile.
+--   * Workshop side (-X): a mirrored platform, walled behind, with the Repair Yard, the Coal Bunker and the Hiring
+--     and Quest Boards. The theme's dressing stands behind its wall.
+--   * Level crossings past both platform ends join the two sides when the sleigh isn't docked between them.
+--   * Eight Station Guards: one on each corner tower (six), one on the walkway over each gate.
 --
 -- This module only builds parts, NPCs and ProximityPrompts; SafeZoneService wires the prompts to the run, and its
 -- Step fires the guards. Pure enough for tests and tools/preview/dump_world.luau.
 --
 -- Coordinates: `origin` is the station marker on the track centre line at ground level, axis-aligned; +X is the
--- platform side, x is lane-relative and z is along the line. Player scale: about 5 to 6.5 studs tall, 2 wide.
+-- store side, x is lane-relative and z is along the line. The workshop side is built in `origin` turned half a
+-- turn, so the same builders (platform, keepers facing the line) serve both sides. Player scale: about 5 to 6.5 studs tall, 2 wide.
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
@@ -56,7 +59,7 @@ export type Layout = {
 	deliveryPad: BasePart,
 	spawnCFrame: CFrame, -- the Infirmary: the crew respawns here
 	pileOrigin: CFrame, -- the Workshop present pile on the platform
-	boardAnchor: CFrame, -- the hiring and quest boards stand along the platform's back edge
+	boardAnchor: CFrame, -- the hiring and quest boards stand along the far platform's back edge (-X faces the line)
 }
 
 -- Platform (unchanged from the old stations; SafeZoneService docks against it).
@@ -69,7 +72,14 @@ local PLATFORM_HALF = ExpressConfig.SafeZones.StationHalfLength - 20 -- 150
 local WALL = table.freeze({ height = 13, thick = 1.6, post = 2.6, bay = 16 })
 local FRONT_X = 33 -- the yard's front wall, just behind the platform
 local BACK_X = 110
-local END_Z = 165 -- end walls, past the platform's ends
+local END_Z = 180 -- end walls, past the platform's ends and the level crossings
+-- The far side (across the track, built in a frame turned half a turn so its local +X points away from the line):
+-- a mirrored platform with the Repair Yard, the Coal Bunker and the Hiring and Quest Boards, walled behind.
+local FAR_BACK_X = 38 -- the far wall, behind the far platform
+local DECOR_SHIFT = 16 -- the theme dressing stands behind the far wall
+-- Level crossings past each platform end: a ramp down each platform's trackside strip, then a plank deck across
+-- the rails, so the crew can walk between the platforms when the sleigh isn't docked between them.
+local CROSSING = table.freeze({ x0 = 9, x1 = 17, run = 12, deck = 8 })
 local TRACK_TOWER_X = 13.5 -- trackside corner towers stand just off the sleigh (x -7..7)
 local TOWER = 8
 local TOWER_DECK = 15 -- deck top
@@ -106,9 +116,11 @@ SafeStopBuilder.Layout = table.freeze({
 	endZ = END_Z,
 	gates = GATES,
 	gateHalf = GATE_HALF,
-	-- The world footprint: the compound, plus the theme dressing across the track.
+	farBackX = FAR_BACK_X,
+	crossing = CROSSING,
+	-- The world footprint: the compound on both sides, plus the theme dressing behind the far wall.
 	footprint = table.freeze({
-		xMin = -92,
+		xMin = -(98 + DECOR_SHIFT + 10),
 		xMax = BACK_X + TOWER / 2 + 4,
 		zMin = -END_Z - 10,
 		zMax = END_Z + 10,
@@ -312,6 +324,93 @@ local function walls(model: Instance, origin: CFrame)
 	for _, x in { TRACK_TOWER_X, BACK_X } do
 		for _, z in { -END_Z, END_Z } do
 			tower(model, origin, x, z)
+		end
+	end
+end
+
+-- The far side's wall, built in the far frame: back wall, two end walls, a tower on each corner.
+local function farWalls(model: Instance, far: CFrame)
+	local half = TOWER / 2
+	local towerInset = { startInset = half, endInset = half }
+	Palisade.Run(
+		model,
+		far,
+		{ Vector2.new(TRACK_TOWER_X, END_Z), Vector2.new(FAR_BACK_X, END_Z) },
+		WALL,
+		towerInset
+	)
+	Palisade.Run(
+		model,
+		far,
+		{ Vector2.new(FAR_BACK_X, END_Z), Vector2.new(FAR_BACK_X, -END_Z) },
+		WALL,
+		towerInset
+	)
+	Palisade.Run(
+		model,
+		far,
+		{ Vector2.new(FAR_BACK_X, -END_Z), Vector2.new(TRACK_TOWER_X, -END_Z) },
+		WALL,
+		towerInset
+	)
+	for _, x in { TRACK_TOWER_X, FAR_BACK_X } do
+		for _, z in { -END_Z, END_Z } do
+			tower(model, far, x, z)
+		end
+	end
+end
+
+local function crossings(model: Instance, origin: CFrame)
+	local c = CROSSING
+	local angle = math.atan2(PLATFORM_HEIGHT, c.run)
+	local length = math.sqrt(c.run * c.run + PLATFORM_HEIGHT * PLATFORM_HEIGHT) + 0.2
+	for _, endSign in { -1, 1 } do
+		local z0 = endSign * PLATFORM_HALF
+		for _, side in { -1, 1 } do
+			-- Down from the platform end, along the line (Rx tips +Z down for the +Z end, up for the -Z end).
+			piece(
+				model,
+				origin,
+				"Ramp",
+				Vector3.new(c.x1 - c.x0, 0.8, length),
+				CFrame.new(side * (c.x0 + c.x1) / 2, PLATFORM_HEIGHT / 2 - 0.4, z0 + endSign * c.run / 2)
+					* CFrame.Angles(endSign * angle, 0, 0),
+				Palette.Stone,
+				Enum.Material.Concrete
+			)
+		end
+		local deckZ = z0 + endSign * (c.run + 0.4 + c.deck / 2)
+		piece(
+			model,
+			origin,
+			"LevelCrossing",
+			Vector3.new(c.x1 * 2, 0.3, c.deck),
+			CFrame.new(0, 0.15, deckZ),
+			Palette.Wood,
+			Enum.Material.WoodPlanks
+		)
+		for _, side in { -1, 1 } do
+			-- A crossing sign at each end of the deck, facing along the line.
+			piece(
+				model,
+				origin,
+				"CrossingSignPost",
+				Vector3.new(0.4, 5, 0.4),
+				CFrame.new(side * (c.x1 + 1), 2.5, deckZ),
+				Palette.DarkWood,
+				Enum.Material.Wood
+			)
+			local sign = piece(
+				model,
+				origin,
+				"CrossingSign",
+				Vector3.new(3, 0.6, 0.2),
+				CFrame.new(side * (c.x1 + 1), 4.4, deckZ + endSign * 0.31) * CFrame.Angles(0, 0, math.rad(35)),
+				Palette.White,
+				Enum.Material.SmoothPlastic,
+				DECO
+			)
+			sign:SetAttribute("Placeholder", true)
 		end
 	end
 end
@@ -1168,16 +1267,26 @@ function SafeStopBuilder.Build(origin: CFrame, opts: Options): Layout
 	nameBoard(model, origin, opts.name, opts.theme)
 	yard(model, origin)
 	christmasTree(model, origin, Vector3.new(84, 0, 20), 1.4)
+	-- The far side, mirrored: the same platform, walled, with the workshop services and the boards.
+	local far = origin * CFrame.Angles(0, math.pi, 0)
+	platform(model, far, opts.theme)
+	farWalls(model, far)
+	crossings(model, origin)
 	local deliveryPad = deliveryZone(model, origin)
-	local mechanic, repairPrompt = repairYard(model, origin, opts.repairCost, opts.items, shopPrompts)
-	local collier = coalBunker(model, origin, opts.items, shopPrompts)
+	local mechanic, repairPrompt = repairYard(model, far, opts.repairCost, opts.items, shopPrompts)
+	local collier = coalBunker(model, far, opts.items, shopPrompts)
 	local nurse, healPrompt, spawnCFrame = infirmary(model, origin, opts.healCost)
 	local shopkeeper, clerk, sellPad = generalStore(model, origin, opts.items, shopPrompts)
-	-- The theme's signature dressing stands across the track, where the crew sees it from the sleigh.
-	StationDecor.Build(model, origin * CFrame.Angles(0, math.pi, 0), opts.theme, opts.rng)
+	-- The theme's signature dressing stands behind the far wall, where the crew sees it from the sleigh.
+	StationDecor.Build(model, far * CFrame.new(DECOR_SHIFT, 0, 0), opts.theme, opts.rng)
+	local guardList = guards(model, origin)
+	for _, z in { -END_Z, END_Z } do
+		-- The far trackside towers watch the line too.
+		table.insert(guardList, guard(model, far, Vector3.new(TRACK_TOWER_X, TOWER_DECK, z), -1))
+	end
 	return {
 		model = model,
-		guards = guards(model, origin),
+		guards = guardList,
 		keepers = {
 			Store = shopkeeper,
 			Sell = clerk,
@@ -1192,7 +1301,8 @@ function SafeStopBuilder.Build(origin: CFrame, opts: Options): Layout
 		deliveryPad = deliveryPad,
 		spawnCFrame = spawnCFrame,
 		pileOrigin = origin * CFrame.new(PLATFORM_X + 4, PLATFORM_HEIGHT, -22),
-		boardAnchor = origin * CFrame.new(PLATFORM_BACK - 2, PLATFORM_HEIGHT, 0),
+		-- The far platform's back edge, in the far frame: local -X faces the track.
+		boardAnchor = far * CFrame.new(PLATFORM_BACK - 2, PLATFORM_HEIGHT, 0),
 	}
 end
 
