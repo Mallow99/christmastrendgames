@@ -19,6 +19,7 @@ local BuildUtil = require(script.Parent.BuildUtil)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
+local NoticeBoard = require(script.Parent.NoticeBoard)
 local NpcBuilder = require(script.Parent.NpcBuilder)
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local RunUtil = require(script.Parent.RunUtil)
@@ -364,6 +365,8 @@ end
 
 ---------------------------------------------------------------- recruit spots
 
+-- `feet` is the ground point: NpcBuilder lifts the root to its pivot height itself (adding it again here floated
+-- every recruit 3 studs up, one of the Dec 7 playtest's "floating" notes).
 local function recruitNpc(def: ExpressConfig.HandDef, feet: CFrame, parent: Instance): Model
 	local npc = NpcBuilder.Build(npcSpec(def), feet)
 	npc:SetAttribute("RecruitNpc", true)
@@ -410,7 +413,7 @@ function HiredHandService._spawnWanderer(self: HiredHandService, feature: any): 
 		Enum.Material.Wood
 	)
 	BuildUtil.Sign(sign, "WILL WORK FOR PASSAGE", Enum.NormalId.Front, Palette.Gold)
-	local npc = recruitNpc(def, facing * CFrame.new(0, NpcBuilder.PivotHeight(1), -1), model)
+	local npc = recruitNpc(def, facing * CFrame.new(0, 0, -1), model)
 	local root = npc.PrimaryPart
 	if root then
 		self:Offer(root, key, math.floor(def.Cost * Hiring.WandererDiscount))
@@ -424,32 +427,53 @@ function HiredHandService.SpawnStableHand(self: HiredHandService, key: string, f
 	if not def or self:IsHired(key) then
 		return
 	end
-	local npc = recruitNpc(def, feet * CFrame.new(0, NpcBuilder.PivotHeight(1.15), 0), parent)
+	local npc = recruitNpc(def, feet, parent)
 	local root = npc.PrimaryPart
 	if root then
 		self:Offer(root, key, 0)
 	end
 end
 
+-- The Hiring Board stands on the workshop platform: a grounded notice board with a "crew wanted" notice per hand,
+-- and the hands themselves waiting behind a table beside it, facing the line.
 function HiredHandService._buildBoard(self: HiredHandService, station: any, model: Model, anchor: CFrame)
 	if #station.hires == 0 then
 		return
 	end
 	local boardCF = anchor * CFrame.new(0, 0, -80)
-	local board = BuildUtil.Static(
+	local board = NoticeBoard.Build(model, boardCF, "HIRING BOARD", Palette.DeepGreen)
+	board.panel.Name = "HiringBoard"
+	local count = #station.hires
+	for index, key in station.hires do
+		local def = ExpressConfig.Hands[key]
+		if def then
+			NoticeBoard.Note(
+				model,
+				board.noteAt(index, count),
+				`CREW WANTED\n{def.DisplayName}\n{def.Cost} JB`,
+				math.min(2.6, 10 / count - 0.6),
+				2.6
+			)
+		end
+	end
+	-- The hiring table beside the board (toward +z), long enough for every hand behind it.
+	local tableLength = math.max(4, count * 2.6 + 1)
+	local tableZ = 5.8 + 1.2 + tableLength / 2
+	BuildUtil.Static(
 		model,
-		"HiringBoard",
-		Vector3.new(0.5, 5, 10),
-		boardCF * CFrame.new(0, 4.5, 0),
+		"HiringTable",
+		Vector3.new(1.8, 3, tableLength),
+		boardCF * CFrame.new(-1.6, 1.5, tableZ),
 		Palette.Wood,
 		Enum.Material.WoodPlanks
 	)
-	BuildUtil.Sign(board, "HIRING BOARD", Enum.NormalId.Left, Palette.Gold)
 	for index, key in station.hires do
 		local def = ExpressConfig.Hands[key]
 		if def and not self:IsHired(key) then
-			local spot = boardCF * CFrame.new(-3, 0, (index - 1.5) * 5)
-			local npc = recruitNpc(def, spot * CFrame.new(0, NpcBuilder.PivotHeight(1), 0), model)
+			local spot = boardCF
+				* CFrame.new(0.4, 0, tableZ + (index - (count + 1) / 2) * 2.6)
+				* CFrame.Angles(0, math.pi / 2, 0) -- face the table and the line (-X)
+			local npc = recruitNpc(def, spot, model)
 			local root = npc.PrimaryPart
 			if root then
 				self:Offer(root, key, def.Cost)

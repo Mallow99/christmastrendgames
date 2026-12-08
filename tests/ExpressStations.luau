@@ -7,6 +7,7 @@
 --   6. Both sides of the line (playtest 1): the store side (+X) has the General Store, Infirmary, Sell Counter
 --      and Workshop Presents; the workshop side (-X) has its own platform, the Repair Yard, Coal Bunker and the
 --      boards. Level crossings join them.
+--   8. The Hiring and Quest Boards are grounded notice boards (posts, roof, paper notices); hands wait at a table.
 --   7. Workshop Presents refill on every dock (not once per stop); an empty sack says "Restocks when you return".
 --   4. In a run: guards kill enemies at the wall, never shoot a player, and enemies inside are not made to vanish.
 --   5. Stops come at most ~12 minutes apart at the ends of the line (4 km and 55 km stops).
@@ -703,6 +704,62 @@ check(
 	(root(p1).Position - station.spawnCFrame.Position).Magnitude < 8,
 	"the crew stands in the Infirmary (respawn point)"
 )
+
+---------------------------------------------------------------- 8: grounded notice boards on the workshop side
+
+local platformTop = ExpressConfig.Track.GroundY + L.platformHeight
+local questBoard = station.model:FindFirstChild("QuestBoard")
+check(
+	questBoard ~= nil and questBoard.Position.X < laneX - 20,
+	"the Quest Board stands on the workshop platform"
+)
+local posts, grounded = 0, true
+for _, d in station.model:GetChildren() do
+	if d.Name == "BoardPost" then
+		posts += 1
+		grounded = grounded and math.abs(d.Position.Y - d.Size.Y / 2 - platformTop) < 0.05
+	end
+end
+check(posts >= 2 and grounded, `board posts stand on the platform ({posts} posts)`)
+check(station.model:FindFirstChild("BoardRoof") ~= nil, "the boards have a roof")
+local questNotes = 0
+for _, d in station.model:GetChildren() do
+	if d.Name == "QuestNote" then
+		questNotes += 1
+		check(
+			d:FindFirstChild("QuestPrompt") ~= nil and d:FindFirstChild("Sign") ~= nil,
+			"a paper quest notice with its job"
+		)
+		check(
+			d.Size.X <= 0.15 and enumName(d.__props.Material) ~= "Neon",
+			"the notice is thin paper on the board"
+		)
+	end
+end
+check(questNotes >= 1, "the Quest Board offers jobs")
+local hiringBoard = station.model:FindFirstChild("HiringBoard")
+if hiringBoard then
+	local hiringTable = station.model:FindFirstChild("HiringTable")
+	check(hiringTable ~= nil, "the hired hands have a table beside the Hiring Board")
+	check(
+		math.abs(hiringTable.Position.Y - hiringTable.Size.Y / 2 - platformTop) < 0.05,
+		"the hiring table stands on the platform"
+	)
+	local hands = 0
+	for _, d in station.model:GetChildren() do
+		if d:GetAttribute("RecruitNpc") then
+			hands += 1
+			local r = d.HumanoidRootPart.Position
+			check(
+				r.X < hiringTable.Position.X
+					and math.abs(r.Z - hiringTable.Position.Z) <= hiringTable.Size.Z / 2,
+				`{d.Name} waits behind the hiring table`
+			)
+			check(math.abs(r.Y - 3 - platformTop) < 0.05, `{d.Name} stands on the platform`)
+		end
+	end
+	check(hands >= 1, "hands wait at the Hiring Board")
+end
 
 ---------------------------------------------------------------- 7: Workshop Presents restock on every dock
 
