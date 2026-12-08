@@ -596,6 +596,15 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	-- Telegraph poles along the -X verge: stone footing, square timber pole, cap block, crossarm, glass
 	-- insulators, and one continuous wire per insulator strung to the next pole (wire height WIRE_Y).
 	local WIRE_Y = 15.6
+	-- Safe Stops span both sides of the line now: no pole or wire inside a station's compound.
+	local function inStation(z: number): boolean
+		for _, feature in self.features do
+			if feature.kind == "SafeZone" and z >= feature.footprint.zMin and z <= feature.footprint.zMax then
+				return true
+			end
+		end
+		return false
+	end
 	local function poleXAt(z: number): number
 		if self:IsAreaFree(-18, -14, z - 2, z + 2, 0) then
 			return laneX - 16
@@ -604,10 +613,10 @@ function WorldStreamer._buildChunk(self: WorldStreamer, index: number)
 	end
 	for z = zMin, zMin + L - 1, 100 do
 		-- No pole inside a tunnel ridge, and no wire running into one.
-		if tunnelAt(z) then
+		if tunnelAt(z) or inStation(z) then
 			continue
 		end
-		local strung = not tunnelAt(z + 100)
+		local strung = not tunnelAt(z + 100) and not inStation(z + 100)
 		local x0 = poleXAt(z)
 		local x1 = poleXAt(z + 100)
 		local footingY = 0.4
@@ -1044,9 +1053,10 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 		Vector3.new(padSize.X, 0.2, padSize.Z),
 		sellCF * CFrame.new(0, -0.1, 0),
 		Palette.Gold,
-		Enum.Material.Neon,
-		{ CanCollide = false, Transparency = 0.55 }
+		Enum.Material.SmoothPlastic,
+		{ CanCollide = false }
 	)
+	BuildUtil.Marker(sellPad, 12)
 	for _, side in { -1, 1 } do
 		BuildUtil.Static(
 			depot,

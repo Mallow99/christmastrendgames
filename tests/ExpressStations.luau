@@ -3,7 +3,12 @@
 --   1. Every station theme builds a walled compound with no clipping parts, under the part budget.
 --   2. Every service is there, with a keeper, and its prompt (or pad) is reachable on foot from the sleigh; the
 --      yard's services only through a gate (block the gates and they are cut off).
---   3. Six Station Guards: four on the corner towers, two on the gate walks.
+--   3. Eight Station Guards: six on the corner towers (two of them across the line), two on the gate walks.
+--   6. Both sides of the line (playtest 1): the store side (+X) has the General Store, Infirmary, Sell Counter
+--      and Workshop Presents; the workshop side (-X) has its own platform, the Repair Yard, Coal Bunker and the
+--      boards. Level crossings join them.
+--   8. The Hiring and Quest Boards are grounded notice boards (posts, roof, paper notices); hands wait at a table.
+--   7. Workshop Presents refill on every dock (not once per stop); an empty sack says "Restocks when you return".
 --   4. In a run: guards kill enemies at the wall, never shoot a player, and enemies inside are not made to vanish.
 --   5. Stops come at most ~12 minutes apart at the ends of the line (4 km and 55 km stops).
 --   lune run tests/ExpressStations
@@ -53,11 +58,11 @@ local SafeZoneService = Engine.require(SSS.World.SafeZoneService)
 local SafeStopBuilder = Engine.require(SSS.World.SafeStopBuilder)
 local L = SafeStopBuilder.Layout
 
-local PART_BUDGET = 800
+local PART_BUDGET = 1150 -- Dec 8: both sides of the line, real shop goods (PLAN.md decisions log)
 
 local items = {}
 for _, entry in SafeZoneService.ShopEntries do
-	table.insert(items, { key = entry.key, label = entry.label, price = SafeZoneService.PriceOf(entry) })
+	table.insert(items, SafeZoneService.ShopItemOf(entry))
 end
 
 local function enumName(value)
@@ -85,15 +90,18 @@ do
 	allowedPairs[pair[2] .. "|" .. pair[1]] = true
 end
 
+-- An NPC's body, or a shop display (the real item's dressing wraps its own root on purpose): parts of one group
+-- may overlap each other.
 local function characterOf(part, model)
-	local node = part.Parent
+	local node = part
+	local group = nil
 	while node and node ~= model do
-		if node:FindFirstChild("HumanoidRootPart") then
-			return node
+		if node:FindFirstChild("HumanoidRootPart") or node:GetAttribute("ShopDisplay") then
+			group = node
 		end
 		node = node.Parent
 	end
-	return nil
+	return group
 end
 
 local function clipsIn(model)
@@ -190,8 +198,8 @@ end
 -- path, building floors; the snow at y 0 otherwise). Any other colliding part whose height overlaps a player's
 -- body above that floor blocks the cell. Walking may step up at most 1 stud between cells (the ramps climb 0.27 a
 -- stud) and may drop any height.
-local WALKABLE = { Platform = true, Ramp = true, YardPath = true, ShopFloor = true }
-local GRID = { x0 = -12, x1 = 122, z0 = -182, z1 = 182 }
+local WALKABLE = { Platform = true, Ramp = true, YardPath = true, ShopFloor = true, LevelCrossing = true }
+local GRID = { x0 = -50, x1 = 122, z0 = -197, z1 = 197 }
 
 local function localPoint(part, point)
 	return part.CFrame:PointToObjectSpace(point)
@@ -354,7 +362,7 @@ for _, themeName in themes do
 	if not walkedOnce then
 		walkedOnce = true
 		-- Services, keepers and prompts.
-		for _, service in { "Store", "Sell", "Infirmary", "Repair", "Coal" } do
+		for _, service in { "Store", "Sell", "Infirmary", "Repair", "Coal", "Armory" } do
 			local npc = layout.keepers[service]
 			check(
 				npc and npc:IsDescendantOf(model) and npc:FindFirstChildOfClass("Humanoid") == nil,
@@ -394,6 +402,13 @@ for _, themeName in themes do
 		check(canReach(layout.sellPad.Position, 4), "the Sell Counter's pad is reachable")
 		check(canReach(layout.deliveryPad.Position, 4), "the Kid Delivery Zone is reachable")
 		check(canReach(layout.spawnCFrame.Position, 3), "the Infirmary's respawn point is reachable")
+		-- The Outfitter counter is built at outfitterOrigin; its customers stand on the counter's +X side.
+		local counterFront = layout.outfitterOrigin.Position + Vector3.new(3.5, 2.5, 0)
+		check(
+			layout.outfitterOrigin.Position.X > L.frontX and canReach(counterFront, 2),
+			"the Outfitter & Armory counter is inside the yard and reachable"
+		)
+		check(not cutOff(counterFront, 2), "and only through a gate")
 		check(
 			not cutOff(layout.healPrompt.Parent.Position, layout.healPrompt.MaxActivationDistance)
 				and not cutOff(layout.sellPad.Position, 4),
@@ -414,7 +429,7 @@ for _, themeName in themes do
 		)
 
 		-- Guards.
-		check(#layout.guards == 6, "six Station Guards")
+		check(#layout.guards == 8, "eight Station Guards")
 		local onTowers, onGates = 0, 0
 		for _, guard in layout.guards do
 			check(
@@ -429,7 +444,62 @@ for _, themeName in themes do
 			end
 			check(p.Y > 14, "guards stand above the wall")
 		end
-		check(onTowers == 4 and onGates == 2, "four guards on the corner towers, two over the gates")
+		check(
+			onTowers == 6 and onGates == 2,
+			"six guards on the corner towers (two across the line), two over the gates"
+		)
+
+		-- 6. Both sides of the line.
+		local platforms = {}
+		for _, d in model:GetChildren() do
+			if d.Name == "Platform" then
+				table.insert(platforms, d)
+			end
+		end
+		table.sort(platforms, function(a, b)
+			return a.Position.X < b.Position.X
+		end)
+		check(
+			#platforms == 2
+				and math.abs(platforms[1].Position.X + platforms[2].Position.X) < 0.01
+				and platforms[1].Size == platforms[2].Size,
+			"a real platform on each side of the line, mirrored"
+		)
+		local function sideOf(part)
+			return if part.Position.X > 0 then 1 else -1
+		end
+		check(
+			sideOf(layout.healPrompt.Parent) == 1 and sideOf(layout.sellPad) == 1,
+			"store side (+X): the Infirmary and Sell Counter"
+		)
+		check(sideOf(model.Stand_Coal) == 1, "store side: the General Store")
+		check(layout.pileOrigin.Position.X > 0, "store side: the Workshop Presents pile")
+		check(sideOf(layout.repairPrompt.Parent) == -1, "workshop side (-X): the Repair Yard")
+		check(sideOf(model.CoalHeap) == -1, "workshop side: the Coal Bunker")
+		check(sideOf(layout.keepers.Repair.HumanoidRootPart) == -1, "Mechanic Bolt on the far side")
+		check(
+			layout.boardAnchor.Position.X < 0 and layout.boardAnchor.RightVector.X < -0.99,
+			"the boards' anchor is on the far platform, in the mirrored frame"
+		)
+		check(
+			reachPrompt(layout.repairPrompt) and canReach(model.CoalHeap.Position, 9),
+			"the far side is reachable on foot over a level crossing"
+		)
+		local crossingCount = 0
+		for _, d in model:GetChildren() do
+			if d.Name == "LevelCrossing" then
+				crossingCount += 1
+				check(math.abs(d.Position.X) < 0.01 and d.Size.X > 30, "a level crossing spans the line")
+			end
+		end
+		check(crossingCount == 2, "a level crossing past each platform end")
+		local farGuards = 0
+		for _, guard in layout.guards do
+			if guard.root.Position.X < 0 then
+				farGuards += 1
+			end
+		end
+		check(farGuards == 2, "two guards on the far trackside towers")
 	end
 	model:Destroy()
 end
@@ -451,7 +521,10 @@ run.train.speed = 0
 run.train:_layout(true)
 frames(60)
 local station = run.safeZones:GetDockedStation()
-check(station ~= nil and station.model ~= nil and #station.guards == 6, "a docked station has its six guards")
+check(
+	station ~= nil and station.model ~= nil and #station.guards == 8,
+	"a docked station has its eight guards"
+)
 local laneX, z = run.laneX, station.z
 
 local function root(player)
@@ -510,6 +583,54 @@ check(
 	"nothing spawns inside SafeRadius"
 )
 
+-- The Outfitter counter stands inside the Armory: no second counter outside the walls, across the track.
+local outfitter = run.shopShelves.folder:FindFirstChild(`ShopShelf_{station.index}`)
+check(outfitter ~= nil, "the station's Outfitter counter is built with the station")
+local counter = outfitter.ShelfCounter
+check(
+	counter.Position.X > laneX + L.frontX
+		and math.abs(counter.Position.Z - station.outfitterOrigin.Position.Z) < 0.01,
+	"the Outfitter counter stands inside the Armory, behind the walls"
+)
+for _, shelf in run.shopShelves.folder:GetChildren() do
+	if shelf.Name ~= "ShopShelf_Depot" and shelf.PrimaryPart then
+		check(shelf.PrimaryPart.Position.X > laneX, `{shelf.Name} is not across the track`)
+	end
+end
+check(outfitter:FindFirstChild("SheriffBoard") ~= nil, "the Sheriff's bounty board is in the Armory")
+
+-- Keepers talk: their lines in turn, then what they do, then from the top (Contracts/KeeperDialogue).
+local KeeperDialogue = Engine.require(game:GetService("ReplicatedStorage").Contracts.KeeperDialogue)
+for _, service in { "Store", "Sell", "Infirmary", "Repair", "Coal", "Armory" } do
+	local npc
+	for _, d in station.model:GetDescendants() do
+		if d.Name == KeeperDialogue[service].Name and d:FindFirstChild("HumanoidRootPart") then
+			npc = d
+		end
+	end
+	check(
+		npc ~= nil and npc.HumanoidRootPart:FindFirstChild("TalkPrompt") ~= nil,
+		`{service}: the keeper has a Talk prompt`
+	)
+	local said = {}
+	for _ = 1, #KeeperDialogue[service].Lines + 2 do
+		Engine.clock += 1
+		table.insert(said, run.safeZones:Talk(p1, service, npc))
+	end
+	local lines = KeeperDialogue[service].Lines
+	check(
+		said[1] == lines[1]
+			and said[#lines] == lines[#lines]
+			and said[#lines + 1] == KeeperDialogue[service].Service
+			and said[#lines + 2] == lines[1],
+		`{KeeperDialogue[service].Name} says {#lines} lines, then their service, then starts over`
+	)
+	check(
+		npc.Head:FindFirstChild("Speech") ~= nil,
+		`{KeeperDialogue[service].Name}'s line shows over their head`
+	)
+end
+
 -- Services work in a run.
 local stand = station.model:FindFirstChild("Stand_Coal", true)
 check(stand ~= nil, "the General Store has a coal stand")
@@ -517,32 +638,79 @@ check(stand ~= nil, "the General Store has a coal stand")
 -- Playtest: pressing E at the coal stand bought the Passenger Car (29 stands sat 1.9 studs apart, each reaching
 -- 8 studs). Sweep the store floor at a player's root height: no spot may have two buy prompts in reach, and every
 -- stand must be reachable on its own. Big buys need a deliberate hold.
-local stands, shelves = {}, {}
-for _, descendant in station.model:GetDescendants() do
+local stands = {}
+for _, descendant in station.model:GetChildren() do
 	if string.sub(descendant.Name, 1, 6) == "Stand_" and descendant:FindFirstChild("ShopPrompt") then
 		table.insert(stands, descendant)
-	elseif descendant.Name == "Shelf" and descendant:IsA("BasePart") then
-		table.insert(shelves, descendant)
 	end
 end
-check(#stands >= 13 and #shelves == 4, "every shop item has a General Store stand on the display tables")
-local rootY = stands[1].Position.Y - 1.3 -- floor 0.4 + 3 (root height); stands sit at 0.4 + 4.3
+check(#stands == #SafeZoneService.ShopEntries, "every shop item has its own General Store display")
+-- The displays are the real goods, not gold cubes: an item's own dressing, a weapon's, or a car catalogue.
+local looks = { item = 0, tool = 0, catalogue = 0 }
+for _, s in stands do
+	check(s:GetAttribute("ShopDisplay") == true and s.Anchored, `{s.Name} is an anchored display`)
+	check(
+		s:GetAttribute("ItemId") == nil
+			and s:GetAttribute("Draggable") == nil
+			and s:GetAttribute("FuelValue") == nil,
+		`{s.Name} can't be grabbed, burned or sold`
+	)
+	check(s:FindFirstChildWhichIsA("BillboardGui", true) == nil, `{s.Name} has no floating label`)
+	check(enumName(s.__props.Material) ~= "Neon", `{s.Name} is not a glowing cube`)
+	if s:FindFirstChild("CataloguePage") then
+		looks.catalogue += 1
+	elseif #s:GetChildren() > 2 then
+		if
+			string.find(s.Name, "Rifle")
+			or string.find(s.Name, "Shotgun")
+			or string.find(s.Name, "Cannon")
+		then
+			looks.tool += 1
+		else
+			looks.item += 1
+		end
+	end
+end
+check(
+	looks.catalogue == 2 and looks.tool == 3 and looks.item >= 6,
+	`cars from the catalogue, guns on the rack, goods on the tables ({looks.catalogue}/{looks.tool}/{looks.item})`
+)
+check(
+	station.model.Stand_CandyCaneRifle.Position.Z > station.model.GunRack.Position.Z - 2,
+	"the rifle hangs on the gun rack"
+)
+-- Sweep the store floor at a player's root height. Any colliding part inside the store blocks a character
+-- (about 2 x 1 studs, so half a stud of clearance).
+local storeFloor, bestDistance = nil, math.huge
+for _, descendant in station.model:GetChildren() do
+	if descendant.Name == "ShopFloor" then
+		local distance = (descendant.Position - stands[1].Position).Magnitude
+		if distance < bestDistance then
+			storeFloor, bestDistance = descendant, distance
+		end
+	end
+end
+local rootY = storeFloor.Position.Y + storeFloor.Size.Y / 2 + 3
+local minX = storeFloor.Position.X - storeFloor.Size.X / 2 + 1
+local maxX = storeFloor.Position.X + storeFloor.Size.X / 2 - 1
+local minZ = storeFloor.Position.Z - storeFloor.Size.Z / 2 + 1
+local maxZ = storeFloor.Position.Z + storeFloor.Size.Z / 2 - 1
+local blockers = {}
+for _, descendant in station.model:GetDescendants() do
+	if descendant:IsA("BasePart") and descendant.CanCollide and descendant ~= storeFloor then
+		local x0, x1, y0, y1, z0, z1 = worldBox(descendant)
+		if x1 > minX and x0 < maxX and z1 > minZ and z0 < maxZ and y1 > rootY - 2.5 and y0 < rootY + 2.5 then
+			table.insert(blockers, { x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5 })
+		end
+	end
+end
 local function blocked(point)
-	for _, shelf in shelves do
-		-- A character (about 2 x 1 studs) cannot stand inside a table or within half a stud of its sides.
-		local d = point - shelf.Position
-		if math.abs(d.X) < shelf.Size.X / 2 + 0.5 and math.abs(d.Z) < shelf.Size.Z / 2 + 0.5 then
+	for _, box in blockers do
+		if point.X > box[1] and point.X < box[2] and point.Z > box[3] and point.Z < box[4] then
 			return true
 		end
 	end
 	return false
-end
-local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
-for _, shelf in shelves do
-	minX = math.min(minX, shelf.Position.X - shelf.Size.X / 2 - 4)
-	maxX = math.max(maxX, shelf.Position.X + shelf.Size.X / 2 + 4)
-	minZ = math.min(minZ, shelf.Position.Z - shelf.Size.Z / 2 - 6)
-	maxZ = math.max(maxZ, shelf.Position.Z + shelf.Size.Z / 2 + 6)
 end
 local crowded, soloReach = 0, {}
 for x = minX, maxX, 0.25 do
@@ -591,6 +759,128 @@ check(
 	(root(p1).Position - station.spawnCFrame.Position).Magnitude < 8,
 	"the crew stands in the Infirmary (respawn point)"
 )
+
+---------------------------------------------------------------- 8: grounded notice boards on the workshop side
+
+local platformTop = ExpressConfig.Track.GroundY + L.platformHeight
+local questBoard = station.model:FindFirstChild("QuestBoard")
+check(
+	questBoard ~= nil and questBoard.Position.X < laneX - 20,
+	"the Quest Board stands on the workshop platform"
+)
+local posts, grounded = 0, true
+for _, d in station.model:GetChildren() do
+	if d.Name == "BoardPost" then
+		posts += 1
+		grounded = grounded and math.abs(d.Position.Y - d.Size.Y / 2 - platformTop) < 0.05
+	end
+end
+check(posts >= 2 and grounded, `board posts stand on the platform ({posts} posts)`)
+check(station.model:FindFirstChild("BoardRoof") ~= nil, "the boards have a roof")
+local questNotes = 0
+for _, d in station.model:GetChildren() do
+	if d.Name == "QuestNote" then
+		questNotes += 1
+		check(
+			d:FindFirstChild("QuestPrompt") ~= nil and d:FindFirstChild("Sign") ~= nil,
+			"a paper quest notice with its job"
+		)
+		check(
+			d.Size.X <= 0.15 and enumName(d.__props.Material) ~= "Neon",
+			"the notice is thin paper on the board"
+		)
+	end
+end
+check(questNotes >= 1, "the Quest Board offers jobs")
+local hiringBoard = station.model:FindFirstChild("HiringBoard")
+if hiringBoard then
+	local hiringTable = station.model:FindFirstChild("HiringTable")
+	check(hiringTable ~= nil, "the hired hands have a table beside the Hiring Board")
+	check(
+		math.abs(hiringTable.Position.Y - hiringTable.Size.Y / 2 - platformTop) < 0.05,
+		"the hiring table stands on the platform"
+	)
+	local hands = 0
+	for _, d in station.model:GetChildren() do
+		if d:GetAttribute("RecruitNpc") then
+			hands += 1
+			local r = d.HumanoidRootPart.Position
+			check(
+				r.X < hiringTable.Position.X
+					and math.abs(r.Z - hiringTable.Position.Z) <= hiringTable.Size.Z / 2,
+				`{d.Name} waits behind the hiring table`
+			)
+			check(math.abs(r.Y - 3 - platformTop) < 0.05, `{d.Name} stands on the platform`)
+		end
+	end
+	check(hands >= 1, "hands wait at the Hiring Board")
+end
+
+---------------------------------------------------------------- 7: Workshop Presents restock on every dock
+
+local function presentCount()
+	local n = 0
+	for _, item in run.itemsFolder:GetChildren() do
+		if item:GetAttribute("ItemId") == "Present" then
+			n += 1
+		end
+	end
+	return n
+end
+local pile = station.model:FindFirstChild("PresentPile")
+local function pileText()
+	return pile.Label.Text.Text
+end
+check(
+	pile ~= nil and pile:FindFirstChild("PresentPrompt") ~= nil and pileText() == "Workshop Presents",
+	"a full Workshop Presents sack waits at the dock"
+)
+local presentsBefore = presentCount()
+check(run.safeZones:UnloadPresents(p1, station), "the crew unloads the sack")
+check(
+	presentCount() == presentsBefore + ExpressConfig.Presents.RestockCount,
+	`the workshop sends {ExpressConfig.Presents.RestockCount} presents`
+)
+check(
+	pile:FindFirstChild("PresentPrompt") == nil and pileText() == "Restocks when you return",
+	"the empty sack has no dead prompt and says when it comes back"
+)
+check(not run.safeZones:UnloadPresents(p1, station), "an empty sack gives nothing")
+check(presentCount() == presentsBefore + ExpressConfig.Presents.RestockCount, "no extra presents")
+-- Stopping and starting again at the same platform is not a new visit.
+run.train.speed = 0
+run.train.z = station.z + 400
+run.train:_layout(true)
+frames(10)
+check(run.safeZones:GetDockedStation() == nil, "the train pulls out of the station")
+run.train.z = station.z + 10
+run.train:_layout(true)
+frames(10)
+check(run.safeZones:GetDockedStation() == station, "and docks again")
+check(
+	not station.presentsReady and pileText() == "Restocks when you return",
+	"a quick re-dock does not refill it"
+)
+-- A real return (the cooldown has passed): every dock refills the sack, not just the first.
+for visit = 1, 2 do
+	station.presentsTakenAt -= ExpressConfig.Presents.RestockCooldown + 1
+	run.train.z = station.z + 400
+	run.train:_layout(true)
+	frames(10)
+	run.train.z = station.z + 10
+	run.train:_layout(true)
+	frames(10)
+	check(
+		station.presentsReady
+			and pile:FindFirstChild("PresentPrompt") ~= nil
+			and pileText() == "Workshop Presents",
+		`docking again refills the sack (return {visit})`
+	)
+	local count = presentCount()
+	check(run.safeZones:UnloadPresents(p1, station), `and it unloads again (return {visit})`)
+	check(presentCount() == count + ExpressConfig.Presents.RestockCount, `with a full load (return {visit})`)
+end
+
 RunManager.EndRun(runId, "test")
 frames(5)
 

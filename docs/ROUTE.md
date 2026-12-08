@@ -41,6 +41,12 @@ Stop 1 is Sleighbell Halt (Candy theme) and stop 7 is Last Watch Fort (Fort them
 end legs 1–5 and take the name and theme of the leg variant the run rolled. Dev commands number them the same
 way (`/stop 1` … `/stop 7`).
 
+**Mid-leg Halts (Dec 8).** Legs 2–5 each have a fixed Halt at 13, 23, 34 and 45 km (`Route.Spine` `Fixed`,
+`Roll = "Halt"`, `Side = -1`). Each Halt sits across the line from that leg's Snow Town and rolls an Ice-Fishing Camp
+(fish the holes, trade the catch for coal) or a Reindeer Livery (one free locomotive patch per run). With them, the
+longest stretch between two stops is about 6 km, roughly 10 minutes (`tests/ExpressHalts`). Safe Stops now have a
+platform on each side of the line: the store side and the workshop side (`World/SafeStopBuilder`).
+
 | Leg | km | Variants (one rolled) | Danger: HP / dmg / spawn / Elite | Fuel burn | Ends at |
 |---|---|---|---|---|---|
 | 1 Foothills | 0–8 | Pinewood Foothills (fixed) | 0.6 / 0.55 / 0.55 / 0% | ×1 | Candy Cane Junction |

@@ -3,17 +3,21 @@
 -- and the North Pole Sanctuary at 60 km. Leg-end stations are named and dressed after the leg variant the run
 -- rolled (ExpressConfig.StationThemes).
 --
--- A Safe Stop (World/SafeStopBuilder) is safe because of its palisade and its six Station Guards, not because of
--- magic: enemies never spawn inside SafeRadius, but they may walk in, and the guards shoot them. Its services:
---   * General Store: shelves of stands to buy cars, fuel, ammo, medkits, weapons and shutters.
---   * Sell Counter: loot left on its pad is sold for Jingle Bucks.
+-- A Safe Stop (World/SafeStopBuilder) is safe because of its palisades and its eight Station Guards, not because of
+-- magic: enemies never spawn inside SafeRadius, but they may walk in, and the guards shoot them. It has a platform
+-- on each side of the line. Store side (+X):
+--   * General Store: real goods on display to buy cars, fuel, ammo, medkits, weapons and shutters.
+--   * Sell Counter (inside the store): loot left on its pad is sold for Jingle Bucks.
 --   * Infirmary: the crew respawns here; heal to full for a fee.
---   * Repair Yard (platform): full sleigh repair for a fee, Repair Planks.
---   * Coal Bunker (platform): coal sacks.
 --   * Kid Delivery Zone (platform): while the train is docked, every rescued passenger aboard is delivered.
+--   * Workshop Presents (platform): a free sack of presents, restocked every time the train docks.
+-- Workshop side (-X): Repair Yard (full sleigh repair for a fee, Repair Planks), Coal Bunker, Hiring and Quest Boards.
 -- Docking (locomotive stopped alongside the platform) also repairs half the damage and heals the crew on the first
 -- visit, and respawns anyone eliminated since the last station.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local KeeperDialogue = require(ReplicatedStorage.Contracts.KeeperDialogue)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
@@ -118,7 +122,14 @@ export type Station = {
 	spawnCFrame: CFrame,
 	docked: boolean,
 	visited: boolean,
-	restocked: boolean,
+	-- Workshop Presents: the sack is full when `presentsReady`; it refills on a dock once RestockCooldown has passed
+	-- since it was last unloaded (os.clock).
+	presentsReady: boolean,
+	presentsTakenAt: number,
+	pile: BasePart?,
+	pileOrigin: CFrame?,
+	pilePrompt: ProximityPrompt?,
+	outfitterOrigin: CFrame?, -- the Outfitter counter's floor point inside the Armory, once built
 	guards: { SafeStopBuilder.Guard },
 }
 
@@ -132,6 +143,8 @@ type Fields = {
 	dockListeners: { DockListener },
 	dockedStation: Station?,
 	lastPurchase: { [Player]: number },
+	lastTalk: { [Player]: number },
+	talkStep: { [Player]: { [string]: number } }, -- next line per keeper (by service)
 	guardShots: number, -- shots the Station Guards have fired this run (tests, stats)
 	OnVictory: (() -> ())?,
 	victoryClaimed: boolean,
@@ -152,6 +165,8 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			stations = {},
 			dockedStation = nil,
 			lastPurchase = {},
+			lastTalk = {},
+			talkStep = {},
 			guardShots = 0,
 			builtListeners = {},
 			dockListeners = {},
@@ -177,13 +192,14 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			spawnCFrame = CFrame.new(run.laneX + PLATFORM_X, PLATFORM_HEIGHT, config.Z),
 			docked = false,
 			visited = false,
-			restocked = false,
+			presentsReady = true,
+			presentsTakenAt = -math.huge,
 			guards = {},
 		}
 		table.insert(self.stations, station)
-		-- The compound on the platform side, the theme's dressing across the track.
+		-- The compound spans both sides of the line (store side +X, workshop side -X).
 		local fp = Layout.footprint
-		world:AddFeature("SafeZone", config.Z, 1, { stationIndex = index }, {
+		world:AddFeature("SafeZone", config.Z, 0, { stationIndex = index }, {
 			xMin = fp.xMin,
 			xMax = fp.xMax,
 			zMin = config.Z + fp.zMin,
@@ -204,7 +220,8 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		spawnCFrame = CFrame.new(run.laneX + PLATFORM_X, PLATFORM_HEIGHT, finish + 40),
 		docked = false,
 		visited = false,
-		restocked = false,
+		presentsReady = true,
+		presentsTakenAt = -math.huge,
 		guards = {},
 	}
 	table.insert(self.stations, sanctuary)
@@ -220,16 +237,19 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		station.model = nil
 		station.sellRegion = nil
 		station.guards = {}
+		station.pile = nil
+		station.pilePrompt = nil
 	end
+	-- Static calls: the strict `self` type of a half-built service doesn't list the methods defined further down.
 	world:RegisterHandler("SafeZone", {
 		Spawn = function(feature)
-			return self:_buildStation(self.stations[feature.data.stationIndex])
+			return SafeZoneService._buildStation(self, self.stations[feature.data.stationIndex])
 		end,
 		Despawn = forget,
 	})
 	world:RegisterHandler("Sanctuary", {
 		Spawn = function(feature)
-			return self:_buildSanctuary(self.stations[feature.data.stationIndex])
+			return SafeZoneService._buildSanctuary(self, self.stations[feature.data.stationIndex])
 		end,
 		Despawn = forget,
 	})
@@ -351,7 +371,7 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	local theme = ExpressConfig.StationThemes[station.theme] or ExpressConfig.StationThemes.Junction
 	local items: { SafeStopBuilder.ShopItem } = {}
 	for _, entry in SafeZoneService.ShopEntries do
-		table.insert(items, { key = entry.key, label = entry.label, price = SafeZoneService.PriceOf(entry) })
+		table.insert(items, SafeZoneService.ShopItemOf(entry))
 	end
 	local layout = SafeStopBuilder.Build(CFrame.new(laneX, ExpressConfig.Track.GroundY, z), {
 		name = station.name,
@@ -378,6 +398,14 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 			end)
 		end
 	end
+	for service, npc in layout.keepers do
+		local talk = npc:FindFirstChild("TalkPrompt", true)
+		if talk and talk:IsA("ProximityPrompt") then
+			talk.Triggered:Connect(function(player: Player)
+				self:Talk(player, service, npc)
+			end)
+		end
+	end
 	layout.healPrompt.Triggered:Connect(function(player: Player)
 		self:Heal(player)
 	end)
@@ -391,6 +419,7 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	station.sellRegion = layout.sellPad.CFrame * CFrame.new(0, 2.5, 0)
 	station.deliveryCFrame = layout.deliveryPad.CFrame
 	station.spawnCFrame = layout.spawnCFrame
+	station.outfitterOrigin = layout.outfitterOrigin
 	-- Boards (Hiring, Quests) stand along the back edge of the platform, facing the track.
 	for _, listener in self.builtListeners do
 		local ok, message = pcall(function()
@@ -403,7 +432,12 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	return model
 end
 
--- Santa's workshop sends a sack of presents down the line: once per station, free, carried aboard by hand.
+-- Santa's workshop sends a sack of presents down the line: free, carried aboard by hand, and refilled every time
+-- the train docks here again (playtest 1: it restocked once per stop and kept a dead prompt). An empty sack says
+-- when it comes back instead of offering nothing.
+local PILE_FULL = Vector3.new(4, 3, 4)
+local PILE_EMPTY = Vector3.new(4, 1.1, 4)
+
 function SafeZoneService._buildPresentPile(
 	self: SafeZoneService,
 	model: Model,
@@ -413,43 +447,99 @@ function SafeZoneService._buildPresentPile(
 	local sack = station_piece(
 		model,
 		"PresentPile",
-		Vector3.new(4, 3, 4),
-		origin * CFrame.new(0, 1.5, 0),
+		PILE_FULL,
+		origin * CFrame.new(0, PILE_FULL.Y / 2, 0),
 		Palette.Red,
 		Enum.Material.Fabric
 	)
 	BuildUtil.Billboard(sack, "Workshop Presents", 3, Palette.Gold, 120)
-	if station.restocked then
+	station.pile = sack
+	station.pileOrigin = origin
+	station.pilePrompt = nil
+	self:_refreshPile(station)
+end
+
+-- Shows the sack full (with its prompt) or empty (flat, "Restocks when you return").
+function SafeZoneService._refreshPile(self: SafeZoneService, station: Station)
+	local sack = station.pile
+	local origin = station.pileOrigin
+	if not sack or not sack.Parent or not origin then
 		return
 	end
-	local prompt = BuildUtil.Prompt(
-		sack,
-		`Unload {ExpressConfig.Presents.RestockCount} presents`,
-		"Workshop Restock",
-		0.5,
-		Enum.KeyCode.E,
-		10
-	)
-	prompt.Triggered:Connect(function(player: Player)
-		local run = self.run
-		if station.restocked or RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
-			return
-		end
-		station.restocked = true
-		prompt:Destroy()
-		for index = 1, ExpressConfig.Presents.RestockCount do
-			ItemFactory.Spawn(
-				run,
-				"Present",
-				origin * CFrame.new(-3 + (index - 1) * 2.4, 1.2, -4) * CFrame.Angles(0, index, 0)
-			)
-		end
-		RunUtil.Toast(
-			run,
-			`The workshop sent {ExpressConfig.Presents.RestockCount} presents! Load them aboard.`,
-			"Good"
+	local ready = station.presentsReady
+	local size = if ready then PILE_FULL else PILE_EMPTY
+	sack.Size = size
+	sack.CFrame = origin * CFrame.new(0, size.Y / 2, 0)
+	local label = sack:FindFirstChild("Label")
+	local text = label and label:FindFirstChild("Text")
+	if text and text:IsA("TextLabel") then
+		text.Text = if ready then "Workshop Presents" else "Restocks when you return"
+		text.TextColor3 = if ready then Palette.Gold else Palette.White
+	end
+	if label and label:IsA("BillboardGui") then
+		label.StudsOffsetWorldSpace = Vector3.new(0, size.Y / 2 + 1.5, 0)
+	end
+	local prompt = station.pilePrompt
+	if ready and not (prompt and prompt.Parent) then
+		local fresh = BuildUtil.Prompt(
+			sack,
+			`Unload {ExpressConfig.Presents.RestockCount} presents`,
+			"Workshop Presents",
+			0.5,
+			Enum.KeyCode.E,
+			10
 		)
-	end)
+		fresh.Name = "PresentPrompt"
+		fresh.Triggered:Connect(function(player: Player)
+			self:UnloadPresents(player, station)
+		end)
+		station.pilePrompt = fresh
+	elseif not ready and prompt then
+		prompt:Destroy()
+		station.pilePrompt = nil
+	end
+end
+
+function SafeZoneService.UnloadPresents(self: SafeZoneService, player: Player, station: Station): boolean
+	local run = self.run
+	local origin = station.pileOrigin
+	if
+		not station.presentsReady
+		or not origin
+		or RunUtil.GetRunForPlayer(player) ~= run
+		or not RunUtil.IsUp(run, player)
+	then
+		return false
+	end
+	station.presentsReady = false
+	station.presentsTakenAt = os.clock()
+	local count = ExpressConfig.Presents.RestockCount
+	for index = 1, count do
+		ItemFactory.Spawn(
+			run,
+			"Present",
+			origin * CFrame.new(-3 + (index - 1) * 2.4, 1.2, -4) * CFrame.Angles(0, index, 0)
+		)
+	end
+	RunUtil.Toast(run, `The workshop sent {count} presents! Load them aboard.`, "Good")
+	self:_refreshPile(station)
+	return true
+end
+
+-- Every dock refills an empty sack, unless it was emptied moments ago (stopping and starting again at the same
+-- platform is not a new visit).
+function SafeZoneService._restockPresents(self: SafeZoneService, station: Station, firstVisit: boolean)
+	if
+		station.presentsReady
+		or os.clock() - station.presentsTakenAt < ExpressConfig.Presents.RestockCooldown
+	then
+		return
+	end
+	station.presentsReady = true
+	self:_refreshPile(station)
+	if not firstVisit then
+		RunUtil.Toast(self.run, `{station.name}: the workshop restocked the present sack.`, "Good")
+	end
 end
 
 local function canBuy(self: SafeZoneService, player: Player): boolean
@@ -463,6 +553,18 @@ local function canBuy(self: SafeZoneService, player: Player): boolean
 	end
 	self.lastPurchase[player] = now
 	return true
+end
+
+-- What the General Store shows for an entry (SafeStopBuilder builds the display from it).
+function SafeZoneService.ShopItemOf(entry: ShopEntry): SafeStopBuilder.ShopItem
+	return {
+		key = entry.key,
+		label = entry.label,
+		price = SafeZoneService.PriceOf(entry),
+		kind = entry.kind,
+		itemId = entry.itemId,
+		count = entry.count,
+	}
 end
 
 -- Prices are read at use time so a host (Core) can override ExpressConfig.Shop / Cars after this module loads.
@@ -516,6 +618,43 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 	end
 	RunUtil.ToastTo(player, `Bought {entry.label} for {cost} Jingle Bucks.`, "Good")
 	return true
+end
+
+-- A keeper says their next line (Contracts/KeeperDialogue): the Lines in turn, then their Service, then again
+-- from the top. The player gets it as a toast; everyone nearby sees it in a bubble over the keeper's head.
+function SafeZoneService.Talk(self: SafeZoneService, player: Player, service: string, npc: Model?): string?
+	local run = self.run
+	local dialogue = KeeperDialogue[service]
+	if not dialogue or RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+		return nil
+	end
+	local now = os.clock()
+	if now - (self.lastTalk[player] or -math.huge) < 0.4 then
+		return nil
+	end
+	self.lastTalk[player] = now
+	local steps = self.talkStep[player] or {}
+	self.talkStep[player] = steps
+	local step = steps[service] or 1
+	local line = if step <= #dialogue.Lines then dialogue.Lines[step] else dialogue.Service
+	steps[service] = if step > #dialogue.Lines then 1 else step + 1
+	RunUtil.ToastTo(player, `{dialogue.Name}: "{line}"`, "Info")
+	local head = npc and npc:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local old = head:FindFirstChild("Speech")
+		if old then
+			old:Destroy()
+		end
+		local bubble = BuildUtil.Billboard(head, line, 4.2, Palette.Snow, 40)
+		bubble.Name = "Speech"
+		bubble.Size = UDim2.fromOffset(300, 60)
+		task.delay(4, function()
+			if bubble.Parent then
+				bubble:Destroy()
+			end
+		end)
+	end
+	return line
 end
 
 -- Infirmary: heal the player to full for ZoneConfig.HealCost.
@@ -741,7 +880,7 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 			CanCollide = false,
 		}
 	)
-	pad.Transparency = 0.4
+	BuildUtil.Marker(pad, 14)
 	station.deliveryCFrame = deliveryCF
 	station.model = model
 	return model
@@ -777,6 +916,7 @@ function SafeZoneService._onDock(self: SafeZoneService, station: Station)
 		run.train:RepairAll(ZoneConfig.RepairFraction)
 		CrewService.HealAll(run)
 	end
+	self:_restockPresents(station, firstVisit)
 	CrewService.RespawnEliminated(run, station.spawnCFrame)
 	for _, listener in self.dockListeners do
 		local ok, message = pcall(function()
@@ -885,6 +1025,8 @@ end
 
 function SafeZoneService.Destroy(self: SafeZoneService)
 	table.clear(self.lastPurchase)
+	table.clear(self.lastTalk)
+	table.clear(self.talkStep)
 	table.clear(self.builtListeners)
 	table.clear(self.dockListeners)
 	self.OnVictory = nil

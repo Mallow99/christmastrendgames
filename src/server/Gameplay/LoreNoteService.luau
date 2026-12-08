@@ -9,30 +9,88 @@ local RunUtil = require(script.Parent.RunUtil)
 
 type Discover = (Player, string, string) -> boolean
 
+local STUMP_HEIGHT = 1.6
+local CRATE_SIZE = 1.8
+
+-- The first solid surface under `from` (a platform, a floor, the snow), ignoring loot, enemies, NPCs, the train,
+-- players and anything that does not collide. Falls back to the ground height.
+local function surfaceBelow(run: RunUtil.Run, from: Vector3): (number, BasePart?)
+	local exclude: { Instance } = { run.itemsFolder, run.enemiesFolder, run.npcFolder }
+	if run.train then
+		table.insert(exclude, run.train.model)
+	end
+	for player in run.players do
+		if player.Character then
+			table.insert(exclude, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	for _ = 1, 8 do
+		params.FilterDescendantsInstances = exclude
+		local result = workspace:Raycast(from, Vector3.new(0, -120, 0), params)
+		if not result then
+			break
+		end
+		local part = result.Instance
+		if part:IsA("BasePart") and part.CanCollide and part.Transparency < 1 then
+			return result.Position.Y, part
+		end
+		table.insert(exclude, part)
+	end
+	return Config.Track.GroundY, nil
+end
+
 local function attach(run: RunUtil.Run, discover: Discover?)
 	local collected: { [Player]: { [string]: boolean } } = {}
 	local world = run.world
 	world:RegisterHandler("FieldNote", {
 		Spawn = function(feature)
 			local note: Lore.Note = feature.data.note
+			-- Playtest 1: notes were glowing slabs hanging at a fixed height. Now each one lies on a stump (out in
+			-- the snow) or a crate (on a platform or inside a place), sat on the real surface under its spot.
+			local spot = Vector3.new(
+				run.laneX + feature.data.x,
+				Config.Track.GroundY + feature.data.height + 1.5,
+				feature.z
+			)
+			local surfaceY, hit = surfaceBelow(run, spot)
+			local onGround = hit == nil or surfaceY <= Config.Track.GroundY + 0.75
+			local featureZ: number = feature.z or 0
+			local yaw = CFrame.Angles(0, (featureZ % 7) * 0.5, 0)
+			local base = CFrame.new(spot.X, surfaceY, spot.Z) * yaw
+			local propHeight = if onGround then STUMP_HEIGHT else CRATE_SIZE
+			local prop = BuildUtil.Part({
+				Name = if onGround then "NoteStump" else "NoteCrate",
+				Size = if onGround
+					then Vector3.new(STUMP_HEIGHT, 1.7, 1.7)
+					else Vector3.new(CRATE_SIZE, CRATE_SIZE, CRATE_SIZE),
+				CFrame = base * CFrame.new(0, propHeight / 2, 0) * (if onGround
+					then CFrame.Angles(0, 0, math.pi / 2)
+					else CFrame.identity),
+				Shape = if onGround then Enum.PartType.Cylinder else nil,
+				Color = if onGround then BuildUtil.Palette.DarkWood else BuildUtil.Palette.Wood,
+				Material = if onGround then Enum.Material.Wood else Enum.Material.WoodPlanks,
+				Anchored = true,
+				CanCollide = true,
+			})
+			prop:SetAttribute("Placeholder", true)
 			local page = BuildUtil.Part({
 				Name = note.Id,
-				Size = Vector3.new(1.4, 0.18, 1),
-				CFrame = CFrame.new(
-					run.laneX + feature.data.x,
-					Config.Track.GroundY + feature.data.height,
-					feature.z
-				),
-				Color = Color3.fromRGB(255, 219, 137),
-				Material = Enum.Material.Neon,
+				Size = Vector3.new(1.4, 0.06, 1),
+				CFrame = base * CFrame.new(0, propHeight + 0.03, 0) * CFrame.Angles(0, 0.2, 0),
+				Color = Color3.fromRGB(244, 232, 204),
+				Material = Enum.Material.SmoothPlastic,
 				Anchored = true,
 				CanCollide = false,
-				Parent = world:GetFeatureFolder(),
 			})
 			page:SetAttribute("Placeholder", true)
 			page:SetAttribute("LoreNote", note.Id)
-			BuildUtil.PointLight(page, Color3.fromRGB(255, 209, 118), 1.2, 10)
 			BuildUtil.Billboard(page, "Field Note", 1.3, BuildUtil.Palette.Gold, 26)
+			-- The page is the feature's root (named after the note, as the journal and tests look it up); the stump
+			-- or crate hangs under it.
+			prop.Parent = page
+			page.Parent = world:GetFeatureFolder()
 			local pageGui = Instance.new("SurfaceGui")
 			pageGui.Name = "PageText"
 			pageGui.Face = Enum.NormalId.Top

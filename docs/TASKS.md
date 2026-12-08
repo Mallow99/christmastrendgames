@@ -51,6 +51,30 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
   - Tests: ExpressClient (carry in air and off the side, camera, spectator), ExpressMeshBodies (aisles, gift collider,
     no rungs). **Owner:** publish, then rejoin once so the test passes drop.
 
+- [x] **Playtest 1, phase 4: stops that feel real (Dec 8).** (branch `claude/laughing-lamport-ca29be`, `bb0bfd8`..this
+  commit; plan `docs/plans/PLAYTEST-1-FIXES.md` Phase 4 and its addendum)
+  - **Shop** (`bb0bfd8`): General Store displays are the real items, weapons and car catalogues
+    (`Gameplay/ShopDisplay`, anchored, not grabbable), name and price in the prompt only; goods on three tables, guns
+    on two racks. The Sell Counter is inside the store. Outfitter shelves use the same displays, no price tags.
+  - **Both sides of the line** (`a6802e8`): the Safe Stop is mirrored. Store side (+X): store, infirmary, Workshop
+    Presents. Workshop side (-X): its own platform and palisade, Repair Yard, Coal Bunker, Hiring and Quest Boards.
+    Level crossings at both ends, eight guards. Snow Towns stay one-sided.
+  - **Presents** (`2de1aca`): the sack refills on every dock (90 s `Presents.RestockCooldown`); an empty sack reads
+    "Restocks when you return".
+  - **Boards** (`8bc5fbc`): grounded notice boards (`Gameplay/NoticeBoard`); hands wait behind a table. Recruits no
+    longer float (double pivot height).
+  - **Field notes** (`e94a679`, `66d2f67`): on a stump or crate at the real surface, no Neon or light.
+  - **Ragdoll remains** (`e3532fe`): the body stays as an icy ragdoll whose torso is the FrozenRemains item; cap
+    `HitFeel.RagdollCap = 6`, older ones compact into the block.
+  - **Addendum** (`c2f8acd`, `13cb0b5`, `1a99cde`): the duplicate Outfitter counter across the track is gone; an
+    Outfitter & Armory building holds it and the Sheriff board. Keepers talk (F, `Contracts/KeeperDialogue`). Pads are
+    matte with a small light (Kid Delivery name and mechanic unchanged). Poles skip station compounds.
+  - **Stop variety** (`b6a276d`, `5f93f3c`): a mid-leg Halt on legs 2-5 (Ice-Fishing Camp or Reindeer Livery,
+    `World/HaltPlaces`), longest stretch between stops 6.1 km. Abandoned Toy Workshop with an Elite. Six more place
+    kinds on the existing templates.
+  - Tests: ExpressStations (mirror, presents, boards, keepers, armory), new ExpressRagdollRemains and ExpressHalts.
+  - **Not done:** a separate Fuel Depot building (coal is at the bunker and in the store); the AI-mesh art pass
+    (Phase 5). **Owner:** Studio look at a docked Safe Stop.
 - [x] **Check gate green again (Dec 7).** (this commit) `tests/BetaContent.luau` now requires every direct class
   offer to carry its live pass ID instead of the old `0` placeholder (no IDs changed). `tests/ExpressMobileHud.luau`
   cancels with the live `ExtraCarInstant` product ID, which `ShopButton` matches; the UI was right. `studio-qa --suite

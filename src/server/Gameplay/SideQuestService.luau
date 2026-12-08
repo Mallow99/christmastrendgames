@@ -20,6 +20,7 @@
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
+local NoticeBoard = require(script.Parent.NoticeBoard)
 local NpcBuilder = require(script.Parent.NpcBuilder)
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local RunUtil = require(script.Parent.RunUtil)
@@ -274,34 +275,28 @@ function SideQuestService._buildBoard(self: SideQuestService, station: any, mode
 	self.boardsOffered[station.index] = true
 	local run = self.run
 	local boardCF = anchor * CFrame.new(0, 0, 100)
-	local board = BuildUtil.Static(
-		model,
-		"QuestBoard",
-		Vector3.new(0.5, 5, 10),
-		boardCF * CFrame.new(0, 4.5, 0),
-		Palette.DarkWood,
-		Enum.Material.WoodPlanks
-	)
-	BuildUtil.Sign(board, "QUEST BOARD", Enum.NormalId.Left, Palette.Gold)
+	local board = NoticeBoard.Build(model, boardCF, "QUEST BOARD", Palette.DeepRed)
+	board.panel.Name = "QuestBoard"
 	local rng = Random.new(run.seed + 7000 + station.index)
 	local kinds = table.clone(KINDS)
-	local offered = 0
-	while offered < Config.OffersPerBoard and #kinds > 0 do
+	local quests = {}
+	while #quests < Config.OffersPerBoard and #kinds > 0 do
 		local kind = table.remove(kinds, rng:NextInteger(1, #kinds)) :: string
 		local quest = self:_make(kind, station.z, rng)
 		if quest then
-			offered += 1
-			local note = BuildUtil.Static(
-				model,
-				"QuestNote",
-				Vector3.new(0.3, 2.4, 3.6),
-				boardCF * CFrame.new(-0.4, 4.5, (offered - 1.5) * 4.4),
-				Palette.Snow,
-				Enum.Material.SmoothPlastic,
-				{ CanCollide = false }
-			)
-			self:_offerPrompt(note, quest)
+			table.insert(quests, quest)
 		end
+	end
+	for index, quest in quests do
+		local note = NoticeBoard.Note(
+			model,
+			board.noteAt(index, #quests),
+			`{quest.title}\n+{quest.bucks} JB`,
+			math.min(3.6, 10 / #quests - 0.8),
+			3
+		)
+		note.Name = "QuestNote"
+		self:_offerPrompt(note, quest)
 	end
 end
 

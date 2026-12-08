@@ -205,6 +205,38 @@ function DRESS.FragileParcel(root, size, _rng)
 	)
 end
 
+-- A Frozen Fish from an Ice-Fishing Camp halt: silver body, darker back, tail and a frosty eye.
+function DRESS.FrozenFish(root, size, _rng)
+	root.Color = Color3.fromRGB(150, 172, 186)
+	root.Material = Enum.Material.SmoothPlastic
+	bit(
+		root,
+		"Back",
+		Vector3.new(size.X * 0.8, 0.12, size.Z * 0.5),
+		CFrame.new(-0.05, size.Y / 2 + 0.04, 0),
+		Color3.fromRGB(70, 96, 120),
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Tail",
+		Vector3.new(0.5, size.Y * 0.9, size.Z * 1.1),
+		CFrame.new(-size.X / 2 - 0.2, 0, 0) * CFrame.Angles(0, 0, math.rad(45)),
+		Color3.fromRGB(110, 140, 160),
+		Enum.Material.SmoothPlastic
+	)
+	for _, side in { -1, 1 } do
+		bit(
+			root,
+			"Eye",
+			Vector3.new(0.14, 0.14, 0.06),
+			CFrame.new(size.X / 2 - 0.25, 0.08, side * (size.Z / 2 + 0.02)),
+			Palette.Black,
+			Enum.Material.SmoothPlastic
+		)
+	end
+end
+
 function DRESS.StarShard(root, size, _rng)
 	root.Transparency = 1
 	local gold = Color3.fromRGB(255, 215, 90)
@@ -685,6 +717,48 @@ function DRESS.BarbedWire(root, size, _rng)
 			CFrame.new(side * size.X / 2, 0, 0),
 			Palette.DarkWood,
 			Enum.Material.Wood
+		)
+	end
+end
+
+-- The compact Frozen Remains (the ragdoll's fallback, Gameplay/RagdollRemains): a block of ice with a frozen elf
+-- curled inside, a hat and a boot poking out.
+function DRESS.FrozenRemains(root, size, rng)
+	root.Color = Color3.fromRGB(196, 228, 248)
+	root.Material = Enum.Material.Ice
+	root.Transparency = 0.25
+	bit(
+		root,
+		"Body",
+		Vector3.new(size.X * 0.6, size.Y * 0.55, size.Z * 0.55),
+		CFrame.new(0, -0.05, 0) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0),
+		Color3.fromRGB(70, 96, 108),
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Boot",
+		Vector3.new(0.5, 0.45, 0.4),
+		CFrame.new(size.X / 2 + 0.15, -size.Y / 2 + 0.25, 0.2),
+		Palette.Black,
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Hat",
+		Vector3.new(0.7, 0.35, 0.7),
+		CFrame.new(-size.X / 2 + 0.25, size.Y / 2 + 0.1, -0.2) * CFrame.Angles(0, 0, math.rad(20)),
+		Color3.fromRGB(150, 60, 70),
+		Enum.Material.Fabric
+	)
+	for index = 1, 2 do
+		bit(
+			root,
+			"Frost",
+			Vector3.new(0.5, 0.3, 0.5),
+			CFrame.new((index - 1.5) * size.X * 0.5, size.Y / 2 + 0.05, (index - 1.5) * 0.4),
+			Palette.Snow,
+			Enum.Material.Snow
 		)
 	end
 end

@@ -1,12 +1,13 @@
 --!strict
 -- Dead Rails-style physical Outfitter shop shelves & counter buy mats at Safe Zone stations.
--- Each station spawns a wooden shelf with 5 physical supply items bearing floating `$JB` price tags and
+-- Each station spawns a wooden shelf with 5 real supply items on display (name and price in the prompt) and
 -- BuyPrompts that take Jingle Bucks cleanly and spawn the physical item onto the counter mat.
 
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local RunUtil = require(script.Parent.RunUtil)
+local ShopDisplay = require(script.Parent.ShopDisplay)
 
 local Palette = BuildUtil.Palette
 
@@ -22,27 +23,29 @@ ShopShelfService.__index = ShopShelfService
 
 -- Counter layout (station Outfitters and the depot): displays DEPOT_SPACING apart with a DEPOT_REACH prompt, so a
 -- player at the counter only ever has one buy prompt in reach (the Dec 6 playtest bought the wrong item where
--- stands were 2-3 studs apart). Price tags show only up close, so a row of them never piles up on screen.
+-- stands were 2-3 studs apart). Each display is the real item (Gameplay/ShopDisplay); name and price are in the
+-- prompt, so no floating price tags pile up on screen.
 local DEPOT_COUNTER_LENGTH = 28
 local DEPOT_SPACING = 4.8
 local DEPOT_REACH = 3
 local COAL_STAND_REACH = 7
-local PRICE_TAG_DISTANCE = 20
 
 export type ShopShelfService = typeof(setmetatable({} :: Fields, ShopShelfService))
 
-local ITEM_COLORS: { [string]: Color3 } = {
-	Coal = Palette.Coal,
-	Bandage = Palette.Snow,
-	HotCocoa = Palette.Crimson,
-	RepairPlanks = Palette.Wood,
-	BarbedWire = Palette.Steel,
-	LightningRod = Palette.Gold,
-	AmmoBox = Palette.Gold,
-	KnitHelmet = Palette.Crimson,
-	PaddedCoat = Palette.Pine,
-	FrostChestplate = Palette.Ice,
-}
+-- A shelf display is the real item, frozen in place (Gameplay/ShopDisplay): no grab, no label. Its name and price
+-- live in the buy prompt.
+local function shelfDisplay(model: Model, itemId: string, price: number, surface: CFrame): BasePart
+	local def = ExpressConfig.Items[itemId]
+	local display = ShopDisplay.Build(model, {
+		name = `Display_{itemId}`,
+		kind = "Item",
+		key = itemId,
+		label = if def then def.DisplayName else itemId,
+	}, surface)
+	display:SetAttribute("ShopItemId", itemId)
+	display:SetAttribute("ShopPrice", price)
+	return display
+end
 
 local function armorForStation(stationIndex: number): (string, number)
 	if stationIndex == 1 then
@@ -176,7 +179,9 @@ function ShopShelfService.EnsureStationShelf(
 
 	local model = BuildUtil.Model(modelName, self.folder)
 	local baseY = ExpressConfig.Track.GroundY
-	local center = Vector3.new(origin.X, baseY, origin.Z)
+	-- On a floor just above the ground (a Safe Stop's Armory) the counter stands on that floor.
+	local floorY = if origin.Y > baseY and origin.Y - baseY < 1 then origin.Y else baseY
+	local center = Vector3.new(origin.X, floorY, origin.Z)
 
 	-- Wooden shelf backing & counter ledge.
 	local counter = BuildUtil.Static(
@@ -212,9 +217,10 @@ function ShopShelfService.EnsureStationShelf(
 		Vector3.new(3.2, 0.2, 5.2),
 		CFrame.new(center + Vector3.new(3.8, 0.12, 0)),
 		Palette.Pine,
-		Enum.Material.Neon,
+		Enum.Material.SmoothPlastic,
 		{ CanCollide = false }
 	)
+	BuildUtil.Marker(counterMat, 8)
 	BuildUtil.Billboard(counterMat, "PICKUP COUNTER", 2.0, Palette.Ice, 60)
 
 	local stock = stockForStation(math.max(1, stationIndex))
@@ -222,28 +228,11 @@ function ShopShelfService.EnsureStationShelf(
 		local def = ExpressConfig.Items[entry.id]
 		if def then
 			local offsetZ = (index - (#stock + 1) / 2) * DEPOT_SPACING
-			local itemSize = Vector3.new(
-				math.clamp(def.Size.X, 0.9, 1.8),
-				math.clamp(def.Size.Y, 0.6, 1.8),
-				math.clamp(def.Size.Z, 0.9, 1.8)
-			)
-			local display = BuildUtil.Static(
+			local display = shelfDisplay(
 				model,
-				`Display_{entry.id}`,
-				itemSize,
-				CFrame.new(center + Vector3.new(0.6, 3.2 + itemSize.Y * 0.5, offsetZ)),
-				ITEM_COLORS[entry.id] or Palette.Gold,
-				Enum.Material.SmoothPlastic,
-				{ CanCollide = false }
-			)
-			display:SetAttribute("ShopItemId", entry.id)
-			display:SetAttribute("ShopPrice", entry.price)
-			BuildUtil.Billboard(
-				display,
-				`{def.DisplayName}\n${entry.price} JB`,
-				2.0,
-				Palette.Gold,
-				PRICE_TAG_DISTANCE
+				entry.id,
+				entry.price,
+				CFrame.new(center + Vector3.new(0.6, 3.2, offsetZ))
 			)
 			local prompt = BuildUtil.Prompt(
 				display,
@@ -339,9 +328,10 @@ function ShopShelfService.EnsureDepotShelf(
 		Vector3.new(3.2, 0.2, 5.2),
 		CFrame.new(center + Vector3.new(-3.8, 0.12, 0)),
 		Palette.Pine,
-		Enum.Material.Neon,
+		Enum.Material.SmoothPlastic,
 		{ CanCollide = false }
 	)
+	BuildUtil.Marker(counterMat, 8)
 	BuildUtil.Billboard(counterMat, "PICKUP COUNTER · GRAB SUPPLIES", 2.0, Palette.Ice, 70)
 
 	local stock = {
@@ -354,17 +344,8 @@ function ShopShelfService.EnsureDepotShelf(
 	}
 	if coalOrigin and coalPrice then
 		local coalDef = ExpressConfig.Items.Coal
-		local stand = BuildUtil.Static(
-			model,
-			"Display_Coal",
-			Vector3.new(1.8, 1.2, 1.6),
-			CFrame.new(coalOrigin.X, 3.9 + 0.6, coalOrigin.Z + 3.6),
-			ITEM_COLORS.Coal,
-			Enum.Material.Slate,
-			{ CanCollide = false }
-		)
-		stand:SetAttribute("ShopItemId", "Coal")
-		stand:SetAttribute("ShopPrice", coalPrice)
+		local stand =
+			shelfDisplay(model, "Coal", coalPrice, CFrame.new(coalOrigin.X, 3.9, coalOrigin.Z + 3.6))
 		local prompt = BuildUtil.Prompt(
 			stand,
 			`Buy ${coalPrice} JB`,
@@ -382,28 +363,11 @@ function ShopShelfService.EnsureDepotShelf(
 		local def = ExpressConfig.Items[entry.id]
 		if def then
 			local offsetZ = (index - (#stock + 1) / 2) * DEPOT_SPACING
-			local itemSize = Vector3.new(
-				math.clamp(def.Size.X, 0.9, 1.8),
-				math.clamp(def.Size.Y, 0.6, 1.8),
-				math.clamp(def.Size.Z, 0.9, 1.8)
-			)
-			local display = BuildUtil.Static(
+			local display = shelfDisplay(
 				model,
-				`Display_{entry.id}`,
-				itemSize,
-				CFrame.new(center + Vector3.new(-0.6, 3.2 + itemSize.Y * 0.5, offsetZ)),
-				ITEM_COLORS[entry.id] or Palette.Gold,
-				Enum.Material.SmoothPlastic,
-				{ CanCollide = false }
-			)
-			display:SetAttribute("ShopItemId", entry.id)
-			display:SetAttribute("ShopPrice", entry.price)
-			BuildUtil.Billboard(
-				display,
-				`{def.DisplayName}\n${entry.price} JB`,
-				2.0,
-				Palette.Gold,
-				PRICE_TAG_DISTANCE
+				entry.id,
+				entry.price,
+				CFrame.new(center + Vector3.new(-0.6, 3.2, offsetZ))
 			)
 			local prompt = BuildUtil.Prompt(
 				display,

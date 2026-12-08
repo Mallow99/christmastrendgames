@@ -6,7 +6,8 @@
 --
 -- Templates: Camp (tents + fire), Tower (watch tower + shed), Huts (three small huts), Yard (fenced yard + shed
 -- + stacks), Hall (big hall with a doorway), Cave (rock dome with a mouth), Wreck (derailed cars), Tipple (coal
--- bin on stilts), Shrine (standing stones and a glowing altar).
+-- bin on stilts), Shrine (standing stones and a glowing altar), FishingCamp and Stable (the mid-leg Halts), and
+-- ToyWorkshop (a Hall full of half-made toys, with an Elite inside).
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
@@ -596,6 +597,279 @@ TEMPLATES.Shrine = function(ctx)
 	end
 	guardAt(ctx, -12, -12)
 	guardAt(ctx, 12, -12)
+end
+
+-- A trackside halt marker at the front of a Halt place (-Z faces the track): a short boardwalk, a named sign on two
+-- posts and a lantern, so the crew knows to stop the train here.
+local function haltSign(ctx: Ctx, front: number)
+	piece(
+		ctx,
+		"HaltBoardwalk",
+		Vector3.new(12, 0.3, 3),
+		CFrame.new(0, 0.15, front + 1.5),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
+	)
+	for _, x in { -3.4, 3.4 } do
+		piece(
+			ctx,
+			"HaltSignPost",
+			Vector3.new(0.4, 5.2, 0.4),
+			CFrame.new(x, 0.3 + 2.6, front + 2.5),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
+	local sign = piece(
+		ctx,
+		"HaltSign",
+		Vector3.new(6.4, 1.6, 0.3),
+		CFrame.new(0, 4.5, front + 2.2),
+		accent(ctx),
+		Enum.Material.Wood
+	)
+	BuildUtil.Sign(sign, `{string.upper(ctx.def.DisplayName)} · HALT`, Enum.NormalId.Front, Palette.Snow)
+	lamp(ctx, CFrame.new(5.2, 5.4, front + 2.5), Palette.Warm)
+end
+
+-- Ice-Fishing Camp (a Halt): three holes in an ice sheet, each good for one Frozen Fish, a fishing shack, and
+-- the fisher's barrel by the line, where fish are traded for coal (World/HaltPlaces wires the prompts).
+TEMPLATES.FishingCamp = function(ctx)
+	piece(ctx, "IceSheet", Vector3.new(26, 0.2, 12), CFrame.new(0, 0.1, -3), Palette.Ice, Enum.Material.Ice)
+	for _, x in { -8, 0, 8 } do
+		piece(
+			ctx,
+			"FishingHole",
+			Vector3.new(2, 0.06, 2),
+			CFrame.new(x, 0.23, -5),
+			Color3.fromRGB(16, 40, 70),
+			Enum.Material.Glass,
+			{ CanCollide = false }
+		)
+		piece(
+			ctx,
+			"FishingStool",
+			Vector3.new(1.2, 1, 1.2),
+			CFrame.new(x, 0.7, -2.4),
+			Palette.Wood,
+			Enum.Material.Wood
+		)
+		piece(
+			ctx,
+			"FishingRod",
+			Vector3.new(0.15, 0.15, 3.2),
+			CFrame.new(x + 0.6, 1.5, -3.6) * CFrame.Angles(math.rad(-20), 0, 0),
+			Palette.DarkWood,
+			Enum.Material.Wood,
+			DECO
+		)
+	end
+	hut(ctx, -10, 9, 8, 7, 6)
+	piece(
+		ctx,
+		"BarterBarrel",
+		Vector3.new(2.2, 3, 2.2),
+		CFrame.new(9, 1.5, 7),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
+	)
+	local board = piece(
+		ctx,
+		"BarterSign",
+		Vector3.new(3.6, 1.4, 0.2),
+		CFrame.new(9, 3.9, 5.8),
+		Palette.Snow,
+		Enum.Material.Wood,
+		DECO
+	)
+	BuildUtil.Sign(board, "FISH FOR COAL", Enum.NormalId.Front, Palette.DarkWood)
+	for _, x in { 3, 7 } do
+		piece(
+			ctx,
+			"RackPost",
+			Vector3.new(0.4, 4, 0.4),
+			CFrame.new(x, 2, 11),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
+	piece(
+		ctx,
+		"RackBar",
+		Vector3.new(4.4, 0.3, 0.3),
+		CFrame.new(5, 3.85, 11),
+		Palette.DarkWood,
+		Enum.Material.Wood
+	)
+	for index = 1, 3 do
+		piece(
+			ctx,
+			"DryingFish",
+			Vector3.new(0.3, 1.2, 0.5),
+			CFrame.new(3.4 + index, 3.1, 11),
+			Color3.fromRGB(150, 160, 170),
+			Enum.Material.SmoothPlastic,
+			DECO
+		)
+	end
+	piece(
+		ctx,
+		"CoalPile",
+		Vector3.new(3, 1.2, 2.4),
+		CFrame.new(13, 0.6, 7),
+		Palette.Coal,
+		Enum.Material.Slate
+	)
+	haltSign(ctx, -15)
+	lootAt(ctx, -4, 8)
+end
+
+-- Reindeer Livery (a Halt): a stable barn, a fenced paddock with reindeer, hay, and the stablehand's forge, where
+-- the stablehand patches up a locomotive stopped alongside once per run (World/HaltPlaces).
+TEMPLATES.Stable = function(ctx)
+	hut(ctx, -7, 8, 14, 10, 7)
+	local wood = Palette.Wood
+	for _, x in { 3, 9.5, 16 } do
+		piece(
+			ctx,
+			"PaddockPost",
+			Vector3.new(0.5, 3.4, 0.5),
+			CFrame.new(x, 1.7, -3),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
+	for _, z in { 3.5, 10 } do
+		piece(
+			ctx,
+			"PaddockPost",
+			Vector3.new(0.5, 3.4, 0.5),
+			CFrame.new(16, 1.7, z),
+			Palette.DarkWood,
+			Enum.Material.Wood
+		)
+	end
+	for _, y in { 1.2, 2.6 } do
+		piece(
+			ctx,
+			"PaddockRail",
+			Vector3.new(12.5, 0.3, 0.3),
+			CFrame.new(9.5, y, -3),
+			wood,
+			Enum.Material.Wood
+		)
+		piece(
+			ctx,
+			"PaddockRail",
+			Vector3.new(0.3, 0.3, 12.5),
+			CFrame.new(16, y, 3.5),
+			wood,
+			Enum.Material.Wood
+		)
+	end
+	for index, at in { Vector2.new(5, 9), Vector2.new(9, 11) } do
+		piece(
+			ctx,
+			"HayBale",
+			Vector3.new(3, 1.6, 2),
+			CFrame.new(at.X, 0.8, at.Y) * CFrame.Angles(0, index * 0.4, 0),
+			Color3.fromRGB(214, 178, 92),
+			Enum.Material.Grass
+		)
+	end
+	piece(
+		ctx,
+		"Trough",
+		Vector3.new(4, 1, 1.4),
+		CFrame.new(12, 0.5, 11.5),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	piece(
+		ctx,
+		"StableForge",
+		Vector3.new(3, 2.4, 2),
+		CFrame.new(-10, 1.2, -6),
+		Palette.Stone,
+		Enum.Material.Brick
+	)
+	piece(
+		ctx,
+		"Anvil",
+		Vector3.new(1.6, 0.8, 0.8),
+		CFrame.new(-6.5, 1.4, -6),
+		Palette.Iron,
+		Enum.Material.Metal
+	)
+	piece(
+		ctx,
+		"AnvilBlock",
+		Vector3.new(1, 1, 1),
+		CFrame.new(-6.5, 0.5, -6),
+		Palette.DarkWood,
+		Enum.Material.Wood
+	)
+	local coals = piece(
+		ctx,
+		"ForgeCoals",
+		Vector3.new(2, 0.2, 1.4),
+		CFrame.new(-10, 2.5, -6),
+		Palette.Flare,
+		Enum.Material.Neon,
+		DECO
+	)
+	BuildUtil.PointLight(coals, Palette.Warm, 1.2, 12)
+	haltSign(ctx, -16)
+	lootAt(ctx, -7, 10)
+end
+
+-- Abandoned Toy Workshop (Loot): Santa's old outpost workshop, gone dark. Benches of half-made toys inside, crates
+-- of them outside, and one of the things waiting in there is an Elite (RouteConfig Elites = 1).
+TEMPLATES.ToyWorkshop = function(ctx)
+	TEMPLATES.Hall(ctx)
+	for index, x in { -8, 0, 8 } do
+		piece(
+			ctx,
+			"Workbench",
+			Vector3.new(6, 2.8, 2),
+			CFrame.new(x, 0.6 + 1.4, 7.5),
+			Palette.Wood,
+			Enum.Material.WoodPlanks
+		)
+		local colors = { Palette.Red, Palette.Gold, Color3.fromRGB(40, 90, 190) }
+		for toy = 1, 2 do
+			piece(
+				ctx,
+				"ToyBlock",
+				Vector3.new(0.8, 0.8, 0.8),
+				CFrame.new(x - 2 + toy * 1.3, 3.8, 7.3) * CFrame.Angles(0, toy + index, 0),
+				colors[(index + toy) % #colors + 1],
+				Enum.Material.SmoothPlastic
+			)
+		end
+		piece(
+			ctx,
+			"ToySoldier",
+			Vector3.new(0.5, 1.4, 0.5),
+			CFrame.new(x + 2, 4.1, 7.8),
+			Palette.Red,
+			Enum.Material.SmoothPlastic
+		)
+	end
+	local sign = piece(
+		ctx,
+		"WorkshopSign",
+		Vector3.new(9, 1.6, 0.3),
+		CFrame.new(0, 9.6, -10.85),
+		Palette.DeepRed,
+		Enum.Material.Wood,
+		DECO
+	)
+	BuildUtil.Sign(sign, "SANTA'S WORKSHOP No. 7", Enum.NormalId.Front, Palette.Gold)
+	crateStack(ctx, -16, -12)
+	crateStack(ctx, 16, -10)
+	lootAt(ctx, -16, -16)
+	guardAt(ctx, 0, 6)
 end
 
 function PlaceBuilder.Build(kind: string, origin: CFrame, rng: Random): Layout

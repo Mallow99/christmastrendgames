@@ -112,6 +112,20 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
   Other players are untouched, because gifted passes are not recorded per pass.
 - **2026-12-08 (Central)** — **Camera is the player's choice:** the per-frame `LockFirstPerson` and the Alt toggle are
   gone. Runs start at zoom 10 (max 20); scrolling in gives first person. Aiming already follows the mouse.
+- **2026-12-08 (Central)** — **Playtest 1 phase 4 (stops):**
+  - **Safe Stops span both sides of the line.** The workshop side is the same builders in a half-turned frame. Level
+    crossings past the platform ends join the sides when the sleigh isn't between them. The station part budget goes
+    800 → 1150: a second platform and palisade plus real shop goods, still fine for one or two streamed stations.
+  - **Presents refill on every dock after 90 s.** Stopping and starting again at one platform must not farm presents.
+  - **Ragdoll remains are capped at 6 per run.** The oldest loose one becomes the block item, so no fuel is lost and
+    physics stays bounded.
+  - **The station Outfitter moved into an Outfitter & Armory building.** Removing the counter across the track would
+    have lost the storm gear and the Sheriff board. The guns stay on the General Store racks. No separate Fuel Depot:
+    coal is sold at the bunker and in the store.
+  - **Mid-leg Halts sit across the line from the Snow Towns.** The towns already occupy the leg midpoints on +X.
+    Halts give one service each (fish for coal, or a one-off locomotive patch) and have no ambush.
+  - **`check.cmd` from a worktree overwrites the canonical place.** This branch backed it up and restored it after the
+    gate, so the owner's place stays on main.
 
 - **2026-12-07 (Central)** — **Tests treat direct class passes as live, not placeholders:** since `0564f0d` wired the
   Universe 10780667718 IDs, a `0` ID on a sold class would hide it from players (`ShopButton.IsAvailable` needs a
