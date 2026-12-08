@@ -209,6 +209,7 @@ local function refresh()
 	local player = Players.LocalPlayer
 	local text = RouteTrackerClient.Compose(folder)
 	screen.Enabled = text ~= ""
+		and player:GetAttribute("ExpressHudHidden") ~= true
 		and not ClientRun.IsDowned()
 		and not PixelStyle.ModalOpen(player:FindFirstChildOfClass("PlayerGui"))
 	label.Text = text

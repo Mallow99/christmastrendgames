@@ -1016,7 +1016,7 @@ function ItemFactory.Create(itemId: string, cf: CFrame, rng: Random?): BasePart
 	-- Plain presents go unlabelled: six of them stack on the depot dock (and later in the cars), and their name
 	-- tags piled into an unreadable smear. Lost and Golden presents keep theirs, since those are worth spotting.
 	if itemId ~= "Present" then
-		local labelRange = if def.Deliver then 14 else 24
+		local labelRange = if def.Deliver then 10 else 12 -- names show only up close; the prompt names it too
 		BuildUtil.Billboard(root, def.DisplayName, def.Size.Y / 2 + 1.2, Palette.White, labelRange)
 	end
 	return root

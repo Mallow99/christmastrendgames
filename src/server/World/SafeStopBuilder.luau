@@ -562,7 +562,8 @@ local function building(
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
 	)
-	-- Lit windows on the front, either side of the door.
+	-- Lit windows on the front, either side of the door: warm glass, not Neon (playtest 1: the store's windows
+	-- were blinding yellow slabs inside and out).
 	for _, wz in { box.z0 + left / 2, box.z1 - right / 2 } do
 		piece(
 			model,
@@ -571,7 +572,7 @@ local function building(
 			Vector3.new(0.2, 3.4, math.min(6, left - 4)),
 			CFrame.new(box.x0 - 0.1, 5.5, wz),
 			Palette.Warm,
-			Enum.Material.Neon,
+			Enum.Material.Glass,
 			DECO
 		)
 	end
@@ -1033,7 +1034,7 @@ local function platform(model: Instance, origin: CFrame, theme: ExpressConfig.St
 		Vector3.new(0.6, 0.2, PLATFORM_HALF * 2),
 		CFrame.new(PLATFORM_X - PLATFORM_WIDTH / 2 + 0.6, floor + 0.1, 0),
 		Palette.Gold,
-		Enum.Material.Neon,
+		Enum.Material.SmoothPlastic,
 		{ CanCollide = false }
 	)
 	BuildUtil.Marker(edge, 0)
@@ -1104,7 +1105,7 @@ local function deliveryZone(model: Instance, origin: CFrame): BasePart
 		Vector3.new(16, 0.3, 24),
 		CFrame.new(PLATFORM_X, floor + 0.15, DELIVERY_Z),
 		Palette.Gold,
-		Enum.Material.Neon,
+		Enum.Material.SmoothPlastic,
 		{ CanCollide = false }
 	)
 	BuildUtil.Marker(pad, 14)

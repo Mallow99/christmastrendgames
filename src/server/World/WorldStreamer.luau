@@ -965,12 +965,7 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 		Palette.DeepRed,
 		Enum.Material.Wood
 	)
-	BuildUtil.Sign(
-		sign,
-		"NORTH POLE DISPATCH DEPOT — LOAD PRESENTS & GEAR UP",
-		Enum.NormalId.Left,
-		Palette.Gold
-	)
+	BuildUtil.Sign(sign, "NORTH POLE DISPATCH", Enum.NormalId.Left, Palette.Gold)
 
 	-- Gift Loading Dock right beside the Caboose bridge where starting presents wait to be carried aboard.
 	local dockOrigin = WorldStreamer.GetDepotGiftDockOrigin(run)
@@ -1004,7 +999,7 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 			)
 		end
 	end
-	BuildUtil.Billboard(dock, "GIFT LOADING DOCK\nGRAB & LOAD ONTO SLEIGH", 3.6, Palette.Gold, 75)
+	BuildUtil.Billboard(dock, "PRESENTS", 3.6, Palette.Gold, 40)
 
 	-- Starter Coal Bin right beside the Sleigh cab & Magic Stove.
 	local coalOrigin = WorldStreamer.GetDepotCoalBinOrigin(run)
@@ -1038,10 +1033,10 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 	end
 	BuildUtil.Billboard(
 		coalBin,
-		`COAL · ${ExpressConfig.Depot.CoalPrice} JB A SACK\nBUY, THEN PUT IN THE MAGIC STOVE`,
+		`COAL · ${ExpressConfig.Depot.CoalPrice}`,
 		2.8,
 		Color3.fromRGB(255, 185, 85),
-		75
+		40
 	)
 
 	-- Sell pad: drop loot here for Jingle Bucks, same as at every station.
@@ -1068,7 +1063,7 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 			{ CanCollide = false }
 		)
 	end
-	BuildUtil.Billboard(sellPad, "SELL PAD\nDROP LOOT HERE FOR JINGLE BUCKS", 3, Palette.Gold, 90)
+	BuildUtil.Billboard(sellPad, "SELL LOOT", 3, Palette.Gold, 40)
 
 	-- Departure Arch spanning over the sled trail ahead of Santa's Sleigh.
 	local archZ = Track.StartZ + 16

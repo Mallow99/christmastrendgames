@@ -1759,7 +1759,7 @@ local function setupLighting()
 	pcall(function()
 		Lighting.ClockTime = 0.25
 		Lighting.Brightness = 1.8
-		Lighting.ExposureCompensation = 0.15
+		Lighting.ExposureCompensation = 0
 		Lighting.EnvironmentDiffuseScale = 0.65
 		Lighting.EnvironmentSpecularScale = 0.85
 		Lighting.Ambient = Color3.fromRGB(72, 84, 118)
@@ -1788,15 +1788,16 @@ local function setupLighting()
 	if not Lighting:FindFirstChild("ExpressBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "ExpressBloom"
-		bloom.Intensity = 0.42
-		bloom.Size = 24
-		bloom.Threshold = 0.95
+		-- Playtest 1: snow and signs bloomed into a white glare. Only truly bright lights bloom now.
+		bloom.Intensity = 0.3
+		bloom.Size = 20
+		bloom.Threshold = 1.8
 		bloom.Parent = Lighting
 	end
 	if not Lighting:FindFirstChild("ExpressColorCorrection") then
 		local cc = Instance.new("ColorCorrectionEffect")
 		cc.Name = "ExpressColorCorrection"
-		cc.Brightness = 0.04
+		cc.Brightness = 0
 		cc.Contrast = 0.1
 		cc.Saturation = 0.14
 		cc.TintColor = Color3.fromRGB(238, 244, 255)

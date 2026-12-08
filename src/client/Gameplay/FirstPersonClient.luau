@@ -344,6 +344,9 @@ local function step(dt: number)
 		zoomApplied = false
 	end
 	keepClassicCamera()
+	if gui then
+		gui.Enabled = localPlayer:GetAttribute("ExpressHudHidden") ~= true
+	end
 	if not inRun then
 		displaySack = nil
 		zoomApplied = false
@@ -457,6 +460,9 @@ function FirstPersonClient.Start()
 		end
 		if input.KeyCode == Enum.KeyCode.LeftShift then
 			sprinting = true
+		elseif input.KeyCode == Enum.KeyCode.BackSlash then
+			-- Hide HUD (playtest 1: there was no way to put the GUI away). Toasts and panels stay.
+			localPlayer:SetAttribute("ExpressHudHidden", localPlayer:GetAttribute("ExpressHudHidden") ~= true)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)

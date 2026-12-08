@@ -278,14 +278,31 @@ local function animateHeal(origin: Vector3, userId: number, cocoa: boolean)
 	Debris:AddItem(prop, 0.53)
 end
 
-local function telegraph(position: Vector3, radius: number, duration: number, color: Color3)
+local function telegraph(
+	position: Vector3,
+	radius: number,
+	duration: number,
+	color: Color3,
+	anchor: BasePart?,
+	offset: Vector3?
+)
+	local where = if anchor and offset then anchor.CFrame:PointToWorldSpace(offset) else position
 	local ring = effectPart(
 		"ExpressTelegraph",
 		Vector3.new(0.2, radius * 2, radius * 2),
-		CFrame.new(position.X, position.Y + 0.15, position.Z) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame.new(where.X, where.Y + 0.15, where.Z) * CFrame.Angles(0, 0, math.pi / 2),
 		color,
 		Enum.PartType.Cylinder
 	)
+	if anchor and offset then
+		-- Ride along with the moving car so the warning stays under the target's feet.
+		ring.Anchored = false
+		ring.Massless = true
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = anchor
+		weld.Part1 = ring
+		weld.Parent = ring
+	end
 	ring.Transparency = 0.55
 	TweenService:Create(ring, TweenInfo.new(duration), { Transparency = 0.15 }):Play()
 	Debris:AddItem(ring, duration)
@@ -473,11 +490,14 @@ local function onFx(payload: any)
 		local color = if payload.color == "Blue"
 			then Color3.fromRGB(80, 160, 255)
 			else Color3.fromRGB(255, 60, 60)
+		local anchor = payload.anchor
 		telegraph(
 			position,
 			if type(payload.radius) == "number" then payload.radius else 6,
 			if type(payload.duration) == "number" then payload.duration else 1,
-			color
+			color,
+			if typeof(anchor) == "Instance" and anchor:IsA("BasePart") then anchor else nil,
+			if typeof(payload.offset) == "Vector3" then payload.offset else nil
 		)
 	elseif kind == "Damage" then
 		local amount = if type(payload.amount) == "number" then payload.amount else 10
@@ -800,11 +820,29 @@ end
 
 -- Lighting ------------------------------------------------------------------------------------------
 
+-- Run servers have no Atmosphere (only the lobby builds one), so runs fell back to legacy fog, which never tints
+-- the sky: at night the fog painted far trees and roofs pale while the sky stayed black, a black jagged "ceiling"
+-- across the top of the screen (playtest 1). Runs get their own Atmosphere, removed when the run ends.
+local createdAtmosphere: Atmosphere? = nil
+
 local function captureLighting()
 	if savedLighting then
 		return
 	end
 	local found = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not found then
+		local atmo = Instance.new("Atmosphere")
+		atmo.Name = "ExpressRunAtmosphere"
+		atmo.Density = 0.3
+		atmo.Offset = 0.2
+		atmo.Color = Color3.fromRGB(190, 200, 222)
+		atmo.Decay = Color3.fromRGB(96, 110, 140)
+		atmo.Glare = 0.2
+		atmo.Haze = 1.4
+		atmo.Parent = Lighting
+		createdAtmosphere = atmo
+		found = atmo
+	end
 	atmosphere = found
 	savedLighting = {
 		ClockTime = Lighting.ClockTime,
@@ -835,7 +873,10 @@ local function restoreLighting()
 	Lighting.Ambient = saved.Ambient
 	Lighting.ColorShift_Top = saved.ColorShift_Top
 	local atmo = atmosphere
-	if atmo and saved.AtmosphereDensity then
+	if atmo and atmo == createdAtmosphere then
+		atmo:Destroy()
+		createdAtmosphere, atmosphere = nil, nil
+	elseif atmo and saved.AtmosphereDensity then
 		atmo.Density = saved.AtmosphereDensity
 		atmo.Haze = saved.AtmosphereHaze
 		atmo.Color = saved.AtmosphereColor
@@ -867,7 +908,7 @@ local function updateLighting(folder: Folder, dt: number)
 	else
 		-- Twilight slides from late afternoon into dusk as night approaches.
 		clock = lerp(16.4, 18.6, progress)
-		brightness = lerp(2, 1.1, progress)
+		brightness = lerp(1.4, 1.0, progress) -- playtest 1: "it's very bright" (was 2.0 -> 1.1)
 		fogEnd = lerp(1400, 700, progress) * vis
 		density = lerp(0.28, 0.38, progress) + (1 - vis) * 0.4
 	end

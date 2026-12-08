@@ -122,6 +122,26 @@ check(status1 == "Telegraphed", "exposed strike telegraphs first")
 storm:Step(1.2)
 check(player.Character.Humanoid.Health < hpBefore, "exposed player damaged by lightning strike")
 
+-- Under a roof the storm leaves you alone (playtest 1: strikes felt arbitrary).
+do
+	local roofPart = BuildUtil.Part({
+		Name = "TestRoof",
+		Size = Vector3.new(12, 1, 12),
+		CFrame = CFrame.new(awayPos + Vector3.new(0, 10, 0)),
+		Anchored = true,
+		Parent = run.folder,
+	})
+	local hpSheltered = player.Character.Humanoid.Health
+	check(storm:TriggerStrike(nil) == "Skipped", "the storm picks nobody when every player is under cover")
+	check(storm:TriggerStrike(awayPos) == "Telegraphed", "a forced strike still telegraphs")
+	storm:Step(1.2)
+	check(
+		player.Character.Humanoid.Health == hpSheltered,
+		"a sheltered player is not hurt by a strike beside them"
+	)
+	roofPart:Destroy()
+end
+
 -- Place a LightningRod near the turret and verify strike diversion + turret Supercharge.
 local rodPart = BuildUtil.Part({
 	Name = "LightningRod",

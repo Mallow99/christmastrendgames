@@ -199,8 +199,23 @@ function HudClient.Start(
 	local textPadding = Instance.new("UIPadding")
 	textPadding.PaddingLeft = UDim.new(0, 7)
 	textPadding.Parent = subtitleText
+	-- While the HUD is hidden, one small button brings it back (touch players have no [\] key).
+	local showHud = Ui.Button(screen.Gui, "HUD", function()
+		player:SetAttribute("ExpressHudHidden", nil)
+	end)
+	showHud.Name = "ShowHud"
+	showHud.AnchorPoint = Vector2.new(1, 0)
+	showHud.Position = UDim2.new(1, -12, 0, 10)
+	showHud.Size = UDim2.fromOffset(64, 44)
+	showHud.Visible = false
 	local function refreshVisibility()
-		panel.Visible = hasRunHud and screen.Active() == nil and player:GetAttribute("Downed") ~= true
+		showHud.Visible = hasRunHud
+			and player:GetAttribute("ExpressHudHidden") == true
+			and screen.Active() == nil
+		panel.Visible = hasRunHud
+			and screen.Active() == nil
+			and player:GetAttribute("Downed") ~= true
+			and player:GetAttribute("ExpressHudHidden") ~= true
 		bucks.Visible = panel.Visible
 		badges.Visible = panel.Visible and badges.Text ~= ""
 		subtitle.Visible = hasCue
@@ -231,6 +246,7 @@ function HudClient.Start(
 	screen.Track(screen.Gui:GetAttributeChangedSignal("RunNoticeVisible"):Connect(refreshVisibility))
 	screen.Track(screen.Gui:GetAttributeChangedSignal("RunSaveStatusVisible"):Connect(refreshVisibility))
 	screen.Track(player:GetAttributeChangedSignal("Downed"):Connect(refreshVisibility))
+	screen.Track(player:GetAttributeChangedSignal("ExpressHudHidden"):Connect(refreshVisibility))
 	refreshLayout()
 	local cueId = 0
 	local function cue(text: string, seconds: number, skippable: boolean?)

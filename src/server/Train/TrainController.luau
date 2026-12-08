@@ -214,9 +214,10 @@ function TrainController._attachHealthBar(self: TrainController, car: Model)
 	local root = car.PrimaryPart :: BasePart
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "CarHealth"
-	gui.Size = UDim2.fromScale(7, 0.9)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
-	gui.MaxDistance = 140
+	-- Playtest 1: the locomotive's bar filled the top of the screen up close. Smaller, and only within 80 studs.
+	gui.Size = UDim2.fromScale(4.5, 0.6)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 11, 0)
+	gui.MaxDistance = 80
 	gui.LightInfluence = 0
 	gui.AlwaysOnTop = false
 	gui.Enabled = false

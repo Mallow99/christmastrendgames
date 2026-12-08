@@ -16,7 +16,7 @@ local NIGHT_EVENTS: { [string]: string } = {
 	SilentBlizzard = "NIGHTFALL · Silent Blizzard — Frost Stalkers prowl the snow. Stick to the train!",
 	BlueFrostMoon = "BLUE FROST MOON! Frost Stalkers hunt faster under the ice moon — hold the rails!",
 	CrimsonAurora = "CRIMSON AURORA! Shadow Elves lead Krampus's Krew down the line — defend the train!",
-	CracklingStorm = "CRACKLING GALE! Krew raiders in the storm — fallen elites drop bonus coal & loot!",
+	CracklingStorm = "CRACKLING STORM! Lightning hunts anyone out in the open — get under a roof or plant a Lightning Rod!",
 }
 local LATE_NIGHT_EVENTS = { "BlueFrostMoon", "CrimsonAurora", "CracklingStorm" }
 

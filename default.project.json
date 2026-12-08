@@ -58,7 +58,7 @@
       "$properties": {
         "ClockTime": 0.25,
         "Brightness": 1.8,
-        "ExposureCompensation": 0.15,
+        "ExposureCompensation": 0,
         "EnvironmentDiffuseScale": 0.65,
         "EnvironmentSpecularScale": 0.85,
         "Ambient": {

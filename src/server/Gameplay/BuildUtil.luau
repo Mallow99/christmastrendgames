@@ -185,6 +185,8 @@ function BuildUtil.Sign(
 	return gui
 end
 
+BuildUtil.LabelRangeCap = 45
+
 function BuildUtil.Billboard(
 	adornee: BasePart,
 	text: string,
@@ -197,7 +199,8 @@ function BuildUtil.Billboard(
 	gui.Size = UDim2.fromOffset(220, 46)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = maxDistance or 90
+	-- Playtest 1: "too many signs, can't read it". Floating labels only show up close (45 studs at most).
+	gui.MaxDistance = math.min(maxDistance or 35, BuildUtil.LabelRangeCap)
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"

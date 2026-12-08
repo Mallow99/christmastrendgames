@@ -1,7 +1,11 @@
 --!strict
 -- Blizzard lightning strikes during CracklingStorm nights (Dead Rails Lightning Rod loop).
--- Strikes telegraph on exposed ground/roofs before hitting nearby players, unless a welded or placed
--- LightningRod within range diverts the bolt harmlessly and supercharges nearby Snowball Turrets.
+-- Strikes only pick players out in the open (nothing overhead): a roof, a car's canopy or a station shelters you.
+-- Each strike telegraphs on the ground under its target for 2 s (riding along with the car the target stands on,
+-- so the warning stays under their feet on a moving train), warns the target directly, then hits everyone exposed
+-- inside its radius, unless a welded or placed LightningRod within range diverts the bolt harmlessly and
+-- supercharges nearby Snowball Turrets. Playtest 1: strikes "felt arbitrary" (any player, under cover or not, with
+-- a 1.4 s ring at hip height left behind by the moving train).
 
 local CrewService = require(script.Parent.CrewService)
 local RunUtil = require(script.Parent.RunUtil)
@@ -18,6 +22,8 @@ export type StormOptions = {
 type PendingBolt = {
 	remaining: number,
 	position: Vector3,
+	anchor: BasePart?, -- the car chassis the target stood on; the strike point rides with it
+	offset: Vector3?,
 }
 
 type Fields = {
@@ -41,6 +47,7 @@ LightningStormService.__index = LightningStormService
 export type LightningStormService = typeof(setmetatable({} :: Fields, LightningStormService))
 
 local STRIKE_RADIUS = 6.5
+local SHELTER_CHECK = 60 -- studs above a player searched for a roof
 
 local function spawnBoltVisual(parent: Instance, targetPos: Vector3, diverted: boolean)
 	local bolt = Instance.new("Part")
@@ -69,7 +76,7 @@ function LightningStormService.new(run: RunUtil.Run, opts: StormOptions?): Light
 		{
 			run = run,
 			interval = cfg.interval or 11,
-			telegraph = cfg.telegraph or 1.4,
+			telegraph = cfg.telegraph or 2,
 			damage = cfg.damage or 28,
 			rodRadius = cfg.rodRadius or 55,
 			superchargeRadius = cfg.superchargeRadius or 35,
@@ -147,21 +154,46 @@ function LightningStormService._divertToRod(self: LightningStormService, rod: Ba
 	end
 end
 
-function LightningStormService._pickTarget(self: LightningStormService): Vector3?
+-- True when nothing solid is above `root` (players and loose items don't count as cover).
+function LightningStormService.IsExposed(self: LightningStormService, root: BasePart): boolean
+	local ignore: { Instance } = {}
+	for player in self.run.players do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	if self.run.itemsFolder then
+		table.insert(ignore, self.run.itemsFolder)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit =
+		workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, SHELTER_CHECK, 0), params)
+	return hit == nil or (hit.Instance :: BasePart).CanCollide == false
+end
+
+function LightningStormService._pickTarget(self: LightningStormService): (Vector3?, Player?)
 	local run = self.run
-	local candidates: { Vector3 } = {}
+	local candidates: { { position: Vector3, player: Player } } = {}
 	for player in run.players do
 		local root = RunUtil.GetRoot(player)
 		if
 			root
 			and RunUtil.IsUp(run, player)
 			and not (run.safeZones and run.safeZones:IsSafe(root.Position))
+			and self:IsExposed(root)
 		then
-			table.insert(candidates, root.Position)
+			-- The ring goes on the ground under them, not at hip height.
+			table.insert(candidates, { position = root.Position - Vector3.new(0, 2.8, 0), player = player })
 		end
 	end
 	if #candidates > 0 then
-		return candidates[run.rng:NextInteger(1, #candidates)]
+		local pick = candidates[run.rng:NextInteger(1, #candidates)]
+		return pick.position, pick.player
+	end
+	if #candidates == 0 and next(run.players) ~= nil then
+		return nil, nil -- everyone is under cover: the storm rumbles on without striking
 	end
 	if run.train then
 		local loco = run.train:GetLocomotive()
@@ -177,7 +209,11 @@ function LightningStormService.TriggerStrike(self: LightningStormService, target
 	if run.ended then
 		return "Skipped"
 	end
-	local pos = targetPos or self:_pickTarget()
+	local target: Player? = nil
+	local pos = targetPos
+	if not pos then
+		pos, target = self:_pickTarget()
+	end
 	if not pos then
 		return "Skipped"
 	end
@@ -189,16 +225,27 @@ function LightningStormService.TriggerStrike(self: LightningStormService, target
 		self:_divertToRod(rod)
 		return "Diverted"
 	end
+	-- On the train, the strike point rides with the car under it.
+	local car = if run.train then run.train:GetCarAtPosition(pos, 6) else nil
+	local anchor = if car then car.PrimaryPart else nil
+	local offset = if anchor then anchor.CFrame:PointToObjectSpace(pos) else nil
 	RunUtil.Fx(run, {
 		kind = "Telegraph",
 		position = pos,
 		radius = STRIKE_RADIUS,
 		duration = self.telegraph,
 		color = "Blue",
+		anchor = anchor,
+		offset = offset,
 	})
+	if target then
+		RunUtil.ToastTo(target, "⚡ Lightning is about to strike you — get under a roof!", "Danger")
+	end
 	table.insert(self.pending, {
 		remaining = self.telegraph,
 		position = pos,
+		anchor = anchor,
+		offset = offset,
 	})
 	return "Telegraphed"
 end
@@ -223,7 +270,8 @@ function LightningStormService._impact(self: LightningStormService, impactPos: V
 			root
 			and RunUtil.IsUp(run, player)
 			and not (run.safeZones and run.safeZones:IsSafe(root.Position))
-			and (root.Position - impactPos).Magnitude <= STRIKE_RADIUS
+			and (root.Position - impactPos).Magnitude <= STRIKE_RADIUS + 3
+			and self:IsExposed(root)
 		then
 			CrewService.DamagePlayer(run, player, self.damage, impactPos, "Lightning")
 		end
@@ -240,7 +288,13 @@ function LightningStormService.Step(self: LightningStormService, dt: number)
 		bolt.remaining -= dt
 		if bolt.remaining <= 0 then
 			table.remove(self.pending, index)
-			self:_impact(bolt.position)
+			local anchor, offset = bolt.anchor, bolt.offset
+			local where = if anchor
+					and offset
+					and anchor.Parent
+				then anchor.CFrame:PointToWorldSpace(offset)
+				else bolt.position
+			self:_impact(where)
 		end
 	end
 	if not self:IsActive() then

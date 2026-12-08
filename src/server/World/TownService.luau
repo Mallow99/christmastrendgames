@@ -249,7 +249,7 @@ local function building(ctx: Ctx, spec: BuildingSpec): (CFrame, { CFrame }, { CF
 				Vector3.new(3.2, 3.6, 0.2),
 				CFrame.new(side * (doorW / 2 + segW / 2), wy, -0.1),
 				COLORS.Window,
-				Enum.Material.Neon,
+				Enum.Material.Glass,
 				DECO
 			)
 			part(

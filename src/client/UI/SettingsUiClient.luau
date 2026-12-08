@@ -123,6 +123,18 @@ function SettingsUiClient.Open()
 			buttons[key] = button
 		end
 		refresh()
+		local hideHud = Ui.Button(body, "", function()
+			player:SetAttribute("ExpressHudHidden", player:GetAttribute("ExpressHudHidden") ~= true)
+			SettingsUiClient.Close()
+		end)
+		hideHud.Name = "HideHud"
+		hideHud.Text = if player:GetAttribute("ExpressHudHidden") == true
+			then "Show HUD  []"
+			else "Hide HUD  []"
+		hideHud.Size = UDim2.fromScale(1, 0)
+		local hudBounds = Instance.new("UISizeConstraint")
+		hudBounds.MinSize = Vector2.new(0, 48)
+		hudBounds.Parent = hideHud
 		if player:GetAttribute("ExpressRunId") ~= nil then
 			-- Playtest: players got wedged in the train with no way out.
 			local unstuck = Ui.Button(body, "Unstuck (move me back aboard)", function()

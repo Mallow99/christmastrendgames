@@ -165,7 +165,7 @@ BUILDERS.Huts = function(model, base, theme, _rng)
 			Vector3.new(0.3, 2, 3),
 			CFrame.new(x - 5.1, 4.5, z),
 			theme.DecorColor2,
-			Enum.Material.Neon,
+			Enum.Material.Glass,
 			{
 				CanCollide = false,
 			}
