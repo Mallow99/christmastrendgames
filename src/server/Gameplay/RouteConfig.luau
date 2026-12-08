@@ -9,7 +9,7 @@ local RouteConfig = {}
 ---------------------------------------------------------------- types
 export type RouteEntry = { Kind: string, Weight: number } -- Kind "@Name" rolls from table Name instead
 export type RouteRoll = { RouteEntry }
-export type RouteSlot = { Z: number, Roll: string, Fixed: boolean? }
+export type RouteSlot = { Z: number, Roll: string, Fixed: boolean?, Side: number? } -- Side: -1 / 1 forces a side
 export type DangerDef = {
 	Health: number, -- enemy health multiplier
 	Damage: number, -- enemy damage multiplier
@@ -104,6 +104,8 @@ RouteConfig.Route = {
 			FuelBurn = 1,
 			Boss = "Snowman",
 			Pattern = { "Open", "Open", "Rough", "Open", "Wayside", "Open", "Rare", "Open" },
+			-- A mid-leg Halt (fuel or repairs) across the line from the leg's Snow Town: no stretch over ~10 min.
+			Fixed = { { Z = 13000, Roll = "Halt", Fixed = true, Side = -1 } },
 			Limits = limits({ Blockade = { 0, 1 } }),
 		},
 		{
@@ -114,6 +116,8 @@ RouteConfig.Route = {
 			Danger = { Health = 1, Damage = 0.95, Spawn = 1, Elite = 0.03, Reward = 1.2 },
 			FuelBurn = 1.1,
 			Pattern = { "Open", "Rough", "Open", "Wayside", "Open", "Rare", "Rough", "Open" },
+			-- A mid-leg Halt (fuel or repairs) across the line from the leg's Snow Town: no stretch over ~10 min.
+			Fixed = { { Z = 23000, Roll = "Halt", Fixed = true, Side = -1 } },
 			Limits = limits({ Blockade = { 1, 2 } }),
 		},
 		{
@@ -125,6 +129,8 @@ RouteConfig.Route = {
 			FuelBurn = 1.1,
 			Boss = "NutcrackerKing",
 			Pattern = { "Open", "Rough", "Open", "Wayside", "Rough", "Open", "Rare", "Open" },
+			-- A mid-leg Halt (fuel or repairs) across the line from the leg's Snow Town: no stretch over ~10 min.
+			Fixed = { { Z = 34000, Roll = "Halt", Fixed = true, Side = -1 } },
 			Limits = limits({ Blockade = { 1, 2 } }),
 		},
 		{
@@ -135,6 +141,8 @@ RouteConfig.Route = {
 			Danger = { Health = 1.5, Damage = 1.3, Spawn = 1.3, Elite = 0.15, Reward = 1.75 },
 			FuelBurn = 1.2,
 			Pattern = { "Rough", "Open", "Haunted", "Wayside", "Rough", "Rare", "Open", "Haunted" },
+			-- A mid-leg Halt (fuel or repairs) across the line from the leg's Snow Town: no stretch over ~10 min.
+			Fixed = { { Z = 45000, Roll = "Halt", Fixed = true, Side = -1 } },
 			Limits = limits({ Blockade = { 1, 2 } }),
 		},
 		{
@@ -153,6 +161,8 @@ RouteConfig.Route = {
 	-- Shared roll tables. "@Local" rolls the leg variant's own places, "@RareFinds" the rare-find table.
 	Rolls = {
 		Stop = { { Kind = "PassengerStop", Weight = 100 } },
+		-- Mid-leg Halts (Spine Fixed slots): a small service stop between two Safe Stops.
+		Halt = { { Kind = "IceFishingCamp", Weight = 50 }, { Kind = "ReindeerLivery", Weight = 50 } },
 		Cabin = { { Kind = "SnowedInCabin", Weight = 100 } },
 		Gentle = {
 			{ Kind = "PassengerStop", Weight = 45 },
@@ -175,6 +185,7 @@ RouteConfig.Route = {
 			{ Kind = "PassengerStop", Weight = 32 },
 			{ Kind = "Blockade", Weight = 18 },
 			{ Kind = "FrozenDepot", Weight = 10 },
+			{ Kind = "AbandonedToyWorkshop", Weight = 6 },
 			{ Kind = "@Local", Weight = 22 },
 			{ Kind = "CoalTipple", Weight = 8 },
 			{ Kind = "Quiet", Weight = 10 },
@@ -183,6 +194,7 @@ RouteConfig.Route = {
 			{ Kind = "PassengerStop", Weight = 40 },
 			{ Kind = "Blockade", Weight = 14 },
 			{ Kind = "AbandonedToyShop", Weight = 10 },
+			{ Kind = "AbandonedToyWorkshop", Weight = 6 },
 			{ Kind = "@Local", Weight = 22 },
 			{ Kind = "CoalTipple", Weight = 6 },
 			{ Kind = "Quiet", Weight = 8 },
@@ -602,6 +614,7 @@ export type PlaceDef = {
 	LootCount: { number }?,
 	Guards: { string }?,
 	Guaranteed: { string }?, -- always spawned on top of the rolled loot
+	Elites: number?, -- this many of the place's guards are Elites
 }
 
 local LOOT_FUEL = { Coal = 6, CoalCrate = 2, Firewood = 3, AmmoBox = 1, StarlightCoal = 0.3 }
@@ -1059,6 +1072,46 @@ RouteConfig.Places = {
 		{ Medkit = 3, GiftCrate = 2, Firewood = 2 },
 		{ 4, 6 }
 	),
+	-- Mid-leg Halts (Route.Rolls.Halt): small calm stops beside the line with one service each (World/HaltPlaces).
+	IceFishingCamp = place(
+		"Ice-Fishing Camp",
+		"Halt",
+		"FishingCamp",
+		Vector2.new(36, 30),
+		WOOD,
+		rgb(40, 90, 150),
+		SNOW,
+		{ Firewood = 3, Coal = 1, HotCocoa = 1 },
+		{ 1, 2 }
+	),
+	ReindeerLivery = place(
+		"Reindeer Livery",
+		"Halt",
+		"Stable",
+		Vector2.new(38, 32),
+		rgb(140, 44, 40),
+		GOLD,
+		SNOW,
+		{ RepairPlanks = 2, Firewood = 2, Medkit = 1 },
+		{ 1, 2 }
+	),
+	-- A Loot place with a sting: one of its guards is always an Elite.
+	AbandonedToyWorkshop = (function(): PlaceDef
+		local def = place(
+			"Abandoned Toy Workshop",
+			"Loot",
+			"ToyWorkshop",
+			Vector2.new(40, 34),
+			rgb(120, 70, 50),
+			RED,
+			SNOW,
+			{ GiftCrate = 4, GoldenGift = 1, AmmoBox = 2, Medkit = 1, Coal = 1 },
+			{ 5, 7 },
+			Enum.Material.WoodPlanks
+		)
+		def.Elites = 1
+		return def
+	end)(),
 	SantasVault = {
 		DisplayName = "Santa's Lost Vault",
 		Category = "Vault",

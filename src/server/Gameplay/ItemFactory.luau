@@ -205,6 +205,38 @@ function DRESS.FragileParcel(root, size, _rng)
 	)
 end
 
+-- A Frozen Fish from an Ice-Fishing Camp halt: silver body, darker back, tail and a frosty eye.
+function DRESS.FrozenFish(root, size, _rng)
+	root.Color = Color3.fromRGB(150, 172, 186)
+	root.Material = Enum.Material.SmoothPlastic
+	bit(
+		root,
+		"Back",
+		Vector3.new(size.X * 0.8, 0.12, size.Z * 0.5),
+		CFrame.new(-0.05, size.Y / 2 + 0.04, 0),
+		Color3.fromRGB(70, 96, 120),
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Tail",
+		Vector3.new(0.5, size.Y * 0.9, size.Z * 1.1),
+		CFrame.new(-size.X / 2 - 0.2, 0, 0) * CFrame.Angles(0, 0, math.rad(45)),
+		Color3.fromRGB(110, 140, 160),
+		Enum.Material.SmoothPlastic
+	)
+	for _, side in { -1, 1 } do
+		bit(
+			root,
+			"Eye",
+			Vector3.new(0.14, 0.14, 0.06),
+			CFrame.new(size.X / 2 - 0.25, 0.08, side * (size.Z / 2 + 0.02)),
+			Palette.Black,
+			Enum.Material.SmoothPlastic
+		)
+	end
+end
+
 function DRESS.StarShard(root, size, _rng)
 	root.Transparency = 1
 	local gold = Color3.fromRGB(255, 215, 90)

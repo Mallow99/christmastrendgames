@@ -113,6 +113,7 @@ type Ambush = {
 	kinds: { string },
 	radius: number,
 	triggered: boolean,
+	elites: number, -- the first this many spawns are Elites
 }
 
 export type SpawnOptions = {
@@ -500,10 +501,17 @@ function EnemyService.RegisterAmbush(
 	position: Vector3,
 	points: { CFrame },
 	kinds: { string },
-	radius: number
+	radius: number,
+	elites: number?
 )
-	self.ambushes[id] =
-		{ position = position, points = points, kinds = kinds, radius = radius, triggered = false }
+	self.ambushes[id] = {
+		position = position,
+		points = points,
+		kinds = kinds,
+		radius = radius,
+		triggered = false,
+		elites = elites or 0,
+	}
 end
 
 function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
@@ -721,7 +729,11 @@ function EnemyService._checkAmbushes(self: EnemyService)
 						local jitter = if index > #ambush.points
 							then CFrame.new(run.rng:NextNumber(-4, 4), 0, run.rng:NextNumber(-4, 4))
 							else CFrame.new()
-						self:Spawn(kind, point * jitter, { forced = true })
+						self:Spawn(
+							kind,
+							point * jitter,
+							{ forced = true, elite = if index <= ambush.elites then true else nil }
+						)
 					end
 					RunUtil.Toast(run, "Ambush! Something was waiting in there...", "Danger")
 					break

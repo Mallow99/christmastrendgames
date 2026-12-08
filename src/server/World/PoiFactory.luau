@@ -6,6 +6,7 @@
 
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
+local HaltPlaces = require(script.Parent.HaltPlaces)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
 local RunUtil = require(script.Parent.Parent.Gameplay.RunUtil)
 local RouteGenerator = require(script.Parent.RouteGenerator)
@@ -42,7 +43,7 @@ PoiFactory.Footprints = (function(): { [string]: Vector2 }
 end)()
 
 -- Route categories PoiFactory places (Vaults have their own service; Crash sites come from TrackHazardService).
-local PLACED_CATEGORIES = { Loot = true, Fuel = true, Rare = true }
+local PLACED_CATEGORIES = { Loot = true, Fuel = true, Rare = true, Halt = true }
 
 -- Static helper: a part relative to the POI origin (origin = ground centre, -Z faces the track).
 local function piece(
@@ -714,6 +715,10 @@ function PoiFactory.new(run: RunUtil.Run): PoiService
 		local side = placement.side
 		local x = side * rng:NextNumber(PoiConfig.MinOffset, PoiConfig.MaxOffset)
 		local size = PoiFactory.Footprints[kind]
+		if placement.category == "Halt" then
+			-- A halt stands right by the line, so the crew can stop the train beside it.
+			x = side * (ExpressConfig.Halts.TrackGap + size.X / 2)
+		end
 		for attempt = 0, 5 do
 			local poiZ = placement.z + attempt * ExpressConfig.Route.SlotShift
 			local fp = {
@@ -781,14 +786,17 @@ function PoiFactory._spawn(self: PoiService, feature: any): Instance?
 				table.insert(guards, RunUtil.WeightedPick(rng, roster) or "ElfZombie")
 			end
 		end
+		local def = ExpressConfig.Places[kind]
 		run.enemies:RegisterAmbush(
 			feature.id,
 			origin.Position,
 			layout.guardPoints,
 			guards,
-			PoiConfig.AmbushRadius
+			PoiConfig.AmbushRadius,
+			if def then def.Elites else nil
 		)
 	end
+	HaltPlaces.OnPlace(run, kind, layout.model, origin)
 	local onSpawned = PoiFactory.OnPlaceSpawned
 	if onSpawned then
 		onSpawned(run, feature, layout.model, origin)

@@ -339,6 +339,16 @@ ExpressConfig.BossMechanics = table.freeze({
 	}),
 })
 
+-- Mid-leg Halts (RouteConfig Route.Rolls.Halt, World/HaltPlaces): small service stops between Safe Stops.
+ExpressConfig.Halts = table.freeze({
+	TrackGap = 16, -- studs from the track centre to the halt's near edge
+	FishPerHole = 1, -- Ice-Fishing Camp: each hole gives this many Frozen Fish per run
+	CoalPerFish = 1, -- coal sacks the camp's fisher trades for each fish left by his barrel
+	BarterRadius = 9, -- fish within this many studs of the barrel are traded
+	StableRepair = 0.5, -- Reindeer Livery: share of the locomotive's missing health restored, once per run
+	StableReach = 200, -- the locomotive must be stopped this close (along the line) to be patched
+})
+
 ExpressConfig.Poi = table.freeze({
 	Kinds = table.freeze({ "SnowedInCabin", "AbandonedToyShop", "FrozenDepot" }),
 	MinOffset = 55,
@@ -1634,6 +1644,13 @@ ExpressConfig.CorpseFuel = (
 			Sell = 0,
 			Size = Vector3.new(2.2, 1.0, 1.4),
 		},
+		-- Caught through the ice at an Ice-Fishing Camp halt; its fisher trades them for coal.
+		FrozenFish = {
+			DisplayName = "Frozen Fish",
+			Fuel = 0,
+			Sell = 6,
+			Size = Vector3.new(1.8, 0.5, 0.8),
+		},
 	}) :: any
 ) :: { [string]: ItemDef }
 do
@@ -1645,6 +1662,7 @@ do
 
 	local weights = table.clone(ExpressConfig.CargoWeight)
 	weights.FrozenRemains = 7
+	weights.FrozenFish = 2
 	ExpressConfig.CargoWeight = table.freeze(weights)
 end
 ExpressConfig.HitFeel = table.freeze({

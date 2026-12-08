@@ -21,7 +21,7 @@ local RouteGenerator = {}
 
 export type Placement = {
 	kind: string,
-	category: string, -- Stop | Loot | Fuel | Crash | Rare | Vault | Blockade | Hand | Quest | Quiet
+	category: string, -- Stop | Loot | Fuel | Crash | Rare | Vault | Blockade | Hand | Quest | Halt | Quiet
 	z: number,
 	side: number, -- -1 or 1
 	leg: number,
@@ -444,12 +444,16 @@ function RouteGenerator.Generate(seed: number): Plan
 				category = categoryOf(kind),
 				z = slot.Z + rng:NextNumber(-Route.Jitter, Route.Jitter),
 				side = if rng:NextNumber() < 0.5 then -1 else 1,
+				-- (rolled even when the slot fixes its side, so the seed's stream doesn't shift)
 				leg = legIndex,
 				slot = slotIndex,
 				roll = slot.Roll,
 				fixed = slot.Fixed == true,
 				hand = nil,
 			}
+			if slot.Side then
+				placement.side = slot.Side
+			end
 			table.insert(placements, placement)
 			table.insert(legPlacements, placement)
 		end
