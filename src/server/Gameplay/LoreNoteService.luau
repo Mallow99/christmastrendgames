@@ -49,9 +49,6 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 			local note: Lore.Note = feature.data.note
 			-- Playtest 1: notes were glowing slabs hanging at a fixed height. Now each one lies on a stump (out in
 			-- the snow) or a crate (on a platform or inside a place), sat on the real surface under its spot.
-			local model = Instance.new("Model")
-			model.Name = `FieldNote_{note.Id}`
-			model:SetAttribute("Placeholder", true)
 			local spot = Vector3.new(
 				run.laneX + feature.data.x,
 				Config.Track.GroundY + feature.data.height + 1.5,
@@ -75,7 +72,6 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 				Material = if onGround then Enum.Material.Wood else Enum.Material.WoodPlanks,
 				Anchored = true,
 				CanCollide = true,
-				Parent = model,
 			})
 			prop:SetAttribute("Placeholder", true)
 			local page = BuildUtil.Part({
@@ -86,13 +82,14 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 				Material = Enum.Material.SmoothPlastic,
 				Anchored = true,
 				CanCollide = false,
-				Parent = model,
 			})
 			page:SetAttribute("Placeholder", true)
 			page:SetAttribute("LoreNote", note.Id)
 			BuildUtil.Billboard(page, "Field Note", 1.3, BuildUtil.Palette.Gold, 26)
-			model.PrimaryPart = page
-			model.Parent = world:GetFeatureFolder()
+			-- The page is the feature's root (named after the note, as the journal and tests look it up); the stump
+			-- or crate hangs under it.
+			prop.Parent = page
+			page.Parent = world:GetFeatureFolder()
 			local pageGui = Instance.new("SurfaceGui")
 			pageGui.Name = "PageText"
 			pageGui.Face = Enum.NormalId.Top
@@ -137,7 +134,7 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 				collected[player] = found
 				RunUtil.FxTo(player, { kind = "FieldNote", title = note.Title, text = note.Text })
 			end)
-			return model
+			return page
 		end,
 	})
 
