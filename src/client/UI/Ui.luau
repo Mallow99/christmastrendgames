@@ -602,7 +602,9 @@ function Ui.Create()
 		end,
 		Open = function(key: string, title: string, render: (ScrollingFrame) -> ())
 			local interruptsRevive = active == "Revive" and key ~= "Revive" and key ~= "Results"
-			if destroyed or interruptsRevive then
+			-- The holiday calendar waits until the run report is closed (playtest 1: it opened on top of it).
+			local interruptsResults = active == "Results" and key == "Daily"
+			if destroyed or interruptsRevive or interruptsResults then
 				return
 			end
 			local previous = active

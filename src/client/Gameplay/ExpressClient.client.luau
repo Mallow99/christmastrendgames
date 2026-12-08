@@ -13,6 +13,8 @@ if playerScripts then
 	playerScripts:WaitForChild("UI"):WaitForChild("PixelStyle")
 end
 
+require(ReplicatedStorage.Utils.MaterialOverrides).Apply()
+
 local CameraJuiceClient = require(script.Parent.CameraJuiceClient)
 local DragClient = require(script.Parent.DragClient)
 local FirstPersonClient = require(script.Parent.FirstPersonClient)

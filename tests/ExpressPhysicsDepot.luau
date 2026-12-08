@@ -50,9 +50,9 @@ local ItemDragService = Engine.require(SSS.Gameplay.ItemDragService)
 local ItemFactory = Engine.require(SSS.Gameplay.ItemFactory)
 
 check(
-	table.find(ExpressConfig.BaseLoadout, "Sack") == nil
+	table.find(ExpressConfig.BaseLoadout, "Sack") ~= nil
 		and table.find(ExpressConfig.BaseLoadout, "SnowShovel") ~= nil,
-	"BaseLoadout starts without Sack inventory bag and includes SnowShovel"
+	'BaseLoadout starts with the Sack inventory bag and the SnowShovel (playtest 1: "no bag?")'
 )
 
 RunManager.Start()
@@ -63,7 +63,10 @@ check(run ~= nil, "Starting depot test run created")
 frames(5)
 
 local backpack = player:FindFirstChildOfClass("Backpack")
-check(backpack ~= nil and backpack:FindFirstChild("Sack") == nil, "Player spawns without Sack in Backpack")
+check(
+	backpack ~= nil and backpack:FindFirstChild("Sack") ~= nil,
+	"Player spawns with the Sack in their Backpack"
+)
 
 local mouth = assert(run.train:GetFurnaceMouth())
 check(mouth:FindFirstChild("StokePrompt") == nil, "Magic Stove FurnaceMouth has no StokePrompt button")

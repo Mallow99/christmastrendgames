@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")
 local GameConfig = require(ReplicatedStorage.Contracts.GameConfig)
 local Remotes = require(ReplicatedStorage.Contracts.Remotes)
+local MaterialOverrides = require(ReplicatedStorage.Utils.MaterialOverrides)
 local DailyRewardService = require("./DailyRewardService")
 local DataService = require("./DataService")
 local GiftService = require("./GiftService")
@@ -90,6 +91,7 @@ local function teleportDeps(store: RunManifest.Store?): RunTeleport.Deps
 end
 
 local function startCommonServices()
+	MaterialOverrides.Apply()
 	GroupBonusService.Start()
 	DailyRewardService.Start()
 	GiftService.Start()

@@ -91,6 +91,15 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 
 ## Decisions log
 
+- **2026-12-08 (Central)** — **AI-generated art lives in the repo:** Studio's generators upload meshes, textures and
+  avatars under the owner's account. Item meshes are referenced by ID (`AssetIds.ItemMeshes`, a SpecialMesh on the
+  item's physics part). Avatars and MaterialVariants are exported from a saved place into `.rbxm` files
+  (`tools/rbx/export_generated`), so `rojo build` keeps them. Everything falls back to the Part-built look.
+- **2026-12-08 (Central)** — **No snow material override:** the generated snow read as blue water on the ground in
+  Studio, so Snow keeps Roblox's built-in material.
+- **2026-12-08 (Central)** — **Lost Kids keep the Part-built body:** their wave, seat and mimic animations drive the R6
+  Part rig, and the playtest liked them as they are.
+
 - **2026-12-08 (Central)** — **Start with the sleigh plus one caboose; the caboose is always last:** the owner asked
   for fewer starting cars ("just the sleigh ... or just one train car ... make sure it's consistent"). Passenger seats,
   cargo and haul-back all hang off the caboose, so the start stays sleigh + caboose, and every other car couples

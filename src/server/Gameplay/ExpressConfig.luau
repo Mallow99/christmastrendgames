@@ -216,7 +216,8 @@ ExpressConfig.Houses = table.freeze({
 	NoticeDecayPerSecond = 0.5,
 	SweepDegrees = 70,
 	SweepPeriod = 7,
-	CaughtAmbush = 2, -- monsters drawn by the commotion
+	CaughtAmbush = 2, -- monsters drawn by the commotion...
+	CaughtAmbushDelay = 3, -- ...arriving outside the house this many seconds later
 	CaughtFine = 60, -- Jingle Bucks the crew pays when someone is caught (plus the held present is taken back)
 	Families = table.freeze({
 		"Hendersons",
@@ -889,13 +890,19 @@ ExpressConfig.Spawning = table.freeze({
 	MaxAliveBase = 10,
 	MaxAlivePerPlayer = 4,
 	HardCap = 45, -- absolute ceiling per run, forced spawns included (bosses exempt)
-	DayInterval = 45,
+	-- Playtest 1: "not seeing any enemies". Leg 1 by day was one lone elf every ~80 s, 30-90 studs off to the side,
+	-- passed before anyone saw it. Daytime now comes twice as often, in ones and twos, close to the line.
+	DayInterval = 28,
 	NightInterval = 18,
+	DayGroup = table.freeze({ 1, 2 }),
 	NightGroup = table.freeze({ 1, 2 }),
-	SpawnAheadMin = 70,
+	SpawnAheadMin = 90,
 	SpawnAheadMax = 220,
-	SpawnSideMin = 30,
-	SpawnSideMax = 90,
+	SpawnSideMin = 12,
+	SpawnSideMax = 45,
+	-- A scripted first encounter once the train is this far past the depot (studs), so every run meets the Krew early.
+	FirstEncounterAt = 450,
+	FirstEncounterGroup = 3,
 	DespawnDistance = 520,
 	LeapRange = 14,
 	LeapCooldown = 12,
@@ -1457,7 +1464,8 @@ ExpressConfig.ClassAliases = table.freeze({
 }) :: { [string]: string }
 
 -- Physics-first carry: players start with hands empty for grabbing loot and a Snow Shovel in slot 1.
-ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel" })
+-- Playtest 1: "no bag?". Every player starts with the Sack (10 slots: Store / Unstore in ItemDragService).
+ExpressConfig.BaseLoadout = table.freeze({ "SnowShovel", "Sack" })
 
 ExpressConfig.Shop = table.freeze({
 	PassengerCar = 300,

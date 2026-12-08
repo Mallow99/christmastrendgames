@@ -130,6 +130,7 @@ type Fields = {
 	ambushes: { [string]: Ambush },
 	spawnClock: number,
 	lastBounty: number,
+	firstEncounterDone: boolean,
 	pending: { { at: number, run: () -> () } }, -- timed lob impacts (stop when the run ends)
 	OnEnemyKilled: ((Enemy, Player?) -> ())?,
 	DamageFilter: ((Enemy, number, Instance?) -> number)?, -- boss armour / weak points
@@ -146,6 +147,7 @@ function EnemyService.new(run: RunUtil.Run): EnemyService
 			ambushes = {},
 			spawnClock = 0,
 			lastBounty = 0,
+			firstEncounterDone = false,
 			pending = {},
 			OnEnemyKilled = nil,
 			DamageFilter = nil,
@@ -650,6 +652,23 @@ function EnemyService._ambientSpawns(self: EnemyService, dt: number)
 	if not run.departedDepot or front <= ExpressConfig.Track.StartZ + 80 then
 		return
 	end
+	-- The first encounter: a small pack of the leg's weakest enemy running at the train from just ahead, in view.
+	if not self.firstEncounterDone and front >= ExpressConfig.Track.StartZ + Spawning.FirstEncounterAt then
+		self.firstEncounterDone = true
+		local ahead = front + Spawning.SpawnAheadMin
+		for index = 1, Spawning.FirstEncounterGroup do
+			local side = if index % 2 == 0 then -1 else 1
+			local position = Vector3.new(
+				run.laneX + side * (10 + index * 3),
+				ExpressConfig.Track.GroundY,
+				ahead + index * 6
+			)
+			if not (run.safeZones and run.safeZones:IsSafe(position)) then
+				self:Spawn("ElfZombie", CFrame.new(position), { forced = true })
+			end
+		end
+		RunUtil.Toast(run, "Krampus's Krew ahead! Grab a weapon and defend the sleigh!", "Warning")
+	end
 	local isNight = run.dayNight ~= nil and run.dayNight:IsNight()
 	local danger = RouteGenerator.LegAt(run.route, front).Danger
 	-- Every night after the first comes on a little harder.
@@ -668,7 +687,9 @@ function EnemyService._ambientSpawns(self: EnemyService, dt: number)
 	local variant = RouteGenerator.VariantAt(run.route, front)
 	local roster = if isNight then variant.Enemies.Night else variant.Enemies.Day
 	local nightEvent = if isNight and run.dayNight then run.dayNight:GetNightEvent() else "None"
-	local group = if isNight then rng:NextInteger(Spawning.NightGroup[1], Spawning.NightGroup[2]) else 1
+	local group = if isNight
+		then rng:NextInteger(Spawning.NightGroup[1], Spawning.NightGroup[2])
+		else rng:NextInteger(Spawning.DayGroup[1], Spawning.DayGroup[2])
 	for _ = 1, group do
 		local cf = self:_spawnPoint()
 		if cf then

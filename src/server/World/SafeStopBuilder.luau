@@ -22,6 +22,7 @@
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
+local NpcTemplates = require(script.Parent.Parent.Gameplay.NpcTemplates)
 local Palisade = require(script.Parent.Palisade)
 local ShopDisplay = require(script.Parent.Parent.Gameplay.ShopDisplay)
 local StationDecor = require(script.Parent.StationDecor)
@@ -189,20 +190,25 @@ local function keeper(
 	feet: Vector3,
 	look: { shirt: Color3, pants: Color3, hat: string, hatColor: Color3?, scarf: Color3? }
 ): Model
-	local npc = NpcBuilder.Build({
-		name = name,
-		scale = 1,
-		skin = Color3.fromRGB(234, 192, 160),
-		shirt = look.shirt,
-		pants = look.pants,
-		hat = look.hat,
-		hatColor = look.hatColor,
-		scarf = look.scarf,
-		humanoid = false,
-		displayName = name,
-	}, origin * CFrame.new(feet) * CFrame.Angles(0, math.pi / 2, 0))
+	local standing = origin * CFrame.new(feet) * CFrame.Angles(0, math.pi / 2, 0)
+	-- A generated avatar when there is one for this keeper (NpcTemplates), else the Part-built placeholder.
+	local npc = NpcTemplates.Place(name, standing)
+		or NpcBuilder.Build({
+			name = name,
+			scale = 1,
+			skin = Color3.fromRGB(234, 192, 160),
+			shirt = look.shirt,
+			pants = look.pants,
+			hat = look.hat,
+			hatColor = look.hatColor,
+			scarf = look.scarf,
+			humanoid = false,
+			displayName = name,
+		}, standing)
 	npc:SetAttribute("SafeStopKeeper", true)
-	npc:SetAttribute("Placeholder", true)
+	if not npc:GetAttribute("TemplateNpc") then
+		npc:SetAttribute("Placeholder", true)
+	end
 	for _, descendant in npc:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.CanTouch = false

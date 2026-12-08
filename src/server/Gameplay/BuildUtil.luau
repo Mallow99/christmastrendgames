@@ -199,8 +199,11 @@ function BuildUtil.Billboard(
 	gui.Size = UDim2.fromOffset(220, 46)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.AlwaysOnTop = false
-	-- Playtest 1: "too many signs, can't read it". Floating labels only show up close (45 studs at most).
-	gui.MaxDistance = math.min(maxDistance or 35, BuildUtil.LabelRangeCap)
+	-- Playtest 1: "too many signs, can't read it". Ordinary labels only show up close (45 studs at most); a caller
+	-- that asks for more than 100 studs is a waypoint (a POI name, a death pile, a house's delivery post) and keeps it.
+	gui.MaxDistance = if maxDistance and maxDistance > 100
+		then maxDistance
+		else math.min(maxDistance or 35, BuildUtil.LabelRangeCap)
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"

@@ -3,6 +3,9 @@
 -- Every item is one physics root part (attributes: ItemId, Draggable, HeldBy, FuelValue, SellValue) with
 -- massless, non-colliding decoration welded on, so dragging, welding and burning only touch the root.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AssetIds = require(ReplicatedStorage.Contracts.AssetIds)
 local BuildUtil = require(script.Parent.BuildUtil)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local RunUtil = require(script.Parent.RunUtil)
@@ -763,7 +766,36 @@ function DRESS.FrozenRemains(root, size, rng)
 	end
 end
 
+-- An AI-generated model for this item (Contracts/AssetIds.ItemMeshes), shown with a SpecialMesh on the physics part:
+-- scaled uniformly to fit inside the item's size and seated on its bottom face. Returns false if there is none.
+local function dressWithMesh(itemId: string, root: BasePart, rng: Random): boolean
+	local variants = (AssetIds :: any).ItemMeshes and (AssetIds :: any).ItemMeshes[itemId]
+	if type(variants) ~= "table" or #variants == 0 then
+		return false
+	end
+	local entry = variants[rng:NextInteger(1, #variants)]
+	local native: Vector3 = entry.size
+	local size = root.Size
+	local fit = math.min(size.X / native.X, size.Y / native.Y, size.Z / native.Z)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.Name = "ItemMesh"
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = `rbxassetid://{entry.mesh}`
+	mesh.TextureId = `rbxassetid://{entry.texture}`
+	mesh.Scale = Vector3.new(fit, fit, fit)
+	mesh.Offset = Vector3.new(0, -(size.Y - native.Y * fit) / 2, 0)
+	mesh.Parent = root
+	root.Color = Color3.new(1, 1, 1)
+	root.Material = Enum.Material.SmoothPlastic
+	root:SetAttribute("Placeholder", nil)
+	root:SetAttribute("ItemMesh", entry.mesh)
+	return true
+end
+
 local function decorate(itemId: string, root: BasePart, rng: Random)
+	if dressWithMesh(itemId, root, rng) then
+		return
+	end
 	local size = root.Size
 	local dress = DRESS[itemId]
 	if dress then

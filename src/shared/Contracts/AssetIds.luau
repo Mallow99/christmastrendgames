@@ -21,6 +21,53 @@ return table.freeze({
 		Sleigh_PassengerCar = 94700660177670, -- tools/blender/sled_cars.py, covered sled carriage
 		Sleigh_Caboose = 98922493349026, -- tools/blender/sled_cars.py
 	}) :: { [string]: number },
+	-- Item models made with Roblox Studio's AI mesh generator (playtest 1: "no textures, the hot cocoa is just a
+	-- blob"), Dec 8. ItemFactory shows each with a SpecialMesh on the item's physics part, scaled to fit its size
+	-- and seated on its bottom; an item without an entry keeps its Part-built look. `size` is the mesh's native
+	-- MeshSize. Several entries for one item are variants picked at random.
+	ItemMeshes = table.freeze({
+		HotCocoa = {
+			{ mesh = 125804560216215, texture = 80449826310795, size = Vector3.new(1, 0.757, 0.763) },
+		},
+		Coal = { { mesh = 85079046097470, texture = 117949546723249, size = Vector3.new(1.22, 1.6, 1.216) } },
+		Firewood = {
+			{ mesh = 95916636801806, texture = 133999197626976, size = Vector3.new(1.904, 1.164, 1.4) },
+		},
+		Present = {
+			{ mesh = 124209903325723, texture = 107754635095219, size = Vector3.new(1.651, 2, 1.647) },
+			{ mesh = 112472944803773, texture = 127309032422457, size = Vector3.new(1.555, 2, 1.555) },
+		},
+		GoldenGift = {
+			{ mesh = 126634747607298, texture = 85629575047730, size = Vector3.new(1.563, 2, 1.561) },
+		},
+		GiftCrate = {
+			{ mesh = 93622800325626, texture = 124607382916380, size = Vector3.new(2.4, 2.064, 2.279) },
+		},
+		StarShard = {
+			{ mesh = 121929806187308, texture = 103758768721774, size = Vector3.new(1.4, 1.35, 0.526) },
+		},
+		AmmoBox = {
+			{ mesh = 120434348307250, texture = 107688138264512, size = Vector3.new(1.676, 1.095, 1.4) },
+		},
+		Bandage = {
+			{ mesh = 115652270263818, texture = 83079092361810, size = Vector3.new(1, 0.662, 0.999) },
+		},
+		MailSack = {
+			{ mesh = 92440962382533, texture = 110681806912232, size = Vector3.new(1.161, 1.6, 1.113) },
+		},
+		CoalCrate = {
+			{ mesh = 133867461058494, texture = 82814800898830, size = Vector3.new(2.393, 2.2, 2.062) },
+		},
+		Medkit = {
+			{ mesh = 76162116198283, texture = 103559923560628, size = Vector3.new(1.004, 1.2, 0.759) },
+		},
+		KnitHelmet = {
+			{ mesh = 87779136291614, texture = 75178481758324, size = Vector3.new(1.026, 1, 1.037) },
+		},
+		PaddedCoat = {
+			{ mesh = 101956564306993, texture = 71636766019542, size = Vector3.new(0.915, 1, 0.572) },
+		},
+	}) :: { [string]: { { mesh: number, texture: number, size: Vector3 } } },
 	-- Original synthesized SFX (tools/audio/synth_sfx.py -> assets/Sounds/*.wav), uploaded under Community 983867869
 	-- Dec 6. New audio can sit in Roblox moderation for a while; the client skips ids that fail to load.
 	Sounds = table.freeze({

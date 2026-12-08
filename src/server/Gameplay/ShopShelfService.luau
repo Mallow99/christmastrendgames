@@ -208,7 +208,7 @@ function ShopShelfService.EnsureStationShelf(
 		Palette.Pine,
 		Enum.Material.Wood
 	)
-	BuildUtil.Billboard(signPost, "OUTFITTER SHELF · BUY SUPPLIES", 2.2, Palette.Gold, 110)
+	BuildUtil.Billboard(signPost, "OUTFITTER", 2.2, Palette.Gold, 40)
 
 	-- Counter pickup mat right beside the shelf.
 	local counterMat = BuildUtil.Static(
@@ -221,7 +221,7 @@ function ShopShelfService.EnsureStationShelf(
 		{ CanCollide = false }
 	)
 	BuildUtil.Marker(counterMat, 8)
-	BuildUtil.Billboard(counterMat, "PICKUP COUNTER", 2.0, Palette.Ice, 60)
+	BuildUtil.Billboard(counterMat, "PICKUP", 2.0, Palette.Ice, 30)
 
 	local stock = stockForStation(math.max(1, stationIndex))
 	for index, entry in stock do
@@ -320,7 +320,7 @@ function ShopShelfService.EnsureDepotShelf(
 		Palette.Pine,
 		Enum.Material.Wood
 	)
-	BuildUtil.Billboard(signPost, "DEPOT OUTFITTER · SPEND STARTING CASH", 2.2, Palette.Gold, 110)
+	BuildUtil.Billboard(signPost, "OUTFITTER", 2.2, Palette.Gold, 40)
 
 	local counterMat = BuildUtil.Static(
 		model,
@@ -332,7 +332,7 @@ function ShopShelfService.EnsureDepotShelf(
 		{ CanCollide = false }
 	)
 	BuildUtil.Marker(counterMat, 8)
-	BuildUtil.Billboard(counterMat, "PICKUP COUNTER · GRAB SUPPLIES", 2.0, Palette.Ice, 70)
+	BuildUtil.Billboard(counterMat, "PICKUP", 2.0, Palette.Ice, 30)
 
 	local stock = {
 		{ id = "Bandage", price = ExpressConfig.Outfitter.Bandage },

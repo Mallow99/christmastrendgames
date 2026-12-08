@@ -33,6 +33,7 @@ local REGEN_DELAY = 0.8
 local RECOVER_THRESHOLD = 10
 local SPRINT_MULTIPLIER = 1.45
 local RUN_DEFAULT_ZOOM = 10 -- studs; where the camera starts on a run (third person)
+local CROUCH_SPEED = 0.5
 local FIRST_PERSON_DISTANCE = 1 -- camera closer than this to its focus counts as first person
 
 local gui: ScreenGui? = nil
@@ -278,7 +279,8 @@ local function updateLegend(inRun: boolean, humanoid: Humanoid?)
 	elseif holdingDraggable() then
 		text = `[LMB] Place / Drop\n[T] Throw\n[Z] Weld to {vehicleNoun}\nPut coal in {fuelNoun}`
 	else
-		text = `[Shift] Sprint\n[LMB] Grab & Carry\n[Z] Weld to {vehicleNoun}\n[F] Use Item\n[Scroll] Zoom`
+		text =
+			`[Shift] Sprint\n[LMB] Grab & Carry\n[Z] Weld to {vehicleNoun}\n[F] Use Item\n[C] Crouch  [\] Hide HUD`
 	end
 	if text ~= lastLegendText then
 		lastLegendText = text
@@ -342,6 +344,12 @@ local function step(dt: number)
 		lastCharacter = character
 		baseWalkSpeed = nil
 		zoomApplied = false
+		if localPlayer:GetAttribute("Crouching") == true then
+			task.spawn(function()
+				-- A new life starts standing.
+				ClientRun.GetRemote("TrainControl"):FireServer({ action = "Crouch", value = false })
+			end)
+		end
 	end
 	keepClassicCamera()
 	if gui then
@@ -383,6 +391,7 @@ local function step(dt: number)
 			local bar = string.rep("#", filled) .. string.rep("-", 10 - filled)
 			sackLabel.Text = `SACK {count}/{cap} · {weight} lb\n[{bar}]`
 				.. (if type(contents) == "string" and contents ~= "" then "\n" .. contents else "")
+				.. (if UserInputService.TouchEnabled then "" else "\n[B] open")
 		end
 	end
 
@@ -412,11 +421,14 @@ local function step(dt: number)
 		local base = ((localPlayer:GetAttribute("TrailWalkSpeed") :: number?) or baseWalkSpeed :: number)
 			* ((localPlayer:GetAttribute("CarrySpeedFactor") :: number?) or 1)
 		local boosted = localPlayer:GetAttribute("CatchUpBoost") == true
-		local speed = base * (if frosted then 0.6 elseif boosted then 1.35 else 1)
+		local crouched = localPlayer:GetAttribute("Crouching") == true
+		local speed = base
+			* (if frosted then 0.6 elseif boosted then 1.35 else 1)
+			* (if crouched then CROUCH_SPEED else 1)
 		local moveDir = humanoid.MoveDirection
 		local moving = (typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1)
 			and not drivingTrain(humanoid)
-		local wantsSprint = sprinting and moving and not frosted
+		local wantsSprint = sprinting and moving and not frosted and not crouched
 		if exhausted and stamina >= RECOVER_THRESHOLD then
 			exhausted = false
 		end
@@ -448,6 +460,43 @@ local function step(dt: number)
 	updateLegend(true, humanoid)
 end
 
+-- Crouch: the server owns the state (Crouching attribute, lower hip height) so everyone sees it.
+function FirstPersonClient.ToggleCrouch()
+	if ClientRun.GetRunId() == nil then
+		return
+	end
+	local want = localPlayer:GetAttribute("Crouching") ~= true
+	task.spawn(function()
+		ClientRun.GetRemote("TrainControl"):FireServer({ action = "Crouch", value = want })
+	end)
+end
+
+-- Knees bent on every crouching R15 character, on every client (the Animator rewrites joints each frame, so this
+-- runs after it, just before the frame renders).
+local CROUCH_POSE: { [string]: CFrame } = {
+	LeftHip = CFrame.Angles(math.rad(55), 0, 0),
+	RightHip = CFrame.Angles(math.rad(55), 0, 0),
+	LeftKnee = CFrame.Angles(math.rad(-95), 0, 0),
+	RightKnee = CFrame.Angles(math.rad(-95), 0, 0),
+	LeftAnkle = CFrame.Angles(math.rad(40), 0, 0),
+	RightAnkle = CFrame.Angles(math.rad(40), 0, 0),
+	Waist = CFrame.Angles(math.rad(-18), 0, 0),
+}
+
+local function poseCrouchers()
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		if character and other:GetAttribute("Crouching") == true then
+			for jointName, pose in CROUCH_POSE do
+				local joint = character:FindFirstChild(jointName, true)
+				if joint and joint:IsA("Motor6D") then
+					joint.Transform = pose
+				end
+			end
+		end
+	end
+end
+
 function FirstPersonClient.Start()
 	if started then
 		return
@@ -460,6 +509,8 @@ function FirstPersonClient.Start()
 		end
 		if input.KeyCode == Enum.KeyCode.LeftShift then
 			sprinting = true
+		elseif input.KeyCode == Enum.KeyCode.C or input.KeyCode == Enum.KeyCode.LeftControl then
+			FirstPersonClient.ToggleCrouch()
 		elseif input.KeyCode == Enum.KeyCode.BackSlash then
 			-- Hide HUD (playtest 1: there was no way to put the GUI away). Toasts and panels stay.
 			localPlayer:SetAttribute("ExpressHudHidden", localPlayer:GetAttribute("ExpressHudHidden") ~= true)
@@ -471,6 +522,7 @@ function FirstPersonClient.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(step)
+	RunService:BindToRenderStep("ExpressCrouchPose", Enum.RenderPriority.Character.Value + 1, poseCrouchers)
 	RunService:BindToRenderStep("ExpressSackView", Enum.RenderPriority.Last.Value + 2, function()
 		SackViewClient.Step(displaySack, workspace.CurrentCamera)
 	end)

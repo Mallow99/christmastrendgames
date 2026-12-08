@@ -135,6 +135,13 @@ local function syncSackTool(player: Player)
 	end
 	table.sort(labels)
 	player:SetAttribute("SackContents", table.concat(labels, "\n"))
+	-- Machine-readable contents for the Sack panel (SackUiClient): "ItemId|Display Name|count;...".
+	local ids: { string } = {}
+	for id, quantity in counts do
+		table.insert(ids, `{id}|{ExpressConfig.Items[id].DisplayName}|{quantity}`)
+	end
+	table.sort(ids)
+	player:SetAttribute("SackItems", table.concat(ids, ";"))
 	player:SetAttribute("SackCount", count)
 	syncWeight(player)
 	local tool = findSackTool(player)
@@ -849,7 +856,9 @@ local function spawnSackItem(run: RunUtil.Run, entry: SackEntry, cf: CFrame): Ba
 	return item
 end
 
-function ItemDragService.Unstore(player: Player): boolean
+-- Takes an item out of the Sack: the most recently stored one, or the most recent of `itemId` when given
+-- (the Sack panel picks what comes out).
+function ItemDragService.Unstore(player: Player, itemId: string?): boolean
 	local run = RunUtil.GetRunForPlayer(player)
 	local root = RunUtil.GetRoot(player)
 	if not run or not RunUtil.IsUp(run, player) or not root then
@@ -860,12 +869,25 @@ function ItemDragService.Unstore(player: Player): boolean
 		RunUtil.ToastTo(player, "Your Sack is empty.", "Info")
 		return false
 	end
-	local entry = sack[#sack]
+	local index = #sack
+	if type(itemId) == "string" then
+		index = 0
+		for position = #sack, 1, -1 do
+			if sack[position].itemId == itemId then
+				index = position
+				break
+			end
+		end
+		if index == 0 then
+			return false
+		end
+	end
+	local entry = sack[index]
 	local dropCF = root.CFrame * CFrame.new(0, 0.5, -4)
 	local car = run.train and run.train:GetCarAtPosition(dropCF.Position, DragConfig.WeldSearchPadding)
 	local spawned = spawnSackItem(run, entry, dropCF)
 	if spawned then
-		table.remove(sack)
+		table.remove(sack, index)
 		local fuel = spawned:GetAttribute("FuelValue")
 		if
 			type(fuel) == "number"
@@ -913,7 +935,12 @@ local function onDragAction(player: Player, payload: any)
 	elseif action == "Store" then
 		ItemDragService.Store(player, target)
 	elseif action == "Unstore" then
-		ItemDragService.Unstore(player)
+		ItemDragService.Unstore(
+			player,
+			if type(payload.itemId) == "string" and ExpressConfig.Items[payload.itemId]
+				then payload.itemId
+				else nil
+		)
 	end
 end
 

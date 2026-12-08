@@ -6,6 +6,39 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
+- [x] **Playtest 1, phases 3 and 5: readability, combat feel, art and dialogue (Dec 8).** (branch
+  `fix/playtest1-phase3`) Audit of every playtest note: `docs/plans/PLAYTEST-1-AUDIT.md`.
+  - **Readability:**
+    - Floating labels show within 45 studs (`BuildUtil.LabelRangeCap`); labels over 100 studs stay (waypoints).
+    - Depot and outfitter text cut to one or two words.
+    - Car health bars are smaller.
+    - Day brightness 2.0 → 1.4, lobby bloom threshold 1.8, exposure 0.
+    - Big Neon windows and edge strips became glass or matte.
+    - Runs get their own Atmosphere, which fixes the black jagged "ceiling" in the night sky.
+    - Hide HUD with `\` or Options, plus a small HUD button to bring it back.
+  - **Combat and feel:**
+    - Lightning only strikes players in the open. The ring sits under your feet and rides the car, with a 2 s warning
+      and a personal alert; the storm banner explains it.
+    - Daytime spawns are twice as frequent and closer to the line, with a scripted first encounter at 450 studs.
+    - Crouch: C, Left Ctrl or touch. Half speed, lowered hips and camera, knees bent for everyone, houses notice half
+      as fast.
+    - Everyone starts with the Sack; B opens a Sack panel to take out a chosen item.
+    - A caught house no longer turns its resident into a monster in the room; the commotion arrives outside 3 s later.
+    - The holiday calendar never replaces the run report.
+  - **Art (Roblox Studio AI tools, under the owner's account):**
+    - 15 item models (`AssetIds.ItemMeshes`, shown by `ItemFactory` with a SpecialMesh; Part fallback).
+    - Eight R15 NPC avatars (`assets/Characters/Npcs`, `Gameplay/NpcTemplates`; Part fallback).
+    - Five MaterialVariants (`materials/ExpressMaterials.rbxm`) overriding Wood, Planks, Fabric, Brick and Metal
+      (`Utils/MaterialOverrides`).
+    - Train roofs use planks.
+    - Re-export after Studio edits: `lune run tools/rbx/export_generated`.
+  - **Dialogue:**
+    - Hired hands talk at camps and boards.
+    - Passengers speak when they board and when they're dropped off.
+    - Keepers open with night, low-fuel or injury lines (`Contracts/NpcDialogue`, `Gameplay/NpcSpeech`).
+  - Tests: ExpressRun (crouch, item mesh, boarding line, house delay), ExpressStormAndDefenses (shelter),
+    ExpressPhysicsDepot (starting Sack), ExpressClient. Studio: `studio-qa --suite depot` PASS, NPCs and textures seen.
+
 - [x] **Playtest 1, phase 2: train layout and driving (Dec 8).** (branch `fix/playtest1-phase2`) Plan:
   `docs/plans/PLAYTEST-1-FIXES.md` (Phase 2 plus the Addendum).
   - **Car order:** the caboose (or the Armored Caboose, which replaces it) always rides last. Bought cars and the

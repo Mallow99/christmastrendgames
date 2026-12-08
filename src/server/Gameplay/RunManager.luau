@@ -952,6 +952,10 @@ local function onTrainControl(player: Player, payload: any)
 		run.train:Drive(value, payload.brake == true)
 		return
 	end
+	if action == "Crouch" then
+		CrewService.SetCrouch(run, player, value == true)
+		return
+	end
 	if action == "TurretFire" then
 		if typeof(value) == "Vector3" and run.turrets then
 			run.turrets:ManualFire(player, value)

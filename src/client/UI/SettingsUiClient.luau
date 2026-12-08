@@ -20,6 +20,7 @@ local SettingsUiClient = {}
 local screen: Ui.Screen? = nil
 local connections: { RBXScriptConnection } = {}
 local buttons: { [string]: TextButton } = {}
+local extras: { TextButton } = {} -- Hide HUD / Unstuck, destroyed with the panel
 local pending: { [string]: Change } = {}
 local confirmed: { [string]: boolean } = {}
 local nextRequest = 0
@@ -53,6 +54,12 @@ local function reset()
 		end
 	end
 	table.clear(buttons)
+	for _, extra in extras do
+		if extra.Parent then
+			extra:Destroy()
+		end
+	end
+	table.clear(extras)
 end
 
 local function queueFavorite()
@@ -128,6 +135,7 @@ function SettingsUiClient.Open()
 			SettingsUiClient.Close()
 		end)
 		hideHud.Name = "HideHud"
+		table.insert(extras, hideHud)
 		hideHud.Text = if player:GetAttribute("ExpressHudHidden") == true
 			then "Show HUD  []"
 			else "Hide HUD  []"
@@ -147,6 +155,7 @@ function SettingsUiClient.Open()
 				end
 			end)
 			unstuck.Name = "Unstuck"
+			table.insert(extras, unstuck)
 			unstuck.Size = UDim2.fromScale(1, 0)
 			local bounds = Instance.new("UISizeConstraint")
 			bounds.MinSize = Vector2.new(0, 48)

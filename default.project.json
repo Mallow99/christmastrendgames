@@ -103,6 +103,12 @@
           }
         }
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "ExpressMaterials": {
+        "$path": "materials/ExpressMaterials.rbxm"
+      }
     }
   }
 }

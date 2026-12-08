@@ -16,11 +16,14 @@
 -- `HiredHandCount`, `FreeHires`.
 
 local BuildUtil = require(script.Parent.BuildUtil)
+local NpcDialogue = require(game:GetService("ReplicatedStorage").Contracts.NpcDialogue)
+local NpcSpeech = require(script.Parent.NpcSpeech)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemDragService = require(script.Parent.ItemDragService)
 local NoticeBoard = require(script.Parent.NoticeBoard)
 local NpcBuilder = require(script.Parent.NpcBuilder)
+local NpcTemplates = require(script.Parent.NpcTemplates)
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 local RunUtil = require(script.Parent.RunUtil)
 
@@ -244,7 +247,8 @@ function HiredHandService._board(self: HiredHandService, hired: Hired, index: nu
 			0.5 + NpcBuilder.PivotHeight(spec.scale),
 			(index - 2) * 3
 		)
-	local npc = NpcBuilder.Build(spec, seat)
+	local npc = NpcTemplates.Place(spec.name, seat * CFrame.new(0, -NpcBuilder.PivotHeight(spec.scale), 0))
+		or NpcBuilder.Build(spec, seat)
 	npc:SetAttribute("HiredHand", hired.key)
 	npc:SetAttribute("KnockedOut", if hired.knockedOut then true else nil)
 	npc.Parent = self.run.npcFolder
@@ -368,9 +372,23 @@ end
 -- `feet` is the ground point: NpcBuilder lifts the root to its pivot height itself (adding it again here floated
 -- every recruit 3 studs up, one of the Dec 7 playtest's "floating" notes).
 local function recruitNpc(def: ExpressConfig.HandDef, feet: CFrame, parent: Instance): Model
-	local npc = NpcBuilder.Build(npcSpec(def), feet)
+	local npc = NpcTemplates.Place(def.DisplayName, feet) or NpcBuilder.Build(npcSpec(def), feet)
 	npc:SetAttribute("RecruitNpc", true)
 	npc.Parent = parent
+	-- Recruits talk (F) before you hire them (playtest 1: "give npcs dialogue").
+	local lines = NpcDialogue.Hands[def.DisplayName]
+	local root = npc.PrimaryPart
+	if lines and root then
+		local talk = BuildUtil.Prompt(root, "Talk", def.DisplayName, 0, Enum.KeyCode.F, 10)
+		talk.Name = "TalkPrompt"
+		local step = 0
+		talk.Triggered:Connect(function(player: Player)
+			step = step % #lines.Talk + 1
+			local line = lines.Talk[step]
+			RunUtil.ToastTo(player, `{def.DisplayName}: "{line}"`, "Info")
+			NpcSpeech.Say(npc, line)
+		end)
+	end
 	return npc
 end
 

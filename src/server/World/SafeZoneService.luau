@@ -19,6 +19,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KeeperDialogue = require(ReplicatedStorage.Contracts.KeeperDialogue)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
+local NpcDialogue = require(ReplicatedStorage.Contracts.NpcDialogue)
+local NpcSpeech = require(script.Parent.Parent.Gameplay.NpcSpeech)
 local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local ItemFactory = require(script.Parent.Parent.Gameplay.ItemFactory)
@@ -637,23 +639,23 @@ function SafeZoneService.Talk(self: SafeZoneService, player: Player, service: st
 	self.talkStep[player] = steps
 	local step = steps[service] or 1
 	local line = if step <= #dialogue.Lines then dialogue.Lines[step] else dialogue.Service
+	-- The first line of a conversation notices what's going on: the dark, a hungry stove, a hurt player.
+	if step == 1 then
+		local humanoid = RunUtil.GetHumanoid(player)
+		local key: string = service
+		local hurt = humanoid ~= nil and humanoid.Health < humanoid.MaxHealth * 0.5 and key ~= "Infirmary"
+		local lowFuel = run.train:GetFuelPercent() < 25 and (key == "Coal" or key == "Repair")
+		local night = run.dayNight ~= nil and run.dayNight:IsNight() and key == "Armory"
+		local context = if hurt
+			then NpcDialogue.KeeperContext.Hurt
+			elseif lowFuel then NpcDialogue.KeeperContext.LowFuel
+			elseif night then NpcDialogue.KeeperContext.Night
+			else nil
+		line = NpcSpeech.Pick(context, run.rng) or line
+	end
 	steps[service] = if step > #dialogue.Lines then 1 else step + 1
 	RunUtil.ToastTo(player, `{dialogue.Name}: "{line}"`, "Info")
-	local head = npc and npc:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		local old = head:FindFirstChild("Speech")
-		if old then
-			old:Destroy()
-		end
-		local bubble = BuildUtil.Billboard(head, line, 4.2, Palette.Snow, 40)
-		bubble.Name = "Speech"
-		bubble.Size = UDim2.fromOffset(300, 60)
-		task.delay(4, function()
-			if bubble.Parent then
-				bubble:Destroy()
-			end
-		end)
-	end
+	NpcSpeech.Say(npc, line)
 	return line
 end
 

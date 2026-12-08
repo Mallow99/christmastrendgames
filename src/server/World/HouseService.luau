@@ -1081,21 +1081,21 @@ function HouseService.Catch(self: HouseService, house: House, player: Player)
 			light.Color = Palette.Flare
 		end
 	end
-	-- The woken resident jumps up to chase the intruder out, and commotion draws monsters outside.
+	-- The commotion draws monsters to the house, a few seconds later and outside, so a caught player can run.
+	-- (Playtest 1: the woken resident used to turn into a monster right in the room, which read as "hitting an
+	-- inhabitant kills you instantly". The resident now just stays up, shouting.)
 	if run.enemies then
-		if house.watcher and house.watcher.Parent then
-			local wakeAt = house.watcher:GetPivot()
-			house.watcher:Destroy()
-			house.watcher = nil
-			house.watcherHead = nil
-			house.watcherLabel = nil
-			run.enemies:Spawn("ElfZombie", wakeAt, { forced = true })
-		end
-		for index = 1, HouseConfig.CaughtAmbush do
-			local angle = index / HouseConfig.CaughtAmbush * math.pi * 2
-			local at = house.origin.Position + Vector3.new(math.cos(angle) * 30, 0, math.sin(angle) * 30)
-			run.enemies:Spawn("ElfZombie", CFrame.new(at), { forced = true })
-		end
+		local origin = house.origin.Position
+		task.delay(HouseConfig.CaughtAmbushDelay or 3, function()
+			if run.ended or not run.enemies then
+				return
+			end
+			for index = 1, HouseConfig.CaughtAmbush do
+				local angle = index / HouseConfig.CaughtAmbush * math.pi * 2
+				local at = origin + Vector3.new(math.cos(angle) * 30, 0, math.sin(angle) * 30)
+				run.enemies:Spawn("ElfZombie", CFrame.new(at), { forced = true })
+			end
+		end)
 	end
 end
 
@@ -1153,7 +1153,8 @@ function HouseService._stepWatcher(self: HouseService, house: House, dt: number)
 		if seen then
 			local state = self.run.players[player]
 			local stealth = if state then math.max(0.1, state.perks.StealthBonus) else 1
-			value += dt / (HouseConfig.NoticeSeconds * stealth)
+			local crouched = if player:GetAttribute("Crouching") == true then 2 else 1
+			value += dt / (HouseConfig.NoticeSeconds * stealth * crouched)
 		else
 			value -= dt * HouseConfig.NoticeDecayPerSecond
 		end

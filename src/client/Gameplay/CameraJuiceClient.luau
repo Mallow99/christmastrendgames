@@ -269,6 +269,9 @@ local function step(dt: number)
 			) * intensity
 			local sway = math.sin(t * 1.4) * 0.12 * intensity
 			humanoid.CameraOffset = Vector3.new(sway, rattle, 0)
+		elseif Players.LocalPlayer:GetAttribute("Crouching") == true then
+			humanoid.CameraOffset =
+				humanoid.CameraOffset:Lerp(Vector3.new(0, -1.2, 0), math.clamp(dt * 10, 0, 1))
 		elseif sprinting and shakeEnabled then
 			local t = os.clock()
 			local bob = Vector3.new(math.cos(t * 9) * 0.06, math.abs(math.sin(t * 9)) * 0.08, 0)

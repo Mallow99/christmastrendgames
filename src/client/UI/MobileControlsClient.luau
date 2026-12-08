@@ -9,6 +9,7 @@ local Ui = require("./Ui")
 local PixelStyle = require("./PixelStyle")
 local DragClient = require(script.Parent.Parent.Gameplay.DragClient)
 local TrainRideClient = require(script.Parent.Parent.Gameplay.TrainRideClient)
+local FirstPersonClient = require(script.Parent.Parent.Gameplay.FirstPersonClient)
 local MobileControlsClient = {}
 
 function MobileControlsClient.Start(screen: Ui.Screen)
@@ -116,6 +117,10 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 	end)
 	Ui.Split(brake, 5)
 	table.insert(driveButtons, brake)
+	local crouch = Ui.Button(train, "Crouch", function()
+		FirstPersonClient.ToggleCrouch()
+	end)
+	Ui.Split(crouch, 4)
 	local horn = Ui.Button(train, "Horn", function()
 		events.TrainControl:FireServer({ action = "Horn" })
 	end)
@@ -206,6 +211,8 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 				button.Visible = driving
 			end
 			Ui.Split(fire, if driving then 5 else 4)
+			crouch.Visible = not driving
+			crouch.Text = if player:GetAttribute("Crouching") == true then "Stand" else "Crouch"
 		end
 	end))
 	screen.Gui.Destroying:Once(function()

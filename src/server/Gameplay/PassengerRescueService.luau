@@ -17,6 +17,8 @@
 -- At nightfall every Mimic aboard mutates into a Mimic Horror inside its car unless the crew kicked it off first.
 
 local BuildUtil = require(script.Parent.BuildUtil)
+local NpcDialogue = require(game:GetService("ReplicatedStorage").Contracts.NpcDialogue)
+local NpcSpeech = require(script.Parent.NpcSpeech)
 local CrewService = require(script.Parent.CrewService)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local QuarantineService = require(script.Parent.QuarantineService)
@@ -728,6 +730,11 @@ function PassengerRescueService.Board(self: PassengerRescueService, player: Play
 		`{player.DisplayName} gave a {passenger.archetype.displayName} a ride ({paid}; {onboard}/{seats} seats)`,
 		"Good"
 	)
+	local lines = NpcDialogue.Passengers[passenger.archetype.id]
+	local line = NpcSpeech.Pick(if lines then lines.Board else nil, run.rng)
+	if line and not passenger.isMimic then
+		NpcSpeech.Say(passenger.npc, line)
+	end
 	self:_refreshPrompts()
 	return true
 end
@@ -1012,6 +1019,11 @@ function PassengerRescueService.DeliverAll(
 				self:_unseat(passenger)
 				passenger.state = "Delivered"
 				self.byModel[passenger.npc] = nil
+				local farewell = NpcDialogue.Passengers[archetype.id]
+				local goodbye = NpcSpeech.Pick(if farewell then farewell.Deliver else nil, run.rng)
+				if goodbye then
+					NpcSpeech.Say(passenger.npc, goodbye, 5)
+				end
 				if passenger.prompt then
 					passenger.prompt:Destroy()
 					passenger.prompt = nil

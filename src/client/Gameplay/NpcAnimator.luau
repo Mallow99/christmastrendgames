@@ -467,8 +467,8 @@ function NpcAnimator.StepModels(models: { any }, dt: number, cameraPosition: Vec
 			continue
 		end
 		local root = model.PrimaryPart
-		if not root then
-			continue
+		if not root or model:GetAttribute("TemplateNpc") then
+			continue -- generated R15 avatars animate themselves (NpcTemplates plays their idle)
 		end
 		local distance = (root.Position - cameraPosition).Magnitude
 		if distance > MAX_DISTANCE then

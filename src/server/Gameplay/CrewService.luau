@@ -447,6 +447,35 @@ function CrewService.RemovePlayer(run: RunUtil.Run, player: Player)
 	end
 end
 
+-- Crouching (playtest 1: "no crouching?"). The player attribute tells every client to bend the knees
+-- (FirstPersonClient); the hip height drops so the body really is lower; houses notice a crouched player half as fast.
+local CROUCH_HIP_FACTOR = 0.62
+
+function CrewService.SetCrouch(run: RunUtil.Run, player: Player, crouching: boolean)
+	local humanoid = RunUtil.GetHumanoid(player)
+	if not humanoid then
+		return
+	end
+	local want = crouching and RunUtil.IsUp(run, player) and humanoid.SeatPart == nil
+	local was = player:GetAttribute("Crouching") == true
+	if want == was then
+		return
+	end
+	local standing = humanoid:GetAttribute("StandingHipHeight")
+	if want then
+		if type(standing) ~= "number" then
+			standing = humanoid.HipHeight
+			humanoid:SetAttribute("StandingHipHeight", standing)
+		end
+		if (standing :: number) > 0 then
+			humanoid.HipHeight = (standing :: number) * CROUCH_HIP_FACTOR
+		end
+	elseif type(standing) == "number" then
+		humanoid.HipHeight = standing
+	end
+	player:SetAttribute("Crouching", if want then true else nil)
+end
+
 function CrewService.SyncWalkSpeed(run: RunUtil.Run, player: Player)
 	if not RunUtil.IsUp(run, player) or player:GetAttribute("MountedReindeer") then
 		return

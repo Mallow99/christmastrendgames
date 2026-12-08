@@ -332,7 +332,7 @@ local function roof(root: BasePart, model: Model, zFrom: number, zTo: number, co
 		Vector3.new(CAR_WIDTH + 1, ROOF_THICKNESS, length + 0.6),
 		CFrame.new(0, FLOOR + WALL_HEIGHT + 0.5 - ROOF_THICKNESS / 2, midZ),
 		color,
-		Enum.Material.SmoothPlastic
+		Enum.Material.WoodPlanks -- textured by the ExpressPlanks material override (MaterialService)
 	)
 	Child(
 		root,

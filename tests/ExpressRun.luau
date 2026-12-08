@@ -340,6 +340,10 @@ local record = run.passengers.byModel[npc]
 record.isMimic = false
 fire("RescueAction", p1, { action = "BoardPassenger", npc = npc })
 check(npc:GetAttribute("Aboard") == true, "RescueAction boards a passenger")
+check(
+	npc:FindFirstChild("Speech", true) ~= nil,
+	"a boarding passenger says a line (playtest 1: NPC dialogue)"
+)
 local seats, onboard = run.passengers:GetCapacity()
 check(onboard == 1 and seats == 10, "capacity counts the boarded passenger")
 local seatZ = npc.PrimaryPart.Position.Z
@@ -1572,9 +1576,19 @@ do
 	core.enemies:Damage(snow, 1e7, nil, "test")
 	-- Mobile-style grab: the client sends the decoration part its raycast hit.
 	local coreCrate =
-		ItemFactory.Spawn(core, "GiftCrate", CFrame.new(root(pd).Position + Vector3.new(3, 0, 0)))
-	fire("DragAction", pd, { action = "Grab", target = coreCrate:FindFirstChild("Bow") })
+		ItemFactory.Spawn(core, "SteelShutter", CFrame.new(root(pd).Position + Vector3.new(3, 0, 0)))
+	fire("DragAction", pd, { action = "Grab", target = coreCrate:FindFirstChild("Stripe") })
 	check(coreCrate:GetAttribute("HeldBy") == pd.UserId, "grabbing a decoration part grabs the item")
+	do
+		local cocoa = ItemFactory.Create("HotCocoa", CFrame.new(0, 50, 0))
+		local itemMesh = cocoa:FindFirstChild("ItemMesh")
+		check(
+			itemMesh ~= nil and string.find(itemMesh.MeshId, "125804560216215", 1, true) ~= nil,
+			"Hot Cocoa wears its generated mug model"
+		)
+		check(cocoa:GetAttribute("Placeholder") == nil, "a meshed item is no longer a placeholder")
+		cocoa:Destroy()
+	end
 	fire("DragAction", pd, { action = "Drop" })
 	-- Mobile throttle sends normalized values.
 	frames(2)
@@ -1884,6 +1898,16 @@ do
 		train.lever == 0 and train.throttle == "STOP",
 		"leaving the seat in reverse drops the throttle to STOP"
 	)
+	-- Crouching (playtest 1): the server lowers the hips and marks the player for every client.
+	local hum = pdv.Character.Humanoid
+	hum.HipHeight = 2
+	fire("TrainControl", pdv, { action = "Crouch", value = true })
+	check(
+		pdv:GetAttribute("Crouching") == true and math.abs(hum.HipHeight - 1.24) < 0.01,
+		"crouching lowers the hips"
+	)
+	fire("TrainControl", pdv, { action = "Crouch", value = false })
+	check(pdv:GetAttribute("Crouching") == nil and hum.HipHeight == 2, "standing up restores the hips")
 	RunManager.EndRun(id, false, "drive test")
 	Players.PlayerRemoving:Fire(pdv)
 	pdv.Parent = nil
@@ -2489,7 +2513,9 @@ do
 	frames(45)
 	check(owlHouse.caught, "staying in sight too long gets you caught")
 	check(not pr.houses:IsOpen(owlHouse) and pr.housesSpoiled == 1, "a caught house is spoiled")
-	check(pr.enemies.count > crowdBefore, "the commotion draws monsters")
+	check(pr.enemies.count == crowdBefore, "no monster appears in the room the moment you're caught")
+	task.wait(ExpressConfig.Houses.CaughtAmbushDelay + 0.2)
+	check(pr.enemies.count > crowdBefore, "the commotion draws monsters a few seconds later")
 	check(pa:GetAttribute("Noticed") == nil, "the meter clears once caught")
 	local spoiled = ItemFactory.Spawn(pr, "Present", CFrame.new(owlHouse.treeBase + Vector3.new(0, 1, 0)))
 	frames(2)
