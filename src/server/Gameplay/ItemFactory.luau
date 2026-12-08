@@ -689,6 +689,48 @@ function DRESS.BarbedWire(root, size, _rng)
 	end
 end
 
+-- The compact Frozen Remains (the ragdoll's fallback, Gameplay/RagdollRemains): a block of ice with a frozen elf
+-- curled inside, a hat and a boot poking out.
+function DRESS.FrozenRemains(root, size, rng)
+	root.Color = Color3.fromRGB(196, 228, 248)
+	root.Material = Enum.Material.Ice
+	root.Transparency = 0.25
+	bit(
+		root,
+		"Body",
+		Vector3.new(size.X * 0.6, size.Y * 0.55, size.Z * 0.55),
+		CFrame.new(0, -0.05, 0) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0),
+		Color3.fromRGB(70, 96, 108),
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Boot",
+		Vector3.new(0.5, 0.45, 0.4),
+		CFrame.new(size.X / 2 + 0.15, -size.Y / 2 + 0.25, 0.2),
+		Palette.Black,
+		Enum.Material.SmoothPlastic
+	)
+	bit(
+		root,
+		"Hat",
+		Vector3.new(0.7, 0.35, 0.7),
+		CFrame.new(-size.X / 2 + 0.25, size.Y / 2 + 0.1, -0.2) * CFrame.Angles(0, 0, math.rad(20)),
+		Color3.fromRGB(150, 60, 70),
+		Enum.Material.Fabric
+	)
+	for index = 1, 2 do
+		bit(
+			root,
+			"Frost",
+			Vector3.new(0.5, 0.3, 0.5),
+			CFrame.new((index - 1.5) * size.X * 0.5, size.Y / 2 + 0.05, (index - 1.5) * 0.4),
+			Palette.Snow,
+			Enum.Material.Snow
+		)
+	end
+end
+
 local function decorate(itemId: string, root: BasePart, rng: Random)
 	local size = root.Size
 	local dress = DRESS[itemId]

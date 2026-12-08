@@ -1652,6 +1652,9 @@ ExpressConfig.HitFeel = table.freeze({
 	HeavyKnockbackImpulse = 58,
 	StaggerSeconds = 0.22,
 	CorpseDropChance = 0.65,
+	-- Slain enemies that leave remains stay as icy ragdolls (Gameplay/RagdollRemains); a run keeps at most this many
+	-- before the oldest loose one is compacted into the Frozen Remains block.
+	RagdollCap = 6,
 })
 
 ExpressConfig.BountyLoot = (

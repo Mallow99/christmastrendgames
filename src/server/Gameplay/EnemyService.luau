@@ -21,6 +21,7 @@ local EnemyModels = require(script.Parent.EnemyModels)
 local ExpressConfig = require(script.Parent.ExpressConfig)
 local ItemFactory = require(script.Parent.ItemFactory)
 local NpcBuilder = require(script.Parent.NpcBuilder)
+local RagdollRemains = require(script.Parent.RagdollRemains)
 local RunUtil = require(script.Parent.RunUtil)
 local RouteGenerator = require(script.Parent.Parent.World.RouteGenerator)
 
@@ -515,6 +516,7 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 		enemy.hpBar.Enabled = false
 	end
 	local run = self.run
+	local keepBody = false
 	if not run.ended then
 		run.enemiesKilled += 1
 		local killer = enemy.lastAttacker
@@ -570,22 +572,29 @@ function EnemyService._onDeath(self: EnemyService, enemy: Enemy)
 		then
 			dropLoot("Coal")
 		end
-		if
-			not enemy.isBoss
+		local leavesRemains = not enemy.isBoss
 			and (
 				run.train:GetFuelPercent() < 55
 				or run.rng:NextNumber() < ExpressConfig.HitFeel.CorpseDropChance
 			)
-		then
-			dropLoot("FrozenRemains")
-		end
 		local onKilled = self.OnEnemyKilled
 		if onKilled then
 			onKilled(enemy, killer)
 		end
+		-- Remains: the body itself stays as an icy ragdoll (the torso is the item); the block is the fallback.
+		if leavesRemains then
+			enemy.model:SetAttribute("Dead", true)
+			if RagdollRemains.Convert(run, enemy.model) then
+				keepBody = true
+			else
+				dropLoot("FrozenRemains")
+			end
+		end
 	end
 	enemy.model:SetAttribute("Dead", true)
-	BuildUtil.FadeAndDestroy(enemy.model, 2)
+	if not keepBody then
+		BuildUtil.FadeAndDestroy(enemy.model, 2)
+	end
 	task.delay(2.2, function()
 		if self.enemies[enemy.model] == enemy then
 			self.enemies[enemy.model] = nil
