@@ -20,14 +20,23 @@ local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local NpcBuilder = require(script.Parent.Parent.Gameplay.NpcBuilder)
 local Palisade = require(script.Parent.Palisade)
+local ShopDisplay = require(script.Parent.Parent.Gameplay.ShopDisplay)
 local StationDecor = require(script.Parent.StationDecor)
 local VoxelRoof = require(script.Parent.VoxelRoof)
+local WeaponFactory = require(script.Parent.Parent.Gameplay.WeaponFactory)
 
 local Palette = BuildUtil.Palette
 
 local SafeStopBuilder = {}
 
-export type ShopItem = { key: string, label: string, price: number }
+export type ShopItem = {
+	key: string,
+	label: string,
+	price: number,
+	kind: string?, -- "Item" (default) | "Tool" | "Car": how the store displays it
+	itemId: string?, -- the item shown when it differs from `key`
+	count: number?, -- how many one purchase gives
+}
 
 export type Guard = {
 	model: Model,
@@ -72,19 +81,16 @@ local RAMP_FOOT_X = 45
 local PATH_X = 51 -- centre of the yard path (10 wide)
 
 -- Service buildings in the yard: front wall at x0 facing the path (-X), z0..z1.
-local STORE = table.freeze({ x0 = 62, x1 = 100, z0 = 66, z1 = 126, door = 96, height = 12 })
+local STORE = table.freeze({ x0 = 62, x1 = 104, z0 = 56, z1 = 136, door = 96, height = 12 })
 local INFIRMARY = table.freeze({ x0 = 62, x1 = 90, z0 = -126, z1 = -86, door = -106, height = 11 })
-local SELL = table.freeze({ x0 = 60, x1 = 85, z = -50 })
 local REPAIR_Z = -128
 local DELIVERY_Z = 16 -- the pad sits between two canopy posts
 local COAL_Z = 128
 -- General Store layout. The store stocks ~29 items; packed onto one-row shelves they sat 1.9 studs apart with an
--- 8-stud prompt reach, so an E press at the coal stand could buy the Passenger Car. Now every item gets a stand on
--- one face of a deep two-sided table, at least STAND_MARGIN from the ends and 5+ studs from its neighbour, and a
--- prompt reaches only the stand the player walks up to. Big buys need a longer hold so a stray tap never spends
--- 150+ JB.
+-- 8-stud prompt reach, so an E press at the coal stand could buy the Passenger Car. Now every item gets its own
+-- display spot 6+ studs from its neighbour (see generalStore), and a prompt reaches only the display the player
+-- walks up to. Big buys need a longer hold so a stray tap never spends 150+ JB.
 local SHELF_DEPTH = 4
-local STAND_MARGIN = 2.5
 local STAND_REACH = 3
 local STAND_HOLD = 0.3
 local BIG_BUY_PRICE = 150
@@ -471,13 +477,87 @@ local function building(
 	lamp(model, origin, CFrame.new(cx, h - 1.5, cz), Palette.Warm, 40)
 end
 
+-- The General Store sells the real thing (playtest 1: "identical gold cubes"). Goods sit on two two-sided display
+-- tables, the guns hang on a rack along the north wall and the train cars are ordered from catalogue lecterns by
+-- the door. Every display is built by ShopDisplay from the same dressing the crew carries, and its buy prompt holds
+-- the name and price. Each display has its own spot: wherever a player stands, at most one buy prompt is in reach
+-- (see STAND_REACH). The Sell Counter is inside too, in the south-west corner: drop loot on its pad.
+-- The store stocks ~30 entries once the Outfitter and Arsenal lines join (CombatService). Displays stand 6+ studs
+-- apart (a 3-stud reach each), so: three tables of 4 per face, 8 guns on two racks, 2 lecterns.
+local STORE_TABLES = { 108, 118, 128 } -- table centre z
+local STORE_TABLE_X0, STORE_TABLE_X1 = 70, 95
+local STORE_TABLE_SLOTS = { 73.5, 79.5, 85.5, 91.5 } -- display x along each face
+local STORE_RACK_Z = 134.6 -- the north wall's gun rack board
+local STORE_RACK_SLOTS = { 66, 72.5, 79, 85.5, 92, 98.5 }
+local STORE_BACK_RACK_X = 102.6 -- the back wall's gun rack board, north of the counter
+local STORE_BACK_RACK_SLOTS = { 112, 118, 124 }
+local STORE_HANG_Y = 4.6 -- above the floor
+local STORE_CATALOGUE = { Vector2.new(68, 80), Vector2.new(76, 80) } -- lecterns inside the door (x, z)
+local STORE_SELL = table.freeze({ padX = 71, z = 66, counterX = 80.5, clerkX = 84.5 })
+local STORE_COUNTER_X = 96
+
+local function hangsOnRack(item: ShopItem): boolean
+	if item.kind ~= "Tool" then
+		return false
+	end
+	local def = WeaponFactory.GetDefinition(item.key)
+	return def ~= nil and def.Kind ~= "Throwable" and def.Kind ~= "Deployable"
+end
+
+local function storeSellCounter(model: Instance, origin: CFrame): (Model, BasePart)
+	local floor = 0.4
+	local cell = STORE_SELL
+	local padSize = ExpressConfig.SafeZones.SellPadSize
+	local pad = piece(
+		model,
+		origin,
+		"SellPad",
+		Vector3.new(padSize.X, 0.3, padSize.Z),
+		CFrame.new(cell.padX, floor + 0.15, cell.z),
+		Color3.fromRGB(60, 220, 120),
+		Enum.Material.Neon,
+		{ CanCollide = false }
+	)
+	pad.Transparency = 0.35
+	pad:SetAttribute("Service", "Sell")
+	piece(
+		model,
+		origin,
+		"SellCounter",
+		Vector3.new(2.5, 3.5, padSize.Z),
+		CFrame.new(cell.counterX, floor + 1.75, cell.z),
+		Palette.Wood,
+		Enum.Material.WoodPlanks
+	)
+	signboard(
+		model,
+		origin,
+		"SellSign",
+		cell.clerkX + 2,
+		floor + 7,
+		cell.z,
+		10,
+		"SELL COUNTER — loot & found presents",
+		Palette.DeepGreen,
+		Palette.White
+	)
+	local clerk = keeper(model, origin, "Clerk Tinsel", Vector3.new(cell.clerkX, floor, cell.z), {
+		shirt = Palette.DeepRed,
+		pants = Palette.DarkWood,
+		hat = "TopHat",
+		hatColor = Palette.DarkWood,
+	})
+	return clerk, pad
+end
+
 local function generalStore(
 	model: Instance,
 	origin: CFrame,
 	items: { ShopItem },
 	prompts: { ProximityPrompt }
-): Model
+): (Model, Model, BasePart)
 	local box = STORE
+	local floor = 0.4
 	building(model, origin, box :: any, Color3.fromRGB(92, 128, 96), Palette.DeepRed, 12)
 	signboard(
 		model,
@@ -491,47 +571,82 @@ local function generalStore(
 		Palette.DeepGreen,
 		Palette.Gold
 	)
-	-- Four two-sided display tables across the room with 6-stud aisles and a 12-stud aisle in from the door; the
-	-- keeper stands behind a counter at the back. Each item has its own stand on one face of a table, spaced so
-	-- that wherever a player stands, at most one buy prompt is in reach (see STAND_REACH).
-	local shelfZ = { 78, 88, 104, 114 }
-	local shelfX0, shelfX1 = 65, 86
-	for _, z in shelfZ do
+	for _, z in STORE_TABLES do
 		piece(
 			model,
 			origin,
 			"Shelf",
-			Vector3.new(shelfX1 - shelfX0, 3.5, SHELF_DEPTH),
-			CFrame.new((shelfX0 + shelfX1) / 2, 0.4 + 1.75, z),
+			Vector3.new(STORE_TABLE_X1 - STORE_TABLE_X0, 3.5, SHELF_DEPTH),
+			CFrame.new((STORE_TABLE_X0 + STORE_TABLE_X1) / 2, floor + 1.75, z),
 			Palette.Wood,
 			Enum.Material.WoodPlanks
 		)
 	end
-	local faces = #shelfZ * 2
-	local perFace = math.max(1, math.ceil(#items / faces))
-	local usable = shelfX1 - shelfX0 - 2 * STAND_MARGIN
-	local spacing = if perFace > 1 then usable / (perFace - 1) else 0
-	for index, item in items do
-		local face = (index - 1) // perFace -- 0-based: table = face // 2, side = face % 2
-		local slot = (index - 1) % perFace
-		local side = if face % 2 == 0 then -1 else 1
-		local x = shelfX0 + STAND_MARGIN + slot * spacing
-		local z = shelfZ[face // 2 + 1] + side * (SHELF_DEPTH / 2 - 0.8)
-		local stand = piece(
-			model,
-			origin,
-			`Stand_{item.key}`,
-			Vector3.new(1.6, 1.6, 1.6),
-			CFrame.new(x, 0.4 + 3.5 + 0.8, z),
-			Palette.Gold,
-			Enum.Material.Neon,
-			DECO
+	piece(
+		model,
+		origin,
+		"GunRack",
+		Vector3.new(box.x1 - box.x0 - 4, 4, 0.4),
+		CFrame.new((box.x0 + box.x1) / 2, floor + 5, STORE_RACK_Z),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	piece(
+		model,
+		origin,
+		"GunRack",
+		Vector3.new(0.4, 4, 20),
+		CFrame.new(STORE_BACK_RACK_X, floor + 5, 118),
+		Palette.DarkWood,
+		Enum.Material.WoodPlanks
+	)
+	local racks: { CFrame } = {}
+	for _, x in STORE_RACK_SLOTS do
+		-- Hung level along the rack, barrel toward -X, a stud clear of the board.
+		table.insert(
+			racks,
+			CFrame.new(x, floor + STORE_HANG_Y, STORE_RACK_Z - 1) * CFrame.Angles(0, math.pi / 2, 0)
 		)
-		stand.Transparency = 0.2
-		stand:SetAttribute("Service", "Store")
+	end
+	for _, z in STORE_BACK_RACK_SLOTS do
+		table.insert(racks, CFrame.new(STORE_BACK_RACK_X - 1, floor + STORE_HANG_Y, z))
+	end
+	local rng = Random.new(11)
+	local tableSlot, rackSlot, catalogueSlot = 0, 0, 0
+	for _, item in items do
+		local spec: ShopDisplay.Spec = {
+			name = `Stand_{item.key}`,
+			kind = item.kind or "Item",
+			key = item.key,
+			itemId = item.itemId,
+			count = item.count,
+			label = item.label,
+			hang = false,
+		}
+		local at: CFrame
+		if spec.kind == "Car" then
+			catalogueSlot += 1
+			local spot = STORE_CATALOGUE[(catalogueSlot - 1) % #STORE_CATALOGUE + 1]
+			-- The lectern's page faces the door (-X).
+			at = CFrame.new(spot.X, floor, spot.Y) * CFrame.Angles(0, -math.pi / 2, 0)
+		elseif hangsOnRack(item) and rackSlot < #racks then
+			rackSlot += 1
+			spec.hang = true
+			at = racks[rackSlot]
+		else
+			tableSlot += 1
+			local face = (tableSlot - 1) // #STORE_TABLE_SLOTS -- 0-based: table = face // 2, side = face % 2
+			local slot = (tableSlot - 1) % #STORE_TABLE_SLOTS + 1
+			local side = if face % 2 == 0 then -1 else 1
+			local tableZ = STORE_TABLES[math.min(#STORE_TABLES, face // 2 + 1)]
+			at = CFrame.new(STORE_TABLE_SLOTS[slot], floor + 3.5, tableZ + side * (SHELF_DEPTH / 2 - 0.8))
+				* CFrame.Angles(0, if side < 0 then math.pi else 0, 0)
+		end
+		local display = ShopDisplay.Build(model, spec, origin * at, rng)
+		display:SetAttribute("Service", "Store")
 		local hold = if item.price >= BIG_BUY_PRICE then BIG_BUY_HOLD else STAND_HOLD
 		local prompt =
-			BuildUtil.Prompt(stand, `Buy ({item.price} JB)`, item.label, hold, Enum.KeyCode.E, STAND_REACH)
+			BuildUtil.Prompt(display, `Buy ({item.price} JB)`, item.label, hold, Enum.KeyCode.E, STAND_REACH)
 		prompt.Name = "ShopPrompt"
 		prompt:SetAttribute("ShopKey", item.key)
 		table.insert(prompts, prompt)
@@ -541,17 +656,20 @@ local function generalStore(
 		origin,
 		"StoreCounter",
 		Vector3.new(3, 3.5, 20),
-		CFrame.new(92, 0.4 + 1.75, box.door),
+		CFrame.new(STORE_COUNTER_X, floor + 1.75, box.door),
 		Palette.DarkWood,
 		Enum.Material.WoodPlanks
 	)
-	return keeper(model, origin, "Shopkeeper Mabel", Vector3.new(96, 0.4, box.door), {
-		shirt = Palette.DeepGreen,
-		pants = Palette.DarkWood,
-		hat = "Beanie",
-		hatColor = Palette.Red,
-		scarf = Palette.Gold,
-	})
+	local clerk, sellPad = storeSellCounter(model, origin)
+	local shopkeeper =
+		keeper(model, origin, "Shopkeeper Mabel", Vector3.new(STORE_COUNTER_X + 4, floor, box.door), {
+			shirt = Palette.DeepGreen,
+			pants = Palette.DarkWood,
+			hat = "Beanie",
+			hatColor = Palette.Red,
+			scarf = Palette.Gold,
+		})
+	return shopkeeper, clerk, sellPad
 end
 
 local function infirmary(model: Instance, origin: CFrame, cost: number): (Model, ProximityPrompt, CFrame)
@@ -599,84 +717,6 @@ local function infirmary(model: Instance, origin: CFrame, cost: number): (Model,
 		hatColor = Palette.Red,
 	})
 	return nurse, prompt, origin * CFrame.new(66, 0.4 + 3, box.door)
-end
-
-local function sellCounter(model: Instance, origin: CFrame): (Model, BasePart)
-	local box = SELL
-	local roofY = 10
-	for _, x in { box.x0 + 0.5, box.x1 - 1 } do
-		for _, s in { -1, 1 } do
-			piece(
-				model,
-				origin,
-				"SellRoofPost",
-				Vector3.new(0.6, roofY - 0.25, 0.6),
-				CFrame.new(x, (roofY - 0.25) / 2, box.z + s * 11.5),
-				Palisade.TrimColor,
-				Enum.Material.Wood
-			)
-		end
-	end
-	piece(
-		model,
-		origin,
-		"SellRoof",
-		Vector3.new(box.x1 - box.x0, 0.5, 25),
-		CFrame.new((box.x0 + box.x1) / 2, roofY, box.z),
-		Palette.DeepGreen,
-		Enum.Material.Slate
-	)
-	piece(
-		model,
-		origin,
-		"SellRoofSnow",
-		Vector3.new(box.x1 - box.x0 - 1, 0.4, 24),
-		CFrame.new((box.x0 + box.x1) / 2, roofY + 0.45, box.z),
-		Palette.Snow,
-		Enum.Material.Snow,
-		DECO
-	)
-	signboard(
-		model,
-		origin,
-		"SellSign",
-		box.x0 - 0.3,
-		roofY - 1.5,
-		box.z,
-		16,
-		"SELL COUNTER — loot & found presents",
-		Palette.DeepGreen,
-		Palette.White
-	)
-	local padSize = ExpressConfig.SafeZones.SellPadSize
-	local pad = piece(
-		model,
-		origin,
-		"SellPad",
-		Vector3.new(padSize.X, 0.3, padSize.Z),
-		CFrame.new(68, 0.15, box.z),
-		Color3.fromRGB(60, 220, 120),
-		Enum.Material.Neon,
-		{ CanCollide = false }
-	)
-	pad.Transparency = 0.35
-	pad:SetAttribute("Service", "Sell")
-	piece(
-		model,
-		origin,
-		"SellCounter",
-		Vector3.new(2.5, 3.5, 14),
-		CFrame.new(78, 1.75, box.z),
-		Palette.Wood,
-		Enum.Material.WoodPlanks
-	)
-	local clerk = keeper(model, origin, "Clerk Tinsel", Vector3.new(81.5, 0, box.z), {
-		shirt = Palette.DeepRed,
-		pants = Palette.DarkWood,
-		hat = "TopHat",
-		hatColor = Palette.DarkWood,
-	})
-	return clerk, pad
 end
 
 local function repairYard(
@@ -1131,9 +1171,8 @@ function SafeStopBuilder.Build(origin: CFrame, opts: Options): Layout
 	local deliveryPad = deliveryZone(model, origin)
 	local mechanic, repairPrompt = repairYard(model, origin, opts.repairCost, opts.items, shopPrompts)
 	local collier = coalBunker(model, origin, opts.items, shopPrompts)
-	local clerk, sellPad = sellCounter(model, origin)
 	local nurse, healPrompt, spawnCFrame = infirmary(model, origin, opts.healCost)
-	local shopkeeper = generalStore(model, origin, opts.items, shopPrompts)
+	local shopkeeper, clerk, sellPad = generalStore(model, origin, opts.items, shopPrompts)
 	-- The theme's signature dressing stands across the track, where the crew sees it from the sleigh.
 	StationDecor.Build(model, origin * CFrame.Angles(0, math.pi, 0), opts.theme, opts.rng)
 	return {

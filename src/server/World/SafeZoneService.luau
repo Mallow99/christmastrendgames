@@ -351,7 +351,7 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	local theme = ExpressConfig.StationThemes[station.theme] or ExpressConfig.StationThemes.Junction
 	local items: { SafeStopBuilder.ShopItem } = {}
 	for _, entry in SafeZoneService.ShopEntries do
-		table.insert(items, { key = entry.key, label = entry.label, price = SafeZoneService.PriceOf(entry) })
+		table.insert(items, SafeZoneService.ShopItemOf(entry))
 	end
 	local layout = SafeStopBuilder.Build(CFrame.new(laneX, ExpressConfig.Track.GroundY, z), {
 		name = station.name,
@@ -463,6 +463,18 @@ local function canBuy(self: SafeZoneService, player: Player): boolean
 	end
 	self.lastPurchase[player] = now
 	return true
+end
+
+-- What the General Store shows for an entry (SafeStopBuilder builds the display from it).
+function SafeZoneService.ShopItemOf(entry: ShopEntry): SafeStopBuilder.ShopItem
+	return {
+		key = entry.key,
+		label = entry.label,
+		price = SafeZoneService.PriceOf(entry),
+		kind = entry.kind,
+		itemId = entry.itemId,
+		count = entry.count,
+	}
 end
 
 -- Prices are read at use time so a host (Core) can override ExpressConfig.Shop / Cars after this module loads.

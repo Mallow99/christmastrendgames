@@ -57,7 +57,7 @@ local PART_BUDGET = 800
 
 local items = {}
 for _, entry in SafeZoneService.ShopEntries do
-	table.insert(items, { key = entry.key, label = entry.label, price = SafeZoneService.PriceOf(entry) })
+	table.insert(items, SafeZoneService.ShopItemOf(entry))
 end
 
 local function enumName(value)
@@ -85,15 +85,18 @@ do
 	allowedPairs[pair[2] .. "|" .. pair[1]] = true
 end
 
+-- An NPC's body, or a shop display (the real item's dressing wraps its own root on purpose): parts of one group
+-- may overlap each other.
 local function characterOf(part, model)
-	local node = part.Parent
+	local node = part
+	local group = nil
 	while node and node ~= model do
-		if node:FindFirstChild("HumanoidRootPart") then
-			return node
+		if node:FindFirstChild("HumanoidRootPart") or node:GetAttribute("ShopDisplay") then
+			group = node
 		end
 		node = node.Parent
 	end
-	return nil
+	return group
 end
 
 local function clipsIn(model)
@@ -517,32 +520,79 @@ check(stand ~= nil, "the General Store has a coal stand")
 -- Playtest: pressing E at the coal stand bought the Passenger Car (29 stands sat 1.9 studs apart, each reaching
 -- 8 studs). Sweep the store floor at a player's root height: no spot may have two buy prompts in reach, and every
 -- stand must be reachable on its own. Big buys need a deliberate hold.
-local stands, shelves = {}, {}
-for _, descendant in station.model:GetDescendants() do
+local stands = {}
+for _, descendant in station.model:GetChildren() do
 	if string.sub(descendant.Name, 1, 6) == "Stand_" and descendant:FindFirstChild("ShopPrompt") then
 		table.insert(stands, descendant)
-	elseif descendant.Name == "Shelf" and descendant:IsA("BasePart") then
-		table.insert(shelves, descendant)
 	end
 end
-check(#stands >= 13 and #shelves == 4, "every shop item has a General Store stand on the display tables")
-local rootY = stands[1].Position.Y - 1.3 -- floor 0.4 + 3 (root height); stands sit at 0.4 + 4.3
+check(#stands == #SafeZoneService.ShopEntries, "every shop item has its own General Store display")
+-- The displays are the real goods, not gold cubes: an item's own dressing, a weapon's, or a car catalogue.
+local looks = { item = 0, tool = 0, catalogue = 0 }
+for _, s in stands do
+	check(s:GetAttribute("ShopDisplay") == true and s.Anchored, `{s.Name} is an anchored display`)
+	check(
+		s:GetAttribute("ItemId") == nil
+			and s:GetAttribute("Draggable") == nil
+			and s:GetAttribute("FuelValue") == nil,
+		`{s.Name} can't be grabbed, burned or sold`
+	)
+	check(s:FindFirstChildWhichIsA("BillboardGui", true) == nil, `{s.Name} has no floating label`)
+	check(enumName(s.__props.Material) ~= "Neon", `{s.Name} is not a glowing cube`)
+	if s:FindFirstChild("CataloguePage") then
+		looks.catalogue += 1
+	elseif #s:GetChildren() > 2 then
+		if
+			string.find(s.Name, "Rifle")
+			or string.find(s.Name, "Shotgun")
+			or string.find(s.Name, "Cannon")
+		then
+			looks.tool += 1
+		else
+			looks.item += 1
+		end
+	end
+end
+check(
+	looks.catalogue == 2 and looks.tool == 3 and looks.item >= 6,
+	`cars from the catalogue, guns on the rack, goods on the tables ({looks.catalogue}/{looks.tool}/{looks.item})`
+)
+check(
+	station.model.Stand_CandyCaneRifle.Position.Z > station.model.GunRack.Position.Z - 2,
+	"the rifle hangs on the gun rack"
+)
+-- Sweep the store floor at a player's root height. Any colliding part inside the store blocks a character
+-- (about 2 x 1 studs, so half a stud of clearance).
+local storeFloor, bestDistance = nil, math.huge
+for _, descendant in station.model:GetChildren() do
+	if descendant.Name == "ShopFloor" then
+		local distance = (descendant.Position - stands[1].Position).Magnitude
+		if distance < bestDistance then
+			storeFloor, bestDistance = descendant, distance
+		end
+	end
+end
+local rootY = storeFloor.Position.Y + storeFloor.Size.Y / 2 + 3
+local minX = storeFloor.Position.X - storeFloor.Size.X / 2 + 1
+local maxX = storeFloor.Position.X + storeFloor.Size.X / 2 - 1
+local minZ = storeFloor.Position.Z - storeFloor.Size.Z / 2 + 1
+local maxZ = storeFloor.Position.Z + storeFloor.Size.Z / 2 - 1
+local blockers = {}
+for _, descendant in station.model:GetDescendants() do
+	if descendant:IsA("BasePart") and descendant.CanCollide and descendant ~= storeFloor then
+		local x0, x1, y0, y1, z0, z1 = worldBox(descendant)
+		if x1 > minX and x0 < maxX and z1 > minZ and z0 < maxZ and y1 > rootY - 2.5 and y0 < rootY + 2.5 then
+			table.insert(blockers, { x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5 })
+		end
+	end
+end
 local function blocked(point)
-	for _, shelf in shelves do
-		-- A character (about 2 x 1 studs) cannot stand inside a table or within half a stud of its sides.
-		local d = point - shelf.Position
-		if math.abs(d.X) < shelf.Size.X / 2 + 0.5 and math.abs(d.Z) < shelf.Size.Z / 2 + 0.5 then
+	for _, box in blockers do
+		if point.X > box[1] and point.X < box[2] and point.Z > box[3] and point.Z < box[4] then
 			return true
 		end
 	end
 	return false
-end
-local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
-for _, shelf in shelves do
-	minX = math.min(minX, shelf.Position.X - shelf.Size.X / 2 - 4)
-	maxX = math.max(maxX, shelf.Position.X + shelf.Size.X / 2 + 4)
-	minZ = math.min(minZ, shelf.Position.Z - shelf.Size.Z / 2 - 6)
-	maxZ = math.max(maxZ, shelf.Position.Z + shelf.Size.Z / 2 + 6)
 end
 local crowded, soloReach = 0, {}
 for x = minX, maxX, 0.25 do
