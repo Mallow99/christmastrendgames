@@ -15,6 +15,9 @@
 -- Docking (locomotive stopped alongside the platform) also repairs half the damage and heals the crew on the first
 -- visit, and respawns anyone eliminated since the last station.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local KeeperDialogue = require(ReplicatedStorage.Contracts.KeeperDialogue)
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
 local CrewService = require(script.Parent.Parent.Gameplay.CrewService)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
@@ -140,6 +143,8 @@ type Fields = {
 	dockListeners: { DockListener },
 	dockedStation: Station?,
 	lastPurchase: { [Player]: number },
+	lastTalk: { [Player]: number },
+	talkStep: { [Player]: { [string]: number } }, -- next line per keeper (by service)
 	guardShots: number, -- shots the Station Guards have fired this run (tests, stats)
 	OnVictory: (() -> ())?,
 	victoryClaimed: boolean,
@@ -160,6 +165,8 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 			stations = {},
 			dockedStation = nil,
 			lastPurchase = {},
+			lastTalk = {},
+			talkStep = {},
 			guardShots = 0,
 			builtListeners = {},
 			dockListeners = {},
@@ -390,6 +397,14 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 			end)
 		end
 	end
+	for service, npc in layout.keepers do
+		local talk = npc:FindFirstChild("TalkPrompt", true)
+		if talk and talk:IsA("ProximityPrompt") then
+			talk.Triggered:Connect(function(player: Player)
+				self:Talk(player, service, npc)
+			end)
+		end
+	end
 	layout.healPrompt.Triggered:Connect(function(player: Player)
 		self:Heal(player)
 	end)
@@ -602,6 +617,43 @@ function SafeZoneService.Purchase(self: SafeZoneService, player: Player, entry: 
 	end
 	RunUtil.ToastTo(player, `Bought {entry.label} for {cost} Jingle Bucks.`, "Good")
 	return true
+end
+
+-- A keeper says their next line (Contracts/KeeperDialogue): the Lines in turn, then their Service, then again
+-- from the top. The player gets it as a toast; everyone nearby sees it in a bubble over the keeper's head.
+function SafeZoneService.Talk(self: SafeZoneService, player: Player, service: string, npc: Model?): string?
+	local run = self.run
+	local dialogue = KeeperDialogue[service]
+	if not dialogue or RunUtil.GetRunForPlayer(player) ~= run or not RunUtil.IsUp(run, player) then
+		return nil
+	end
+	local now = os.clock()
+	if now - (self.lastTalk[player] or -math.huge) < 0.4 then
+		return nil
+	end
+	self.lastTalk[player] = now
+	local steps = self.talkStep[player] or {}
+	self.talkStep[player] = steps
+	local step = steps[service] or 1
+	local line = if step <= #dialogue.Lines then dialogue.Lines[step] else dialogue.Service
+	steps[service] = if step > #dialogue.Lines then 1 else step + 1
+	RunUtil.ToastTo(player, `{dialogue.Name}: "{line}"`, "Info")
+	local head = npc and npc:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local old = head:FindFirstChild("Speech")
+		if old then
+			old:Destroy()
+		end
+		local bubble = BuildUtil.Billboard(head, line, 4.2, Palette.Snow, 40)
+		bubble.Name = "Speech"
+		bubble.Size = UDim2.fromOffset(300, 60)
+		task.delay(4, function()
+			if bubble.Parent then
+				bubble:Destroy()
+			end
+		end)
+	end
+	return line
 end
 
 -- Infirmary: heal the player to full for ZoneConfig.HealCost.
@@ -972,6 +1024,8 @@ end
 
 function SafeZoneService.Destroy(self: SafeZoneService)
 	table.clear(self.lastPurchase)
+	table.clear(self.lastTalk)
+	table.clear(self.talkStep)
 	table.clear(self.builtListeners)
 	table.clear(self.dockListeners)
 	self.OnVictory = nil

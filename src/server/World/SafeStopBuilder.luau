@@ -110,6 +110,7 @@ local STAND_REACH = 3
 local STAND_HOLD = 0.3
 local BIG_BUY_PRICE = 150
 local BIG_BUY_HOLD = 0.8
+local TALK_REACH = 9
 
 SafeStopBuilder.Layout = table.freeze({
 	platformX = PLATFORM_X,
@@ -211,6 +212,12 @@ local function keeper(
 	local head = npc:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		BuildUtil.Billboard(head, name, 2.4, Palette.White, 40)
+	end
+	-- Keepers talk (F; lines in Contracts/KeeperDialogue): SafeZoneService answers the prompt.
+	local root = npc:FindFirstChild("HumanoidRootPart")
+	if root then
+		local talk = BuildUtil.Prompt(root, "Talk", name, 0, Enum.KeyCode.F, TALK_REACH)
+		talk.Name = "TalkPrompt"
 	end
 	return npc
 end

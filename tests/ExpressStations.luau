@@ -599,6 +599,38 @@ for _, shelf in run.shopShelves.folder:GetChildren() do
 end
 check(outfitter:FindFirstChild("SheriffBoard") ~= nil, "the Sheriff's bounty board is in the Armory")
 
+-- Keepers talk: their lines in turn, then what they do, then from the top (Contracts/KeeperDialogue).
+local KeeperDialogue = Engine.require(game:GetService("ReplicatedStorage").Contracts.KeeperDialogue)
+for _, service in { "Store", "Sell", "Infirmary", "Repair", "Coal", "Armory" } do
+	local npc
+	for _, d in station.model:GetDescendants() do
+		if d.Name == KeeperDialogue[service].Name and d:FindFirstChild("HumanoidRootPart") then
+			npc = d
+		end
+	end
+	check(
+		npc ~= nil and npc.HumanoidRootPart:FindFirstChild("TalkPrompt") ~= nil,
+		`{service}: the keeper has a Talk prompt`
+	)
+	local said = {}
+	for _ = 1, #KeeperDialogue[service].Lines + 2 do
+		Engine.clock += 1
+		table.insert(said, run.safeZones:Talk(p1, service, npc))
+	end
+	local lines = KeeperDialogue[service].Lines
+	check(
+		said[1] == lines[1]
+			and said[#lines] == lines[#lines]
+			and said[#lines + 1] == KeeperDialogue[service].Service
+			and said[#lines + 2] == lines[1],
+		`{KeeperDialogue[service].Name} says {#lines} lines, then their service, then starts over`
+	)
+	check(
+		npc.Head:FindFirstChild("Speech") ~= nil,
+		`{KeeperDialogue[service].Name}'s line shows over their head`
+	)
+end
+
 -- Services work in a run.
 local stand = station.model:FindFirstChild("Stand_Coal", true)
 check(stand ~= nil, "the General Store has a coal stand")
