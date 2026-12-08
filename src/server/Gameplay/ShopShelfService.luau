@@ -179,7 +179,9 @@ function ShopShelfService.EnsureStationShelf(
 
 	local model = BuildUtil.Model(modelName, self.folder)
 	local baseY = ExpressConfig.Track.GroundY
-	local center = Vector3.new(origin.X, baseY, origin.Z)
+	-- On a floor just above the ground (a Safe Stop's Armory) the counter stands on that floor.
+	local floorY = if origin.Y > baseY and origin.Y - baseY < 1 then origin.Y else baseY
+	local center = Vector3.new(origin.X, floorY, origin.Z)
 
 	-- Wooden shelf backing & counter ledge.
 	local counter = BuildUtil.Static(

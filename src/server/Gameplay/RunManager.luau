@@ -498,18 +498,20 @@ local function buildSubsystems(run: Run, opts: ContractFallback.NormalizedOption
 	});
 	(run :: any).siege = siege
 	run.cleaner:Add(siege)
+	-- The Outfitter counter stands inside each Safe Stop's Armory (playtest 1: a second counter outside the walls,
+	-- across the track, duplicated the store). Built with the station, so it is there before the train docks.
+	run.safeZones:OnStationBuilt(function(station)
+		local at = station.outfitterOrigin
+		if at then
+			shopShelves:EnsureStationShelf(station.index, at.Position)
+		end
+	end)
 	run.cleaner:Add(run.safeZones:OnDocked(function(station)
 		for player, state in run.players do
 			if state.state ~= "Eliminated" then
 				RunUtil.RecordOnboarding(run, player, "FirstSafeStop")
 			end
 		end
-		-- Across the track, clear of the telegraph-pole line (lane x -24/-16, a pole every 100 studs, so one stood in
-		-- the middle of every station's counter).
-		shopShelves:EnsureStationShelf(
-			station.index,
-			Vector3.new(run.laneX - 32, ExpressConfig.Track.GroundY, station.z)
-		)
 		RunUtil.Fx(run, {
 			kind = "StationArrival",
 			name = station.name,

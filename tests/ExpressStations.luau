@@ -362,7 +362,7 @@ for _, themeName in themes do
 	if not walkedOnce then
 		walkedOnce = true
 		-- Services, keepers and prompts.
-		for _, service in { "Store", "Sell", "Infirmary", "Repair", "Coal" } do
+		for _, service in { "Store", "Sell", "Infirmary", "Repair", "Coal", "Armory" } do
 			local npc = layout.keepers[service]
 			check(
 				npc and npc:IsDescendantOf(model) and npc:FindFirstChildOfClass("Humanoid") == nil,
@@ -402,6 +402,13 @@ for _, themeName in themes do
 		check(canReach(layout.sellPad.Position, 4), "the Sell Counter's pad is reachable")
 		check(canReach(layout.deliveryPad.Position, 4), "the Kid Delivery Zone is reachable")
 		check(canReach(layout.spawnCFrame.Position, 3), "the Infirmary's respawn point is reachable")
+		-- The Outfitter counter is built at outfitterOrigin; its customers stand on the counter's +X side.
+		local counterFront = layout.outfitterOrigin.Position + Vector3.new(3.5, 2.5, 0)
+		check(
+			layout.outfitterOrigin.Position.X > L.frontX and canReach(counterFront, 2),
+			"the Outfitter & Armory counter is inside the yard and reachable"
+		)
+		check(not cutOff(counterFront, 2), "and only through a gate")
 		check(
 			not cutOff(layout.healPrompt.Parent.Position, layout.healPrompt.MaxActivationDistance)
 				and not cutOff(layout.sellPad.Position, 4),
@@ -575,6 +582,22 @@ check(
 	not run.enemies:Spawn("ElfZombie", CFrame.new(laneX + 70, 3, z + 20)),
 	"nothing spawns inside SafeRadius"
 )
+
+-- The Outfitter counter stands inside the Armory: no second counter outside the walls, across the track.
+local outfitter = run.shopShelves.folder:FindFirstChild(`ShopShelf_{station.index}`)
+check(outfitter ~= nil, "the station's Outfitter counter is built with the station")
+local counter = outfitter.ShelfCounter
+check(
+	counter.Position.X > laneX + L.frontX
+		and math.abs(counter.Position.Z - station.outfitterOrigin.Position.Z) < 0.01,
+	"the Outfitter counter stands inside the Armory, behind the walls"
+)
+for _, shelf in run.shopShelves.folder:GetChildren() do
+	if shelf.Name ~= "ShopShelf_Depot" and shelf.PrimaryPart then
+		check(shelf.PrimaryPart.Position.X > laneX, `{shelf.Name} is not across the track`)
+	end
+end
+check(outfitter:FindFirstChild("SheriffBoard") ~= nil, "the Sheriff's bounty board is in the Armory")
 
 -- Services work in a run.
 local stand = station.model:FindFirstChild("Stand_Coal", true)

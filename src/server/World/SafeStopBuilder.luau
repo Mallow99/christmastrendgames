@@ -6,7 +6,7 @@
 --     palisade (World/Palisade) closes both ends and wraps a service yard behind it; two gates face the platform
 --     and a ramp runs down through each. In the yard, along a lit path: the Infirmary (where the crew respawns, and
 --     heals for a fee) and the General Store (real goods on tables, guns on racks, car catalogues, and the Sell
---     Counter inside). On the platform: the Kid Delivery Zone and the Workshop Presents pile.
+--     Counter inside), and the Outfitter & Armory (gear counter and the Sheriff's board). On the platform: the Kid Delivery Zone and the Workshop Presents pile.
 --   * Workshop side (-X): a mirrored platform, walled behind, with the Repair Yard, the Coal Bunker and the Hiring
 --     and Quest Boards. The theme's dressing stands behind its wall.
 --   * Level crossings past both platform ends join the two sides when the sleigh isn't docked between them.
@@ -59,6 +59,7 @@ export type Layout = {
 	deliveryPad: BasePart,
 	spawnCFrame: CFrame, -- the Infirmary: the crew respawns here
 	pileOrigin: CFrame, -- the Workshop present pile on the platform
+	outfitterOrigin: CFrame, -- the Outfitter counter's floor point inside the Armory (ShopShelfService)
 	boardAnchor: CFrame, -- the hiring and quest boards stand along the far platform's back edge (-X faces the line)
 }
 
@@ -93,6 +94,10 @@ local PATH_X = 51 -- centre of the yard path (10 wide)
 -- Service buildings in the yard: front wall at x0 facing the path (-X), z0..z1.
 local STORE = table.freeze({ x0 = 62, x1 = 104, z0 = 56, z1 = 136, door = 96, height = 12 })
 local INFIRMARY = table.freeze({ x0 = 62, x1 = 90, z0 = -126, z1 = -86, door = -106, height = 11 })
+-- The Outfitter & Armory: gear, armour, storm defences and the Sheriff's bounty board (ShopShelfService builds the
+-- counter at `outfitterOrigin`; customers stand on its +X side, between the counter and the back wall).
+local ARMORY = table.freeze({ x0 = 62, x1 = 92, z0 = -70, z1 = -14, door = -42, height = 11 })
+local OUTFITTER_COUNTER = Vector3.new(71, 0.4, -40)
 local REPAIR_Z = -128
 local DELIVERY_Z = 16 -- the pad sits between two canopy posts
 local COAL_Z = 128
@@ -818,6 +823,31 @@ local function infirmary(model: Instance, origin: CFrame, cost: number): (Model,
 	return nurse, prompt, origin * CFrame.new(66, 0.4 + 3, box.door)
 end
 
+local function armory(model: Instance, origin: CFrame): (Model, CFrame)
+	local box = ARMORY
+	building(model, origin, box :: any, Color3.fromRGB(120, 92, 70), Palette.Iron, 10)
+	signboard(
+		model,
+		origin,
+		"ArmorySign",
+		box.x0,
+		9.7,
+		box.door,
+		14,
+		"OUTFITTER & ARMORY",
+		Palette.Iron,
+		Palette.Gold
+	)
+	local gunsmith = keeper(model, origin, "Gunsmith Flint", Vector3.new(box.x1 - 4, 0.4, box.door), {
+		shirt = Color3.fromRGB(88, 70, 52),
+		pants = Palette.DarkWood,
+		hat = "TopHat",
+		hatColor = Palette.Black,
+		scarf = Palette.Red,
+	})
+	return gunsmith, origin * CFrame.new(OUTFITTER_COUNTER)
+end
+
 local function repairYard(
 	model: Instance,
 	origin: CFrame,
@@ -1277,6 +1307,7 @@ function SafeStopBuilder.Build(origin: CFrame, opts: Options): Layout
 	local collier = coalBunker(model, far, opts.items, shopPrompts)
 	local nurse, healPrompt, spawnCFrame = infirmary(model, origin, opts.healCost)
 	local shopkeeper, clerk, sellPad = generalStore(model, origin, opts.items, shopPrompts)
+	local gunsmith, outfitterOrigin = armory(model, origin)
 	-- The theme's signature dressing stands behind the far wall, where the crew sees it from the sleigh.
 	StationDecor.Build(model, far * CFrame.new(DECOR_SHIFT, 0, 0), opts.theme, opts.rng)
 	local guardList = guards(model, origin)
@@ -1293,6 +1324,7 @@ function SafeStopBuilder.Build(origin: CFrame, opts: Options): Layout
 			Infirmary = nurse,
 			Repair = mechanic,
 			Coal = collier,
+			Armory = gunsmith,
 		},
 		shopPrompts = shopPrompts,
 		healPrompt = healPrompt,
@@ -1301,6 +1333,7 @@ function SafeStopBuilder.Build(origin: CFrame, opts: Options): Layout
 		deliveryPad = deliveryPad,
 		spawnCFrame = spawnCFrame,
 		pileOrigin = origin * CFrame.new(PLATFORM_X + 4, PLATFORM_HEIGHT, -22),
+		outfitterOrigin = outfitterOrigin,
 		-- The far platform's back edge, in the far frame: local -X faces the track.
 		boardAnchor = far * CFrame.new(PLATFORM_BACK - 2, PLATFORM_HEIGHT, 0),
 	}

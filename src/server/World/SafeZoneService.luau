@@ -126,6 +126,7 @@ export type Station = {
 	pile: BasePart?,
 	pileOrigin: CFrame?,
 	pilePrompt: ProximityPrompt?,
+	outfitterOrigin: CFrame?, -- the Outfitter counter's floor point inside the Armory, once built
 	guards: { SafeStopBuilder.Guard },
 }
 
@@ -402,6 +403,7 @@ function SafeZoneService._buildStation(self: SafeZoneService, station: Station):
 	station.sellRegion = layout.sellPad.CFrame * CFrame.new(0, 2.5, 0)
 	station.deliveryCFrame = layout.deliveryPad.CFrame
 	station.spawnCFrame = layout.spawnCFrame
+	station.outfitterOrigin = layout.outfitterOrigin
 	-- Boards (Hiring, Quests) stand along the back edge of the platform, facing the track.
 	for _, listener in self.builtListeners do
 		local ok, message = pcall(function()
