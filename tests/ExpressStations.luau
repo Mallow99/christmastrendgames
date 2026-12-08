@@ -7,6 +7,7 @@
 --   6. Both sides of the line (playtest 1): the store side (+X) has the General Store, Infirmary, Sell Counter
 --      and Workshop Presents; the workshop side (-X) has its own platform, the Repair Yard, Coal Bunker and the
 --      boards. Level crossings join them.
+--   7. Workshop Presents refill on every dock (not once per stop); an empty sack says "Restocks when you return".
 --   4. In a run: guards kill enemies at the wall, never shoot a player, and enemies inside are not made to vanish.
 --   5. Stops come at most ~12 minutes apart at the ends of the line (4 km and 55 km stops).
 --   lune run tests/ExpressStations
@@ -702,6 +703,72 @@ check(
 	(root(p1).Position - station.spawnCFrame.Position).Magnitude < 8,
 	"the crew stands in the Infirmary (respawn point)"
 )
+
+---------------------------------------------------------------- 7: Workshop Presents restock on every dock
+
+local function presentCount()
+	local n = 0
+	for _, item in run.itemsFolder:GetChildren() do
+		if item:GetAttribute("ItemId") == "Present" then
+			n += 1
+		end
+	end
+	return n
+end
+local pile = station.model:FindFirstChild("PresentPile")
+local function pileText()
+	return pile.Label.Text.Text
+end
+check(
+	pile ~= nil and pile:FindFirstChild("PresentPrompt") ~= nil and pileText() == "Workshop Presents",
+	"a full Workshop Presents sack waits at the dock"
+)
+local presentsBefore = presentCount()
+check(run.safeZones:UnloadPresents(p1, station), "the crew unloads the sack")
+check(
+	presentCount() == presentsBefore + ExpressConfig.Presents.RestockCount,
+	`the workshop sends {ExpressConfig.Presents.RestockCount} presents`
+)
+check(
+	pile:FindFirstChild("PresentPrompt") == nil and pileText() == "Restocks when you return",
+	"the empty sack has no dead prompt and says when it comes back"
+)
+check(not run.safeZones:UnloadPresents(p1, station), "an empty sack gives nothing")
+check(presentCount() == presentsBefore + ExpressConfig.Presents.RestockCount, "no extra presents")
+-- Stopping and starting again at the same platform is not a new visit.
+run.train.speed = 0
+run.train.z = station.z + 400
+run.train:_layout(true)
+frames(10)
+check(run.safeZones:GetDockedStation() == nil, "the train pulls out of the station")
+run.train.z = station.z + 10
+run.train:_layout(true)
+frames(10)
+check(run.safeZones:GetDockedStation() == station, "and docks again")
+check(
+	not station.presentsReady and pileText() == "Restocks when you return",
+	"a quick re-dock does not refill it"
+)
+-- A real return (the cooldown has passed): every dock refills the sack, not just the first.
+for visit = 1, 2 do
+	station.presentsTakenAt -= ExpressConfig.Presents.RestockCooldown + 1
+	run.train.z = station.z + 400
+	run.train:_layout(true)
+	frames(10)
+	run.train.z = station.z + 10
+	run.train:_layout(true)
+	frames(10)
+	check(
+		station.presentsReady
+			and pile:FindFirstChild("PresentPrompt") ~= nil
+			and pileText() == "Workshop Presents",
+		`docking again refills the sack (return {visit})`
+	)
+	local count = presentCount()
+	check(run.safeZones:UnloadPresents(p1, station), `and it unloads again (return {visit})`)
+	check(presentCount() == count + ExpressConfig.Presents.RestockCount, `with a full load (return {visit})`)
+end
+
 RunManager.EndRun(runId, "test")
 frames(5)
 
