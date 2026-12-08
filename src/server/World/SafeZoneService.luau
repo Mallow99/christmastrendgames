@@ -240,15 +240,16 @@ function SafeZoneService.new(run: RunUtil.Run): SafeZoneService
 		station.pile = nil
 		station.pilePrompt = nil
 	end
+	-- Static calls: the strict `self` type of a half-built service doesn't list the methods defined further down.
 	world:RegisterHandler("SafeZone", {
 		Spawn = function(feature)
-			return self:_buildStation(self.stations[feature.data.stationIndex])
+			return SafeZoneService._buildStation(self, self.stations[feature.data.stationIndex])
 		end,
 		Despawn = forget,
 	})
 	world:RegisterHandler("Sanctuary", {
 		Spawn = function(feature)
-			return self:_buildSanctuary(self.stations[feature.data.stationIndex])
+			return SafeZoneService._buildSanctuary(self, self.stations[feature.data.stationIndex])
 		end,
 		Despawn = forget,
 	})

@@ -39,7 +39,9 @@ local function freeze(root: BasePart)
 			descendant:Destroy()
 		end
 	end
-	for _, part in { root, table.unpack(root:GetDescendants()) } do
+	local parts: { Instance } = root:GetDescendants()
+	table.insert(parts, root)
+	for _, part in parts do
 		if part:IsA("BasePart") then
 			part.Anchored = true
 			part.CanCollide = false

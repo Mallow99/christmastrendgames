@@ -56,7 +56,8 @@ local function attach(run: RunUtil.Run, discover: Discover?)
 			)
 			local surfaceY, hit = surfaceBelow(run, spot)
 			local onGround = hit == nil or surfaceY <= Config.Track.GroundY + 0.75
-			local yaw = CFrame.Angles(0, (feature.z % 7) * 0.5, 0)
+			local featureZ: number = feature.z or 0
+			local yaw = CFrame.Angles(0, (featureZ % 7) * 0.5, 0)
 			local base = CFrame.new(spot.X, surfaceY, spot.Z) * yaw
 			local propHeight = if onGround then STUMP_HEIGHT else CRATE_SIZE
 			local prop = BuildUtil.Part({
