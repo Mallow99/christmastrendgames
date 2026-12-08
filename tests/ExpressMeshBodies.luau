@@ -242,6 +242,42 @@ do
 	check(clearWidth >= 1.5, "a player can walk the aisle with room to spare, not only dead centre")
 end
 
+-- 3a. Playtest: the sleigh's rear bench back and the caboose's platform rail walled off the cars behind them. Each
+-- full-width piece keeps an aisle open down the middle, and Santa's sack gifts are solid.
+do
+	local function centreLineClear(car, pieceName)
+		local root = car.PrimaryPart
+		local blockers = 0
+		for _, c in car.MeshColliders:GetChildren() do
+			if c.Name == `Collider_{pieceName}` then
+				local local_ = root.CFrame:PointToObjectSpace(c.Position)
+				if math.abs(local_.X) < c.Size.X / 2 then
+					blockers += 1
+				end
+			end
+		end
+		return blockers == 0
+	end
+	check(
+		centreLineClear(sleigh, "BenchBack"),
+		"the sleigh's rear bench back leaves an aisle to the cars behind"
+	)
+	check(
+		sleigh.MeshColliders:FindFirstChild("Collider_SackGift") ~= nil,
+		"the gifts in Santa's sack collide"
+	)
+	MeshLoader.Prime("Sleigh_Caboose", fakeMesh("Sleigh_Caboose"))
+	local caboose = TrainBuilder.Build("Caboose", CFrame.new(0, 10, 0))
+	if caboose.MeshColliders:FindFirstChild("Collider_PlatformRail") then
+		check(centreLineClear(caboose, "PlatformRail"), "the caboose's platform rail leaves an aisle")
+	end
+	check(
+		caboose:FindFirstChild("LadderRung", true) == nil,
+		"no dead ladder rungs on the caboose's rear wall"
+	)
+	caboose:Destroy()
+end
+
 -- 3b. The driving cab inside the sleigh: no cab pieces clip each other (levers, seat, stove, gauges), nothing pokes
 -- through the sleigh's sides, and respawns land on open floor (not in Santa's sack or on the rear bench).
 local CAB = {

@@ -198,6 +198,10 @@ function SurvivalTools.StepTraps(run: RunUtil.Run)
 	end
 end
 
+-- Riders count as sheltered anywhere on the train, roofs included (playtest: crew on a car roof or at the cab
+-- front took whiteout frostbite while plainly aboard).
+local ABOARD_PADDING = 6
+
 function SurvivalTools.StepWhiteout(run: RunUtil.Run)
 	if not run.hazards or not run.hazards:IsWhiteout() then
 		return
@@ -207,10 +211,33 @@ function SurvivalTools.StepWhiteout(run: RunUtil.Run)
 		if
 			root
 			and not state.perks.FrostImmune
-			and not run.train:GetCarAtPosition(root.Position, 1)
+			and not run.train:GetCarAtPosition(root.Position, ABOARD_PADDING)
 			and not run.safeZones:IsSafe(root.Position)
 		then
 			CrewService.DamagePlayer(run, player, Arsenal.WhiteoutDamage, nil, "Whiteout")
+		end
+	end
+end
+
+-- The Magic Stove thaws the Frosted slow (until now only Hot Cocoa could), so a frosted player always has a way out.
+function SurvivalTools.StepStoveWarmth(run: RunUtil.Run)
+	local mouth = run.train:GetFurnaceMouth()
+	if not mouth then
+		return
+	end
+	local radius = ExpressConfig.Fuel.StoveWarmRadius
+	for player in run.players do
+		local root = RunUtil.GetRoot(player)
+		if
+			root
+			and player:GetAttribute("Frosted") == true
+			and (root.Position - mouth.Position).Magnitude <= radius
+			and RunUtil.IsUp(run, player)
+		then
+			player:SetAttribute("Frosted", nil)
+			player:SetAttribute("FrostToken", ((player:GetAttribute("FrostToken") :: number?) or 0) + 1)
+			CrewService.SyncWalkSpeed(run, player)
+			RunUtil.ToastTo(player, "The Magic Stove thaws you out.", "Good")
 		end
 	end
 end

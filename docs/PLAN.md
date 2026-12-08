@@ -91,6 +91,17 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 
 ## Decisions log
 
+- **2026-12-08 (Central)** — **Playtest 1 fixes, phased (owner approved):** fix run-breaking bugs first, then train and
+  driving, readability, stops and shop, and an art pass (`docs/plans/PLAYTEST-1-FIXES.md`). Owner choices: real
+  materials plus AI meshes for the most-seen items and NPCs; free camera, third person by default; keep the name;
+  start with one bigger sleigh, and the caboose (with its turret) is always the last car.
+- **2026-12-08 (Central)** — **Owner test passes dropped on live servers:** the owner's save carried the Armored Caboose
+  from the `/pass` test command (Studio already uses ProfileStore's Mock store, so the grant came from a live server
+  while creator commands were on). On a live server the experience owner now keeps only the passes Roblox says they own.
+  Other players are untouched, because gifted passes are not recorded per pass.
+- **2026-12-08 (Central)** — **Camera is the player's choice:** the per-frame `LockFirstPerson` and the Alt toggle are
+  gone. Runs start at zoom 10 (max 20); scrolling in gives first person. Aiming already follows the mouse.
+
 - **2026-12-07 (Central)** — **Tests treat direct class passes as live, not placeholders:** since `0564f0d` wired the
   Universe 10780667718 IDs, a `0` ID on a sold class would hide it from players (`ShopButton.IsAvailable` needs a
   real ID outside Studio), so `BetaContent` now fails on a placeholder instead of requiring one.

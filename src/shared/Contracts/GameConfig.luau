@@ -64,4 +64,6 @@ return table.freeze({
 	TeleportRetryDelaySec = 2,
 	PurchasePromptTimeoutSec = 120,
 	PassLookupRetrySec = 5,
+	-- On live servers, remove passes from the experience owner's save that Roblox says they don't own (test grants).
+	DropOwnerTestPasses = true,
 })

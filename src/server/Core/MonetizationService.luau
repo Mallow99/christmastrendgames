@@ -205,7 +205,57 @@ function MonetizationService.Start()
 		end
 	end
 
+	-- The experience owner's save can carry passes granted by the /pass test command (it ran on live servers while
+	-- creator commands were on before launch). Playtest: the owner started every run with the Armored Caboose turret
+	-- without ever buying it. On a live server, the owner keeps only the passes Roblox says they own.
+	local function isExperienceOwner(player: Player): boolean
+		local ok, owner = pcall(function()
+			if game.CreatorId == 0 then
+				return false
+			elseif game.CreatorType == Enum.CreatorType.User then
+				return player.UserId == game.CreatorId
+			end
+			return player:GetRankInGroup(game.CreatorId) == 255
+		end)
+		return ok and owner == true
+	end
+
+	local function dropOwnerTestPasses(player: Player)
+		if RunService:IsStudio() or not GameConfig.DropOwnerTestPasses or not isExperienceOwner(player) then
+			return
+		end
+		local current = DataService.Get(player)
+		if not current then
+			return
+		end
+		local unowned: { string } = {}
+		for key, pass in Config.Gamepasses do
+			if current.Entitlements[key] and pass.Id > 0 then
+				local ok, owns = pcall(
+					MarketplaceService.UserOwnsGamePassAsync,
+					MarketplaceService,
+					player.UserId,
+					pass.Id
+				)
+				if ok and not owns then
+					table.insert(unowned, key)
+				end
+			end
+		end
+		if #unowned == 0 then
+			return
+		end
+		DataService.Edit(player, function(data)
+			for _, key in unowned do
+				data.Entitlements[key] = nil
+			end
+			return true
+		end)
+		print(`[Monetization] dropped owner test passes not owned on Roblox: {table.concat(unowned, ", ")}`)
+	end
+
 	DataService.BecameWritable:Connect(function(player: Player)
+		task.spawn(dropOwnerTestPasses, player)
 		local pending = pendingPasses[player]
 		if pending then
 			for key in pending do

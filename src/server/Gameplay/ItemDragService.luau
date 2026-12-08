@@ -330,7 +330,7 @@ local function nearFurnace(run: RunUtil.Run, position: Vector3, extra: number): 
 	return mouth ~= nil and (mouth.Position - position).Magnitude <= ExpressConfig.Fuel.FurnaceReach + extra
 end
 
-local function snapToCarSurface(run: RunUtil.Run, car: Model, item: BasePart, player: Player?)
+local function snapToCarSurface(run: RunUtil.Run, car: Model, item: BasePart, player: Player?): boolean
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore: { Instance } = { item }
@@ -351,7 +351,9 @@ local function snapToCarSurface(run: RunUtil.Run, car: Model, item: BasePart, pl
 			result.Position.Y + item.Size.Y * 0.5 + 0.02,
 			item.Position.Z
 		) * item.CFrame.Rotation
+		return true
 	end
+	return false
 end
 
 -- Cars accept a present held within WeldSearchPadding of their (already padded) hull, which includes the air
@@ -380,6 +382,49 @@ local function seatPresentInCar(run: RunUtil.Run, car: Model, item: BasePart, pl
 		item.CFrame = CFrame.new(hull:PointToWorldSpace(inside)) * item.CFrame.Rotation
 	end
 	snapToCarSurface(run, car, item, player)
+end
+
+-- Without conveyor velocity a thrown item that lands on a moving car would slide off the back: the first time it
+-- touches a car while nobody holds it, it settles onto that car's deck and welds there.
+local LANDING_WINDOW = 4 -- seconds after the throw during which a landing on a car still welds
+
+local function weldOnLanding(run: RunUtil.Run, item: BasePart)
+	local connection: RBXScriptConnection? = nil
+	local function finish()
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+	end
+	connection = item.Touched:Connect(function(other: BasePart)
+		local loco = run.train:GetLocomotive()
+		local train = loco and loco.Parent
+		if not train or not other:IsDescendantOf(train) then
+			return
+		end
+		finish()
+		task.defer(function()
+			if
+				not item.Parent
+				or item.Anchored
+				or item:FindFirstChild("ItemWeld")
+				or (item:GetAttribute("HeldBy") or 0) ~= 0
+			then
+				return
+			end
+			local car = run.train:GetCarAtPosition(item.Position, DragConfig.WeldSearchPadding)
+			if not car or not car.PrimaryPart then
+				return
+			end
+			if item:GetAttribute("DeliverValue") ~= nil or not snapToCarSurface(run, car, item, nil) then
+				seatPresentInCar(run, car, item, nil)
+			end
+			item.AssemblyLinearVelocity = Vector3.zero
+			BuildUtil.Weld(car.PrimaryPart :: BasePart, item, "ItemWeld")
+			item:SetAttribute("Welded", true)
+		end)
+	end)
+	task.delay(LANDING_WINDOW, finish)
 end
 
 -- A flick: the client reports how fast it was swinging the item; the server clamps it and adds an arc.
@@ -419,15 +464,20 @@ function ItemDragService.Drop(player: Player, throw: any?): boolean
 		item.Anchored = false
 		item.AssemblyLinearVelocity = velocity
 		RunUtil.Fx(run, { kind = "Throw", position = item.Position })
+		if ExpressConfig.Train.CarryMode == "ClientDelta" then
+			weldOnLanding(run, item)
+		end
 	elseif item and item.Parent and ExpressConfig.Train.CarryMode == "ClientDelta" then
 		-- Without conveyor velocity, loose loot would slide off a moving car: drop it welded cleanly onto the deck.
 		local car = run.train:GetCarAtPosition(item.Position, DragConfig.WeldSearchPadding)
 		if car and car.PrimaryPart then
 			unweld(item)
-			if item:GetAttribute("DeliverValue") ~= nil then
+			-- Presents always go inside the car. Other loot keeps where it was put if it lands on a surface (barricades
+			-- outside the walls), and otherwise is pulled aboard. Playtest: loot dropped beside a car welded floating in
+			-- the air and was dragged along.
+			local isPresent = item:GetAttribute("DeliverValue") ~= nil
+			if isPresent or not snapToCarSurface(run, car, item, player) then
 				seatPresentInCar(run, car, item, player)
-			else
-				snapToCarSurface(run, car, item, player)
 			end
 			item.Anchored = false
 			BuildUtil.Weld(car.PrimaryPart :: BasePart, item, "ItemWeld")

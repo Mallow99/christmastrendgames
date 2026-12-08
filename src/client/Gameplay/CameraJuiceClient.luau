@@ -249,8 +249,9 @@ local function step(dt: number)
 		local moving = typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1
 		sprinting = not downed and not riding and not ridingMount and moving and humanoid.WalkSpeed > 20
 		if downed then
+			-- A small dip sells the fall; the old -1.65 put a first-person view inside the floor (playtest).
 			humanoid.CameraOffset =
-				humanoid.CameraOffset:Lerp(Vector3.new(0, -1.65, 0), math.clamp(dt * 8, 0, 1))
+				humanoid.CameraOffset:Lerp(Vector3.new(0, -0.6, 0), math.clamp(dt * 8, 0, 1))
 		elseif ridingMount and shakeEnabled then
 			local t = os.clock()
 			local seatVel = if humanoid.SeatPart
@@ -313,8 +314,13 @@ local function step(dt: number)
 				frame.BackgroundTransparency = 1
 			end
 		end
+		-- Aboard the train the frost edges ease off (playtest: the screen looked frozen on the sleigh, where the crew
+		-- is sheltered).
+		local train = folder:FindFirstChild("Train")
+		local sheltered = train ~= nil and root ~= nil and standingOnTrain(train, root)
+		local frostStrength = 0.45 * storm * (if sheltered then 0.3 else 1)
 		for _, frost in frostEdges do
-			frost.BackgroundTransparency = 1 - 0.45 * storm
+			frost.BackgroundTransparency = 1 - frostStrength
 		end
 		updateHeadlightBeam(folder)
 	elseif gui then

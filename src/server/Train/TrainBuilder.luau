@@ -1505,17 +1505,8 @@ local function festoon(model: Model, carType: string)
 		smoke.Speed = NumberRange.new(2, 3)
 		smoke.EmissionDirection = Enum.NormalId.Top
 		smoke.Parent = chimney
-		for i = 0, 4 do
-			deco(
-				root,
-				model,
-				"LadderRung",
-				Vector3.new(1.4, 0.14, 0.14),
-				CFrame.new(3.2, FLOOR + 1.2 + i * 1.1, -length / 2 - 0.25),
-				Palette.Iron,
-				Enum.Material.Metal
-			)
-		end
+		-- (Playtest: the five iron rungs that used to sit on the caboose's rear wall read as a broken ladder: they had no
+		-- collision and led nowhere. Removed.)
 	end
 end
 

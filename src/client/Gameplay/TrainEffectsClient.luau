@@ -991,11 +991,82 @@ local function updateBossBar(folder: Folder)
 	lastBossVisible = visible
 end
 
+-- Spectating after elimination. Playtest: the camera used to pin to the locomotive's floor (inside the sleigh's
+-- geometry), which read as a dead screen. Now it follows a living crewmate (Q/E or tap the banner to switch) and
+-- says when the player gets back in; the locomotive is only the fallback when nobody is left standing.
+local spectateIndex = 1
+local spectateBanner: TextButton? = nil
+
+local function livingCrew(): { Player }
+	local runId = ClientRun.GetRunId()
+	local list = {}
+	if runId == nil then
+		return list
+	end
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if
+			other ~= localPlayer
+			and other:GetAttribute("ExpressRunId") == runId
+			and humanoid
+			and humanoid.Health > 0
+		then
+			table.insert(list, other)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.UserId < b.UserId
+	end)
+	return list
+end
+
+local function cycleSpectate(step: number)
+	if deadSince == nil then
+		return
+	end
+	spectateIndex += step
+end
+
+local function ensureSpectateBanner(): TextButton
+	if spectateBanner and spectateBanner.Parent then
+		return spectateBanner
+	end
+	local banner = Instance.new("TextButton")
+	banner.Name = "SpectateBanner"
+	banner.AnchorPoint = Vector2.new(0.5, 1)
+	banner.Position = UDim2.new(0.5, 0, 1, -24)
+	banner.Size = UDim2.fromOffset(420, 52)
+	banner.BackgroundColor3 = pixelColor.Night
+	banner.BackgroundTransparency = 0.1
+	banner.TextColor3 = pixelColor.Ink
+	banner.TextScaled = true
+	banner.Font = Enum.Font.Arcade
+	banner.AutoButtonColor = false
+	banner.Visible = false
+	PixelStyle.Outline(banner, pixelColor.Gold)
+	banner.Activated:Connect(function()
+		cycleSpectate(1)
+	end)
+	banner.Parent = makeGui()
+	spectateBanner = banner
+	return banner
+end
+
 local function updateSpectator(folder: Folder)
 	local _, humanoid = ClientRun.GetCharacterParts()
 	local alive = humanoid ~= nil and humanoid.Health > 0
 	if alive then
+		if deadSince ~= nil and humanoid then
+			local camera = workspace.CurrentCamera
+			if camera and camera.CameraSubject ~= humanoid then
+				camera.CameraSubject = humanoid
+			end
+		end
 		deadSince = nil
+		if spectateBanner then
+			spectateBanner.Visible = false
+		end
 		return
 	end
 	local now = os.clock()
@@ -1003,14 +1074,32 @@ local function updateSpectator(folder: Folder)
 	if now - (deadSince :: number) < 2 then
 		return
 	end
-	local train = folder:FindFirstChild("Train")
-	local firstCar = train and train:FindFirstChild("Locomotive")
-	local chassis = firstCar and firstCar:FindFirstChild("Chassis")
 	local camera = workspace.CurrentCamera
-	if chassis and chassis:IsA("BasePart") and camera.CameraSubject ~= chassis then
-		camera.CameraType = Enum.CameraType.Custom
-		camera.CameraSubject = chassis
+	if not camera then
+		return
 	end
+	local crew = livingCrew()
+	local subject: Instance? = nil
+	local watching = ""
+	if #crew > 0 then
+		spectateIndex = (spectateIndex - 1) % #crew + 1
+		local target = crew[spectateIndex]
+		subject = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+		watching = `Watching {target.DisplayName}`
+			.. (if #crew > 1 then "  ·  [Q/E] or tap to switch" else "")
+	else
+		local train = folder:FindFirstChild("Train")
+		local firstCar = train and train:FindFirstChild("Locomotive")
+		subject = firstCar and firstCar:FindFirstChild("Chassis")
+		watching = "Watching the sleigh"
+	end
+	if subject and camera.CameraSubject ~= subject then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.CameraSubject = subject :: any
+	end
+	local banner = ensureSpectateBanner()
+	banner.Visible = true
+	banner.Text = `{watching}\nYou rejoin the crew at the next Safe Stop.`
 end
 
 -- "Being noticed" meter: fills while a house's night owl has you in sight; full = caught.
@@ -1300,6 +1389,16 @@ function TrainEffectsClient.Start()
 		burst(position, Color3.fromRGB(236, 242, 250), 6 + strength * 10, 0.5 + strength * 0.4)
 	end)
 	RunService.RenderStepped:Connect(step)
+	game:GetService("UserInputService").InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Q then
+			cycleSpectate(-1)
+		elseif input.KeyCode == Enum.KeyCode.E then
+			cycleSpectate(1)
+		end
+	end)
 end
 
 return TrainEffectsClient

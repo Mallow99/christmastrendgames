@@ -6,6 +6,30 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
+- [x] **Playtest 1, phase 1: run-breaking bugs (Dec 8).** (branch `fix/playtest1-phase1`) First friend playtest
+  (notes and an 18-minute video): riders slid off the train, items floated, players got stuck in the cars, the camera
+  snapped into first person, popups blocked the camera and death left a dead screen. Full plan in five phases:
+  `docs/plans/PLAYTEST-1-FIXES.md`.
+  - **Train carry** (`TrainRideClient`): runs before the camera (`BindToRenderStep`), uses the lead chassis as one
+    rigid reference so walking between cars never drops a frame, and keeps carrying for 1.5 s in the air over the
+    train (jumps used to leave riders behind at 55 studs/s). The held item moves with the rider.
+  - **Items** (`ItemDragService`): loot that finds no deck when dropped is pulled inside the car instead of welding in
+    mid-air; thrown items weld where they land on a car. Santa's sack gifts collide (`MeshLoader`).
+  - **Train geometry:** the sleigh's rear bench back and the caboose's platform rail keep a 4.2-stud aisle open; the
+    roof ladder no longer stays solid under the sleigh mesh; the caboose's five dead rear-wall rungs are gone.
+    New unstuck: a rider wedged in train geometry for 1.2 s is set down on a sleigh spawn, and Options has an
+    "Unstuck" button (10 s cooldown).
+  - **Camera:** free zoom, third person by default (zoom 10, max 20); no forced first person and no Alt toggle.
+    During runs the panel veil no longer swallows camera drag and zoom.
+  - **Death:** a gentler downed camera dip; eliminated players watch a living crewmate (Q/E or tap to switch) with
+    "You rejoin the crew at the next Safe Stop", instead of the locomotive floor.
+  - **Frost and cold:** a FROSTED status label, the Magic Stove thaws the slow (`Fuel.StoveWarmRadius`), car roofs count
+    as sheltered from whiteout, the frost overlay eases off aboard, and the ground hold is capped at 3 s.
+  - **Owner test passes:** on live servers the experience owner keeps only passes Roblox says they own
+    (`GameConfig.DropOwnerTestPasses`). This removes the Armored Caboose the owner never bought.
+  - Tests: ExpressClient (carry in air and off the side, camera, spectator), ExpressMeshBodies (aisles, gift collider,
+    no rungs). **Owner:** publish, then rejoin once so the test passes drop.
+
 - [x] **Check gate green again (Dec 7).** (this commit) `tests/BetaContent.luau` now requires every direct class
   offer to carry its live pass ID instead of the old `0` placeholder (no IDs changed). `tests/ExpressMobileHud.luau`
   cancels with the live `ExtraCarInstant` product ID, which `ShopButton` matches; the UI was right. `studio-qa --suite

@@ -1,6 +1,8 @@
 --!strict
--- First-person run camera, cursor unlock toggle (Alt), sprint + stamina bar, and contextual keybind legend.
--- Presentation/input only: server remains authoritative over movement & actions.
+-- Run camera (free zoom, third person by default: scroll in for first person), sprint + stamina bar, and the
+-- contextual keybind legend. Presentation/input only: server remains authoritative over movement & actions.
+-- Playtest: the camera used to be forced into first person every frame, and LeftAlt toggled it (so Alt+Tab flipped
+-- it at random). Players now choose their own zoom.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,7 +17,7 @@ local FirstPersonClient = {}
 
 local localPlayer = Players.LocalPlayer
 local started = false
-local unlockedByAlt = false
+local zoomApplied = false
 local sprinting = false
 local exhausted = false
 local stamina = 100
@@ -30,6 +32,8 @@ local REGEN_RATE = 18
 local REGEN_DELAY = 0.8
 local RECOVER_THRESHOLD = 10
 local SPRINT_MULTIPLIER = 1.45
+local RUN_DEFAULT_ZOOM = 10 -- studs; where the camera starts on a run (third person)
+local FIRST_PERSON_DISTANCE = 1 -- camera closer than this to its focus counts as first person
 
 local gui: ScreenGui? = nil
 local staminaBack: Frame? = nil
@@ -38,6 +42,7 @@ local legendFrame: Frame? = nil
 local legendLabel: TextLabel? = nil
 local sackLabel: TextLabel? = nil
 local starterLabel: TextLabel? = nil
+local frostLabel: TextLabel? = nil
 local lastLegendText = ""
 
 local function modalOpen(): boolean
@@ -164,6 +169,26 @@ local function ensureGui()
 	starter.Visible = false
 	starter.Parent = screen
 
+	-- Playtest: players were slowed by frost with no idea why or what to do about it.
+	local frost = Instance.new("TextLabel")
+	frost.Name = "FrostStatus"
+	frost.AnchorPoint = Vector2.new(0.5, 1)
+	frost.Position = UDim2.new(0.5, 0, 1, -84)
+	frost.Size = UDim2.fromOffset(300, 0)
+	frost.AutomaticSize = Enum.AutomaticSize.Y
+	frost.BackgroundColor3 = pixelColor.Night
+	frost.BackgroundTransparency = 0
+	frost.TextWrapped = true
+	PixelStyle.Outline(frost, pixelColor.Ice)
+	frost.Font = Enum.Font.Arcade
+	frost.TextSize = 13
+	frost.TextColor3 = pixelColor.Ice
+	frost.TextStrokeTransparency = 1
+	frost.Text = "FROSTED · slowed, no sprint\nWarm up at the Magic Stove or drink Hot Cocoa"
+	frost.Visible = false
+	frost.Parent = screen
+	frostLabel = frost
+
 	local function refreshLayout()
 		local viewport = screen.AbsoluteSize
 		if typeof(viewport) ~= "Vector2" or viewport.X <= 0 then
@@ -245,12 +270,11 @@ local function updateLegend(inRun: boolean, humanoid: Humanoid?)
 	local fuelNoun = nounFor("FuelNoun", "Magic Stove")
 	local text: string
 	if drivingTrain(humanoid) then
-		text = `[W/S] Drive {vehicleNoun}\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Alt] Unlock Mouse`
+		text = `[W/S] Drive {vehicleNoun}\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Scroll] Zoom`
 	elseif holdingDraggable() then
 		text = `[LMB] Place / Drop\n[T] Throw\n[Z] Weld to {vehicleNoun}\nPut coal in {fuelNoun}`
 	else
-		text = `[Shift] Sprint\n[LMB] Grab & Carry\n[Z] Weld to {vehicleNoun}\n[F] Use Item\n[Alt] `
-			.. (if unlockedByAlt then "Lock Camera" else "Unlock Mouse")
+		text = `[Shift] Sprint\n[LMB] Grab & Carry\n[Z] Weld to {vehicleNoun}\n[F] Use Item\n[Scroll] Zoom`
 	end
 	if text ~= lastLegendText then
 		lastLegendText = text
@@ -258,12 +282,39 @@ local function updateLegend(inRun: boolean, humanoid: Humanoid?)
 	end
 end
 
-local function setCameraMode(firstPerson: boolean)
+local function keepClassicCamera()
+	if localPlayer.CameraMode ~= Enum.CameraMode.Classic then
+		pcall(function()
+			localPlayer.CameraMode = Enum.CameraMode.Classic
+		end)
+	end
+end
+
+-- Start each run (and each life on a run) in third person. Pinning the minimum zoom for a frame moves the camera
+-- out; releasing it next frame hands the scroll wheel back to the player.
+local function applyRunZoom()
+	local minimum = localPlayer.CameraMinZoomDistance
+	local maximum = localPlayer.CameraMaxZoomDistance
+	if type(minimum) ~= "number" or type(maximum) ~= "number" or maximum < minimum then
+		return
+	end
+	local target = math.clamp(RUN_DEFAULT_ZOOM, minimum, maximum)
 	pcall(function()
-		(localPlayer :: any).CameraMode = if firstPerson
-			then Enum.CameraMode.LockFirstPerson
-			else Enum.CameraMode.Classic
+		localPlayer.CameraMinZoomDistance = target
 	end)
+	task.defer(function()
+		pcall(function()
+			localPlayer.CameraMinZoomDistance = minimum
+		end)
+	end)
+end
+
+local function cameraIsFirstPerson(): boolean
+	local camera = workspace.CurrentCamera
+	if not camera or typeof(camera.CFrame) ~= "CFrame" or typeof(camera.Focus) ~= "CFrame" then
+		return false
+	end
+	return (camera.CFrame.Position - camera.Focus.Position).Magnitude < FIRST_PERSON_DISTANCE
 end
 
 local function keepHeldToolVisible(tool: Tool?, visible: boolean)
@@ -286,13 +337,14 @@ local function step(dt: number)
 	if character ~= lastCharacter then
 		lastCharacter = character
 		baseWalkSpeed = nil
+		zoomApplied = false
 	end
+	keepClassicCamera()
 	if not inRun then
 		displaySack = nil
-		unlockedByAlt = false
+		zoomApplied = false
 		sprinting = false
 		stamina = MAX_STAMINA
-		setCameraMode(false)
 		if staminaBack then
 			staminaBack.Visible = false
 		end
@@ -327,9 +379,12 @@ local function step(dt: number)
 		end
 	end
 
+	if character and not zoomApplied then
+		zoomApplied = true
+		applyRunZoom()
+	end
 	local down = ClientRun.IsDowned() or not humanoid or humanoid.Health <= 0
-	local firstPerson = not unlockedByAlt and not modalOpen() and not down
-	setCameraMode(firstPerson)
+	local firstPerson = cameraIsFirstPerson() and not modalOpen() and not down
 	displaySack = if firstPerson
 			and equippedTool
 			and equippedTool:GetAttribute("WeaponId") == "Sack"
@@ -337,6 +392,9 @@ local function step(dt: number)
 		else nil
 	keepHeldToolVisible(equippedTool, firstPerson and displaySack == nil)
 
+	if frostLabel then
+		frostLabel.Visible = localPlayer:GetAttribute("Frosted") == true and not down and not modalOpen()
+	end
 	if humanoid and not down then
 		local frosted = localPlayer:GetAttribute("Frosted") == true
 		if not baseWalkSpeed then
@@ -395,10 +453,6 @@ function FirstPersonClient.Start()
 		end
 		if input.KeyCode == Enum.KeyCode.LeftShift then
 			sprinting = true
-		elseif input.KeyCode == Enum.KeyCode.LeftAlt then
-			if ClientRun.GetRunId() ~= nil then
-				unlockedByAlt = not unlockedByAlt
-			end
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)

@@ -44,7 +44,6 @@ local KEEP_VISIBLE: { [string]: boolean } = {
 	DriverSeat = true,
 	DriverSeatBack = true,
 	DriverSeatPedestal = true,
-	RoofLadder = true,
 	Bench = true,
 	Lamp = true,
 	SteelShutter = true,
@@ -114,14 +113,20 @@ type Profile = {
 	floor: string,
 	colliders: { string },
 	raise: { [string]: number }?,
+	aisle: { [string]: number }?,
 	lead: boolean?,
 }
+
+-- Width (studs) of the walkway kept open through the middle of a full-width piece's collider. Playtest: the
+-- sleigh's rear bench back and the caboose's platform rail walled off the cars behind them.
+local AISLE_WIDTH = 4.2
 
 local PROFILES: { [string]: Profile } = {
 	SantaSleigh = {
 		floor = "SleighFloor",
-		colliders = { "SleighSide", "SleighFront", "BenchBack", "Bench", "SantaSack" },
+		colliders = { "SleighSide", "SleighFront", "BenchBack", "Bench", "SantaSack", "SackGift" },
 		raise = { SleighFront = 7.3 },
+		aisle = { BenchBack = AISLE_WIDTH, Bench = AISLE_WIDTH },
 		lead = true,
 	},
 	Sleigh_PassengerCar = {
@@ -131,6 +136,7 @@ local PROFILES: { [string]: Profile } = {
 	Sleigh_Caboose = {
 		floor = "CarriageFloor",
 		colliders = { "CarriageSide", "CanopyPost", "Canopy", "PlatformRail", "PlatformPost" },
+		aisle = { PlatformRail = AISLE_WIDTH },
 	},
 }
 MeshLoader.Profiles = PROFILES
@@ -378,21 +384,31 @@ local function buildColliders(
 			if top and hi.Y < top then
 				hi = Vector3.new(hi.X, top, hi.Z)
 			end
-			local collider = BuildUtil.Part({
-				Name = `Collider_{name}`,
-				Size = (hi - lo):Max(Vector3.new(0.2, 0.2, 0.2)),
-				CFrame = root.CFrame * CFrame.new((lo + hi) / 2),
-				Transparency = 1,
-				Anchored = false,
-				CanCollide = true,
-				CanQuery = true,
-				CanTouch = false,
-				Massless = true,
-				CastShadow = false,
-				Parent = folder,
-			})
-			BuildUtil.Weld(root, collider, "MeshColliderWeld")
-			count += 1
+			-- A piece that spans the car's centre line gets an aisle cut through it: two boxes, one each side.
+			local gap = profile.aisle and profile.aisle[name]
+			local spans: { { number } } = { { lo.X, hi.X } }
+			if gap and lo.X < -gap / 2 and hi.X > gap / 2 then
+				spans = { { lo.X, -gap / 2 }, { gap / 2, hi.X } }
+			end
+			for _, span in spans do
+				local boxLo = Vector3.new(span[1], lo.Y, lo.Z)
+				local boxHi = Vector3.new(span[2], hi.Y, hi.Z)
+				local collider = BuildUtil.Part({
+					Name = `Collider_{name}`,
+					Size = (boxHi - boxLo):Max(Vector3.new(0.2, 0.2, 0.2)),
+					CFrame = root.CFrame * CFrame.new((boxLo + boxHi) / 2),
+					Transparency = 1,
+					Anchored = false,
+					CanCollide = true,
+					CanQuery = true,
+					CanTouch = false,
+					Massless = true,
+					CastShadow = false,
+					Parent = folder,
+				})
+				BuildUtil.Weld(root, collider, "MeshColliderWeld")
+				count += 1
+			end
 		end
 	end
 	folder.Parent = model

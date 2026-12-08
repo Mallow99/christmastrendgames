@@ -76,6 +76,7 @@ ExpressConfig.Fuel = table.freeze({
 	BurnPerSecond = table.freeze({ REVERSE = 0.4, STOP = 0.02, HALF = 0.42, FULL = 0.9 }) :: { [string]: number },
 	NightMultiplier = 1.15,
 	FurnaceReach = 9, -- an item this close to the furnace mouth burns on drop
+	StoveWarmRadius = 10, -- standing this close to the furnace mouth thaws the Frosted slow
 	FurnaceDropInRadius = 3.8, -- physical drop-in radius inside/against the stove mouth
 })
 
@@ -1031,7 +1032,7 @@ ExpressConfig.Recovery = table.freeze({
 	-- Placing a character at the depot, a station or a stopped train asks the player's device to keep it frozen
 	-- until it can see the ground there (GroundHoldClient), so a phone on a live server never falls through a depot
 	-- it has not loaded yet. The hold is always lifted after this long, whatever happens.
-	PlaceHoldCap = 8,
+	PlaceHoldCap = 3, -- playtest: 8 s frozen in place read as a bug
 	-- A crew member below this height fell through the world: they are brought back, not killed.
 	VoidCatchY = -60,
 	SupplyDropAfter = 25, -- seconds stopped with an empty furnace and nothing burnable nearby

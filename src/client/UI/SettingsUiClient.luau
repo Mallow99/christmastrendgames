@@ -123,6 +123,23 @@ function SettingsUiClient.Open()
 			buttons[key] = button
 		end
 		refresh()
+		if player:GetAttribute("ExpressRunId") ~= nil then
+			-- Playtest: players got wedged in the train with no way out.
+			local unstuck = Ui.Button(body, "Unstuck (move me back aboard)", function()
+				local TrainRideClient = require("../Gameplay/TrainRideClient") :: any
+				local moved, reason = TrainRideClient.Unstuck()
+				if moved then
+					SettingsUiClient.Close()
+				elseif reason then
+					current.Notice(reason)
+				end
+			end)
+			unstuck.Name = "Unstuck"
+			unstuck.Size = UDim2.fromScale(1, 0)
+			local bounds = Instance.new("UISizeConstraint")
+			bounds.MinSize = Vector2.new(0, 48)
+			bounds.Parent = unstuck
+		end
 	end)
 end
 

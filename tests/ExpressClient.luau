@@ -562,6 +562,9 @@ pcall(function()
 	sackHandle.LocalTransparencyModifier = 1
 end)
 sack.Parent = player.Character
+-- The player has scrolled all the way in: the camera sits on its focus (first person).
+camera.CFrame = CFrame.new(3000, 8, 27)
+camera.Focus = camera.CFrame
 frames(2)
 local firstPerson = playerGui.ExpressFirstPerson
 check(
@@ -605,7 +608,10 @@ check(
 main:Destroy()
 sack:Destroy()
 frames(2)
-check(player.CameraMode == roblox.Enum.CameraMode.LockFirstPerson, "closing a modal returns to first person")
+check(
+	player.CameraMode == roblox.Enum.CameraMode.Classic,
+	"closing a modal keeps the free camera (players choose their own zoom; no forced first person)"
+)
 player.Character.Humanoid.MoveDirection = nil
 frames(2)
 check(#Engine.warnings == 0, "a nil MoveDirection remains safe in the headless engine")
@@ -866,23 +872,42 @@ end
 -- ClientDelta ride mode: the character follows the car it stands on.
 run:SetAttribute("CarryMode", "ClientDelta")
 player.Character:PivotTo(CFrame.new(3000, 6, 27))
-local heartbeat = game:GetService("RunService").Heartbeat
-heartbeat:Fire(1 / 60)
+local carry = RunService.__bound and RunService.__bound.TrainRideCarry
+check(carry ~= nil, "the train carry runs in a render step before the camera")
+carry(1 / 60)
 local before = player.Character.HumanoidRootPart.Position
 chassis.CFrame = chassis.CFrame + Vector3.new(0, 0, 4)
-heartbeat:Fire(1 / 60)
+carry(1 / 60)
 check(
 	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 4)) < 0.01,
 	"ClientDelta keeps the rider on the moving car"
 )
+-- Mid-jump the probe finds nothing below, but the rider is still over the train: keep carrying.
+player.Character:PivotTo(CFrame.new(3000, 19, before.Z + 4))
+chassis.CFrame = chassis.CFrame + Vector3.new(0, 0, 4)
+carry(1 / 60)
+check(
+	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 8)) < 0.01,
+	"ClientDelta keeps carrying a rider in the air above the train"
+)
+-- Off the side of the train, the airborne grace ends.
+player.Character:PivotTo(CFrame.new(3020, 19, before.Z + 8))
+chassis.CFrame = chassis.CFrame + Vector3.new(0, 0, 4)
+carry(1 / 60)
+check(
+	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 8)) < 0.01,
+	"ClientDelta stops carrying a rider who jumped off the side"
+)
+player.Character:PivotTo(CFrame.new(3000, 6, before.Z + 12))
+carry(1 / 60)
 run:SetAttribute("CarryMode", "Conveyor")
 chassis.CFrame = chassis.CFrame + Vector3.new(0, 0, 4)
-heartbeat:Fire(1 / 60)
+carry(1 / 60)
 check(
-	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 4)) < 0.01,
+	math.abs(player.Character.HumanoidRootPart.Position.Z - (before.Z + 12)) < 0.01,
 	"Conveyor mode leaves riding to the engine"
 )
-chassis.CFrame = chassis.CFrame - Vector3.new(0, 0, 8)
+chassis.CFrame = chassis.CFrame - Vector3.new(0, 0, 16)
 
 -- Leaving the run restores lighting and removes per-run notes.
 fx.OnClientEvent:Fire({
@@ -905,7 +930,12 @@ frames(5)
 check(camera.CameraSubject ~= chassis, "spectator camera waits a moment before switching")
 Engine.clock += 3
 frames(5)
-check(camera.CameraSubject == chassis, "spectator camera follows the locomotive while dead")
+check(camera.CameraSubject == chassis, "with no crew left standing, the spectator follows the sleigh")
+local spectate = effects:FindFirstChild("SpectateBanner")
+check(
+	spectate ~= nil and spectate.Visible and string.find(spectate.Text, "next Safe Stop", 1, true) ~= nil,
+	"the spectator banner says when the player rejoins"
+)
 
 -- Sprint 3 weapon toss + camera brake/lightning juice checks.
 local WeaponClient = Engine.require(gameplay.WeaponClient)

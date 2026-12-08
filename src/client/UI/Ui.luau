@@ -470,11 +470,17 @@ function Ui.Create()
 		if inRun and active ~= "Results" then
 			PixelStyle.Place(panel, layout.RunModal)
 			veil.BackgroundTransparency = 1
+			-- Playtest: during a run the panel sits at the side and the world stays playable, so the veil must not
+			-- swallow camera drag and zoom. A 1-pixel modal button still frees a first-person mouse for the panel.
+			veil.Active = false
+			cursorUnlock.Size = UDim2.fromOffset(1, 1)
 		else
 			panel.AnchorPoint = Vector2.new(0.5, 0.5)
 			panel.Position = UDim2.fromScale(0.5, 0.5)
 			panel.Size = UDim2.fromScale(0.94, 0.86)
 			veil.BackgroundTransparency = 0.34
+			veil.Active = true
+			cursorUnlock.Size = UDim2.fromScale(1, 1)
 		end
 		if inRun and not active then
 			local lane = layout.Subtitle
