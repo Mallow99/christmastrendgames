@@ -168,6 +168,8 @@ RouteConfig.Route = {
 			{ Kind = "PassengerStop", Weight = 45 },
 			{ Kind = "SnowedInCabin", Weight = 12 },
 			{ Kind = "AbandonedToyShop", Weight = 8 },
+			{ Kind = "LoggingMill", Weight = 5 },
+			{ Kind = "HuntingLodge", Weight = 4 },
 			{ Kind = "@Local", Weight = 20 },
 			{ Kind = "CoalTipple", Weight = 6 },
 			{ Kind = "Quiet", Weight = 9 },
@@ -177,6 +179,9 @@ RouteConfig.Route = {
 			{ Kind = "SnowedInCabin", Weight = 7 },
 			{ Kind = "AbandonedToyShop", Weight = 7 },
 			{ Kind = "FrozenDepot", Weight = 7 },
+			{ Kind = "FrozenTrainwreck", Weight = 4 },
+			{ Kind = "Watchtower", Weight = 5 },
+			{ Kind = "HuntingLodge", Weight = 4 },
 			{ Kind = "@Local", Weight = 24 },
 			{ Kind = "CoalTipple", Weight = 7 },
 			{ Kind = "Quiet", Weight = 10 },
@@ -186,6 +191,8 @@ RouteConfig.Route = {
 			{ Kind = "Blockade", Weight = 18 },
 			{ Kind = "FrozenDepot", Weight = 10 },
 			{ Kind = "AbandonedToyWorkshop", Weight = 6 },
+			{ Kind = "BanditCamp", Weight = 6 },
+			{ Kind = "AbandonedMine", Weight = 5 },
 			{ Kind = "@Local", Weight = 22 },
 			{ Kind = "CoalTipple", Weight = 8 },
 			{ Kind = "Quiet", Weight = 10 },
@@ -1071,6 +1078,75 @@ RouteConfig.Places = {
 		SNOW,
 		{ Medkit = 3, GiftCrate = 2, Firewood = 2 },
 		{ 4, 6 }
+	),
+	-- Shared roadside places (playtest 1 asked for more kinds of stop), on the existing templates.
+	FrozenTrainwreck = place(
+		"Frozen Trainwreck",
+		"Loot",
+		"Wreck",
+		Vector2.new(50, 34),
+		rgb(60, 70, 80),
+		ICE,
+		SNOW,
+		{ CoalCrate = 2, Coal = 3, SteelShutter = 1, RepairPlanks = 2, AmmoBox = 1 },
+		{ 4, 6 }
+	),
+	Watchtower = place(
+		"Watchtower",
+		"Loot",
+		"Tower",
+		Vector2.new(26, 26),
+		DARKWOOD,
+		RED,
+		SNOW,
+		{ AmmoBox = 4, Medkit = 1, Firewood = 1 },
+		{ 3, 4 }
+	),
+	BanditCamp = place(
+		"Bandit Camp",
+		"Loot",
+		"Camp",
+		Vector2.new(36, 32),
+		rgb(60, 50, 44),
+		rgb(122, 18, 26),
+		rgb(40, 36, 34),
+		{ GiftCrate = 3, AmmoBox = 2, CandyBond = 0.5, Coal = 1 },
+		{ 4, 6 }
+	),
+	LoggingMill = place(
+		"Logging Mill",
+		"Fuel",
+		"Yard",
+		Vector2.new(40, 34),
+		WOOD,
+		rgb(200, 120, 40),
+		SNOW,
+		{ Firewood = 6, Coal = 1, RepairPlanks = 2 },
+		{ 4, 6 }
+	),
+	AbandonedMine = place(
+		"Abandoned Mine",
+		"Fuel",
+		"Cave",
+		Vector2.new(36, 30),
+		STONE,
+		rgb(255, 200, 60),
+		rgb(70, 70, 76),
+		{ Coal = 5, CoalCrate = 2, StarlightCoal = 0.4, AmmoBox = 1 },
+		{ 4, 6 },
+		Enum.Material.Slate
+	),
+	HuntingLodge = place(
+		"Hunting Lodge",
+		"Loot",
+		"Hall",
+		Vector2.new(40, 34),
+		WOOD,
+		GREEN,
+		SNOW,
+		{ Medkit = 2, HotCocoa = 2, Firewood = 2, AmmoBox = 2, GiftCrate = 1 },
+		{ 4, 6 },
+		Enum.Material.WoodPlanks
 	),
 	-- Mid-leg Halts (Route.Rolls.Halt): small calm stops beside the line with one service each (World/HaltPlaces).
 	IceFishingCamp = place(

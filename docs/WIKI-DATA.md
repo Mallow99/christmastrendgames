@@ -239,9 +239,17 @@ The live configuration covers 60 km.
 
 `Sanctuary` · Finish at 60 km.
 
+### Abandoned Mine
+
+`AbandonedMine` · Fuel · possible loot: AmmoBox, Coal, CoalCrate, StarlightCoal.
+
 ### Abandoned Toy Shop
 
 `AbandonedToyShop` · Loot · possible loot: AmmoBox, CandyBond, Coal, GiftCrate, GoldenGift, Medkit, PaddedCoat.
+
+### Abandoned Toy Workshop
+
+`AbandonedToyWorkshop` · Loot · possible loot: AmmoBox, Coal, GiftCrate, GoldenGift, Medkit.
 
 ### Aurora Shrine
 
@@ -254,6 +262,10 @@ The live configuration covers 60 km.
 ### Bakery Ruins
 
 `BakeryRuins` · Loot · possible loot: AmmoBox, Firewood, GiftCrate, Medkit.
+
+### Bandit Camp
+
+`BanditCamp` · Loot · possible loot: AmmoBox, CandyBond, Coal, GiftCrate.
 
 ### Bog Mill
 
@@ -299,6 +311,10 @@ The live configuration covers 60 km.
 
 `FrozenDepot` · Loot · possible loot: AmmoBox, Bandage, CandyBond, Coal, Firewood, GiftCrate, RepairPlanks, SteelShutter.
 
+### Frozen Trainwreck
+
+`FrozenTrainwreck` · Loot · possible loot: AmmoBox, Coal, CoalCrate, RepairPlanks, SteelShutter.
+
 ### Gilded Steam Wreck
 
 `GildedSteamWreck` · Legendary rare find · Rare · possible loot: AmmoBox, GoldenGift, RepairPlanks, StarlightCoal, SteelShutter.
@@ -306,6 +322,14 @@ The live configuration covers 60 km.
 ### Gingerbread Manor
 
 `GingerbreadManor` · Loot · possible loot: AmmoBox, GiftCrate, GoldenGift, Medkit.
+
+### Hunting Lodge
+
+`HuntingLodge` · Loot · possible loot: AmmoBox, Firewood, GiftCrate, HotCocoa, Medkit.
+
+### Ice-Fishing Camp
+
+`IceFishingCamp` · Halt · possible loot: Coal, Firewood, HotCocoa.
 
 ### Ice Fishing Shacks
 
@@ -322,6 +346,10 @@ The live configuration covers 60 km.
 ### Logger's Camp
 
 `LoggersCamp` · Loot · possible loot: AmmoBox, Coal, Firewood, Medkit.
+
+### Logging Mill
+
+`LoggingMill` · Fuel · possible loot: Coal, Firewood, RepairPlanks.
 
 ### Mausoleum
 
@@ -342,6 +370,10 @@ The live configuration covers 60 km.
 ### Ranger Tower
 
 `RangerTower` · Loot · possible loot: AmmoBox, Coal, Medkit, RepairPlanks, SteelShutter.
+
+### Reindeer Livery
+
+`ReindeerLivery` · Halt · possible loot: Firewood, Medkit, RepairPlanks.
 
 ### Reindeer Stable
 
@@ -378,6 +410,10 @@ The live configuration covers 60 km.
 ### Toy Graveyard
 
 `ToyGraveyard` · Loot · possible loot: AmmoBox, GiftCrate, GoldenGift, Medkit.
+
+### Watchtower
+
+`Watchtower` · Loot · possible loot: AmmoBox, Firewood, Medkit.
 
 ### Weather Station
 
