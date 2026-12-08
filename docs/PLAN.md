@@ -91,6 +91,17 @@ Verified on create.roblox.com (Nov 28–30, 2026; tier split clarified by Dot on
 
 ## Decisions log
 
+- **2026-12-08 (Central)** — **Start with the sleigh plus one caboose; the caboose is always last:** the owner asked
+  for fewer starting cars ("just the sleigh ... or just one train car ... make sure it's consistent"). Passenger seats,
+  cargo and haul-back all hang off the caboose, so the start stays sleigh + caboose, and every other car couples
+  ahead of it. The owner's extra starting cars came from `/pass` test grants (dropped on live servers since Phase 1).
+- **2026-12-08 (Central)** — **Drive with S as the brake, not Space:** Space unseats the driver in Roblox, so S closes
+  the throttle, brakes when shut, and reverses when held at a stop.
+- **2026-12-08 (Central)** — **All turrets manned:** an auto-aiming turret from the first second trivialised leg 1
+  (playtest). The paid Armored Caboose keeps its turret, now at the rear and fired by a seated gunner.
+- **2026-12-08 (Central)** — **Keep "Lost Kid":** the second playtest report says players loved the kid pickups, so the
+  planned "Kids" → "Passengers" rename is dropped.
+
 - **2026-12-08 (Central)** — **Playtest 1 fixes, phased (owner approved):** fix run-breaking bugs first, then train and
   driving, readability, stops and shop, and an art pass (`docs/plans/PLAYTEST-1-FIXES.md`). Owner choices: real
   materials plus AI meshes for the most-seen items and NPCs; free camera, third person by default; keep the name;

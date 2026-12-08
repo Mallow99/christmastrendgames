@@ -165,12 +165,15 @@ check(
 	"Core class ids reach gameplay classes"
 )
 local cars = run.train:GetCars()
-local armored = cars[2]
+local armored = cars[#cars] -- the caboose always rides last
 check(
 	armored:GetAttribute("CarType") == "ArmoredCaboose" and armored:GetAttribute("Seats") == 4,
 	"Core's armored caboose entitlement fits the native Armored Caboose"
 )
-check(cars[3] and cars[3]:GetAttribute("CarType") == "PassengerCar", "starting passenger car coupled")
+check(
+	cars[2] and cars[2]:GetAttribute("CarType") == "PassengerCar",
+	"starting passenger car coupled ahead of it"
+)
 local seats = run.passengers:GetCapacity()
 check(seats == 4 + 4, "capacity counts the armored caboose and starting car (" .. seats .. ")")
 check(run.turrets:Count() == 1, "armored caboose turret mounted")

@@ -367,7 +367,12 @@ MockMT.__newindex = function(self, key, value)
 		self.__props.Character = value
 		return
 	end
+	local previous = self.__props[key]
 	self.__props[key] = value
+	local propertySignals = self.__props.__propertySignals
+	if propertySignals and propertySignals[key] and previous ~= value then
+		propertySignals[key]:Fire()
+	end
 	if key == "CFrame" and isA(self.__class, "BasePart") then
 		propagate(self, 0)
 	elseif
@@ -386,6 +391,13 @@ local function method(name, fn, class)
 	methods[name] = { fn = fn, class = class }
 end
 Engine.method = method
+
+-- Property change signals fire when a script sets the property (tests can still fire them by hand).
+method("GetPropertyChangedSignal", function(self, key)
+	self.__propertySignals = self.__propertySignals or {}
+	self.__propertySignals[key] = self.__propertySignals[key] or Signal.new(key)
+	return self.__propertySignals[key]
+end)
 
 method("GetChildren", function(self)
 	return table.clone(self.__children)

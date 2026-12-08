@@ -1,6 +1,8 @@
 --!strict
--- Snowball turrets: deployable by players (Snowball Turret tool) and mounted on Armored Turret Flatbeds.
--- Each turret auto-targets the nearest enemy in range with line of sight, deals damage and slows the target.
+-- Snowball turrets: deployable by players (Snowball Turret tool) and mounted on the Armored Caboose (always the last
+-- car) and Armored Turret Flatbeds. With Turret.Manned (playtest 1), a turret fires only when a player sits in its
+-- gunner's seat and aims (ManualFire): shots leave the barrel and need line of sight. Unmanned, it is idle.
+-- Without Manned, each turret auto-targets the nearest enemy in range with line of sight.
 -- The Safe Stops' Station Guards (World/SafeZoneService) aim and fire through the same Acquire and Fire.
 
 local BuildUtil = require(script.Parent.BuildUtil)
@@ -17,6 +19,7 @@ type Turret = {
 	model: Model,
 	base: BasePart,
 	barrel: BasePart,
+	seat: Seat?,
 	swivel: Motor6D?,
 	owner: Player?,
 	health: number,
@@ -71,6 +74,21 @@ function TurretService.Deploy(self: TurretService, cf: CFrame, weldTo: BasePart?
 	chargeLight.Range = 14
 	chargeLight.Enabled = false
 	chargeLight.Parent = barrel
+	local seat: Seat? = nil
+	if TurretConfig.Manned then
+		-- The gunner sits behind the gun (the barrel points along -Z).
+		local gunnerSeat = Instance.new("Seat")
+		gunnerSeat.Name = "TurretSeat"
+		gunnerSeat.Size = Vector3.new(2, 0.5, 1.8)
+		gunnerSeat.CFrame = upright * CFrame.new(0, 0.6, 2.6)
+		gunnerSeat.Color = BuildUtil.Palette.DeepRed
+		gunnerSeat.Material = Enum.Material.Fabric
+		gunnerSeat.Anchored = false
+		gunnerSeat.Massless = true
+		gunnerSeat.Parent = model
+		BuildUtil.Weld(base, gunnerSeat, "TurretSeatWeld")
+		seat = gunnerSeat
+	end
 	local repairPrompt =
 		BuildUtil.Prompt(base, "Repair Turret (+40 HP)", "Snowball Turret", 0.6, Enum.KeyCode.E, 10)
 	repairPrompt.Name = "RepairPrompt"
@@ -79,6 +97,7 @@ function TurretService.Deploy(self: TurretService, cf: CFrame, weldTo: BasePart?
 		model = model,
 		base = base,
 		barrel = barrel,
+		seat = seat,
 		swivel = if swivel and swivel:IsA("Motor6D") then swivel else nil,
 		owner = owner,
 		health = TurretConfig.MaxHealth,
@@ -199,6 +218,102 @@ function TurretService.Fire(
 	RunUtil.Fx(run, { kind = "Tracer", from = origin, to = targetPart.Position, weaponId = weaponId })
 end
 
+local function aimSwivel(turret: Turret, aimPoint: Vector3)
+	if turret.swivel then
+		local localTarget = turret.base.CFrame:PointToObjectSpace(aimPoint)
+		local yaw = math.atan2(-localTarget.X, -localTarget.Z)
+		turret.swivel.C0 = CFrame.new(0, 1.8, 0) * CFrame.Angles(0, yaw, 0)
+	end
+end
+
+local function damageFor(run: RunUtil.Run, turret: Turret, owner: Player?): number
+	local ownerState = if owner then run.players[owner] else nil
+	local charged = os.clock() < turret.superchargedUntil
+	return TurretConfig.Damage
+		* (if ownerState then ownerState.perks.TurretDamage else 1)
+		* (if charged then 1.35 else 1)
+end
+
+function TurretService.GunnerOf(_self: TurretService, turret: Model): Player?
+	local seat = turret:FindFirstChild("TurretSeat")
+	local occupant = if seat and seat:IsA("Seat") then seat.Occupant else nil
+	local character = occupant and occupant.Parent
+	return if character then game:GetService("Players"):GetPlayerFromCharacter(character) else nil
+end
+
+-- A shot from the turret `player` is manning, along `direction`. The shot starts at the barrel and stops at the
+-- first solid thing in the way (playtest: beams went through the cab and the crew). Returns whether it fired.
+function TurretService.ManualFire(self: TurretService, player: Player, direction: Vector3): boolean
+	local run = self.run
+	if run.ended or not run.enemies or direction.Magnitude < 0.5 or direction ~= direction then
+		return false
+	end
+	local humanoid = RunUtil.GetHumanoid(player)
+	local turret: Turret? = nil
+	for _, each in self.turrets do
+		if each.seat and humanoid and each.seat.Occupant == humanoid and each.model.Parent then
+			turret = each
+			break
+		end
+	end
+	if not turret or turret.cooldown > 0 then
+		return false
+	end
+	local aim = direction.Unit
+	local origin = turret.barrel.Position
+	local charged = os.clock() < turret.superchargedUntil
+	turret.cooldown = if charged then TurretConfig.FireInterval * 0.5 else TurretConfig.FireInterval
+	local ignore: { Instance } = { turret.model }
+	for other in run.players do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(origin, aim * TurretConfig.Range, params)
+	local target = if hit then run.enemies:FromPart(hit.Instance) else nil
+	local targetPart = if target and hit then hit.Instance :: BasePart else nil
+	if not target then
+		-- Aim assist: the enemy closest to the aim line within a small cone, if nothing blocks the way to it.
+		local best, bestAngle = nil, math.rad(TurretConfig.AimAssistDegrees)
+		for _, candidate in run.enemies:GetInRadius(origin, TurretConfig.Range) do
+			local part = candidate.PrimaryPart
+			if part then
+				local toward = part.Position - origin
+				local angle = math.acos(math.clamp(toward.Unit:Dot(aim), -1, 1))
+				if angle < bestAngle then
+					local blocked = workspace:Raycast(origin, toward, params)
+					if not blocked or run.enemies:FromPart(blocked.Instance) == candidate then
+						best, bestAngle = candidate, angle
+					end
+				end
+			end
+		end
+		target = best
+		targetPart = if best then best.PrimaryPart else nil
+	end
+	if target and targetPart then
+		aimSwivel(turret, targetPart.Position)
+		TurretService.Fire(
+			run,
+			origin,
+			target,
+			targetPart,
+			damageFor(run, turret, player),
+			player,
+			"SnowballTurret"
+		)
+		run.enemies:Slow(target, TurretConfig.SlowFactor, TurretConfig.SlowSeconds)
+	else
+		local stop = if hit then hit.Position else origin + aim * TurretConfig.Range
+		aimSwivel(turret, stop)
+		RunUtil.Fx(run, { kind = "Tracer", from = origin, to = stop, weaponId = "SnowballTurret" })
+	end
+	return true
+end
+
 function TurretService.Step(self: TurretService, dt: number)
 	local run = self.run
 	if run.ended or not run.enemies then
@@ -220,24 +335,23 @@ function TurretService.Step(self: TurretService, dt: number)
 			end
 		end
 		turret.cooldown -= dt
-		if turret.cooldown > 0 then
-			continue
+		if turret.cooldown > 0 or TurretConfig.Manned then
+			continue -- a manned turret fires only through ManualFire
 		end
 		local origin = turret.barrel.Position
 		local target, targetPart = TurretService.Acquire(run, origin, TurretConfig.Range)
 		if target and targetPart then
 			turret.cooldown = if charged then TurretConfig.FireInterval * 0.5 else TurretConfig.FireInterval
-			local aimPoint = targetPart.Position
-			if turret.swivel then
-				local localTarget = turret.base.CFrame:PointToObjectSpace(aimPoint)
-				local yaw = math.atan2(-localTarget.X, -localTarget.Z)
-				turret.swivel.C0 = CFrame.new(0, 1.8, 0) * CFrame.Angles(0, yaw, 0)
-			end
-			local ownerState = if turret.owner then run.players[turret.owner] else nil
-			local damage = TurretConfig.Damage
-				* (if ownerState then ownerState.perks.TurretDamage else 1)
-				* (if charged then 1.35 else 1)
-			TurretService.Fire(run, origin, target, targetPart, damage, turret.owner, "SnowballTurret")
+			aimSwivel(turret, targetPart.Position)
+			TurretService.Fire(
+				run,
+				origin,
+				target,
+				targetPart,
+				damageFor(run, turret, turret.owner),
+				turret.owner,
+				"SnowballTurret"
+			)
 			run.enemies:Slow(target, TurretConfig.SlowFactor, TurretConfig.SlowSeconds)
 		else
 			turret.cooldown = 0.3

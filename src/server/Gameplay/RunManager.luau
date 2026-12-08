@@ -934,6 +934,28 @@ local function onTrainControl(player: Player, payload: any)
 		return
 	end
 	local root = RunUtil.GetRoot(player)
+	if action == "Drive" then
+		-- Only whoever sits in the driver's seat drives (playtest: no more aiming at levers on a moving sleigh).
+		local humanoid = RunUtil.GetHumanoid(player)
+		local seat = humanoid and humanoid.SeatPart
+		if
+			not seat
+			or seat.Name ~= "DriverSeat"
+			or not seat:IsDescendantOf(run.train:GetLocomotive())
+			or type(value) ~= "number"
+			or not (value >= -1 and value <= 1)
+		then
+			return
+		end
+		run.train:Drive(value, payload.brake == true)
+		return
+	end
+	if action == "TurretFire" then
+		if typeof(value) == "Vector3" and run.turrets then
+			run.turrets:ManualFire(player, value)
+		end
+		return
+	end
 	if action == "Throttle" or action == "Headlight" then
 		if not root or not run.train:GetCarAtPosition(root.Position, 30) then
 			RunUtil.ToastTo(player, "Get aboard the train to drive it!", "Warning")

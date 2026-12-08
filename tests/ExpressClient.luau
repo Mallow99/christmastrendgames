@@ -869,6 +869,36 @@ do
 	frames(2)
 end
 
+-- Analog dash: the speed needle follows the train, and the seated driver gets an on-screen gauge.
+do
+	local GaugeDial = Engine.require(RS:WaitForChild("Utils"):WaitForChild("GaugeDial"))
+	local plate = new("Part", "SpeedGauge")
+	plate.Parent = loco
+	local surface = new("SurfaceGui", "DialGui")
+	surface.Parent = plate
+	local dial = GaugeDial.Build(surface, "KM/H")
+	local rest = dial.NeedleArm.Rotation
+	run:SetAttribute("TrainSpeed", 55)
+	frames(60)
+	check(dial.NeedleArm.Rotation > rest + 100, "the dash speed needle swings up with the train")
+	check(dial.Readout.Text == "198", `the dash reads km/h ({dial.Readout.Text})`)
+	local seat = new("Seat", "DriverSeat")
+	seat.Parent = loco
+	player.Character.Humanoid.SeatPart = seat
+	run:SetAttribute("Lever", 0.5)
+	frames(2)
+	local gauge = effects:FindFirstChild("DriverGauge")
+	check(gauge ~= nil and gauge.Visible, "the seated driver sees an on-screen speedometer")
+	check(gauge.Lever.Text == "THROTTLE 50%", `the driver gauge shows the throttle ({gauge.Lever.Text})`)
+	player.Character.Humanoid.SeatPart = nil
+	frames(2)
+	check(not gauge.Visible, "the driver gauge hides after leaving the seat")
+	seat:Destroy()
+	plate:Destroy()
+	run:SetAttribute("TrainSpeed", 0)
+	run:SetAttribute("Lever", nil)
+end
+
 -- ClientDelta ride mode: the character follows the car it stands on.
 run:SetAttribute("CarryMode", "ClientDelta")
 player.Character:PivotTo(CFrame.new(3000, 6, 27))

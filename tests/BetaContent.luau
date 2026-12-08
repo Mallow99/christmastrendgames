@@ -181,7 +181,7 @@ local function isolate(isMimic: boolean): any
 		nil,
 		Engine.Random.new(24)
 	)
-	local caboose = run.train:GetCars()[2]
+	local caboose = run.train:GetTail() -- the caboose always rides last
 	run.passengers:_seat(rider, caboose, 1, caboose.PrimaryPart.PassengerSeat1)
 	teleport(player, rider.root.Position + Vector3.new(1, 0, 0))
 	local isolatePrompt = rider.root.QuarantinePrompt

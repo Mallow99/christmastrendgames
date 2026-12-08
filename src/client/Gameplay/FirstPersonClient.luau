@@ -245,8 +245,8 @@ local function updateStarterObjective(inRun: boolean)
 			else `Hold [LMB] to carry a present. Release over the {vehicleNoun}.`)
 		elseif step == "Fuel" or step == "Burn" then `Buy coal at the Coal Bin, then put it in the {fuelNoun}`
 		elseif step == "Drive" then (if touch
-			then `Tap Throttle to depart the Depot`
-			else `Drive the {vehicleNoun} · driver seat [W]`)
+			then `Sit in the driver's seat, then tap Faster`
+			else `Sit in the {vehicleNoun}'s driver seat · hold [W]`)
 		else nil
 	starterLabel.Visible = instruction ~= nil
 	if instruction and starterLabel.Text ~= instruction then
@@ -269,8 +269,12 @@ local function updateLegend(inRun: boolean, humanoid: Humanoid?)
 	local vehicleNoun = nounFor("VehicleNoun", "Sleigh")
 	local fuelNoun = nounFor("FuelNoun", "Magic Stove")
 	local text: string
-	if drivingTrain(humanoid) then
-		text = `[W/S] Drive {vehicleNoun}\n[H] Horn\n[L] Headlight\n[Space] Exit Seat\n[Scroll] Zoom`
+	local seat = humanoid and humanoid.SeatPart
+	if seat and seat.Name == "TurretSeat" then
+		text = `[Hold LMB] Fire the turret\n[Space] Leave the gun`
+	elseif drivingTrain(humanoid) then
+		text =
+			`[W] Faster  [S] Slower / Brake\n[Hold S at a stop] Reverse\n[H] Horn  [L] Headlight\n[Space] Exit Seat`
 	elseif holdingDraggable() then
 		text = `[LMB] Place / Drop\n[T] Throw\n[Z] Weld to {vehicleNoun}\nPut coal in {fuelNoun}`
 	else

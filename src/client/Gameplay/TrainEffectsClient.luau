@@ -18,6 +18,7 @@ local NpcAnimator = require(script.Parent.NpcAnimator)
 
 local BiomeLighting = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomeLighting"))
 local ParticleBudget = require(ReplicatedStorage:WaitForChild("Utils"):WaitForChild("ParticleBudget"))
+local GaugeDial = require(ReplicatedStorage:WaitForChild("Utils"):WaitForChild("GaugeDial"))
 local RunningGear = require(script.Parent.TrainRunningGearClient)
 local WeaponClient = require(script.Parent.WeaponClient)
 
@@ -1332,6 +1333,115 @@ local function updateMotionFeel(folder: Folder)
 	end
 end
 
+-- Analog gauges: the sleigh's dash dials (built by the server) and, for whoever sits in the driver's seat, an
+-- on-screen speedometer with the throttle position. Needles ease toward their targets so they never jump.
+local SPEED_DIAL_MAX_KMH = 220 -- 1 stud is 1 m on the route, so FULL (55 studs/s) reads about 198 km/h
+local NEEDLE_EASE = 6
+local needleState: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+local driverGauge: Frame? = nil
+local driverLever: TextLabel? = nil
+
+local function easeDial(dial: Instance, fraction: number, text: string, dt: number)
+	local arm = dial:FindFirstChild("NeedleArm")
+	if not arm or not arm:IsA("GuiObject") then
+		return
+	end
+	local target = GaugeDial.Rotation(fraction)
+	local current = needleState[dial] or target
+	current += (target - current) * math.clamp(dt * NEEDLE_EASE, 0, 1)
+	needleState[dial] = current
+	arm.Rotation = current
+	local readout = dial:FindFirstChild("Readout")
+	if readout and readout:IsA("TextLabel") and readout.Text ~= text then
+		readout.Text = text
+	end
+end
+
+local function dashDial(loco: Instance?, name: string): Instance?
+	local plate = loco and loco:FindFirstChild(name, true)
+	local surface = plate and plate:FindFirstChild("DialGui")
+	return surface and surface:FindFirstChild("Dial")
+end
+
+local function ensureDriverGauge(): Frame
+	if driverGauge and driverGauge.Parent then
+		return driverGauge
+	end
+	local holder = Instance.new("Frame")
+	holder.Name = "DriverGauge"
+	holder.AnchorPoint = Vector2.new(0, 1)
+	holder.Position = UDim2.new(0, 16, 1, -24)
+	holder.Size = UDim2.fromOffset(132, 160)
+	holder.BackgroundTransparency = 1
+	holder.Visible = false
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.Size = UDim2.fromOffset(132, 132)
+	face.BackgroundTransparency = 1
+	face.Parent = holder
+	GaugeDial.Build(face, "KM/H")
+	local lever = Instance.new("TextLabel")
+	lever.Name = "Lever"
+	lever.AnchorPoint = Vector2.new(0.5, 1)
+	lever.Position = UDim2.fromScale(0.5, 1)
+	lever.Size = UDim2.fromOffset(132, 22)
+	lever.BackgroundColor3 = pixelColor.Night
+	lever.BackgroundTransparency = 0.1
+	lever.Font = Enum.Font.Arcade
+	lever.TextScaled = true
+	lever.TextColor3 = pixelColor.Gold
+	lever.Text = ""
+	PixelStyle.Outline(lever, pixelColor.Edge)
+	lever.Parent = holder
+	holder.Parent = makeGui()
+	driverGauge, driverLever = holder, lever
+	return holder
+end
+
+local function updateGauges(folder: Folder, dt: number)
+	local train = folder:FindFirstChild("Train")
+	local loco = train and train:FindFirstChild("Locomotive")
+	local speedValue = folder:GetAttribute("TrainSpeed")
+	local fuelValue = folder:GetAttribute("Fuel")
+	local leverValue = folder:GetAttribute("Lever")
+	local kmh = math.abs(if type(speedValue) == "number" then speedValue else 0) * 3.6
+	local fuel = if type(fuelValue) == "number" then fuelValue else 0
+	local lever = if type(leverValue) == "number" then leverValue else 0
+	local speedFraction = kmh / SPEED_DIAL_MAX_KMH
+	local speedText = tostring(math.round(kmh))
+	local speedDial = dashDial(loco, "SpeedGauge")
+	if speedDial then
+		easeDial(speedDial, speedFraction, speedText, dt)
+	end
+	local fuelDial = dashDial(loco, "FuelGauge")
+	if fuelDial then
+		easeDial(fuelDial, fuel / 100, `{math.floor(fuel + 0.5)}%`, dt)
+	end
+
+	local _, humanoid = ClientRun.GetCharacterParts()
+	local seat = humanoid and humanoid.SeatPart
+	local driving = seat ~= nil and seat.Name == "DriverSeat" and train ~= nil and seat:IsDescendantOf(train)
+	if not driving then
+		if driverGauge then
+			driverGauge.Visible = false
+		end
+		return
+	end
+	local holder = ensureDriverGauge()
+	holder.Visible = true
+	local face = holder:FindFirstChild("Face")
+	local dial = face and face:FindFirstChild("Dial")
+	if dial then
+		easeDial(dial, speedFraction, speedText, dt)
+	end
+	if driverLever then
+		driverLever.Text = if lever < -0.01
+			then "REVERSE"
+			elseif lever < 0.01 then (if kmh > 3 then "COASTING" else "STOPPED")
+			else `THROTTLE {math.round(lever * 100)}%`
+	end
+end
+
 local function step(dt: number)
 	if gui then
 		gui.Enabled = not PixelStyle.ModalOpen(localPlayer:FindFirstChildOfClass("PlayerGui"))
@@ -1357,6 +1467,9 @@ local function step(dt: number)
 			bossFrame.Visible = false
 			lastBossVisible = false
 		end
+		if driverGauge then
+			driverGauge.Visible = false
+		end
 		return
 	end
 	ensureSnow()
@@ -1370,6 +1483,7 @@ local function step(dt: number)
 	updateMotionFeel(folder)
 	layoutOverlays()
 	updateSpectator(folder)
+	updateGauges(folder, dt)
 	local serverNow = workspace:GetServerTimeNow()
 	NpcAnimator.Step(folder:FindFirstChild("Passengers"), dt, camera.CFrame.Position, serverNow)
 	NpcAnimator.Step(folder:FindFirstChild("Enemies"), dt, camera.CFrame.Position, serverNow)

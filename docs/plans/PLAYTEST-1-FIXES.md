@@ -184,3 +184,34 @@ Work lands on `main` in small commits, one phase at a time. After each phase: re
 - Each phase: `.\scripts\loop.cmd verify --fast --sync --qa depot`, then a Studio MCP Play Solo pass (take the Studio lease first). Drive FULL → STOP, walk front to back at speed, jump between cars, drop and throw items aboard, die and spectate, trigger a Crackling Storm with debug commands, then dock at a Safe Stop and buy and sell inside the store. Capture `screen_capture` shots next to the video frames for a before/after.
 - Rebuild `C:\Users\poyob\Documents\NorthPoleExpress.rbxl`. Update `docs/TASKS.md`, `docs/PLAN.md` decisions log and the AGENTS.md handoff.
 - Owner: publish after each phase, run `/pass revoke all` once, then a second friend playtest against this same note list.
+
+---
+
+## Addendum (Dec 8): second report from the same playtest
+
+A second write-up of the same video (`playtest_issues_for_claude.md`, Antigravity) mostly repeats the items above. Its
+additions and corrections:
+
+- **Keep the "Lost Kid" mechanic and naming.** The players loved it ("continue human trafficking" was a compliment).
+  Drop Phase 3 item 4 (no "Kids" → "Passengers" rename). Only calm the `KID DELIVERY` pad's neon (Phase 4).
+- **Name:** the report suggests renaming for the sleigh-train hybrid. The owner chose to keep the name; unchanged.
+- **Phase 2 additions:**
+  - Runaway reverse: an accidental Reverse sent the unmanned train backwards (05:45). With no driver seated, a reverse
+    throttle eases to STOP; reverse needs a held S at a stop.
+  - Roof clipping (11:55–13:15, a minute stuck in the cab roof): thicker roof colliders on the part-built cars, on top
+    of the Phase 1 unstuck.
+  - Turret beams pass through the cab and crew: shots start at the barrel and need line of sight.
+  - No free turret at the start: the turret only comes from the Armored Caboose pass (manned, at the rear) or later
+    purchases. Class starting turrets follow the manned rule.
+- **Phase 3 additions:**
+  - Lightning: a 1.5–2 s ground ring plus crackle before each strike, and lightning rods visibly arc the strike away.
+  - Stove warmth: a "Warming up by the Magic Stove" cue (the thaw itself landed in Phase 1).
+  - Black jagged shape across the top of the sky during runs (00:40, 01:18, 03:45, 13:45): find the high geometry,
+    cloud layer or horizon wall responsible and fix its material or fog.
+  - Lobby: the Advent popup opened on top of the Run Summary (15:20). Queue it until the summary closes.
+  - "Hitting a house inhabitant kills you" (14:55–15:20) happened inside a house: start the repro with
+    `HouseService` getting caught (fine plus ambush, ~:1040-1098).
+- **Phase 4 additions:** remove the exposed outside counter (the duplicate station shelf from `RunManager` docking,
+  moved here from Phase 3); make the shopkeepers talk and interact; Armory/Gunsmith and Fuel Depot alongside the
+  General Store; Workshop Presents at every Safe Stop, every time; more POI types (frozen trainwreck, watchtower,
+  bandit camp, logging mill, mine, lodge).

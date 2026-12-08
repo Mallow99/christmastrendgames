@@ -362,7 +362,7 @@ end
 -- welded floating beside the caboose and on its roof while the HUD counted them aboard.) Barricade items such as
 -- barbed wire and crates keep their placement: outside the walls is where players want them.
 local HULL_WALL_CLEARANCE = 1.1 -- the hull box's 0.5 padding plus the wall
-local HULL_ROOF_CLEARANCE = 1
+local HULL_ROOF_CLEARANCE = 1.8 -- clears the 1.2-stud roof (TrainBuilder ROOF_THICKNESS) with room to spare
 
 local function seatPresentInCar(run: RunUtil.Run, car: Model, item: BasePart, player: Player?)
 	local hull, size = run.train:GetHull(car)

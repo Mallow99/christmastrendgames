@@ -230,7 +230,165 @@ local function isDriving(): boolean
 	return seat ~= nil and seat.Name == "DriverSeat" and train ~= nil and seat:IsDescendantOf(train)
 end
 
+-- Driving from the seat (playtest: the brass levers and their prompts are gone). Hold W to open the throttle and
+-- S to close it; S with the throttle shut brakes hard while moving, and held for a moment at a stop it reverses.
+-- The lever stays where it was left, like a real throttle. On touch, the seated driver gets Faster / Slower / Brake.
+local LEVER_RAISE = 0.7 -- lever per second while W is held
+local LEVER_LOWER = 1.4 -- lever per second while S is held (closing is quicker than opening)
+local REVERSE_HOLD = 0.5 -- seconds S must be held at a stop before the train backs up
+local SEND_INTERVAL = 0.2 -- the server allows 6 train messages a second
+local TOUCH_NUDGE = 0.25 -- lever per tap of Faster / Slower
+local TOUCH_BRAKE_SECONDS = 1
+
+local lever = 0
+local wasDriving = false
+local reverseHeld = 0
+local lastSentLever: number? = nil
+local lastSendAt = 0
+local touchBrakeUntil = 0
+
+local function trainSpeed(): number
+	local folder = ClientRun.GetRunFolder()
+	local speed = folder and folder:GetAttribute("TrainSpeed")
+	return if type(speed) == "number" then speed else 0
+end
+
+local function sendDrive(brake: boolean, force: boolean)
+	local remote = trainControlRemote
+	if not remote then
+		return
+	end
+	local now = os.clock()
+	local changed = lastSentLever == nil or math.abs(lever - (lastSentLever :: number)) > 0.005
+	if not force and not brake and not changed then
+		return
+	end
+	if not force and now - lastSendAt < SEND_INTERVAL then
+		return
+	end
+	lastSendAt, lastSentLever = now, lever
+	remote:FireServer({ action = "Drive", value = lever, brake = brake })
+end
+
+local function keyHeld(...: Enum.KeyCode): boolean
+	if UserInputService:GetFocusedTextBox() then
+		return false
+	end
+	for _, key in { ... } do
+		if UserInputService:IsKeyDown(key) then
+			return true
+		end
+	end
+	return false
+end
+
+local function stepDriving(dt: number)
+	local driving = isDriving()
+	if driving and not wasDriving then
+		-- Take over the lever where the last driver left it.
+		local folder = ClientRun.GetRunFolder()
+		local current = folder and folder:GetAttribute("Lever")
+		lever = if type(current) == "number" then current else 0
+		lastSentLever, reverseHeld = lever, 0
+	end
+	wasDriving = driving
+	if not driving then
+		return
+	end
+	local speed = trainSpeed()
+	local up = keyHeld(Enum.KeyCode.W, Enum.KeyCode.Up)
+	local down = keyHeld(Enum.KeyCode.S, Enum.KeyCode.Down)
+	local brake = os.clock() < touchBrakeUntil
+	if up and not down then
+		lever = math.min(1, lever + LEVER_RAISE * dt)
+		reverseHeld = 0
+	elseif down and not up then
+		if lever > 0 then
+			lever = math.max(0, lever - LEVER_LOWER * dt)
+		elseif speed > 1 then
+			brake = true
+		else
+			reverseHeld += dt
+			if reverseHeld >= REVERSE_HOLD then
+				lever = math.max(-1, lever - LEVER_RAISE * dt)
+			end
+		end
+	else
+		reverseHeld = 0
+	end
+	sendDrive(brake, false)
+end
+
+function TrainRideClient.IsDriving(): boolean
+	return isDriving()
+end
+
+function TrainRideClient.Nudge(delta: number)
+	if not isDriving() then
+		return
+	end
+	if delta < 0 and lever <= 0 and trainSpeed() > 1 then
+		touchBrakeUntil = os.clock() + TOUCH_BRAKE_SECONDS
+		sendDrive(true, true)
+		return
+	end
+	lever = math.clamp(lever + delta * TOUCH_NUDGE, if trainSpeed() > 1 then 0 else -1, 1)
+	sendDrive(false, true)
+end
+
+function TrainRideClient.Brake()
+	if not isDriving() then
+		return
+	end
+	if lever > 0 then
+		lever = 0
+	end
+	touchBrakeUntil = os.clock() + TOUCH_BRAKE_SECONDS
+	sendDrive(true, true)
+end
+
+-- Manning a turret (playtest: turrets no longer aim themselves). Sit in a turret's gunner seat, then hold the mouse
+-- button (or tap Fire on touch) to shoot where you aim; the server fires from the barrel at its own rate.
+local TURRET_SEND_INTERVAL = 0.45
+local turretFiring = false
+local lastTurretShot = 0
+
+function TrainRideClient.IsManningTurret(): boolean
+	local _, humanoid = ClientRun.GetCharacterParts()
+	local seat = humanoid and humanoid.SeatPart
+	return seat ~= nil
+		and seat.Name == "TurretSeat"
+		and ClientRun.GetRunFolder() ~= nil
+		and not ClientRun.IsDowned()
+end
+
+function TrainRideClient.FireTurret(screenPoint: Vector2?)
+	local remote = trainControlRemote
+	if not remote or not TrainRideClient.IsManningTurret() then
+		return
+	end
+	local now = os.clock()
+	if now - lastTurretShot < TURRET_SEND_INTERVAL then
+		return
+	end
+	lastTurretShot = now
+	local ray = ClientRun.PointerRay(screenPoint)
+	remote:FireServer({ action = "TurretFire", value = ray.Direction.Unit })
+end
+
+local function stepTurret()
+	if turretFiring and TrainRideClient.IsManningTurret() then
+		TrainRideClient.FireTurret(nil)
+	end
+end
+
 local function onDriverInput(input: InputObject, processed: boolean)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed then
+		turretFiring = TrainRideClient.IsManningTurret()
+		if turretFiring then
+			TrainRideClient.FireTurret(nil)
+		end
+	end
 	if processed or not isDriving() then
 		return
 	end
@@ -238,11 +396,7 @@ local function onDriverInput(input: InputObject, processed: boolean)
 	if not remote then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.W or input.KeyCode == Enum.KeyCode.Up then
-		remote:FireServer({ action = "Throttle", value = "UP" })
-	elseif input.KeyCode == Enum.KeyCode.S or input.KeyCode == Enum.KeyCode.Down then
-		remote:FireServer({ action = "Throttle", value = "DOWN" })
-	elseif input.KeyCode == Enum.KeyCode.H then
+	if input.KeyCode == Enum.KeyCode.H then
 		remote:FireServer({ action = "Horn" })
 	elseif input.KeyCode == Enum.KeyCode.L then
 		remote:FireServer({ action = "Headlight" })
@@ -258,6 +412,15 @@ function TrainRideClient.Start()
 		trainControlRemote = ClientRun.GetRemote("TrainControl")
 	end)
 	UserInputService.InputBegan:Connect(onDriverInput)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			turretFiring = false
+		end
+	end)
+	RunService.Heartbeat:Connect(function(dt: number)
+		stepDriving(dt)
+		stepTurret()
+	end)
 	-- Carry before the camera updates, so the view never trails the car it is riding.
 	RunService:BindToRenderStep("TrainRideCarry", Enum.RenderPriority.Camera.Value - 1, step)
 	localPlayer.CharacterAdded:Connect(resetCarry)

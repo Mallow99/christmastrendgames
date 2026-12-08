@@ -286,8 +286,22 @@ check(#run.train:GetCars() == cars + 1, "BuyExtraCar couples a passenger car whi
 local lastCar = run.train:GetCars()[#run.train:GetCars()]
 check(
 	math.abs(lastCar.PrimaryPart.Position.Z - (run.train:RearZ() + lastCar:GetAttribute("Length") / 2)) < 1,
-	"new car is laid out at the rear"
+	"the rear car is laid out at the rear"
 )
+do
+	check(
+		lastCar:GetAttribute("CarType") == "Caboose",
+		"a bought car couples ahead of the caboose: the caboose stays last"
+	)
+	local coupled = run.train:GetCars()[#run.train:GetCars() - 1]
+	check(
+		coupled:GetAttribute("CarType") == "PassengerCar",
+		"the new passenger car rides just ahead of the caboose"
+	)
+	for index, car in run.train:GetCars() do
+		check(car:GetAttribute("CarIndex") == index, `car {index} knows its place in the train`)
+	end
+end
 
 ---------------------------------------------------------------- passengers
 local stops = run.world:GetFeatures("PassengerStop")
@@ -509,16 +523,30 @@ check(
 	"turret deploys and consumes the tool"
 )
 local afterShovel = nut.Humanoid.Health
+nut:PivotTo(CFrame.new(deck.Position + Vector3.new(15, 0, 0)))
+frames(30)
+check(nut.Humanoid.Health == afterShovel, "an unmanned turret holds its fire")
 local nutDead = false
-for _ = 1, 40 do
-	frames(10)
-	if nut.Humanoid.Health <= 0 then
-		nutDead = true
-		break
+do
+	-- Out in the open ahead of the train (inside a roofed car, the walls rightly block the shot).
+	local field = Vector3.new(run.laneX, 0, run.train:FrontZ() + 60)
+	run.turrets:Deploy(CFrame.new(field), nil, p1)
+	local deployed = run.turrets.turrets[#run.turrets.turrets]
+	check(deployed.seat ~= nil, "a turret has a gunner's seat")
+	deployed.seat.Occupant = p1.Character.Humanoid
+	for _ = 1, 40 do
+		nut:PivotTo(CFrame.new(field + Vector3.new(15, 0, 0)))
+		local aim = (nut.PrimaryPart.Position - deployed.barrel.Position).Unit
+		fire("TrainControl", p1, { action = "TurretFire", value = aim })
+		frames(15)
+		if nut.Humanoid.Health <= 0 then
+			nutDead = true
+			break
+		end
 	end
-	nut:PivotTo(CFrame.new(deck.Position + Vector3.new(15, 0, 0)))
+	deployed.seat.Occupant = nil
 end
-check(nutDead or nut.Humanoid.Health < afterShovel, "turret shoots enemies in range")
+check(nutDead or nut.Humanoid.Health < afterShovel, "the gunner shoots enemies they aim at")
 p1.__walking = false
 
 ---------------------------------------------------------------- stretch 1: shotgun, bomb, shutters, planks
@@ -1430,8 +1458,7 @@ do
 	fire("DragAction", pa, { action = "Grab", target = itemB })
 	check(itemB:GetAttribute("HeldBy") == 0, "a player cannot grab another run's loot")
 	local throttleB = runB.train.throttle
-	local controls = runB.train:GetLocomotive():FindFirstChild("ThrottleUp")
-	controls.ControlPrompt.Triggered:Fire(pa)
+	fire("TrainControl", pa, { action = "Drive", value = 1 })
 	check(runB.train.throttle == throttleB, "a player cannot drive another run's train")
 	local zombieB = runB.enemies:Spawn("ElfZombie", CFrame.new(runB.laneX, 0, 120), { forced = true })
 	arm(pa, "CandyCaneRifle")
@@ -1519,12 +1546,12 @@ do
 	local coreCars = core.train:GetCars()
 	check(
 		#coreCars == 3
-			and coreCars[2]:GetAttribute("CarType") == "ArmoredCaboose"
-			and coreCars[3]:GetAttribute("CarType") == "PassengerCar",
-		"armored caboose + starting passenger car"
+			and coreCars[2]:GetAttribute("CarType") == "PassengerCar"
+			and coreCars[3]:GetAttribute("CarType") == "ArmoredCaboose",
+		"starting passenger car ahead of the armored caboose, which rides last"
 	)
 	check(
-		coreCars[2]:GetAttribute("Seats") == 4 and coreCars[2]:GetAttribute("Shutters") >= 4,
+		coreCars[3]:GetAttribute("Seats") == 4 and coreCars[3]:GetAttribute("Shutters") >= 4,
 		"armored caboose: 4 seats and factory shutters"
 	)
 	check(core.turrets:Count() == 1, "armored caboose mounts a turret")
@@ -1813,6 +1840,53 @@ do
 	RunManager.EndRun(id, false, "carry test")
 	Players.PlayerRemoving:Fire(ph)
 	ph.Parent = nil
+	task.wait()
+end
+
+---------------------------------------------------------------- driving from the seat (playtest 1)
+do
+	local pdv = Engine.newPlayer(game, 661, "Dee")
+	local id = RunManager.StartRun({ pdv }, { difficulty = "Normal" })
+	local drive = RunUtil.GetRun(id)
+	frames(3)
+	local train = drive.train
+	train.fuel = 100
+	local seat = train:GetLocomotive():FindFirstChild("DriverSeat", true)
+	check(seat ~= nil, "the sleigh has a driver's seat")
+	check(
+		train:GetLocomotive():FindFirstChild("ThrottleUp", true) == nil,
+		"no brass throttle levers in the cab"
+	)
+	-- Standing aboard is not enough: Drive needs the seat.
+	pdv.Character:PivotTo(train:GetSpawnCFrames()[1])
+	fire("TrainControl", pdv, { action = "Drive", value = 1 })
+	check(train.lever == 0, "Drive is ignored unless you sit in the driver's seat")
+	pdv.Character.Humanoid.SeatPart = seat
+	seat.Occupant = pdv.Character.Humanoid
+	fire("TrainControl", pdv, { action = "Drive", value = 1 })
+	check(train.lever == 1 and train.throttle == "FULL", "the seated driver opens the throttle")
+	frames(400)
+	check(train.speed > 50, `the sleigh reaches full speed ({math.floor(train.speed)})`)
+	fire("TrainControl", pdv, { action = "Drive", value = -1 })
+	check(train.lever == 0, "reverse is refused while rolling forward")
+	local held = 0
+	while train.speed > 0.5 and held < 120 do
+		train:Drive(0, true)
+		frames(1)
+		held += 1
+	end
+	check(held / 30 <= 2, `holding the brake stops the sleigh from full speed in ≤ 2 s ({held / 30} s)`)
+	train:Drive(-1, false)
+	check(train.lever == -1 and train.throttle == "REVERSE", "reverse engages from a stop")
+	pdv.Character.Humanoid.SeatPart = nil
+	seat.Occupant = nil
+	check(
+		train.lever == 0 and train.throttle == "STOP",
+		"leaving the seat in reverse drops the throttle to STOP"
+	)
+	RunManager.EndRun(id, false, "drive test")
+	Players.PlayerRemoving:Fire(pdv)
+	pdv.Parent = nil
 	task.wait()
 end
 

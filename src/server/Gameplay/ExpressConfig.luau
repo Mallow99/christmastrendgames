@@ -44,7 +44,11 @@ ExpressConfig.Train = table.freeze({
 	Speeds = table.freeze({ REVERSE = -14, STOP = 0, HALF = 28, FULL = 55 }) :: { [string]: number },
 	ThrottleOrder = table.freeze({ "REVERSE", "STOP", "HALF", "FULL" }) :: { string },
 	Acceleration = 5.5,
-	Braking = 16,
+	-- Playtest: stopping took too long and coasted past houses. Easing off the throttle brakes at Braking; holding
+	-- the brake (S at an empty throttle) brakes at FullBraking: FULL to a stop in about 1.4 s.
+	Braking = 24,
+	FullBraking = 40,
+	BrakeHoldSeconds = 0.4, -- a brake request lasts this long; the driver's client repeats it while S is held
 	CoastDecel = 2.5, -- out of fuel
 	CouplingGap = 1.2,
 	MaxExtraCars = 6,
@@ -978,6 +982,10 @@ ExpressConfig.Weapons = (
 ) :: { [string]: WeaponDef }
 
 ExpressConfig.Turret = table.freeze({
+	-- Playtest 1: an auto-aiming turret from the first second trivialised leg 1. Turrets now fire only when a player
+	-- sits in the gunner's seat and aims; a small assist cone helps on phones.
+	Manned = true,
+	AimAssistDegrees = 6,
 	Range = 75,
 	FireInterval = 0.45,
 	Damage = 12,

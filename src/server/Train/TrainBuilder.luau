@@ -10,7 +10,10 @@
 --     `BoardPoint` (where leaping enemies land), `TurretMount` (armored flatbed only),
 --     `FurnaceMouth` / controls live on the locomotive as named parts.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local BuildUtil = require(script.Parent.Parent.Gameplay.BuildUtil)
+local GaugeDial = require(ReplicatedStorage.Utils.GaugeDial)
 local ExpressConfig = require(script.Parent.Parent.Gameplay.ExpressConfig)
 local MeshLoader = require(script.Parent.Parent.Gameplay.MeshLoader)
 
@@ -315,15 +318,19 @@ local function endWall(root: BasePart, model: Model, z: number, color: Color3)
 	)
 end
 
+local ROOF_THICKNESS = 1.2
+
 local function roof(root: BasePart, model: Model, zFrom: number, zTo: number, color: Color3)
 	local length = zTo - zFrom
 	local midZ = (zFrom + zTo) / 2
+	-- 1.2 studs thick, hanging down over the wall tops (playtest: a player's legs sank through the old 0.5-stud roof
+	-- and stuck there for a minute). The top stays where it was.
 	Child(
 		root,
 		model,
 		"Roof",
-		Vector3.new(CAR_WIDTH + 1, 0.5, length + 0.6),
-		CFrame.new(0, FLOOR + WALL_HEIGHT + 0.25, midZ),
+		Vector3.new(CAR_WIDTH + 1, ROOF_THICKNESS, length + 0.6),
+		CFrame.new(0, FLOOR + WALL_HEIGHT + 0.5 - ROOF_THICKNESS / 2, midZ),
 		color,
 		Enum.Material.SmoothPlastic
 	)
@@ -668,58 +675,8 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 	embers.Parent = mouth
 	BuildUtil.Billboard(mouth, "MAGIC STOVE\nDROP FUEL IN", 2.2, Color3.fromRGB(255, 185, 85), 26)
 
-	local controls = {
-		{
-			Name = "ThrottleUp",
-			Action = "Throttle Up",
-			Key = Enum.KeyCode.E,
-			Pad = Enum.KeyCode.ButtonY,
-			X = 3.2,
-			Z = -6.5,
-		},
-		{
-			Name = "ThrottleDown",
-			Action = "Throttle Down",
-			Key = Enum.KeyCode.Q,
-			Pad = Enum.KeyCode.ButtonB,
-			X = 3.2,
-			Z = -8.2,
-		},
-		{
-			Name = "HornCord",
-			Action = "Sound Horn",
-			Key = Enum.KeyCode.H,
-			Pad = Enum.KeyCode.DPadUp,
-			X = -3.2,
-			Z = -6.5,
-		},
-		{
-			Name = "HeadlightSwitch",
-			Action = "Toggle Headlight",
-			Key = Enum.KeyCode.L,
-			Pad = Enum.KeyCode.DPadDown,
-			X = -3.2,
-			Z = -8.2,
-		},
-	}
-	for _, control in controls do
-		local lever = Child(
-			root,
-			model,
-			control.Name,
-			Vector3.new(0.5, 2.4, 0.5),
-			CFrame.new(control.X, FLOOR + 1.2, control.Z),
-			Palette.Brass,
-			Enum.Material.Metal,
-			{ CanCollide = false }
-		)
-		local prompt = BuildUtil.Prompt(lever, control.Action, "Cab Controls", 0, control.Key, 8)
-		prompt.Name = "ControlPrompt"
-		prompt.GamepadKeyCode = control.Pad
-		prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
-		prompt.UIOffset = Vector2.new(0, 0)
-		lever:SetAttribute("Control", control.Name)
-	end
+	-- (Playtest: the four brass levers with prompts are gone. Sitting in the driver's seat gives the controls:
+	-- W/S throttle and brake, H horn, L headlight; see TrainRideClient.)
 	-- Sloped dashboard with fuel, speed, distance and time gauges.
 	Child(
 		root,
@@ -741,16 +698,18 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 		{
 			name = "FuelGauge",
 			x = if openSleigh then -0.95 else -1.6,
-			text = "FUEL 70%",
-			bg = Palette.White,
-			fg = Palette.Black,
+			text = "FUEL",
+			bg = Color3.fromRGB(22, 18, 16),
+			fg = Palette.Gold,
+			dial = true,
 		},
 		{
 			name = "SpeedGauge",
 			x = if openSleigh then 0.95 else 0.8,
-			text = "SPEED 0 · STOP",
-			bg = Palette.White,
-			fg = Palette.Black,
+			text = "KM/H",
+			bg = Color3.fromRGB(22, 18, 16),
+			fg = Palette.Gold,
+			dial = true,
 		},
 		{
 			name = "DistanceGauge",
@@ -771,7 +730,19 @@ local function buildLocomotiveCab(model: Model, root: BasePart, openSleigh: bool
 			Enum.Material.SmoothPlastic,
 			{ CanCollide = false }
 		)
-		BuildUtil.Sign(gaugePlate, spec.text, Enum.NormalId.Front, spec.fg)
+		if spec.dial then
+			-- Analog dials (playtest: the dash was white bricks with text). Clients swing the needles smoothly.
+			local gui = Instance.new("SurfaceGui")
+			gui.Name = "DialGui"
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 120
+			gui.LightInfluence = 0.3
+			gui.Parent = gaugePlate
+			GaugeDial.Build(gui, spec.text)
+		else
+			BuildUtil.Sign(gaugePlate, spec.text, Enum.NormalId.Front, spec.fg)
+		end
 	end
 	local driverSeat = Child(
 		root,

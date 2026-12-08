@@ -8,6 +8,7 @@ local Remotes = require(ReplicatedStorage.Contracts.Remotes)
 local Ui = require("./Ui")
 local PixelStyle = require("./PixelStyle")
 local DragClient = require(script.Parent.Parent.Gameplay.DragClient)
+local TrainRideClient = require(script.Parent.Parent.Gameplay.TrainRideClient)
 local MobileControlsClient = {}
 
 function MobileControlsClient.Start(screen: Ui.Screen)
@@ -97,26 +98,35 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 		4
 	)
 
+	-- Driving buttons show only to whoever sits in the driver's seat (playtest: controls belong to the seat).
 	local train = Ui.Row(panel, "Train", 44)
-	Ui.Split(
-		Ui.Button(train, "Brake", function()
-			events.TrainControl:FireServer({ action = "Throttle", value = "DOWN" })
-		end),
-		4
-	)
-	Ui.Split(
-		Ui.Button(train, "Throttle", function()
-			events.TrainControl:FireServer({ action = "Throttle", value = "UP" })
-		end, true),
-		4
-	)
-	Ui.Split(
-		Ui.Button(train, "Horn", function()
-			events.TrainControl:FireServer({ action = "Horn" })
-		end),
-		4
-	)
+	local driveButtons: { TextButton } = {}
+	local slower = Ui.Button(train, "Slower", function()
+		TrainRideClient.Nudge(-1)
+	end)
+	Ui.Split(slower, 5)
+	table.insert(driveButtons, slower)
+	local faster = Ui.Button(train, "Faster", function()
+		TrainRideClient.Nudge(1)
+	end, true)
+	Ui.Split(faster, 5)
+	table.insert(driveButtons, faster)
+	local brake = Ui.Button(train, "Brake", function()
+		TrainRideClient.Brake()
+	end)
+	Ui.Split(brake, 5)
+	table.insert(driveButtons, brake)
+	local horn = Ui.Button(train, "Horn", function()
+		events.TrainControl:FireServer({ action = "Horn" })
+	end)
+	Ui.Split(horn, 5)
+	table.insert(driveButtons, horn)
 	local fire = Ui.Button(train, "Fire", function()
+		if TrainRideClient.IsManningTurret() then
+			local camera = workspace.CurrentCamera
+			TrainRideClient.FireTurret(if camera then camera.ViewportSize / 2 else nil)
+			return
+		end
 		if isSackEquipped() then
 			events.DragAction:FireServer({ action = "Unstore" })
 			return
@@ -191,6 +201,11 @@ function MobileControlsClient.Start(screen: Ui.Screen)
 			local sack = isSackEquipped()
 			grab.Text = if DragClient.GetHeld() then "Drop" elseif sack then "Pack" else "Grab"
 			fire.Text = if sack then "Unpack" else "Fire"
+			local driving = TrainRideClient.IsDriving()
+			for _, button in driveButtons do
+				button.Visible = driving
+			end
+			Ui.Split(fire, if driving then 5 else 4)
 		end
 	end))
 	screen.Gui.Destroying:Once(function()

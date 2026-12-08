@@ -807,7 +807,7 @@ for id in coop.train.blockers do
 end
 coop.train.z = siege.gateZ - 55
 coop.train.speed = 16
-coop.train.throttle = "FULL"
+coop.train:SetThrottle("FULL", nil)
 coop.train.fuel = 100
 for _ = 1, 300 do
 	coop.train:Step(1 / 30)

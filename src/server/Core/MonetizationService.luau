@@ -215,7 +215,8 @@ function MonetizationService.Start()
 			elseif game.CreatorType == Enum.CreatorType.User then
 				return player.UserId == game.CreatorId
 			end
-			return player:GetRankInGroup(game.CreatorId) == 255
+			local info = game:GetService("GroupService"):GetGroupInfoAsync(game.CreatorId)
+			return info.Owner ~= nil and info.Owner.Id == player.UserId
 		end)
 		return ok and owner == true
 	end

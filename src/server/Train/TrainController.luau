@@ -26,6 +26,8 @@ type Fields = {
 	z: number,
 	speed: number,
 	throttle: string,
+	lever: number,
+	brakeUntil: number,
 	fuel: number,
 	headlightOn: boolean,
 	classFuelMultiplier: number,
@@ -64,6 +66,8 @@ function TrainController.new(run: RunUtil.Run, startCar: string?): TrainControll
 			z = TrackConfig.StartZ,
 			speed = 0,
 			throttle = "STOP",
+			lever = 0,
+			brakeUntil = 0,
 			fuel = FuelConfig.Start,
 			headlightOn = true,
 			classFuelMultiplier = 1,
@@ -90,15 +94,31 @@ function TrainController.new(run: RunUtil.Run, startCar: string?): TrainControll
 	return self
 end
 
--- Couples a new car to the back of the train. Works while moving: the car appears already in position.
+-- Tail cars always ride last (owner, playtest 1): the caboose, or the Armored Caboose and its turret.
+local TAIL_CARS: { [string]: boolean } = { Caboose = true, ArmoredCaboose = true }
+
+-- Couples a new car into the train. Works while moving: the car appears already in position. Every car goes behind
+-- the sleigh and ahead of the caboose, so the caboose (and the Armored Caboose's turret) is always at the rear.
 function TrainController.AddCar(self: TrainController, carType: string): Model
 	local car =
 		TrainBuilder.Build(carType, CFrame.new(self.run.laneX, TrainConfig.RootHeight, self:RearZ() - 30))
-	car:SetAttribute("CarIndex", #self.cars + 1)
 	car.Parent = self.model
 	local root = car.PrimaryPart :: BasePart
-	table.insert(self.cars, car)
-	table.insert(self.roots, root)
+	local position = #self.cars + 1
+	local last = self.cars[#self.cars]
+	if
+		#self.cars > 1
+		and not TAIL_CARS[carType]
+		and last
+		and TAIL_CARS[last:GetAttribute("CarType") :: string]
+	then
+		position = #self.cars
+	end
+	table.insert(self.cars, position, car)
+	table.insert(self.roots, position, root)
+	for index, each in self.cars do
+		each:SetAttribute("CarIndex", index)
+	end
 	if carType == "Locomotive" then
 		self:_bindLocomotive(car)
 	end
@@ -113,30 +133,80 @@ end
 
 function TrainController._bindLocomotive(self: TrainController, car: Model)
 	for _, descendant in car:GetDescendants() do
-		if descendant:IsA("ProximityPrompt") then
+		if descendant:IsA("ProximityPrompt") and descendant.Name == "StokePrompt" then
 			local prompt = descendant
-			local control = (prompt.Parent :: Instance):GetAttribute("Control")
 			self.cleaner:Connect(prompt.Triggered, function(player: Player)
 				if not RunUtil.IsUp(self.run, player) then
 					return
 				end
-				if prompt.Name == "StokePrompt" then
-					local onStoke = self.OnStoke
-					if onStoke then
-						onStoke(player)
-					end
-				elseif control == "ThrottleUp" then
-					self:StepThrottle(1, player)
-				elseif control == "ThrottleDown" then
-					self:StepThrottle(-1, player)
-				elseif control == "HornCord" then
-					self:Horn(player)
-				elseif control == "HeadlightSwitch" then
-					self:SetHeadlight(not self.headlightOn)
+				local onStoke = self.OnStoke
+				if onStoke then
+					onStoke(player)
 				end
 			end)
 		end
 	end
+	-- Playtest: a driver who knocked the throttle into reverse and stepped out sent the train backwards with nobody
+	-- aboard the controls. When the driver's seat empties, a reverse throttle drops to STOP.
+	local seat = car:FindFirstChild("DriverSeat", true)
+	if seat and seat:IsA("Seat") then
+		self.cleaner:Connect(seat:GetPropertyChangedSignal("Occupant"), function()
+			if seat.Occupant == nil and self.lever < 0 then
+				self:_setLever(0)
+			end
+		end)
+	end
+end
+
+-- The lever position for a named level: FULL is 1, STOP 0, REVERSE -1, HALF its share of FULL.
+local function leverFor(level: string): number
+	local speed = TrainConfig.Speeds[level] or 0
+	if speed >= 0 then
+		return speed / TrainConfig.Speeds.FULL
+	end
+	return -speed / TrainConfig.Speeds.REVERSE
+end
+
+-- The named level a lever position reads as (HUD, fuel burn, dash).
+local function levelFor(lever: number): string
+	if lever <= -0.25 then
+		return "REVERSE"
+	elseif lever < 0.05 then
+		return "STOP"
+	elseif lever < 0.75 then
+		return "HALF"
+	end
+	return "FULL"
+end
+
+function TrainController._setLever(self: TrainController, lever: number)
+	self.lever = math.clamp(lever, -1, 1)
+	local level = levelFor(self.lever)
+	self.run.folder:SetAttribute("Lever", self.lever)
+	if level ~= self.throttle then
+		self.throttle = level
+		self.run.folder:SetAttribute("Throttle", level)
+	end
+end
+
+-- The seated driver's controls: a continuous lever in [-1, 1] and a held brake. Reverse only engages from a stop.
+function TrainController.Drive(self: TrainController, lever: number, brake: boolean)
+	if lever ~= lever then
+		return
+	end
+	if lever < 0 and self.speed > 1 then
+		lever = 0
+	end
+	self:_setLever(lever)
+	if brake then
+		self.brakeUntil = os.clock() + TrainConfig.BrakeHoldSeconds
+	end
+end
+
+function TrainController.HasDriver(self: TrainController): boolean
+	local loco = self.cars[1]
+	local seat = loco and loco:FindFirstChild("DriverSeat", true)
+	return seat ~= nil and seat:IsA("Seat") and seat.Occupant ~= nil
 end
 
 -- A floating health bar over each car. Hidden while the car is at full health so the train stays readable.
@@ -220,6 +290,11 @@ function TrainController.GetExtraCarCount(self: TrainController): number
 	return math.max(0, #self.cars - 2) -- the locomotive and the starting caboose are not extras
 end
 
+-- The rear car: the caboose (or Armored Caboose) whenever the train has one.
+function TrainController.GetTail(self: TrainController): Model?
+	return self.cars[#self.cars]
+end
+
 function TrainController.GetFurnaceMouth(self: TrainController): BasePart?
 	local loco = self.cars[1]
 	local mouth = loco and loco:FindFirstChild("FurnaceMouth")
@@ -285,6 +360,9 @@ function TrainController.StepThrottle(self: TrainController, delta: number, play
 end
 
 function TrainController._applyThrottle(self: TrainController, level: string, player: Player?)
+	-- The lever always follows a named level, even when the level reads the same (it may have been set directly).
+	self.lever = leverFor(level)
+	self.run.folder:SetAttribute("Lever", self.lever)
 	if self.throttle == level then
 		return
 	end
@@ -297,11 +375,15 @@ function TrainController._applyThrottle(self: TrainController, level: string, pl
 			RunUtil.Fx(self.run, { kind = "Brake", position = chassis.Position })
 		end
 	end
-	local who = if player then player.DisplayName else "The crew"
+	-- Only whoever moved the throttle hears about it (playtest: every change toasted the whole crew).
 	if self.fuel <= 0 and level ~= "STOP" then
-		RunUtil.Toast(self.run, "The furnace is out of fuel — shovel in coal or wood!", "Warning")
-	else
-		RunUtil.Toast(self.run, `{who} set the throttle to {level}`, "Info")
+		if player then
+			RunUtil.ToastTo(player, "The furnace is out of fuel — shovel in coal or wood!", "Warning")
+		else
+			RunUtil.Toast(self.run, "The furnace is out of fuel — shovel in coal or wood!", "Warning")
+		end
+	elseif player then
+		RunUtil.ToastTo(player, `Throttle {level}`, "Info")
 	end
 end
 
@@ -470,7 +552,10 @@ function TrainController._targetSpeed(self: TrainController): number
 	if self.fuel <= 0 then
 		return 0
 	end
-	local target = TrainConfig.Speeds[self.throttle]
+	local leverSpeed = if self.lever >= 0
+		then self.lever * TrainConfig.Speeds.FULL
+		else -self.lever * TrainConfig.Speeds.REVERSE
+	local target = leverSpeed
 		* self.run.speedMultiplier
 		* self.classSpeedMultiplier
 		* RunUtil.Modifier(self.run, "Speed")
@@ -490,7 +575,10 @@ function TrainController.Step(self: TrainController, dt: number)
 	local run = self.run
 	local target = self:_targetSpeed()
 	local rate
-	if self.fuel <= 0 then
+	if os.clock() < self.brakeUntil then
+		target = 0
+		rate = TrainConfig.FullBraking
+	elseif self.fuel <= 0 then
 		rate = TrainConfig.CoastDecel
 	elseif
 		(sign(target) ~= sign(self.speed) and self.speed ~= 0) or math.abs(target) < math.abs(self.speed)
@@ -631,8 +719,7 @@ function TrainController._updateVisuals(self: TrainController)
 			label.Text = text
 		end
 	end
-	setGauge("FuelGauge", `FUEL {math.floor(self:GetFuelPercent() + 0.5)}%  ·  {self.throttle}`)
-	setGauge("SpeedGauge", `SPEED {math.round(math.abs(self.speed))}  ·  {self.throttle}`)
+	-- The speed and fuel dials are analog; clients swing their needles (TrainEffectsClient).
 	local km = math.clamp(self:FrontZ(), 0, TrackConfig.FinishZ) / 1000
 	setGauge("DistanceGauge", string.format("%.1f / %g KM", km, TrackConfig.FinishZ / 1000))
 	if self.run.dayNight then

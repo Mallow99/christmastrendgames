@@ -6,6 +6,27 @@ Legend: `[ ]` open, `[x]` done, **Studio** = needs the owner's Studio (cloud age
 
 ## North Pole Express
 
+- [x] **Playtest 1, phase 2: train layout and driving (Dec 8).** (branch `fix/playtest1-phase2`) Plan:
+  `docs/plans/PLAYTEST-1-FIXES.md` (Phase 2 plus the Addendum).
+  - **Car order:** the caboose (or the Armored Caboose, which replaces it) always rides last. Bought cars and the
+    Starting Passenger Car couple between the sleigh and the caboose (`TrainController.AddCar`, `CarIndex` renumbered).
+    The crew starts with the sleigh plus one caboose.
+  - **Driving from the seat:** the brass levers and their prompts are gone.
+    - Sitting in the driver's seat gives W/S on a continuous lever (`TrainController.Drive`, `Lever` attribute).
+    - S with the lever shut brakes hard (`Train.FullBraking` 40), and held at a stop it reverses.
+    - H is the horn and L the headlight.
+    - On touch, the seated driver gets Slower / Faster / Brake / Horn.
+    - Braking is 16 → 24 (`Train.Braking`).
+    - Leaving the seat with the train in reverse drops the throttle to STOP (no runaway reverse).
+    - Throttle notices go to the driver only.
+  - **Speedometer:** analog dials (`shared/Utils/GaugeDial`) replace the speed and fuel text plates on the dash.
+    The client swings the needles smoothly, and the seated driver sees an on-screen km/h gauge with the throttle.
+  - **Turrets are manned** (`Turret.Manned`): a gunner's seat behind each turret, no auto-fire. The gunner holds
+    LMB (or taps Fire) to shoot from the barrel with line of sight (`TurretService.ManualFire`, 6° aim assist).
+  - **Roofs** are 1.2 studs thick (were 0.5), hanging down over the wall tops.
+  - Tests: ExpressRun (car order, seat driving, brake time, reverse guard, manned turret), ExpressClient (dash
+    needle, driver gauge). The test engine now fires property-changed signals.
+
 - [x] **Playtest 1, phase 1: run-breaking bugs (Dec 8).** (branch `fix/playtest1-phase1`) First friend playtest
   (notes and an 18-minute video): riders slid off the train, items floated, players got stuck in the cars, the camera
   snapped into first person, popups blocked the camera and death left a dead screen. Full plan in five phases:
