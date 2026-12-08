@@ -1053,9 +1053,10 @@ function WorldStreamer._buildDepot(self: WorldStreamer)
 		Vector3.new(padSize.X, 0.2, padSize.Z),
 		sellCF * CFrame.new(0, -0.1, 0),
 		Palette.Gold,
-		Enum.Material.Neon,
-		{ CanCollide = false, Transparency = 0.55 }
+		Enum.Material.SmoothPlastic,
+		{ CanCollide = false }
 	)
+	BuildUtil.Marker(sellPad, 12)
 	for _, side in { -1, 1 } do
 		BuildUtil.Static(
 			depot,

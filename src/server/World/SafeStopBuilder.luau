@@ -629,7 +629,7 @@ local function storeSellCounter(model: Instance, origin: CFrame): (Model, BasePa
 		Enum.Material.Neon,
 		{ CanCollide = false }
 	)
-	pad.Transparency = 0.35
+	BuildUtil.Marker(pad, 12)
 	pad:SetAttribute("Service", "Sell")
 	piece(
 		model,
@@ -1026,7 +1026,7 @@ local function platform(model: Instance, origin: CFrame, theme: ExpressConfig.St
 		theme.Platform,
 		theme.PlatformMaterial
 	)
-	piece(
+	local edge = piece(
 		model,
 		origin,
 		"PlatformEdge",
@@ -1036,6 +1036,7 @@ local function platform(model: Instance, origin: CFrame, theme: ExpressConfig.St
 		Enum.Material.Neon,
 		{ CanCollide = false }
 	)
+	BuildUtil.Marker(edge, 0)
 	-- Canopy over the middle of the platform, fascia and bunting along its track edge.
 	for offset = -60, 60, 30 do
 		piece(
@@ -1106,7 +1107,7 @@ local function deliveryZone(model: Instance, origin: CFrame): BasePart
 		Enum.Material.Neon,
 		{ CanCollide = false }
 	)
-	pad.Transparency = 0.4
+	BuildUtil.Marker(pad, 14)
 	pad:SetAttribute("Service", "Delivery")
 	local sign = piece(
 		model,

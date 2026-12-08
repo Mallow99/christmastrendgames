@@ -213,6 +213,23 @@ function BuildUtil.Billboard(
 	return gui
 end
 
+-- A marked floor area (delivery zone, sell mat, platform edge): matte paint with a small, soft light instead of
+-- a glowing Neon slab (playtest 1: "the neon pads look fake"). `lightRange` 0 adds no light.
+function BuildUtil.Marker(part: BasePart, lightRange: number?)
+	part.Material = Enum.Material.SmoothPlastic
+	part.Transparency = 0
+	part.CastShadow = false
+	local range = lightRange or 10
+	if range > 0 then
+		local light = Instance.new("PointLight")
+		light.Color = part.Color
+		light.Brightness = 0.5
+		light.Range = range
+		light.Shadows = false
+		light.Parent = part
+	end
+end
+
 function BuildUtil.PointLight(parent: Instance, color: Color3, brightness: number, range: number): PointLight
 	local light = Instance.new("PointLight")
 	light.Color = color

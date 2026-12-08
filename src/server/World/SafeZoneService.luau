@@ -879,7 +879,7 @@ function SafeZoneService._buildSanctuary(self: SafeZoneService, station: Station
 			CanCollide = false,
 		}
 	)
-	pad.Transparency = 0.4
+	BuildUtil.Marker(pad, 14)
 	station.deliveryCFrame = deliveryCF
 	station.model = model
 	return model

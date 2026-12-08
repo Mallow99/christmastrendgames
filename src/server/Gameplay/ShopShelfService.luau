@@ -217,9 +217,10 @@ function ShopShelfService.EnsureStationShelf(
 		Vector3.new(3.2, 0.2, 5.2),
 		CFrame.new(center + Vector3.new(3.8, 0.12, 0)),
 		Palette.Pine,
-		Enum.Material.Neon,
+		Enum.Material.SmoothPlastic,
 		{ CanCollide = false }
 	)
+	BuildUtil.Marker(counterMat, 8)
 	BuildUtil.Billboard(counterMat, "PICKUP COUNTER", 2.0, Palette.Ice, 60)
 
 	local stock = stockForStation(math.max(1, stationIndex))
@@ -327,9 +328,10 @@ function ShopShelfService.EnsureDepotShelf(
 		Vector3.new(3.2, 0.2, 5.2),
 		CFrame.new(center + Vector3.new(-3.8, 0.12, 0)),
 		Palette.Pine,
-		Enum.Material.Neon,
+		Enum.Material.SmoothPlastic,
 		{ CanCollide = false }
 	)
+	BuildUtil.Marker(counterMat, 8)
 	BuildUtil.Billboard(counterMat, "PICKUP COUNTER · GRAB SUPPLIES", 2.0, Palette.Ice, 70)
 
 	local stock = {
